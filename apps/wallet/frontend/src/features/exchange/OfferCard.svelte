@@ -49,7 +49,7 @@
   const selling = $derived(shared.side === 'sell');
   // An order that ended stays ended, even while the list read a moment before still has it.
   const over = $derived(!sample && ended(outcome) ? outcome! : undefined);
-  const offer = $derived(sample?.offer ?? (over ? undefined : board && findOffer(board, shared)));
+  const offer = $derived(sample?.offer ?? (over ? undefined : board && findOffer(board, shared, outcome)));
   // The Market lists only so many sell offers: past that, one it leaves out may still be open.
   const cut = $derived(!!board && selling && board.offers.filter(o => o.side === 'sell').length >= listed);
   // Still up but not to be taken now, or its last part is being traded.

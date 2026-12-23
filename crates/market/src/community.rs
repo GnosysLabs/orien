@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const MAX_POST: usize = 500;
 /// Photos on one post.
@@ -1023,6 +1023,15 @@ impl Store {
         Ok(())
     }
 
+    /// Forgets the photos uploaded before `before` that were never put on a
+    /// post or sent in a chat (sending one moves it out of this table).
+    /// Gives their names, for their files to go too.
+    fn forget_unused_pictures(&self, before: u64) -> Result<Vec<String>> {
+        let mut statement = self.db.prepare("DELETE FROM post_pictures WHERE post IS NULL AND created < ?1 RETURNING name")?;
+        let names = statement.query_map([before as i64], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(names)
+    }
+
     /// A post's photos, in order: {name, width, height}.
     pub(crate) fn post_pictures(&self, post: i64) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare("SELECT name, width, height FROM post_pictures WHERE post = ?1 ORDER BY position")?;
@@ -1588,11 +1597,28 @@ impl Community {
 /// Keeps the leaderboards current and posts the network's news, each minute.
 pub fn watch(app: Arc<App>) {
     std::thread::spawn(move || {
+        let mut swept: Option<Instant> = None;
         loop {
             app.community().refresh(&app);
+            if swept.is_none_or(|at| at.elapsed() >= Duration::from_secs(3600)) {
+                sweep_pictures(&app);
+                swept = Some(Instant::now());
+            }
             std::thread::sleep(Duration::from_secs(60));
         }
     });
+}
+
+/// How long an uploaded photo waits for its post, in seconds.
+const UNUSED_PICTURE: u64 = 24 * 3600;
+
+/// Removes the photos uploaded over a day ago and never used.
+fn sweep_pictures(app: &App) {
+    let unused = app.store().forget_unused_pictures(now().saturating_sub(UNUSED_PICTURE));
+    match unused {
+        Ok(names) => names.iter().for_each(|name| app.images().remove(name)),
+        Err(error) => eprintln!("community: could not remove unused photos: {error:#}"),
+    }
 }
 
 pub fn routes() -> Router<Arc<App>> {
@@ -1915,6 +1941,7 @@ pub(crate) fn preview(app: &App, link: &str) {
 async fn add_picture(State(app): State<Arc<App>>, headers: HeaderMap, body: axum::body::Bytes) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
     app.store().may_post(author).map_err(refused)?;
+    app.quotas.picture(author).map_err(refused)?;
     let media = tokio::task::spawn_blocking(move || crate::images::post_media(&body))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
@@ -2055,4 +2082,26 @@ async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i
         return Ok(Json(store.super_answer(account)?).into_response());
     }
     Ok(Json(json!({ "on": reacted.on() })).into_response())
+}
+
+#[cfg(test)]
+mod unused_picture_tests {
+    use super::*;
+
+    #[test]
+    fn only_old_photos_nobody_used_are_forgotten() {
+        let store = Store::in_memory().unwrap();
+        let maya = store.create_account("Maya", "maya").unwrap().id;
+        for name in ["old.jpg", "posted.jpg", "new.jpg"] {
+            store.add_post_picture(maya, name, 10, 10).unwrap();
+        }
+        store.db.execute("INSERT INTO posts (author, kind, body, created) VALUES (?1, 'post', 'Look', 1)", [maya]).unwrap();
+        let post = store.db.last_insert_rowid();
+        store.db.execute("UPDATE post_pictures SET post = ?1 WHERE name = 'posted.jpg'", [post]).unwrap();
+        store.db.execute("UPDATE post_pictures SET created = 100 WHERE name <> 'new.jpg'", []).unwrap();
+        assert_eq!(store.forget_unused_pictures(200).unwrap(), ["old.jpg"]);
+        assert!(store.forget_unused_pictures(200).unwrap().is_empty());
+        let left: i64 = store.db.query_row("SELECT COUNT(*) FROM post_pictures", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 2);
+    }
 }

@@ -768,3 +768,82 @@ fn a_state_with_versions_reads_back_from_its_snapshot() {
         assert_eq!(back.snapshot(), state.snapshot());
     }
 }
+
+/// Sales are switched on at an epoch too. Until the first coin is locked
+/// for sale, and again once the last is gone, a validator's states, their
+/// roots and their snapshots must be what release 1.12.0 makes of the same
+/// orders, byte for byte. The digest was recorded from that release (commit
+/// 4f28592), over a history with everything a state holds by then: locked
+/// payments and revealed secrets, stakes, coins behind validators, who
+/// signed, and named releases with an upgrade under way.
+#[test]
+fn without_sales_every_state_is_as_release_1_12_0_makes_it() {
+    let genesis = genesis(Some(1), Some(release_key()), &[(1, 60_000), (2, 60_000), (3, 60_000)]);
+    let network = genesis.id();
+    let (mut committee, mut state) = start(&genesis);
+    let notice = Notice::sign(&release_tree(), 0, &network, 4, V2);
+    let says = split(&[notice]);
+    let locked = |until| Kind::Lock { hash: orien_ledger::lock_hash(&[5; 32]), until };
+    let epochs = [
+        vec![stake(&network, 1, 0, 20_000), order(locked(3), 2, 0, 3, 700), order(locked(5), 2, 1, 3, 800)],
+        vec![
+            order(Kind::Delegate, 2, 2, 1, 5_000),
+            order(Kind::Claim { from: id(2), seq: 0, secret: [5; 32] }, 3, 0, 3, 700),
+            order(Kind::Payment, 3, 1, 9, 10),
+        ],
+        vec![order(Kind::Commission { rate: 100_000 }, 1, 1, 1, 0), order(Kind::Undelegate, 2, 3, 1, 1_000)],
+        vec![],
+        vec![order(locked(50), 3, 2, 9, 40)],
+        vec![],
+    ];
+    let mut all = Vec::new();
+    for orders in &epochs {
+        let up = all_but(&committee, &[104]);
+        (committee, state) = close(&committee, &state, &up, orders, &says);
+        all.extend_from_slice(state.root().as_bytes());
+        all.extend_from_slice(&state.snapshot());
+    }
+    assert!(state.versions().needed.is_some() && !state.attendance().is_empty() && state.escrowed() == 40);
+    assert_eq!(hash(Tag::Account, &[&all]).to_string(), RECORDED_1_12_0);
+}
+
+/// Recorded by the test above on release 1.12.0.
+const RECORDED_1_12_0: &str = "af45ef8cda6f6e14ba70150f8aed42fab49ae99f5580409adc416217a219656c";
+
+/// A validator on the release before sales cannot read a statement that
+/// carries one of their orders, as evidence that its owner signed twice or
+/// that a validator voted twice. So nobody takes such a statement until the
+/// epoch sales open at, by which time those validators have left the vote.
+#[test]
+fn a_statement_carrying_sale_orders_is_refused_before_the_network_takes_them() {
+    let genesis = genesis(None, None, &[(1, 60_000)]);
+    let (before, _) = start(&genesis);
+    let after = before.with_sales_from(0);
+    let later = before.with_sales_from(1);
+    let part = Kind::Part { seller: id(1), seq: 0, index: 0, hash: [1; 32], proof: [[2; 32]; 6], until: 9 };
+    let kinds = [Kind::Sell { root: [1; 32], until: 9 }, part, Kind::Return { seq: 0 }, Kind::Withdraw { seq: 0 }];
+    let some = |kind: &Kind| {
+        // Only the shape matters here: whether the evidence is real is
+        // looked at when the checkpoint is made.
+        let order = order(kind.clone(), 1, 0, 1, 5);
+        SignedOrder { order, signature: Signature::Spare(tree(1).sign_with_leaf(0, &[0; 32])) }
+    };
+    let plain = statements(&before, &[1], &nothing).remove(0);
+    for (committee, takes) in [(&before, false), (&later, false), (&after, true)] {
+        assert_eq!(committee.selling(), takes);
+        assert!(close::verify_statement(committee, &signed(committee, plain.clone(), 0)));
+        for kind in &kinds {
+            let pay = some(&Kind::Payment);
+            for evidence in [vec![(some(kind), pay.clone())], vec![(pay.clone(), some(kind))]] {
+                let with = Statement { evidence, ..plain.clone() };
+                assert!(with.names_sale() && !with.names_delegation());
+                assert_eq!(close::verify_statement(committee, &signed(committee, with, 0)), takes, "{kind:?}");
+            }
+            let vote = sign(committee, 102, 1, Hash32([1; 32]));
+            let cheats = vec![Cheat::TwoVotes { one: (pay.order.clone(), vote.clone()), other: (some(kind).order, vote) }];
+            let with = Statement { cheats, ..plain.clone() };
+            assert_eq!(close::verify_statement(committee, &signed(committee, with, 0)), takes, "{kind:?}");
+        }
+    }
+    assert!(later.at_epoch(1).selling());
+}

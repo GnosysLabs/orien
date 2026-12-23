@@ -160,6 +160,10 @@ export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Tra
   return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
 }
 
+/** The trades that count, by the time the market's history names (`since`): earlier ones were tests. All of them when it names none. */
+export const tradesSince = (trades: readonly Trade[], since: unknown): Trade[] =>
+  typeof since === 'number' ? trades.filter(x => x.at >= since) : trades.slice();
+
 /** One of the person's own trades: a trade as the history lists it, and the side they were on. */
 export interface OwnTrade { at: number; orn: number; sol: number; side: Side }
 /**
@@ -266,6 +270,7 @@ export function offerSales(offers: readonly SellOffer[]): Sale[] {
   const out: Sale[] = [];
   for (const o of offers) {
     if (o.offline && !o.mine) continue; // a seller who is away is not on the book
+    if (o.stage && o.stage !== 'open') continue; // nor is one's own while its ORN go in or come back
     const orn = unitsOf(o.orn), sol = unitsOf(o.sol), price = Number(o.price);
     if (orn > 0 && sol > 0 && price > 0) out.push({ id: o.id, name: o.seller || null, orn, sol, price, mine: o.mine, offline: o.offline });
   }

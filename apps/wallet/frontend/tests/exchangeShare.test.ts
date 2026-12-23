@@ -72,6 +72,15 @@ test('any line of the order book can be shared as its card', () => {
   assert.deepEqual([bid.side, bid.offer, bid.name, bid.orn, bid.filled, bid.total, bid.online], ['buy', 7, 'Victor', 850, 150, 1000, true]);
 });
 
+test('a card follows its order to the number a new price gave it', () => {
+  const board = parseBoard({ offers: [{ ...sell, id: 40 }] })!;
+  const [became] = parseOutcomes({ orders: [{ side: 'sell', id: 216, state: 'open', orn: 5e9, lamports: 1e9, filled: 0, replaced_by: 40 }] })!;
+  assert.equal(became!.now, 40);
+  assert.equal(findOffer(board, { side: 'sell', offer: 216 }), undefined);
+  assert.equal(findOffer(board, { side: 'sell', offer: 216 }, became)?.offer, 40, 'bought at the price it has now');
+  assert.equal(findOffer(board, { side: 'sell', offer: 40 }, null)?.offer, 40);
+});
+
 const told = { side: 'buy', id: 21, state: 'filled', orn: 1000e9, lamports: 4e9, filled: 1000e9, filled_lamports: 4e9, usd: 350, at: 1_797_960_000 };
 
 test('what became of an order is read as the Market says it', () => {

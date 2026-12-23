@@ -7,6 +7,8 @@ pub mod profile;
 pub mod sol;
 pub mod solana;
 pub mod swap;
+#[cfg(feature = "test-sol")]
+pub mod test_sol;
 #[cfg(feature = "testing")]
 pub mod testing;
 

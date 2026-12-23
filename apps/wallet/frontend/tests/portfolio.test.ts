@@ -71,6 +71,15 @@ test('USD totals include each network once and preserve supported fractional amo
   assert.equal(balances[3]?.balance, '0.00000001');
 });
 
+test('ORN locked in sell orders count in what the wallet is worth', () => {
+  const orn = asset(-2, 'ORN', '100');
+  assert.deepEqual(valuation([{ ...orn, inOrders: '1,500' }], { ORN: 0.5 }), { total: 800, partial: false });
+  assert.deepEqual(valuation([orn], { ORN: 0.5 }), { total: 50, partial: false });
+  // Everything can be in orders; an unread balance stays unknown.
+  assert.deepEqual(valuation([{ ...orn, balance: '0', inOrders: '10' }], { ORN: 0.5 }), { total: 5, partial: false });
+  assert.deepEqual(valuation([{ ...orn, balance: null, inOrders: '10' }], { ORN: 0.5 }), { total: null, partial: true });
+});
+
 test('partial pricing distinguishes unknown balances, missing prices and known zeroes', () => {
   const eth = asset(1, 'ETH', '0.000000000000000001');
   const missing = asset(0, 'BTC', null);

@@ -1,8 +1,12 @@
 // Which orders on the Orien Exchange this device hasn't shown yet: what the
 // dot beside Exchange in the sidebar stands for.
 
-/** An open order: `key` tells sell offers and buy orders apart, as the market numbers each on its own. */
-export interface OpenOrder { key: string; account: number | null; shown: boolean }
+/**
+ * An open order: `key` tells sell offers and buy orders apart, as the market numbers each on its own.
+ * `same` is for a sell order whose ORN are locked: a new price gives it another number, and it is
+ * known again by whose it is and when it was first placed.
+ */
+export interface OpenOrder { key: string; same?: string; account: number | null; shown: boolean }
 
 /** The market's page of both sides, and one minute between reads of it. */
 export const ordersPath = 'swaps?coins=sol&sides=sell,buy';
@@ -19,6 +23,7 @@ export function openOrders(page: unknown): OpenOrder[] | null {
     if (!row || !Number.isSafeInteger(row.id) || (row.side !== 'sell' && row.side !== 'buy') || row.parent != null) return [];
     return [{
       key: row.side + row.id,
+      ...(row.locked === true && typeof row.seller === 'number' && typeof row.created === 'number' ? { same: `sell${row.seller}@${row.created}` } : {}),
       account: typeof row.seller === 'number' ? row.seller : null,
       // The Exchange leaves out sell offers whose wallet is closed, and buy orders not on the book.
       shown: row.side === 'sell' ? row.seller_online !== false : row.book === true,
@@ -28,11 +33,11 @@ export function openOrders(page: unknown): OpenOrder[] | null {
 
 /** Whether the Exchange lists an order that wasn't seen here and isn't this account's own. */
 export const anyNew = (orders: OpenOrder[], seen: ReadonlySet<string>, viewer?: number | null) =>
-  orders.some(o => o.shown && !seen.has(o.key) && (viewer == null || o.account !== viewer));
+  orders.some(o => o.shown && !seen.has(o.key) && !(o.same && seen.has(o.same)) && (viewer == null || o.account !== viewer));
 
 /** The seen orders with these added, the longest unseen dropped first. */
 export function remember(seen: ReadonlySet<string>, orders: OpenOrder[]): Set<string> {
-  const keys = orders.map(o => o.key);
+  const keys = orders.flatMap(o => o.same ? [o.key, o.same] : [o.key]);
   const now = new Set(keys);
   return new Set([...[...seen].filter(key => !now.has(key)), ...keys].slice(-KEEP));
 }

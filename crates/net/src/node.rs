@@ -21,7 +21,9 @@ use crate::closer::{Closer, Env, Pace, Wanted};
 use crate::history::{History, Received};
 use crate::keys::ValidatorKey;
 use crate::store::{CertLog, Epochs, Journal, LeafCounter, OrderLog, sync_dir, write_replacing};
-use crate::wire::{AccountView, NodeInfo, Request, Response, read_frame, write_frame};
+use crate::wire::{
+    AccountView, FrameBudget, NodeInfo, Request, Response, read_frame, read_frame_held, sender_of, write_frame,
+};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, merkle};
@@ -32,7 +34,7 @@ use orien_ledger::{
     Accepted, AccountId, Applied, Certificate, Committee, Confirmation, Genesis, Income, Kind, Order, Proofs, Reject,
     SignedBy, SignedOrder, State, Vote, confirmation_item,
 };
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
 use std::io::{self, BufReader};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -99,6 +101,10 @@ pub struct NodeConfig {
     /// checkpoint gives stake 25% of the coins it releases, in place of the
     /// one the genesis file names. Refused on the live network.
     pub stakers_25_from: Option<u64>,
+    /// For rehearsing an upgrade on a test network: the first epoch in which
+    /// coins may be locked for sale, in place of the one the genesis file
+    /// names. Refused on the live network.
+    pub sales_from: Option<u64>,
     /// For rehearsing an upgrade on a test network: the release this
     /// validator says it runs, in place of this program's own version.
     /// Refused on the live network.
@@ -119,13 +125,20 @@ pub struct NodeConfig {
 pub struct Limits {
     /// Open connections, from everyone together.
     pub total: usize,
-    /// Open connections from one internet address. The addresses of the
-    /// current epoch's validators are exempt.
+    /// Open connections from one internet address. Each address of the
+    /// current epoch's validators may have `VALIDATOR_CONNECTIONS`.
     pub per_address: usize,
     /// A connection that sends nothing for this long is closed. Wallets
     /// reconnect by themselves.
     pub idle: Duration,
 }
+
+/// How many connections one address of a validator may have open here, if
+/// `Limits::per_address` is not more. A validator keeps two open to each other
+/// one, and opens three more at most for a moment at a time: all 33 of them at
+/// one address would have under 200. The rest is for wallets, miners and the
+/// Market, should they share a validator's address.
+const VALIDATOR_CONNECTIONS: usize = 1024;
 
 impl Default for Limits {
     fn default() -> Limits {
@@ -174,16 +187,20 @@ impl Admission {
         self.stats.open >= self.limits.total || self.limits.per_address == 0
     }
 
-    /// Takes a connection from `from`, unless that would pass a limit.
-    /// `exempt` addresses, the other validators', count but are never
-    /// turned away.
-    pub fn admit(&mut self, from: IpAddr, exempt: bool) -> bool {
+    /// Takes a connection from `from`, unless that would pass a limit. An
+    /// address of another `validator` counts towards the total but is never
+    /// turned away for it, and has a higher limit of its own.
+    pub fn admit(&mut self, from: IpAddr, validator: bool) -> bool {
         let mine = self.open.get(&from).copied().unwrap_or(0);
-        if !exempt && self.stats.open >= self.limits.total {
+        let most = match validator {
+            true => self.limits.per_address.max(VALIDATOR_CONNECTIONS),
+            false => self.limits.per_address,
+        };
+        if !validator && self.stats.open >= self.limits.total {
             self.stats.total_limit += 1;
             return false;
         }
-        if !exempt && mine >= self.limits.per_address {
+        if mine >= most {
             self.stats.address_limit += 1;
             return false;
         }
@@ -227,6 +244,7 @@ impl NodeConfig {
             resilience_from: None,
             versions_from: None,
             stakers_25_from: None,
+            sales_from: None,
             release_version: None,
             notices: Vec::new(),
             exit_on_fault: false,
@@ -269,7 +287,9 @@ enum Command {
     Needs { from: AccountId, seq: u64, reply: Sender<bool> },
     Query { request: Request, reply: Sender<Response> },
     /// A message about closing `epoch`, from another validator.
-    Close { epoch: u64, message: Message },
+    /// Answered once it has been looked at, so that whoever sends them has
+    /// one waiting here at a time, however fast they come.
+    Close { epoch: u64, message: Message, reply: Sender<()> },
     /// Where this validator stands, for a thread about to ask a peer.
     Standing { reply: Sender<Standing> },
     /// The orders in a statement's pinned log, fetched from a peer. The
@@ -284,8 +304,10 @@ enum Command {
     /// A replacement key tree is ready.
     NextKey(ValidatorKey, Box<KeyTree>),
     /// Votes seen in a certificate someone handed over, whether or not it
-    /// holds up, to look for validators that cheated.
-    Seen { epoch: u64, order: Order, digest: Hash32, votes: Vec<Vote> },
+    /// holds up, to look for validators that cheated. Every one of them has
+    /// been checked against the validator it names. `reused` is proof found
+    /// on the way that a validator used one key twice.
+    Seen { epoch: u64, order: Order, votes: Vec<Vote>, reused: Vec<(u16, Cheat)>, reply: Sender<()> },
     Share { share: Share, reply: Sender<Response> },
     Stop,
 }
@@ -294,12 +316,70 @@ struct Standing {
     epoch: u64,
     /// Pinned logs it still has to fetch.
     wanted: Vec<Wanted>,
-    /// It knows the checkpoint that closes its epoch, but not yet the state
-    /// that checkpoint leads to.
-    needs_state: bool,
+    /// The root of the state it needs next, when it knows the checkpoint
+    /// that closes its epoch but not yet the state that checkpoint leads to.
+    needs_state: Option<Hash32>,
+}
+
+/// The first message each validator's one-time key was seen signing in an
+/// epoch, with the signature, by key tree and key number. Only genuine
+/// signatures are in it, so a forged one cannot stand in the way of catching
+/// the real thing. Connection threads fill it in, so that no junk vote ever
+/// takes the core's time.
+#[derive(Default)]
+struct KeyUses {
+    epoch: u64,
+    seen: HashMap<(Hash32, u32), (Hash32, TreeSignature)>,
+}
+
+/// The votes among `votes` that the validators they name really cast for
+/// the order with this digest, and proof of any key those used twice.
+fn genuine_votes(
+    committee: &Committee,
+    uses: &Mutex<KeyUses>,
+    digest: &Hash32,
+    votes: &[Vote],
+) -> (Vec<Vote>, Vec<(u16, Cheat)>) {
+    let (mut genuine, mut reused) = (Vec::new(), Vec::new());
+    for vote in votes {
+        let Some(member) = committee.members().get(vote.validator as usize) else { continue };
+        let Some(batch_root) = merkle::root_from_path(digest, &vote.batch_path) else { continue };
+        let message = committee.batch_message(&batch_root);
+        let key = (member.root, vote.signature.leaf);
+        // One signature covers a whole batch, and every certificate arrives
+        // from each of the other validators: most have been checked before.
+        let known = {
+            let uses = uses.lock().unwrap();
+            uses.epoch == committee.epoch()
+                && uses.seen.get(&key).is_some_and(|(seen, signature)| *seen == message && *signature == vote.signature)
+        };
+        if !known {
+            if !keytree::verify(&member.root, member.height, &vote.signature, message.as_bytes()) {
+                continue;
+            }
+            let mut uses = uses.lock().unwrap();
+            if uses.epoch < committee.epoch() {
+                *uses = KeyUses { epoch: committee.epoch(), seen: HashMap::new() };
+            }
+            if uses.epoch == committee.epoch() {
+                let (first, signature) = uses.seen.entry(key).or_insert_with(|| (message, vote.signature.clone()));
+                if *first != message {
+                    let one = (*first, signature.clone());
+                    reused.push((vote.validator, Cheat::KeyReuse { one, other: (message, vote.signature.clone()) }));
+                }
+            }
+        }
+        genuine.push(vote.clone());
+    }
+    (genuine, reused)
 }
 
 struct Shared {
+    /// What this validator calls itself in its log.
+    name: String,
+    /// When the log last said that the state of the validator at an address
+    /// is too large to fetch.
+    too_large_said: Mutex<HashMap<String, Instant>>,
     /// The validators of the current epoch. The core replaces it at each
     /// checkpoint.
     committee: Arc<RwLock<Arc<Committee>>>,
@@ -311,6 +391,16 @@ struct Shared {
     commands: Sender<Command>,
     stopping: AtomicBool,
     connections: Mutex<HashMap<u64, TcpStream>>,
+    key_uses: Mutex<KeyUses>,
+    share_turns: ShareTurns,
+    /// Room for large frames from addresses that are not a validator's.
+    frames: Arc<FrameBudget>,
+    /// Room for those from the validators' addresses, each with its own.
+    validator_frames: Arc<FrameBudget>,
+    fee: orien_ledger::Fees,
+    /// The longest log of an epoch's payments fetched from another
+    /// validator.
+    longest_log: u64,
     admission: Mutex<Admission>,
     idle: Duration,
     next_connection: AtomicU64,
@@ -326,7 +416,7 @@ struct Shared {
     check_every: Duration,
 }
 
-/// Fetches the current epoch's work shares from another validator and
+/// Fetches the current epoch's work shares from the other validators and
 /// takes the ones this validator lacks, checking them on its spare cores in
 /// the background. A validator started partway through an epoch, after a
 /// restart or a move, so holds the whole epoch's shares well before the
@@ -359,50 +449,153 @@ fn catch_up_once(shared: &Shared, me: Option<u16>, name: &str, log: bool) -> Opt
     }
     // One core fewer than at a close: shares keep arriving meanwhile.
     let threads = orien_ledger::work::spare_cores().saturating_sub(1).max(1);
+    let target = committee.work().target;
     let mut taken = 0usize;
+    // What was taken from one is not looked at again when the next sends it.
+    let mut had = std::collections::HashSet::new();
+    let outcome = gather_shares(
+        &committee,
+        me,
+        |member, after| {
+            if shared.stopping.load(Ordering::SeqCst) || *shared.seed.read().unwrap() != seed {
+                return Page::Stop;
+            }
+            let request = Request::Shares { epoch, after, max: SHARES_ASKED as u32 };
+            match rpc(&member.address, &request, Duration::from_secs(30)) {
+                Ok(Response::Shares { epoch, shares }) => Page::Shares(epoch, shares),
+                _ => Page::None,
+            }
+        },
+        |shares| {
+            let new: Vec<Share> = shares.iter().filter(|share| !had.contains(*share)).copied().collect();
+            for some in new.chunks(256) {
+                orien_ledger::work::judge_many(math, &seed, some, threads);
+                if !some.iter().all(|share| share.counts(math, &seed, target)) {
+                    return Taken::Junk;
+                }
+                for share in some {
+                    match shared.handle(Request::SubmitShare(*share), None) {
+                        Response::Share { fresh: true } => taken += 1,
+                        Response::Closing => return Taken::Stop,
+                        _ => {}
+                    }
+                    had.insert(*share);
+                }
+            }
+            Taken::All
+        },
+    );
+    if log && taken > 0 {
+        println!("[{name}] caught up on {taken} work share(s) of epoch {epoch} from the other validators");
+    }
+    match outcome {
+        Gathered::Behind(later) => Some(later),
+        Gathered::Done | Gathered::Stopped => None,
+    }
+}
+
+/// How many shares each question of `gather_shares` asks for.
+const SHARES_ASKED: usize = 10_000;
+
+/// What a validator answered when asked for shares.
+enum Page {
+    /// The epoch it is on, and the shares it holds past those it was asked to
+    /// go on from.
+    Shares(u64, Vec<Share>),
+    /// Nothing of use.
+    None,
+    /// There is no more need to ask.
+    Stop,
+}
+
+/// What became of shares a validator sent.
+enum Taken {
+    All,
+    /// One of them does not count.
+    Junk,
+    /// This validator takes no more shares this epoch.
+    Stop,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Gathered {
+    Done,
+    Stopped,
+    /// The others are past this validator's epoch, on this one at least.
+    Behind(u64),
+}
+
+/// Whether validators with `stake` between them, `count` of them, are enough
+/// to take their word: more than a third of the stake, so that at least one
+/// of them is honest, and never one validator alone unless it is the only
+/// other one.
+fn enough_to_believe(committee: &Committee, count: usize, stake: u128) -> bool {
+    3 * stake > committee.total_stake() as u128 && count >= 2.min(committee.members().len().saturating_sub(1))
+}
+
+/// Asks the other validators, one after another, for the shares of the
+/// committee's epoch, and hands them to `take`. No single validator ends this,
+/// whatever it answers: it goes on until enough of them have sent everything
+/// they hold, or have said that the epoch is over.
+fn gather_shares(
+    committee: &Committee,
+    me: Option<u16>,
+    mut ask: impl FnMut(&orien_ledger::Member, Option<Share>) -> Page,
+    mut take: impl FnMut(&[Share]) -> Taken,
+) -> Gathered {
+    let epoch = committee.epoch();
+    let (mut complete, mut complete_stake) = (0, 0u128);
+    let (mut ahead, mut ahead_stake) = (Vec::new(), 0u128);
     for (index, member) in committee.members().iter().enumerate() {
         if Some(index as u16) == me {
             continue;
         }
-        let (mut after, mut answered) = (None, false);
+        let (mut after, mut read) = (None::<Share>, 0u64);
         loop {
-            if shared.stopping.load(Ordering::SeqCst) || *shared.seed.read().unwrap() != seed {
-                return None;
-            }
-            let request = Request::Shares { epoch, after, max: 10_000 };
-            let Ok(Response::Shares { epoch: theirs, shares }) = rpc(&member.address, &request, Duration::from_secs(30))
-            else {
-                break;
+            let (theirs, shares) = match ask(member, after) {
+                Page::Shares(theirs, shares) => (theirs, shares),
+                Page::None => break,
+                Page::Stop => return Gathered::Stopped,
             };
-            if theirs > epoch && after.is_none() {
-                return Some(theirs);
+            if theirs > epoch {
+                ahead.push(theirs);
+                ahead_stake += member.stake as u128;
+                break;
             }
             if theirs != epoch {
                 break;
             }
-            answered = true;
-            if shares.is_empty() {
+            // Shares come in rising order, no more than were asked for, and
+            // every one a validator holds counts. One that sends anything
+            // else could go on for ever: the next one is asked instead.
+            let rising = shares.first().is_none_or(|first| after.is_none_or(|after| after < *first))
+                && shares.windows(2).all(|pair| pair[0] < pair[1]);
+            read += shares.len() as u64;
+            if !rising || shares.len() > SHARES_ASKED || read > MAX_SHARES {
+                break;
+            }
+            match take(&shares) {
+                Taken::All => {}
+                Taken::Junk => break,
+                Taken::Stop => return Gathered::Stopped,
+            }
+            // Fewer than were asked for are the last it has.
+            if shares.len() < SHARES_ASKED {
+                complete += 1;
+                complete_stake += member.stake as u128;
                 break;
             }
             after = shares.last().copied();
-            orien_ledger::work::judge_many(math, &seed, &shares, threads);
-            for share in shares {
-                match shared.handle(Request::SubmitShare(share)) {
-                    Response::Share { fresh: true } => taken += 1,
-                    Response::Closing => return None,
-                    _ => {}
-                }
-            }
         }
-        // One validator's shares are enough: they pass every share on.
-        if answered {
+        if enough_to_believe(committee, ahead.len(), ahead_stake) {
+            // The lowest: a made-up one far ahead would be waited for in vain.
+            return Gathered::Behind(ahead.into_iter().min().unwrap_or(epoch));
+        }
+        if enough_to_believe(committee, complete, complete_stake) {
             break;
         }
     }
-    if log && taken > 0 {
-        println!("[{name}] caught up on {taken} work share(s) of epoch {epoch} from the other validators");
-    }
-    None
+    Gathered::Done
 }
 
 /// Opens the current epoch's share log, putting the shares already in it
@@ -428,10 +621,45 @@ fn open_share_log(epochs: &Epochs, seed: &Hash32, durable: bool, shares: &mut BT
     Ok(log)
 }
 
+/// The most evidence of owners signing twice that one statement carries, in
+/// bytes: about 55 accounts. A proposal holds every validator's statement and
+/// has to fit in one frame beside the epoch's work shares, also with 33
+/// validators.
+const MOST_EVIDENCE: usize = 256 << 10;
+
+/// The pairs of orders a validator shows in its statement for `epoch`, by
+/// account: all of them, or as many as fit. The rest is kept for the next
+/// epochs. Which go first is different for every validator and every epoch,
+/// so together they show more, and no account is passed over for good.
+fn evidence_to_show(epoch: u64, validator: u16, mut pairs: Vec<(SignedOrder, SignedOrder)>) -> Vec<(SignedOrder, SignedOrder)> {
+    let place = |account: &AccountId| {
+        let mut seen = std::collections::hash_map::DefaultHasher::new();
+        std::hash::Hash::hash(&(epoch, validator, account.as_bytes()), &mut seen);
+        std::hash::Hasher::finish(&seen)
+    };
+    pairs.sort_by_cached_key(|(first, _)| place(&first.order.from));
+    let mut room = MOST_EVIDENCE;
+    pairs.retain(|pair| {
+        let size = borsh::object_length(pair).expect("writing to memory cannot fail");
+        let fits = size <= room;
+        if fits {
+            room -= size;
+        }
+        fits
+    });
+    pairs.sort_by_key(|(first, _)| first.order.from);
+    pairs
+}
+
 /// The most work shares a validator takes in one epoch: about 2 MB in its
 /// statement at 8 bytes a share, and about 4 MB in a proposal, where each
 /// share is written once with a mark of which statements hold it.
 const MAX_SHARES: u64 = 250_000;
+
+/// How many addresses one validator's name may stand for. Each has room and
+/// connections of its own here, so a name with hundreds would have hundreds of
+/// times a validator's share. A validator is at one, or at two with IPv6.
+const ADDRESSES_PER_NAME: usize = 4;
 
 /// How often the validators' names are looked up again.
 const LOOK_UP_EVERY: Duration = Duration::from_secs(30);
@@ -451,7 +679,7 @@ fn look_up_validators(shared: Arc<Shared>) {
         let mut found = std::collections::HashSet::new();
         for address in addresses {
             if let Ok(resolved) = address.to_socket_addrs() {
-                found.extend(resolved.map(|address| address.ip()));
+                found.extend(resolved.map(|address| address.ip()).take(ADDRESSES_PER_NAME));
             }
         }
         *shared.validator_ips.write().unwrap() = found;
@@ -479,31 +707,217 @@ fn share_checks() -> usize {
 /// the other validators.
 const SHARE_WAIT: Duration = Duration::from_secs(1);
 
-static CHECKING: Mutex<usize> = Mutex::new(0);
-static CHECK_DONE: std::sync::Condvar = std::sync::Condvar::new();
+/// How many checks that failed, less those that held, an address may have
+/// against it before its next shares are refused unchecked for a while.
+const FALSE_SHARES: u32 = 8;
+/// The longest such a refusal lasts. The first is a second, and each false
+/// share after it doubles the next.
+const LONGEST_REFUSAL: Duration = Duration::from_secs(60);
+/// False shares are held against nobody this soon after an epoch began:
+/// miners hear of it a little later, and send their last shares for the one
+/// before.
+const NEW_SEED_GRACE: Duration = Duration::from_secs(120);
+/// How many turns an address with many good shares gets, at most, for each
+/// one of a known address with hardly any.
+const MOST_WEIGHT: u64 = 32;
 
-/// A turn at checking a share, given back when dropped.
-struct ShareCheck;
+/// Shares out the turns at checking work shares.
+///
+/// While a turn is free, whoever asks has it. When all are taken, every
+/// other turn goes to the known addresses, if any of them is waiting: those
+/// with a share that was checked here and held this epoch, and the
+/// validators, which pass on the shares others found. The turns between go to
+/// the rest, so that however many new addresses keep coming, they take no
+/// more than half.
+///
+/// Within each of the two, turns go round the waiting addresses rather than
+/// the waiting connections, so that one address with hundreds of connections
+/// cannot crowd out the rest. A mining farm is one address too: every good
+/// share of its gives it more turns for each of a newer miner's, up to
+/// `MOST_WEIGHT`.
+struct ShareTurns {
+    at_once: usize,
+    turns: Mutex<Turns>,
+}
 
-impl ShareCheck {
-    /// Waits for a turn, for at most `patience`.
-    fn wait(patience: Duration) -> Option<ShareCheck> {
-        let checking = CHECKING.lock().unwrap_or_else(|p| p.into_inner());
-        let (mut checking, waited) = CHECK_DONE
-            .wait_timeout_while(checking, patience, |checking| *checking >= share_checks())
-            .unwrap_or_else(|p| p.into_inner());
-        if waited.timed_out() && *checking >= share_checks() {
-            return None;
+#[derive(Default)]
+struct Turns {
+    checking: usize,
+    /// Those waiting for a turn, by address, in the order they came.
+    waiting: HashMap<IpAddr, VecDeque<(u64, Sender<()>)>>,
+    came: u64,
+    /// The turn given last, on the scale of `Record::due`: among the
+    /// addresses that are not known, and among those that are.
+    clocks: [u64; 2],
+    /// Whether the turn given last went to a known address.
+    last_known: bool,
+    /// What each address has sent this epoch.
+    records: HashMap<IpAddr, Record>,
+    /// The epoch's seed, and when the first share came under it.
+    seed: Option<(Hash32, Instant)>,
+}
+
+#[derive(Default)]
+struct Record {
+    /// It is an address of one of the validators.
+    validator: bool,
+    /// When its next turn is due. Each turn moves it on, by less the more
+    /// good shares it has sent.
+    due: u64,
+    good: u64,
+    bad: u32,
+    refused_until: Option<Instant>,
+}
+
+impl Record {
+    fn known(&self) -> bool {
+        self.validator || self.good > 0
+    }
+
+    /// Makes a change that may move this address in among the known ones or
+    /// out from among them. It joins the others there as one that has had no
+    /// turn yet: the two do not share a scale.
+    fn change(&mut self, change: impl FnOnce(&mut Record)) {
+        let before = self.known();
+        change(self);
+        if self.known() != before {
+            self.due = 0;
         }
-        *checking += 1;
-        Some(ShareCheck)
     }
 }
 
-impl Drop for ShareCheck {
+impl Turns {
+    /// Starts everyone's record afresh with a new epoch.
+    fn under(&mut self, seed: &Hash32, now: Instant) {
+        if self.seed.is_none_or(|(known, _)| known != *seed) {
+            self.seed = Some((*seed, now));
+            self.records.clear();
+            self.clocks = [0; 2];
+        }
+    }
+
+    fn give(&mut self, from: IpAddr) {
+        let record = self.records.entry(from).or_default();
+        let known = record.known();
+        let clock = &mut self.clocks[usize::from(known)];
+        *clock = record.due.max(*clock);
+        record.due = *clock + MOST_WEIGHT / (1 + record.good).min(MOST_WEIGHT);
+        self.last_known = known;
+        self.checking += 1;
+    }
+
+    /// The waiting address whose turn is next. The known addresses and the
+    /// rest take it in turns while both are waiting. Among either, it is the
+    /// one due first, and of those the one that has waited longest.
+    fn next(&self) -> Option<IpAddr> {
+        self.waiting
+            .iter()
+            .filter_map(|(from, queue)| {
+                let (known, due) = self.records.get(from).map_or((false, 0), |record| (record.known(), record.due));
+                let due = due.max(self.clocks[usize::from(known)]);
+                Some((known == self.last_known, due, queue.front()?.0, *from))
+            })
+            .min()
+            .map(|(_, _, _, from)| from)
+    }
+
+    /// Gives every free turn to whoever is next.
+    fn pass_on(&mut self, at_once: usize) {
+        while self.checking < at_once {
+            let Some(from) = self.next() else { return };
+            let queue = self.waiting.get_mut(&from).expect("it is waiting");
+            let (_, waiter) = queue.pop_front().expect("it is waiting");
+            if queue.is_empty() {
+                self.waiting.remove(&from);
+            }
+            if waiter.send(()).is_ok() {
+                self.give(from);
+            }
+        }
+    }
+}
+
+/// A turn at checking a share, given back when dropped.
+struct ShareTurn<'a>(&'a ShareTurns);
+
+impl Drop for ShareTurn<'_> {
     fn drop(&mut self) {
-        *CHECKING.lock().unwrap_or_else(|p| p.into_inner()) -= 1;
-        CHECK_DONE.notify_one();
+        let mut turns = self.0.lock();
+        turns.checking -= 1;
+        turns.pass_on(self.0.at_once);
+    }
+}
+
+impl ShareTurns {
+    fn new(at_once: usize) -> ShareTurns {
+        ShareTurns { at_once, turns: Mutex::new(Turns::default()) }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Turns> {
+        self.turns.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Waits for a turn for a share from `from`, which is a validator's
+    /// address or not, for at most `patience`. None if none came, or `from`
+    /// is being refused.
+    fn wait(&self, from: IpAddr, validator: bool, seed: &Hash32, patience: Duration) -> Option<ShareTurn<'_>> {
+        let (place, turn) = {
+            let mut turns = self.lock();
+            let now = Instant::now();
+            turns.under(seed, now);
+            if validator {
+                turns.records.entry(from).or_default().change(|record| record.validator = true);
+            }
+            if turns.records.get(&from).and_then(|record| record.refused_until).is_some_and(|until| now < until) {
+                return None;
+            }
+            if turns.checking < self.at_once && turns.waiting.is_empty() {
+                turns.give(from);
+                return Some(ShareTurn(self));
+            }
+            let (waiter, turn) = mpsc::channel();
+            turns.came += 1;
+            let place = turns.came;
+            turns.waiting.entry(from).or_default().push_back((place, waiter));
+            (place, turn)
+        };
+        if turn.recv_timeout(patience).is_ok() {
+            return Some(ShareTurn(self));
+        }
+        let mut turns = self.lock();
+        if let Some(queue) = turns.waiting.get_mut(&from) {
+            queue.retain(|(other, _)| *other != place);
+            if queue.is_empty() {
+                turns.waiting.remove(&from);
+            }
+        }
+        // It may have come just as this one gave up.
+        turn.try_recv().is_ok().then(|| ShareTurn(self))
+    }
+
+    /// Notes whether a share from `from` that took a turn held.
+    fn checked(&self, from: IpAddr, seed: &Hash32, held: bool) {
+        let mut turns = self.lock();
+        let now = Instant::now();
+        let Some(since) = turns.seed.filter(|(known, _)| known == seed).map(|(_, since)| since) else { return };
+        let record = turns.records.entry(from).or_default();
+        if held {
+            record.change(|record| record.good += 1);
+            record.bad = record.bad.saturating_sub(1);
+            return;
+        }
+        if now.duration_since(since) < NEW_SEED_GRACE {
+            return;
+        }
+        record.bad = record.bad.saturating_add(1);
+        if record.bad >= FALSE_SHARES {
+            record.change(|record| record.good = 0);
+            let refusal = Duration::from_secs(1 << (record.bad - FALSE_SHARES).min(10)).min(LONGEST_REFUSAL);
+            record.refused_until = Some(now + refusal);
+            // Those already waiting are refused with it: dropping their
+            // places tells them.
+            turns.waiting.remove(&from);
+        }
     }
 }
 
@@ -524,6 +938,29 @@ fn genuine(committee: &Committee, message: &Message) -> bool {
 }
 
 impl Shared {
+    /// Writes to the log that this validator cannot catch up from the one at
+    /// `address` because its state is larger than is taken. It is asked again
+    /// every round, so this is said once in a while only.
+    fn say_too_large(&self, address: &str, epoch: u64, size: u64, largest: u64) {
+        {
+            let mut said = self.too_large_said.lock().unwrap();
+            if said.get(address).is_some_and(|said| said.elapsed() < SAY_TOO_LARGE_EVERY) {
+                return;
+            }
+            said.insert(address.to_string(), Instant::now());
+        }
+        eprintln!("[{}] {}", self.name, too_large(address, epoch, size, largest));
+    }
+
+    /// Whether one of the current validators is reached at this address.
+    fn is_validator(&self, from: IpAddr) -> bool {
+        self.committee()
+            .members()
+            .iter()
+            .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip() == from))
+            || self.validator_ips.read().unwrap().contains(&from)
+    }
+
     fn ask<T>(&self, command: impl FnOnce(Sender<T>) -> Command) -> Option<T> {
         let (reply, answer) = mpsc::channel();
         self.commands.send(command(reply)).ok()?;
@@ -563,7 +1000,8 @@ impl Shared {
             .collect()
     }
 
-    fn handle(&self, request: Request) -> Response {
+    /// Answers `request`, sent from `from`, or by this validator itself.
+    fn handle(&self, request: Request, from: Option<IpAddr>) -> Response {
         match request {
             Request::SubmitOrder(signed) => {
                 let digest = signed.order.digest(self.committee().network());
@@ -597,14 +1035,28 @@ impl Shared {
                     // turn.
                     let free = orien_ledger::work::judged(math, &seed, &share).is_some()
                         || orien_ledger::work::judging(&seed, &share);
-                    let _turn = match free {
+                    let sender = from.map(sender_of);
+                    let turn = match free {
                         true => None,
-                        false => match ShareCheck::wait(SHARE_WAIT) {
-                            Some(turn) => Some(turn),
-                            None => return Response::Unavailable("busy checking shares; send it again in a moment".into()),
-                        },
+                        false => {
+                            let asking = sender.unwrap_or(IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
+                            let validator = from.is_none_or(|from| self.is_validator(from));
+                            match self.share_turns.wait(asking, validator, &seed, SHARE_WAIT) {
+                                Some(turn) => Some(turn),
+                                None => {
+                                    return Response::Unavailable("busy checking shares; send it again in a moment".into());
+                                }
+                            }
+                        }
                     };
-                    if !share.counts(math, &seed, work.target) {
+                    let counts = share.counts(math, &seed, work.target);
+                    if turn.is_some()
+                        && let Some(sender) = sender
+                    {
+                        self.share_turns.checked(sender, &seed, counts);
+                    }
+                    drop(turn);
+                    if !counts {
                         return Response::Invalid("not a work share for this epoch".into());
                     }
                 }
@@ -616,7 +1068,7 @@ impl Shared {
                     return Response::Epoch(committee.epoch());
                 }
                 if genuine(&committee, &message) {
-                    let _ = self.commands.send(Command::Close { epoch, message });
+                    let _ = self.ask(|reply| Command::Close { epoch, message, reply });
                 }
                 Response::Received
             }
@@ -634,18 +1086,25 @@ impl Shared {
         }
         let (from, seq) = (certificate.order.from, certificate.order.seq);
         let digest = certificate.order.digest(committee.network());
-        // Every vote handed over is looked at for cheating, even in a
-        // certificate that turns out to be no good.
-        let seen = Command::Seen {
-            epoch: certificate.epoch,
-            order: certificate.order.clone(),
-            digest,
-            votes: certificate.votes.clone(),
-        };
-        if self.commands.send(seen).is_err() {
-            return None;
+        // Told apart from a good one by counting: no certificate that holds
+        // up is refused here.
+        if !committee.plausible_votes(&certificate.votes) {
+            return Some(Response::Invalid("a certificate holds at most one vote from each validator".into()));
         }
-        if !self.ask(|reply| Command::Needs { from, seq, reply })? {
+        // Every vote handed over is looked at for cheating, even in a
+        // certificate that turns out to be no good. The signatures are
+        // checked here, on this connection's own thread: the core hears only
+        // of votes that validators really cast.
+        let (votes, reused) = genuine_votes(&committee, &self.key_uses, &digest, &certificate.votes);
+        let needed = self.ask(|reply| Command::Needs { from, seq, reply })?;
+        // While nothing is applied under that number, there is no other
+        // order for the votes to be at odds with. This waits for the core,
+        // so each connection has one thing in its queue at most.
+        if !reused.is_empty() || (!needed && !votes.is_empty()) {
+            let (epoch, order) = (certificate.epoch, certificate.order.clone());
+            self.ask(|reply| Command::Seen { epoch, order, votes, reused, reply })?;
+        }
+        if !needed {
             // That payment number is already applied here.
             if confirm {
                 let order = certificate.order;
@@ -825,9 +1284,6 @@ struct Core {
     share_peers: HashMap<String, Sender<Share>>,
     shared: Arc<Shared>,
     sync_interval: Duration,
-    /// The first message each validator's one-time key was seen signing
-    /// this epoch, with the signature, by key tree and key number.
-    key_uses: HashMap<(Hash32, u32), (Hash32, TreeSignature)>,
     /// Proof, checked, that validators of this epoch cheated, and who.
     cheats: Vec<Cheat>,
     caught: Vec<u16>,
@@ -944,18 +1400,19 @@ impl Core {
                     let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.on_query(request)));
                     let _ = reply.send(answer.unwrap_or_else(|_| Response::Unavailable("that question failed here".into())));
                 }
-                Command::Close { epoch, message } => {
+                Command::Close { epoch, message, reply } => {
                     if epoch == self.committee.epoch() {
                         let said = self.close_step(|closer, env| closer.on_message(message, env));
                         self.say(said);
                         self.tended = Instant::now() - Duration::from_secs(1);
                     }
+                    let _ = reply.send(());
                 }
                 Command::Standing { reply } => {
                     let _ = reply.send(Standing {
                         epoch: self.committee.epoch(),
                         wanted: self.closer.wanted(Instant::now()),
-                        needs_state: self.closer.decided().is_some(),
+                        needs_state: self.closer.decided().map(|decided| decided.checkpoint.state),
                     });
                 }
                 Command::Log { statement, orders, reply } => {
@@ -968,7 +1425,10 @@ impl Core {
                     self.building_key = false;
                     self.next_key = Some((key, *tree));
                 }
-                Command::Seen { epoch, order, digest, votes } => self.on_seen(epoch, order, digest, votes),
+                Command::Seen { epoch, order, votes, reused, reply } => {
+                    self.on_seen(epoch, order, votes, reused);
+                    let _ = reply.send(());
+                }
                 Command::Share { share, reply } => {
                     let _ = reply.send(self.on_share(share));
                 }
@@ -1189,12 +1649,11 @@ impl Core {
         if self.durable {
             self.certs.sync().expect("cannot sync certificates; stopping");
         }
-        let mut evidence: Vec<(SignedOrder, SignedOrder)> = self
+        let pairs = self
             .conflicts
             .iter()
-            .filter_map(|(account, second)| self.unfinished.get(account).map(|first| (first.clone(), second.clone())))
-            .collect();
-        evidence.sort_by_key(|(first, _)| first.order.from);
+            .filter_map(|(account, second)| self.unfinished.get(account).map(|first| (first.clone(), second.clone())));
+        let evidence = evidence_to_show(self.committee.epoch(), self.index.unwrap_or(0), pairs.collect());
         let statement = Statement {
             epoch: self.committee.epoch(),
             validator: self.index.expect("only a validator in the list stops work"),
@@ -1352,7 +1811,7 @@ impl Core {
         promises.extend(left_out);
         self.conflicts.retain(|_, second| open(second));
         let state = State::from_snapshot(&snapshot, self.state.fees()).expect("a snapshot just written reads back");
-        self.state = ready(state, checkpoint.epoch + 1, &network, self.committee.delegation_from());
+        self.state = ready(state, checkpoint.epoch + 1, &network, self.committee.delegation_from(), self.committee.sales_from());
         self.start = self.state.clone();
         self.proofs = None;
         self.operators = None;
@@ -1379,7 +1838,7 @@ impl Core {
         self.confirming.clear();
         self.confirmed.clear();
         // Proof of cheating counts in the epoch it happened in.
-        self.key_uses.clear();
+        *self.shared.key_uses.lock().unwrap() = KeyUses { epoch: self.committee.epoch(), seen: HashMap::new() };
         self.cheats.clear();
         self.caught.clear();
         // Shares are for the epoch whose seed they were found against.
@@ -1754,39 +2213,33 @@ impl Core {
     }
 
     /// Looks at votes for signs of cheating: a vote for a different order
-    /// than the one applied under the same number this epoch, or a key
-    /// already seen signing something else.
-    fn on_seen(&mut self, epoch: u64, order: Order, digest: Hash32, votes: Vec<Vote>) {
+    /// than the one applied under the same number this epoch, or proof that
+    /// a key signed two things. The votes are known to be genuine, so each
+    /// one that is at odds convicts its validator, and once it has, no more
+    /// time is spent on it.
+    fn on_seen(&mut self, epoch: u64, order: Order, votes: Vec<Vote>, reused: Vec<(u16, Cheat)>) {
         if epoch != self.committee.epoch() {
             return;
         }
-        if let Ok(Some(applied)) = self.certs.find(&order.from, order.seq)
-            && applied.order != order
-        {
-            for vote in &votes {
-                if let Some(theirs) = applied.votes.iter().find(|theirs| theirs.validator == vote.validator) {
-                    let one = (applied.order.clone(), theirs.clone());
-                    self.caught_cheating(Cheat::TwoVotes { one, other: (order.clone(), vote.clone()) });
-                }
+        for (validator, cheat) in reused {
+            if !self.caught.contains(&validator) {
+                self.caught_cheating(cheat);
             }
         }
-        for vote in votes {
-            let Some(member) = self.committee.members().get(vote.validator as usize) else { continue };
-            let Some(batch_root) = merkle::root_from_path(&digest, &vote.batch_path) else { continue };
-            let message = self.committee.batch_message(&batch_root);
-            let use_of_key = (member.root, vote.signature.leaf);
-            match self.key_uses.get(&use_of_key) {
-                Some((seen, _)) if *seen == message => {}
-                Some((seen, signature)) => {
-                    let one = (*seen, signature.clone());
-                    self.caught_cheating(Cheat::KeyReuse { one, other: (message, vote.signature) });
+        // An order of a kind the network does not take yet is evidence of
+        // nothing: every validator refuses a statement that carries one
+        // (`verify_statement`), its own included.
+        if self.state.opens(&order.kind).is_ok()
+            && let Ok(Some(applied)) = self.certs.find(&order.from, order.seq)
+            && applied.order != order
+        {
+            for vote in votes {
+                if self.caught.contains(&vote.validator) {
+                    continue;
                 }
-                // Only a genuine signature is remembered, so that a forged
-                // one cannot stand in the way of catching the real thing.
-                None => {
-                    if keytree::verify(&member.root, member.height, &vote.signature, message.as_bytes()) {
-                        self.key_uses.insert(use_of_key, (message, vote.signature));
-                    }
+                if let Some(theirs) = applied.votes.iter().find(|theirs| theirs.validator == vote.validator) {
+                    let one = (applied.order.clone(), theirs.clone());
+                    self.caught_cheating(Cheat::TwoVotes { one, other: (order.clone(), vote) });
                 }
             }
         }
@@ -1958,14 +2411,18 @@ impl Core {
                             Kind::Claim { from, seq, .. } if order.to == account => {
                                 (order.amount.saturating_sub(fees.on(&order.kind, order.amount)), from, (from, seq))
                             }
-                            Kind::Payment | Kind::Lock { .. } if order.from == account => {
+                            Kind::Return { seq } if order.to == account => (order.amount, order.from, (order.to, seq)),
+                            Kind::Payment | Kind::Lock { .. } | Kind::Sell { .. } if order.from == account => {
                                 (order.amount, order.to, (order.from, order.seq))
                             }
                             _ => return None,
                         };
                         let income = match order.kind {
-                            _ if order.from == account && !matches!(order.kind, Kind::Claim { .. }) => Income::Sent,
+                            _ if order.from == account && !matches!(order.kind, Kind::Claim { .. } | Kind::Return { .. }) => {
+                                Income::Sent
+                            }
                             Kind::Payment => Income::Payment,
+                            Kind::Return { .. } => Income::Refund,
                             _ => Income::Claim,
                         };
                         Some(Received { epoch, time: None, income, amount, counterparty: Some(counterparty), order: Some(named) })
@@ -1973,6 +2430,11 @@ impl Core {
                     .collect();
                 Response::History(self.history.page(&account, from, max, epoch, pending, sent))
             }
+            Request::Sales(account) => Response::Sales {
+                epoch: self.committee.epoch(),
+                from: self.committee.sales_from(),
+                sales: self.state.sales_of(&account),
+            },
             Request::Locks => {
                 let proofs = self.proofs.get_or_insert_with(|| self.start.proofs());
                 Response::Locks { epoch: self.committee.epoch(), proof: proofs.locks().clone() }
@@ -2038,14 +2500,10 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
         match stream {
             Ok(stream) => {
                 let Ok(from) = stream.peer_addr().map(|address| address.ip()) else { continue };
-                // The other validators are never turned away: a flood from
-                // elsewhere must not cut them off.
-                let validator = shared
-                    .committee()
-                    .members()
-                    .iter()
-                    .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip() == from))
-                    || shared.validator_ips.read().unwrap().contains(&from);
+                // The other validators are held to a limit of their own, and
+                // not to the total: a flood from elsewhere must not cut them
+                // off.
+                let validator = shared.is_validator(from);
                 // Only for what validators say to each other, though. When a
                 // wallet would be turned away, a validator's address asking
                 // what wallets ask is turned away too: that is how other
@@ -2063,7 +2521,7 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
                 let shared = shared.clone();
                 let spawned = thread::Builder::new().spawn({
                     let shared = shared.clone();
-                    move || serve(stream, shared, from, held)
+                    move || serve(stream, shared, from, validator, held)
                 });
                 if spawned.is_err() {
                     let mut admission = shared.admission.lock().unwrap();
@@ -2081,8 +2539,10 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
 
 /// Serves one connection. `held` is one from a validator's address that
 /// would have been turned away as a wallet's: it is served only if it opens
-/// with something validators ask each other.
-fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, held: bool) {
+/// with something validators ask each other. Large frames from a validator's
+/// address are counted against that address's own room, not against the room
+/// there is for others'.
+fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, validator: bool, held: bool) {
     let _ = stream.set_nodelay(true);
     // Silence or a reader that does not read ends the connection.
     let _ = stream.set_read_timeout(Some(shared.idle));
@@ -2093,7 +2553,7 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, held: bool) {
     } else {
         shared.admission.lock().unwrap().stats.clone_errors += 1;
     }
-    if let Err(error) = serve_requests(&stream, &shared, held) {
+    if let Err(error) = serve_requests(&stream, &shared, from, validator, held) {
         if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) {
             shared.admission.lock().unwrap().stats.timeouts += 1;
         }
@@ -2102,10 +2562,20 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, held: bool) {
     shared.admission.lock().unwrap().release(from);
 }
 
-fn serve_requests(stream: &TcpStream, shared: &Shared, mut held: bool) -> io::Result<()> {
+fn serve_requests(
+    stream: &TcpStream,
+    shared: &Shared,
+    from: IpAddr,
+    validator: bool,
+    mut held: bool,
+) -> io::Result<()> {
     let mut reader = BufReader::new(stream);
     let mut writer = stream;
-    while let Some(frame) = read_frame(&mut reader)? {
+    let frames = if validator { &shared.validator_frames } else { &shared.frames };
+    loop {
+        // Kept until the request is dealt with, as its bytes are.
+        let mut room = frames.hold(from);
+        let Some(frame) = read_frame_held(&mut reader, &mut room)? else { return Ok(()) };
         let response = match borsh::from_slice::<Request>(&frame) {
             // Closed unanswered, as a wallet's connection would have been.
             Ok(request) if held && !between_validators(&request) => {
@@ -2114,7 +2584,7 @@ fn serve_requests(stream: &TcpStream, shared: &Shared, mut held: bool) -> io::Re
             }
             Ok(request) => {
                 held = false;
-                shared.handle(request)
+                shared.handle(request, Some(from))
             }
             Err(_) => {
                 // Junk ends the connection: an honest client never sends it.
@@ -2122,9 +2592,9 @@ fn serve_requests(stream: &TcpStream, shared: &Shared, mut held: bool) -> io::Re
                 return Ok(());
             }
         };
+        drop((frame, room));
         write_frame(&mut writer, &borsh::to_vec(&response)?)?;
     }
-    Ok(())
 }
 
 /// Whether a connection may open with `request` from a validator's address
@@ -2183,6 +2653,13 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     /// How long a log is left to the validator it belongs to before every
     /// peer is asked for it.
     const PATIENCE: Duration = Duration::from_millis(400);
+    /// How many certificates one answer is asked for, and how many closing
+    /// messages every release sends in one at most.
+    const CERTS_AT_ONCE: usize = 256;
+    const MESSAGES_AT_ONCE: usize = 64;
+    /// How long one round of reading may go on before the logs still needed
+    /// for a close get their turn. The next round goes on from there.
+    const SYNC_ROUND: Duration = Duration::from_secs(60);
     let named: String = address.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     let cursor_file = |epoch: u64| Epochs::folder_in(&shared.data_dir, epoch).join(format!("sync-{named}.cursor"));
     // Its place in the current list, if it is still in it.
@@ -2212,11 +2689,12 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
             certs = fs::read_to_string(cursor_file(epoch)).ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0);
         }
 
+        let reading = Instant::now();
         loop {
             if stopping() {
                 return;
             }
-            let request = Request::Sync { epoch, certs, messages, max: 256 };
+            let request = Request::Sync { epoch, certs, messages, max: CERTS_AT_ONCE as u32 };
             let answer = rpc(&address, &request, TIMEOUT);
             let Ok(Response::Sync { epoch: theirs, certs: got, certs_total, messages: heard, messages_total, decided }) =
                 answer
@@ -2227,20 +2705,26 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 // The peer has moved on. Learn how this epoch ended, and if
                 // this validator cannot work out the resulting state, take
                 // it from the peer. It is checked against the checkpoint.
-                if let Some(decided) = decided {
-                    let _ = shared.commands.send(Command::Close { epoch, message: Message::Decided(decided) });
+                if let Some(message) = decided.map(Message::Decided)
+                    && genuine(&shared.committee(), &message)
+                {
+                    let _ = shared.ask(|reply| Command::Close { epoch, message, reply });
                 }
                 let needs_state = shared
                     .ask(|reply| Command::Standing { reply })
-                    .is_some_and(|standing| standing.epoch == epoch && standing.needs_state);
+                    .filter(|standing| standing.epoch == epoch)
+                    .and_then(|standing| standing.needs_state);
+                let until = Instant::now() + CATCH_UP_TIME;
                 // One epoch behind: the next epoch's state. Further behind,
                 // or if that state is gone: every checkpoint since, and the
                 // state of the peer's own epoch.
-                let one_step = theirs == epoch + 1 && needs_state;
-                if one_step && let Some(bytes) = fetch_snapshot(&address, epoch + 1, TIMEOUT) {
+                let one_step = needs_state.filter(|_| theirs == epoch + 1);
+                if let Some(root) = one_step
+                    && let Some(bytes) = fetch_snapshot(&shared, &address, epoch + 1, &root, TIMEOUT, until)
+                {
                     let _ = shared.commands.send(Command::Snapshot { epoch: epoch + 1, bytes });
-                } else if (theirs > epoch + 1 || needs_state)
-                    && let Some((chain, bytes)) = fetch_jump(&address, epoch, theirs, TIMEOUT)
+                } else if (theirs > epoch + 1 || needs_state.is_some())
+                    && let Some((chain, bytes)) = fetch_jump(&shared, &address, epoch, theirs, TIMEOUT, until)
                 {
                     let _ = shared.commands.send(Command::Jump { chain, bytes });
                 }
@@ -2258,20 +2742,38 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
             if got.is_empty() && heard.is_empty() {
                 break;
             }
-            for certificate in got {
-                if shared.ingest(certificate, false).is_none() {
-                    return;
-                }
-                certs += 1;
+            if got.len() > CERTS_AT_ONCE || heard.len() > MESSAGES_AT_ONCE {
+                // More than was asked for: no validator answers so.
+                break;
             }
-            for message in heard {
-                if genuine(&shared.committee(), &message) {
-                    let _ = shared.commands.send(Command::Close { epoch, message });
+            // A validator hands over only what held up when it took it. At
+            // the first thing that does not, the rest waits for the next
+            // round, so one that makes up an endless list costs this thread
+            // one of its entries a round.
+            let mut sound = true;
+            for certificate in got {
+                certs += 1;
+                match shared.ingest(certificate, false) {
+                    None => return,
+                    Some(Response::Invalid(_)) => {
+                        sound = false;
+                        break;
+                    }
+                    Some(_) => {}
                 }
-                messages += 1;
+            }
+            if sound {
+                for message in heard {
+                    messages += 1;
+                    if !genuine(&shared.committee(), &message) {
+                        sound = false;
+                        break;
+                    }
+                    let _ = shared.ask(|reply| Command::Close { epoch, message, reply });
+                }
             }
             let _ = fs::write(cursor_file(epoch), certs.to_string());
-            if certs >= certs_total && messages >= messages_total {
+            if !sound || reading.elapsed() > SYNC_ROUND || (certs >= certs_total && messages >= messages_total) {
                 break;
             }
         }
@@ -2289,48 +2791,176 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     }
 }
 
-/// Fetches the state `epoch` starts from, in pieces.
+/// How long fetching the checkpoints and the state to catch up with may
+/// take from one validator, all told. Long enough for a large state over a
+/// slow link. Validators keep the states of their last few epochs, so the one
+/// being fetched is still there when they move on to the next.
+const CATCH_UP_TIME: Duration = Duration::from_secs(2 * 3600);
+/// How often at most the log says that one validator's state is too large.
+const SAY_TOO_LARGE_EVERY: Duration = Duration::from_secs(600);
+/// The largest state fetched from another validator: millions of accounts.
+/// More once this validator's own state is large (see `largest_state`).
+const LARGE_STATE: u64 = 512 << 20;
+/// How many times its own state's size a validator expects at most, however
+/// long it was away.
+const STATE_GROWTH: u64 = 16;
+/// The most of a state one answer is asked to carry.
+const STATE_PIECE: usize = 4 << 20;
+/// The longest log of an epoch's payments fetched, on a network whose epochs
+/// hold fewer than a quarter of this: 32 MB of digests, and twenty times the
+/// payments that fill an epoch on the live network.
+const LONG_LOG: u64 = 1_000_000;
+const CHECKPOINTS_AT_ONCE: usize = 64;
+
+/// The most bytes of state this validator takes from another.
+fn largest_state(data_dir: &Path, epoch: u64) -> u64 {
+    let own = fs::metadata(Epochs::folder_in(data_dir, epoch).join("state")).map_or(0, |file| file.len());
+    own.saturating_mul(STATE_GROWTH).max(LARGE_STATE)
+}
+
 /// The checkpoints that closed epochs `from` to `to − 1`, and the state
-/// epoch `to` started from, fetched from one peer. Nothing is checked here;
-/// the core checks it all before using any of it.
-fn fetch_jump(address: &str, from: u64, to: u64, timeout: Duration) -> Option<(Vec<Decided>, Vec<u8>)> {
+/// epoch `to` started from, fetched from one peer. Each checkpoint is
+/// checked against the validators of its epoch as it arrives, so a peer can
+/// keep this going only with checkpoints the network really agreed on. The
+/// core checks it all again before using any of it.
+fn fetch_jump(
+    shared: &Shared,
+    address: &str,
+    from: u64,
+    to: u64,
+    timeout: Duration,
+    until: Instant,
+) -> Option<(Vec<Decided>, Vec<u8>)> {
+    let mut committee = Committee::clone(&shared.committee());
+    // An epoch's seed is the checkpoint before it.
+    let mut previous = *shared.seed.read().unwrap();
+    if committee.epoch() != from {
+        return None;
+    }
     let mut chain: Vec<Decided> = Vec::new();
     while from + (chain.len() as u64) < to {
-        let request = Request::Checkpoints { from: from + chain.len() as u64, max: 64 };
-        let Ok(Response::Checkpoints(page)) = rpc(address, &request, timeout) else { return None };
-        if page.is_empty() {
+        if Instant::now() > until || shared.stopping.load(Ordering::SeqCst) {
             return None;
         }
-        chain.extend(page);
+        let request = Request::Checkpoints { from: from + chain.len() as u64, max: CHECKPOINTS_AT_ONCE as u32 };
+        let Ok(Response::Checkpoints(page)) = rpc(address, &request, timeout) else { return None };
+        if page.is_empty() || page.len() > CHECKPOINTS_AT_ONCE {
+            return None;
+        }
+        for decided in page {
+            if from + chain.len() as u64 == to {
+                break;
+            }
+            let checkpoint = &decided.checkpoint;
+            if checkpoint.previous != previous || close::verify_decided(&committee, &decided).is_err() {
+                return None;
+            }
+            previous = checkpoint.digest();
+            committee = committee.following(checkpoint.validators.clone()).with_target(checkpoint.target);
+            chain.push(decided);
+        }
     }
-    chain.truncate((to - from) as usize);
-    let bytes = fetch_snapshot(address, to, timeout)?;
+    let root = chain.last()?.checkpoint.state;
+    let bytes = fetch_snapshot(shared, address, to, &root, timeout, until)?;
     Some((chain, bytes))
 }
 
-fn fetch_snapshot(address: &str, epoch: u64, timeout: Duration) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    loop {
-        let request = Request::Snapshot { epoch, offset: bytes.len() as u64, max: 4 << 20 };
-        let Ok(Response::Snapshot(Some((piece, total)))) = rpc(address, &request, timeout) else { return None };
-        if piece.is_empty() && (bytes.len() as u64) < total {
+/// Fetches the state `epoch` starts from, in pieces, and checks that it is
+/// the one with this root.
+fn fetch_snapshot(
+    shared: &Shared,
+    address: &str,
+    epoch: u64,
+    root: &Hash32,
+    timeout: Duration,
+    until: Instant,
+) -> Option<Vec<u8>> {
+    let largest = largest_state(&shared.data_dir, shared.committee().epoch());
+    let gathered = gather_state(largest, |offset| {
+        if Instant::now() > until || shared.stopping.load(Ordering::SeqCst) {
             return None;
         }
-        bytes.extend_from_slice(&piece);
-        if bytes.len() as u64 >= total {
-            return Some(bytes);
+        let request = Request::Snapshot { epoch, offset, max: STATE_PIECE as u32 };
+        match rpc(address, &request, timeout) {
+            Ok(Response::Snapshot(piece)) => piece,
+            _ => None,
         }
+    });
+    let bytes = match gathered {
+        Ok(bytes) => bytes,
+        Err(NoState::TooLarge(size)) => {
+            shared.say_too_large(address, epoch, size, largest);
+            return None;
+        }
+        Err(NoState::Broken) => return None,
+    };
+    // Junk stops here, on this thread, and never takes the core's time.
+    let state = State::from_snapshot(&bytes, shared.fee).ok()?;
+    (state.root() == *root).then_some(bytes)
+}
+
+/// What the log says when a state is too large to fetch.
+fn too_large(address: &str, epoch: u64, size: u64, largest: u64) -> String {
+    format!(
+        "SYNC STOPPED BY THE SIZE LIMIT: the validator at {address} says the state of epoch {epoch} is {size} bytes, \
+         and this validator takes at most {largest}. It cannot catch up from that validator. If the others say the \
+         same, this release's limit is too low."
+    )
+}
+
+/// Why a state could not be put together.
+#[derive(Debug, PartialEq, Eq)]
+enum NoState {
+    /// It is said to be this many bytes, more than this validator takes.
+    TooLarge(u64),
+    /// The pieces stopped coming, or do not fit together.
+    Broken,
+}
+
+/// Puts a state together from the pieces `fetch` gives for each offset, each
+/// with the size of the whole. Gives up on a whole larger than `largest`,
+/// one that changes size on the way, and a piece that is empty or more than
+/// was asked for.
+fn gather_state(largest: u64, mut fetch: impl FnMut(u64) -> Option<(Vec<u8>, u64)>) -> Result<Vec<u8>, NoState> {
+    let mut bytes = Vec::new();
+    let mut whole = None;
+    loop {
+        let (piece, total) = fetch(bytes.len() as u64).ok_or(NoState::Broken)?;
+        let have = (bytes.len() + piece.len()) as u64;
+        if *whole.get_or_insert(total) != total {
+            return Err(NoState::Broken);
+        }
+        if total > largest {
+            return Err(NoState::TooLarge(total));
+        }
+        if piece.len() > STATE_PIECE || have > total {
+            return Err(NoState::Broken);
+        }
+        if have == total {
+            bytes.extend_from_slice(&piece);
+            return Ok(bytes);
+        }
+        if piece.is_empty() {
+            return Err(NoState::Broken);
+        }
+        bytes.extend_from_slice(&piece);
     }
 }
 
 /// Fetches a pinned log from a peer, and then the payments in it that this
 /// validator lacks, in the order the log lists them.
 fn fetch_log(shared: &Shared, address: &str, epoch: u64, wanted: &Wanted, timeout: Duration) {
+    const AT_ONCE: usize = 50_000;
+    // The length is the word of the validator whose log it is. An honest one
+    // stops work once the epoch is full, far below this.
+    if wanted.pin.length > shared.longest_log {
+        return;
+    }
     let mut orders: Vec<Hash32> = Vec::new();
     while (orders.len() as u64) < wanted.pin.length {
-        let request = Request::Log { epoch, statement: wanted.statement, from: orders.len() as u64, max: 50_000 };
+        let request = Request::Log { epoch, statement: wanted.statement, from: orders.len() as u64, max: AT_ONCE as u32 };
         match rpc(address, &request, timeout) {
-            Ok(Response::Log(Some(page))) if !page.is_empty() => orders.extend(page),
+            Ok(Response::Log(Some(page))) if !page.is_empty() && page.len() <= AT_ONCE => orders.extend(page),
             _ => return,
         }
     }
@@ -2339,6 +2969,9 @@ fn fetch_log(shared: &Shared, address: &str, epoch: u64, wanted: &Wanted, timeou
     for wanted in missing.chunks(128) {
         let request = Request::Payments { epoch, orders: wanted.to_vec() };
         let Ok(Response::Payments(certificates)) = rpc(address, &request, timeout) else { return };
+        if certificates.len() > wanted.len() {
+            return;
+        }
         let complete = certificates.len() == wanted.len();
         for certificate in certificates {
             if shared.ingest(certificate, false).is_none() {
@@ -2474,13 +3107,14 @@ pub fn locks_from(network: &Hash32) -> u64 {
 }
 
 /// A state as the node works with it: set to the epoch it is in, and to the
-/// epochs its network opens locked payments and staking behind validators
-/// at.
-fn ready(mut state: State, epoch: u64, network: &Hash32, delegation_from: u64) -> State {
+/// epochs its network opens locked payments, staking behind validators and
+/// sales at.
+fn ready(mut state: State, epoch: u64, network: &Hash32, delegation_from: u64, sales_from: u64) -> State {
     state.set_epoch(epoch);
     state.set_locks_from(locks_from(network));
     state.set_open_claims_from(open_claims_from(network));
     state.set_delegation_from(delegation_from);
+    state.set_sales_from(sales_from);
     state
 }
 
@@ -2568,6 +3202,7 @@ impl Node {
         }
         let rehearsing = config.versions_from.is_some()
             || config.stakers_25_from.is_some()
+            || config.sales_from.is_some()
             || config.release_version.is_some()
             || !config.notices.is_empty();
         if rehearsing && is_live(&network) {
@@ -2578,6 +3213,9 @@ impl Node {
         }
         if let Some(epoch) = config.stakers_25_from {
             genesis_committee = genesis_committee.with_stakers_25_from(epoch);
+        }
+        if let Some(epoch) = config.sales_from {
+            genesis_committee = genesis_committee.with_sales_from(epoch);
         }
         // What this validator's statements say about its release, once the
         // network notes releases.
@@ -2658,7 +3296,7 @@ impl Node {
             }
             None => State::from_genesis(&config.genesis),
         };
-        let mut state = ready(state, epoch, &config.genesis.id(), config.genesis.delegation_from());
+        let mut state = ready(state, epoch, &config.genesis.id(), config.genesis.delegation_from(), committee.sales_from());
         let start = state.clone();
         let (mut applied, mut digests, mut held) = (Vec::new(), Vec::new(), HashMap::new());
         let mut pin = Pin::start(epoch);
@@ -2736,6 +3374,8 @@ impl Node {
         let seed_cell = Arc::new(RwLock::new(previous));
         let closing = Arc::new(AtomicBool::new(closer.frozen()));
         let shared = Arc::new(Shared {
+            name: name.clone(),
+            too_large_said: Mutex::new(HashMap::new()),
             committee: committee_cell.clone(),
             seed: seed_cell.clone(),
             data_dir: data_dir.clone(),
@@ -2743,6 +3383,12 @@ impl Node {
             commands: commands.clone(),
             stopping: AtomicBool::new(false),
             connections: Mutex::new(HashMap::new()),
+            key_uses: Mutex::new(KeyUses::default()),
+            share_turns: ShareTurns::new(share_checks()),
+            frames: Arc::new(FrameBudget::default()),
+            validator_frames: Arc::new(FrameBudget::for_validators()),
+            fee: config.genesis.fee,
+            longest_log: config.genesis.epoch_payments.saturating_mul(4).max(LONG_LOG),
             admission: Mutex::new(Admission::new(config.limits)),
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
@@ -2784,7 +3430,6 @@ impl Node {
             checkpoint_saved,
             peers: HashMap::new(),
             share_peers: HashMap::new(),
-            key_uses: HashMap::new(),
             cheats: Vec::new(),
             caught: Vec::new(),
             reach: tally_of(&shares),
@@ -2909,6 +3554,309 @@ fn lag_warning(lag: Lag, running: Version, starts_in: Option<u64>, validator: bo
 
 #[cfg(test)]
 mod tests {
+    fn address(last: u8) -> IpAddr {
+        IpAddr::from([10, 0, 0, last])
+    }
+
+    /// One waiter's address is reported when its turn comes, and its turn
+    /// is given back at once.
+    fn waiter(turns: &Arc<ShareTurns>, from: IpAddr, served: &Sender<Option<IpAddr>>) -> JoinHandle<()> {
+        let (waiting, served) = (turns.clone(), served.clone());
+        let before = turns.lock().came;
+        let handle = thread::spawn(move || {
+            let turn = waiting.wait(from, false, &Hash32([1; 32]), Duration::from_secs(20));
+            served.send(turn.as_ref().map(|_| from)).unwrap();
+        });
+        while turns.lock().came == before {
+            thread::yield_now();
+        }
+        handle
+    }
+
+    #[test]
+    fn a_statement_shows_as_much_evidence_as_fits_and_others_show_the_rest() {
+        let network = orien_crypto::hash(orien_crypto::Tag::Order, &[b"evidence"]);
+        let pair = |n: u16| {
+            let path = std::env::temp_dir().join(format!("orien-evidence-{}-{n}.wallet", std::process::id()));
+            let wallet = crate::keys::Wallet::create(&path).unwrap();
+            let _ = fs::remove_file(&path);
+            let order = wallet.order(0, wallet.address(), 1);
+            let signature = orien_ledger::Signature::Key(wallet.key(0).sign(order.digest(&network).as_bytes()));
+            let signed = SignedOrder { order, signature };
+            (signed.clone(), signed)
+        };
+        let all: Vec<_> = (0..200).map(pair).collect();
+        let few = evidence_to_show(7, 0, all[..20].to_vec());
+        assert_eq!(few.len(), 20, "all of it when it fits");
+        assert!(few.windows(2).all(|two| two[0].0.order.from < two[1].0.order.from));
+        let mut shown = std::collections::HashSet::new();
+        for epoch in 7..12 {
+            for validator in 0..4 {
+                let some = evidence_to_show(epoch, validator, all.clone());
+                assert!(some.len() > 40 && borsh::object_length(&some).unwrap() <= MOST_EVIDENCE + 4);
+                assert_eq!(some, evidence_to_show(epoch, validator, all.clone()));
+                shown.extend(some.iter().map(|(first, _)| first.order.from));
+            }
+        }
+        assert!(shown.len() > 190, "{} of 200", shown.len());
+    }
+
+    #[test]
+    fn a_crowd_at_one_address_does_not_keep_others_from_their_turn() {
+        let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
+        // Alone, one address has every turn it asks for.
+        for _ in 0..50 {
+            assert!(turns.wait(address(1), false, &seed, Duration::ZERO).is_some());
+        }
+        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        assert!(turns.wait(address(1), false, &seed, Duration::from_millis(5)).is_none(), "all taken");
+        assert!(turns.lock().waiting.is_empty(), "one that gave up leaves no trace");
+        let (served, order) = mpsc::channel();
+        let mut handles: Vec<_> = (0..40).map(|_| waiter(&turns, address(1), &served)).collect();
+        handles.extend([2, 3].map(|last| waiter(&turns, address(last), &served)));
+        drop(taken);
+        handles.into_iter().for_each(|handle| handle.join().unwrap());
+        let order: Vec<_> = order.try_iter().map(|from| from.unwrap()).collect();
+        assert_eq!(order.len(), 42);
+        for last in [2, 3] {
+            assert!(order.iter().position(|from| *from == address(last)).unwrap() < 6, "{order:?}");
+        }
+        let state = turns.lock();
+        assert!(state.checking == 0 && state.waiting.is_empty());
+    }
+
+    #[test]
+    fn a_farm_gets_more_turns_for_each_of_a_small_miners() {
+        let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
+        for _ in 0..40 {
+            let _turn = turns.wait(address(1), false, &seed, Duration::ZERO).unwrap();
+            turns.checked(address(1), &seed, true);
+        }
+        turns.lock().records.entry(address(2)).or_default().good = 1;
+        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        let (served, order) = mpsc::channel();
+        let handles: Vec<_> =
+            (0..40).map(|n| waiter(&turns, address(if n % 2 == 0 { 2 } else { 1 }), &served)).collect();
+        drop(taken);
+        handles.into_iter().for_each(|handle| handle.join().unwrap());
+        let first: Vec<_> = order.try_iter().take(20).map(|from| from.unwrap()).collect();
+        let farm = first.iter().filter(|from| **from == address(1)).count();
+        assert!((17..20).contains(&farm), "the farm goes first, and the small miner is not shut out: {farm}");
+    }
+
+    #[test]
+    fn a_stream_of_new_addresses_does_not_keep_known_miners_or_validators_from_their_turn() {
+        let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
+        turns.checked(address(1), &seed, true);
+        drop(turns.wait(address(1), false, &seed, Duration::ZERO));
+        turns.checked(address(1), &seed, true);
+        drop(turns.wait(address(2), true, &seed, Duration::ZERO));
+        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        let (served, order) = mpsc::channel();
+        // Sixty addresses never seen before are all in line first.
+        let mut handles: Vec<_> = (100..160).map(|last| waiter(&turns, address(last), &served)).collect();
+        for last in [1, 2] {
+            handles.extend((0..5).map(|_| waiter(&turns, address(last), &served)));
+        }
+        drop(taken);
+        handles.into_iter().for_each(|handle| handle.join().unwrap());
+        let order: Vec<_> = order.try_iter().map(|from| from.unwrap()).collect();
+        assert_eq!(order.len(), 70);
+        let known = |from: &&IpAddr| **from == address(1) || **from == address(2);
+        // The two take every other turn between them, and the new ones the
+        // rest, in the order they came.
+        assert_eq!(order[..20].iter().filter(known).count(), 10, "{order:?}");
+        for last in [1, 2] {
+            assert!(order[..8].contains(&address(last)), "{order:?}");
+        }
+    }
+
+    #[test]
+    fn no_single_validator_ends_the_fetching_of_shares() {
+        let genesis: Genesis = serde_json::from_str(include_str!("../../../web/public/network/genesis.json")).unwrap();
+        let committee_of = |stakes: &[u64]| {
+            let members = stakes.iter().enumerate().map(|(n, stake)| orien_ledger::Member {
+                root: Hash32([n as u8 + 1; 32]),
+                height: 3,
+                stake: *stake,
+                address: n.to_string(),
+                account: None,
+                seat: None,
+            });
+            Committee::new(&genesis).following(members.collect())
+        };
+        let committee = committee_of(&[1; 7]);
+        let epoch = committee.epoch();
+        let shares: Vec<Share> =
+            (0..SHARES_ASKED as u64 + 5).map(|nonce| Share { account: Hash32([1; 32]), nonce }).collect();
+        // Validator 0 asks. `liars` answer as they are told, the rest honestly.
+        let gather = |committee: &Committee, theirs: u64, liars: &[(usize, u64, usize)]| {
+            let mut held = BTreeSet::new();
+            let outcome = gather_shares(
+                committee,
+                Some(0),
+                |member, after| {
+                    let n: usize = member.address.parse().unwrap();
+                    if let Some((_, epoch, count)) = liars.iter().find(|liar| liar.0 == n) {
+                        return Page::Shares(*epoch, shares[..*count].to_vec());
+                    }
+                    let left = shares.iter().filter(|share| after.is_none_or(|after| after < **share));
+                    Page::Shares(theirs, left.take(SHARES_ASKED).copied().collect())
+                },
+                |some| {
+                    held.extend(some.iter().copied());
+                    Taken::All
+                },
+            );
+            (outcome, held.len())
+        };
+        let all = shares.len();
+        assert_eq!(gather(&committee, epoch, &[]), (Gathered::Done, all));
+        // One far ahead, one with nothing, one with a few of them, one that
+        // sends the same for ever: each alone, and two at once.
+        for lie in [(u64::MAX, 0), (epoch, 0), (epoch, 3), (epoch, SHARES_ASKED)] {
+            assert_eq!(gather(&committee, epoch, &[(1, lie.0, lie.1)]), (Gathered::Done, all));
+            assert_eq!(gather(&committee, epoch, &[(1, lie.0, lie.1), (2, lie.0, lie.1)]), (Gathered::Done, all));
+        }
+        // When the others really are past it, it hears so, and one that makes
+        // up an epoch does not decide which.
+        assert_eq!(gather(&committee, epoch + 2, &[(1, u64::MAX, 0)]), (Gathered::Behind(epoch + 2), 0));
+        // Many with hardly any stake are no better than one.
+        let uneven = committee_of(&[100, 1, 1, 1, 1, 100, 100]);
+        let liars: Vec<_> = (1..5).map(|n| (n, u64::MAX, 0)).collect();
+        assert_eq!(gather(&uneven, epoch, &liars), (Gathered::Done, all));
+        // One with most of the stake is still one.
+        let heavy = committee_of(&[1, 100, 1]);
+        assert_eq!(gather(&heavy, epoch, &[(1, u64::MAX, 0)]), (Gathered::Done, all));
+        // With a single other validator, its word is all there is.
+        assert_eq!(gather(&committee_of(&[1, 1]), epoch + 1, &[]), (Gathered::Behind(epoch + 1), 0));
+    }
+
+    #[test]
+    fn a_state_past_the_size_limit_is_named_in_the_log() {
+        let said = too_large("10.0.0.1:4100", 7, 600, 512);
+        for part in ["SIZE LIMIT", "10.0.0.1:4100", "epoch 7", "600 bytes", "at most 512"] {
+            assert!(said.contains(part), "{said}");
+        }
+    }
+
+    #[test]
+    fn an_address_that_sends_false_shares_is_refused_for_a_while() {
+        let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
+        let served = |last| turns.wait(address(last), false, &seed, Duration::ZERO).is_some();
+        assert!(served(1));
+        // Just after an epoch began, shares for the last one are no offence.
+        for _ in 0..100 {
+            turns.checked(address(1), &seed, false);
+        }
+        assert!(served(1));
+        turns.lock().seed = Some((seed, Instant::now() - NEW_SEED_GRACE));
+        // One broken machine among good ones does no harm.
+        for _ in 0..100 {
+            turns.checked(address(1), &seed, false);
+            turns.checked(address(1), &seed, true);
+            turns.checked(address(1), &seed, true);
+        }
+        assert!(served(1));
+        for _ in 0..FALSE_SHARES - 1 {
+            turns.checked(address(2), &seed, false);
+        }
+        assert!(served(2), "a few are forgiven");
+        // One more, and those waiting are refused with it.
+        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        let (told, answer) = mpsc::channel();
+        let waiting = waiter(&turns, address(2), &told);
+        turns.checked(address(2), &seed, false);
+        waiting.join().unwrap();
+        assert_eq!(answer.recv().unwrap(), None);
+        drop(taken);
+        assert!(!served(2));
+        assert!(served(1), "others are not");
+        // Each further one makes it longer, up to a limit.
+        for _ in 0..100 {
+            turns.checked(address(2), &seed, false);
+        }
+        let until = turns.lock().records[&address(2)].refused_until.unwrap();
+        let left = until.saturating_duration_since(Instant::now());
+        assert!(left <= LONGEST_REFUSAL && left > LONGEST_REFUSAL / 2);
+        turns.lock().records.get_mut(&address(2)).unwrap().refused_until = Some(Instant::now());
+        assert!(served(2), "and then it may try again");
+        // A new epoch starts everyone afresh.
+        turns.checked(address(2), &seed, false);
+        assert!(!served(2));
+        assert!(turns.wait(address(2), false, &Hash32([2; 32]), Duration::ZERO).is_some());
+    }
+
+    #[test]
+    fn a_state_that_grows_without_end_or_past_the_limit_is_given_up() {
+        let whole: Vec<u8> = (0..STATE_PIECE + 10).map(|i| i as u8).collect();
+        let honest = |offset: u64| {
+            let from = offset as usize;
+            Some((whole[from..whole.len().min(from + STATE_PIECE)].to_vec(), whole.len() as u64))
+        };
+        assert!(gather_state(whole.len() as u64, honest).unwrap() == whole);
+        assert!(gather_state(whole.len() as u64 - 1, honest) == Err(NoState::TooLarge(whole.len() as u64)), "larger than is taken");
+        let mut asked = 0;
+        assert!(gather_state(1 << 40, |offset| { asked += 1; Some((vec![0; 10], offset + 20)) }) == Err(NoState::Broken));
+        assert_eq!(asked, 2, "its size may not move on");
+        assert!(gather_state(1 << 40, |_| Some((Vec::new(), 20))) == Err(NoState::Broken), "nothing more comes");
+        assert!(gather_state(1 << 40, |_| Some((vec![0; 30], 20))) == Err(NoState::Broken), "more than there is");
+        assert!(gather_state(1 << 40, |_| Some((vec![0; STATE_PIECE + 1], 1 << 30))) == Err(NoState::Broken), "more than asked");
+    }
+
+    #[test]
+    fn only_votes_really_cast_reach_the_core_and_a_forged_one_hides_nothing() {
+        let trees: Vec<KeyTree> = (0..3).map(|n| KeyTree::generate([n + 1; 32], 3)).collect();
+        let members = trees
+            .iter()
+            .map(|tree| orien_ledger::Member {
+                root: tree.root(),
+                height: 3,
+                stake: 1,
+                address: String::new(),
+                account: None,
+                seat: None,
+            })
+            .collect();
+        let genesis: Genesis = serde_json::from_str(include_str!("../../../web/public/network/genesis.json")).unwrap();
+        let committee = Committee::new(&genesis).following(members);
+        let uses = Mutex::new(KeyUses::default());
+        let (one, other) = (Hash32([1; 32]), Hash32([2; 32]));
+        let vote = |validator: u16, leaf: u32, digest: Hash32| {
+            let batch = merkle::Tree::build(&[digest]);
+            let message = committee.batch_message(&batch.root());
+            let signature = trees[validator as usize].sign_with_leaf(leaf, message.as_bytes());
+            Vote { validator, batch_path: batch.path(0), signature }
+        };
+        // Junk under the very key a validator is about to use, junk naming
+        // another validator, and a validator that does not exist.
+        let mut forged = vote(0, 2, one);
+        forged.signature.ots.pub_seed[0] ^= 1;
+        let stolen = Vote { validator: 1, ..vote(0, 2, one) };
+        let nobody = Vote { validator: 9, ..vote(0, 2, one) };
+        let (genuine, reused) = genuine_votes(&committee, &uses, &one, &[forged.clone(), stolen, nobody]);
+        assert!(genuine.is_empty() && reused.is_empty() && uses.lock().unwrap().seen.is_empty());
+        // The real vote is taken, again when it comes again, and among junk.
+        let real = vote(0, 2, one);
+        for _ in 0..2 {
+            let (genuine, reused) = genuine_votes(&committee, &uses, &one, &[forged.clone(), real.clone()]);
+            assert!(genuine == [real.clone()] && reused.is_empty());
+        }
+        // The same key on another order is caught, whatever surrounds it.
+        let second = vote(0, 2, other);
+        let (genuine, reused) = genuine_votes(&committee, &uses, &other, &[vote(1, 0, one), second.clone()]);
+        assert_eq!(genuine, [second]);
+        assert_eq!(reused.len(), 1);
+        assert!(reused[0].0 == 0 && reused[0].1.cheater(&committee) == Some(0));
+        // In the next epoch nothing is held over.
+        let next = committee.following(committee.members().to_vec());
+        let batch = merkle::Tree::build(&[one]);
+        let message = next.batch_message(&batch.root());
+        let vote = Vote { validator: 1, batch_path: batch.path(0), signature: trees[1].sign_with_leaf(1, message.as_bytes()) };
+        assert_eq!(genuine_votes(&next, &uses, &one, &[vote]).0.len(), 1);
+        assert_eq!(uses.lock().unwrap().seen.len(), 1);
+    }
+
     #[test]
     fn a_node_behind_an_upgrade_says_so_loudly() {
         use orien_ledger::versions::{Lag, Version};

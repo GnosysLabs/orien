@@ -33,6 +33,8 @@ use std::sync::Arc;
 const UNIT: u64 = 1_000_000_000;
 /// The smallest envelope.
 pub const MIN_ORN: u64 = UNIT;
+/// The largest envelope.
+pub const MAX_ORN: u64 = 1_000_000 * UNIT;
 /// The smallest share.
 pub const MIN_SHARE: u64 = UNIT / 10;
 /// Shares are drawn in steps of 0.01 ORN.
@@ -45,8 +47,10 @@ const SETTLE_FOR: u64 = 10 * 60;
 /// A payment nobody posted an envelope for goes back once it is this many
 /// epochs (hours) old.
 const STRAY_EPOCHS: u64 = 2;
-/// After a failed payout, how long before it is tried again.
-const RETRY_AFTER: u64 = 15 * 60;
+/// An envelope paid from a wallet its sender hasn't linked opens only this
+/// long after its payment shows. Wallets post within seconds of paying, so
+/// if someone else posted that payment first, both are known by then.
+const UNLINKED_WAIT: u64 = 60;
 
 /// The network's fee on a payment of `amount`.
 fn fee(amount: u64) -> u64 {
@@ -56,7 +60,7 @@ fn fee(amount: u64) -> u64 {
 /// What the wallet pays for an envelope of `orn`: the envelope and 0.1%
 /// on top (rounded up), which covers every payout's network fee.
 pub fn to_pay(orn: u64) -> u64 {
-    orn + orn.div_ceil(1000)
+    orn.saturating_add(orn.div_ceil(1000))
 }
 
 /// A share for the next opening, with `left` units for `count` shares still
@@ -67,7 +71,7 @@ pub fn draw(left: u64, count: u64, roll: u64) -> u64 {
         return left;
     }
     let keep = (count - 1) * MIN_SHARE;
-    let high = (left * 2 / count).min(left.saturating_sub(keep)).max(MIN_SHARE);
+    let high = (left.saturating_mul(2) / count).min(left.saturating_sub(keep)).max(MIN_SHARE);
     let steps = (high - MIN_SHARE) / STEP;
     MIN_SHARE + (roll % (steps + 1)) * STEP
 }
@@ -217,6 +221,11 @@ impl Store {
             // The shop skin the sender wore when they sent it: it keeps it.
             self.db.execute("ALTER TABLE envelopes ADD COLUMN skin TEXT", [])?;
         }
+        let seen: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('envelopes') WHERE name = 'seen'", [], |r| r.get(0))?;
+        if !seen {
+            // When the network first showed the payment of one still settling.
+            self.db.execute("ALTER TABLE envelopes ADD COLUMN seen INTEGER", [])?;
+        }
         let salted: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM envelope_salt", [], |r| r.get(0))?;
         if !salted {
             self.db.execute("INSERT INTO envelope_salt (salt) VALUES (?1)", [hex::encode(random::<16>()?)])?;
@@ -233,21 +242,59 @@ impl Store {
         Ok(statement.query_map([status], envelope_row)?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The account that has linked the wallet `address`, if any.
+    fn envelope_payer_owner(&self, address: &str) -> Result<Option<i64>> {
+        Ok(self
+            .db
+            .query_row("SELECT account FROM verified_wallets WHERE address = ?1 AND proven IS NOT NULL", [address], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Whether a settling envelope whose payment the network shows may open
+    /// at `at`. One paid from its sender's own linked wallet at once; one
+    /// from a wallet nobody linked after `UNLINKED_WAIT`; one from a wallet
+    /// someone else has linked never: it fails, and the payment goes back.
+    fn envelope_may_settle(&self, envelope: &Envelope, at: u64) -> Result<bool> {
+        match self.envelope_payer_owner(&envelope.payer)? {
+            Some(owner) if owner == envelope.sender => return Ok(true),
+            Some(_) => {
+                self.envelope_fail(envelope)?;
+                return Ok(false);
+            }
+            None => {}
+        }
+        self.db.execute("UPDATE envelopes SET seen = COALESCE(seen, ?2) WHERE id = ?1", params![envelope.id, at as i64])?;
+        let seen: i64 = self.db.query_row("SELECT seen FROM envelopes WHERE id = ?1", [envelope.id], |r| r.get(0))?;
+        Ok(at >= seen as u64 + UNLINKED_WAIT)
+    }
+
+    /// Fails a settling envelope. Its payment goes back as a stray one.
+    fn envelope_fail(&self, envelope: &Envelope) -> Result<()> {
+        self.db.execute("UPDATE envelopes SET status = 'failed' WHERE id = ?1 AND status = 'settling'", [envelope.id])?;
+        self.envelope_changed(envelope)
+    }
+
     /// Posts an envelope paid by `from`'s payment `seq`: its card goes in
     /// the chat at once, settling. Posting the same payment again gives the
-    /// same envelope.
+    /// same envelope. Two accounts posting the same payment, with the wallet
+    /// not linked to the first, both get nothing and it goes back: nobody
+    /// can take someone's payment by posting it before them.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn envelope_post(&self, sender: i64, to: To, from: &str, seq: u64, orn: u64, shares: u64, epoch: u64, at: u64) -> Result<i64> {
         let from = crate::store::orien_address(from)?;
-        if let Some((id, by)) = self
+        let owner = self.envelope_payer_owner(&from)?;
+        let posted = self
             .db
-            .query_row("SELECT id, sender FROM envelopes WHERE payer = ?1 AND seq = ?2", params![from, seq as i64], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
-            })
-            .optional()?
-        {
-            ensure!(by == sender, "That payment is already used for another red envelope");
-            return Ok(id);
+            .query_row(&format!("SELECT {COLUMNS} FROM envelopes WHERE payer = ?1 AND seq = ?2"), params![from, seq as i64], envelope_row)
+            .optional()?;
+        if let Some(posted) = &posted {
+            if posted.sender == sender {
+                return Ok(posted.id);
+            }
+            ensure!(
+                posted.status == "settling" && owner.is_none_or(|o| o == sender),
+                "That payment is already used for another red envelope"
+            );
         }
         let returned: bool = self.db.query_row(
             "SELECT EXISTS (SELECT 1 FROM envelope_payouts WHERE stray_from = ?1 AND stray_seq = ?2)",
@@ -256,12 +303,9 @@ impl Store {
         )?;
         ensure!(!returned, "That payment was already sent back to your wallet");
         // Someone else's verified wallet: not theirs to spend.
-        let owners: Vec<i64> = {
-            let mut s = self.db.prepare("SELECT account FROM verified_wallets WHERE address = ?1 AND proven IS NOT NULL")?;
-            s.query_map([&from], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
-        };
-        ensure!(owners.is_empty() || owners.contains(&sender), "That payment came from someone else's wallet");
+        ensure!(owner.is_none_or(|o| o == sender), "That payment came from someone else's wallet");
         ensure!(orn >= MIN_ORN, "A red envelope needs at least 1 ORN");
+        ensure!(orn <= MAX_ORN, "A red envelope holds at most 1,000,000 ORN");
         ensure!((1..=MAX_SHARES).contains(&shares), "A red envelope has 1 to {MAX_SHARES} shares");
         ensure!(orn >= shares * MIN_SHARE, "Every share needs at least 0.1 ORN");
         let recipient = match to {
@@ -276,6 +320,11 @@ impl Store {
                 Some(if buyer == sender { seller } else { buyer })
             }
         };
+        // Only someone who could have posted it themselves gets this far.
+        if let Some(posted) = posted {
+            self.envelope_fail(&posted)?;
+            bail!("That payment was already used by someone else, so it goes back to the wallet it came from");
+        }
         let name: String = self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [sender], |r| r.get(0))?;
         let body = fallback(&name);
         // The envelope keeps the skin worn now, whatever is worn later.
@@ -347,7 +396,8 @@ impl Store {
     pub(crate) fn envelope_settled(&self, id: i64, amount: u64, epoch: u64, at: u64) -> Result<bool> {
         let envelope = self.envelope(id)?.context("no such envelope")?;
         ensure!(envelope.status == "settling", "envelope {id} isn't settling");
-        let open = amount >= envelope.pay;
+        // Never for more than was paid, whatever was asked for.
+        let open = envelope.total <= MAX_ORN && amount >= envelope.pay.max(to_pay(envelope.total));
         if open {
             self.db.execute("UPDATE envelopes SET status = 'open' WHERE id = ?1", [id])?;
         } else {
@@ -399,6 +449,7 @@ impl Store {
             ensure!(recipient == account, "This red envelope is for someone else");
         }
         ensure!(!self.is_suspended(account)?, "This account is suspended");
+        ensure!(envelope.total <= MAX_ORN, CANT);
         match envelope.status.as_str() {
             "open" if at < envelope.expires => {}
             "open" | "done" | "expired" => return Ok(None),
@@ -450,7 +501,7 @@ impl Store {
             if count >= envelope.shares {
                 return Ok(0);
             }
-            let amount = draw(envelope.total - taken, envelope.shares - count, roll);
+            let amount = draw(envelope.total.saturating_sub(taken), envelope.shares - count, roll);
             self.db.execute(
                 "INSERT INTO envelope_payouts (envelope, kind, account, wallet, amount, at, epoch, connection) VALUES (?1, 'grab', ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![id, account, wallet, amount as i64, at as i64, epoch as i64, guard.connection],
@@ -478,9 +529,9 @@ impl Store {
     /// allowance not spent).
     pub(crate) fn envelope_tidy(&self, epoch: u64, at: u64) -> Result<()> {
         for envelope in self.envelopes_in("settling")? {
-            if at >= envelope.created + SETTLE_FOR {
-                self.db.execute("UPDATE envelopes SET status = 'failed' WHERE id = ?1", [envelope.id])?;
-                self.envelope_changed(&envelope)?;
+            let seen: bool = self.db.query_row("SELECT seen IS NOT NULL FROM envelopes WHERE id = ?1", [envelope.id], |r| r.get(0))?;
+            if !seen && at >= envelope.created + SETTLE_FOR {
+                self.envelope_fail(&envelope)?;
             }
         }
         let mut statement = self.db.prepare(&format!(
@@ -493,7 +544,7 @@ impl Store {
                 let mut s = self.db.prepare("SELECT amount FROM envelope_payouts WHERE envelope = ?1 AND kind = 'grab'")?;
                 s.query_map([envelope.id], |r| Ok(r.get::<_, i64>(0)? as u64))?.collect::<rusqlite::Result<_>>()?
             };
-            let spent: u64 = grabs.iter().map(|g| g + fee(*g)).sum();
+            let spent: u64 = grabs.iter().fold(0, |sum: u64, g| sum.saturating_add(*g).saturating_add(fee(*g)));
             let rest = envelope.pay.saturating_sub(spent);
             let back = rest.saturating_sub(fee(rest));
             if envelope.status == "open" {
@@ -555,9 +606,24 @@ impl Store {
         Ok(statement.query_map([], |r| Ok(r.get::<_, i64>(0)? as u64))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The first epoch any payment of `amount` to `wallet` was owed from.
+    fn envelope_since(&self, wallet: &str, amount: u64) -> Result<Option<u64>> {
+        Ok(self
+            .db
+            .query_row("SELECT MIN(epoch) FROM envelope_payouts WHERE wallet = ?1 AND amount = ?2", params![wallet, amount as i64], |r| r.get::<_, Option<i64>>(0))?
+            .map(|e| e as u64))
+    }
+
     fn envelope_tried(&self, id: i64, outcome: &str) -> Result<()> {
         self.db.execute("UPDATE envelope_payouts SET tried = ?2, outcome = ?3 WHERE id = ?1", params![id, now() as i64, outcome])?;
         Ok(())
+    }
+
+    /// Shares count toward the wallet's daily ceiling. Refunds and strays
+    /// are people's own money going back, and don't.
+    fn envelope_a_day(&self, id: i64) -> Result<Option<u64>> {
+        let share: bool = self.db.query_row("SELECT kind = 'grab' FROM envelope_payouts WHERE id = ?1", [id], |r| r.get(0))?;
+        Ok(share.then_some(crate::earn::ENVELOPES_A_DAY))
     }
 
     fn envelope_payout_done(&self, id: i64, sequence: u64) -> Result<()> {
@@ -855,11 +921,6 @@ fn incoming(network: &dyn crate::wallets::Payments, to: &orien_ledger::AccountId
     found
 }
 
-/// Payment numbers of payments of exactly `amount` from `from` to `to` since `epoch`.
-pub(crate) fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, to: &orien_ledger::AccountId, amount: u64, epoch: u64) -> Vec<u64> {
-    payment_history(from, amount, epoch, |start| network.earnings(to, start)).sequences
-}
-
 pub(crate) struct PaymentHistory {
     pub sequences: Vec<u64>,
     /// Exclusive end of the unbroken range of closed epochs starting at the requested epoch.
@@ -901,6 +962,9 @@ fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
     let epoch = network.epoch()?;
     for envelope in settling {
         let Some(payment) = seen.iter().find(|p| p.from == envelope.payer && p.seq == envelope.seq) else { continue };
+        if !app.store().envelope_may_settle(&envelope, now())? {
+            continue;
+        }
         let opened = app.store().envelope_settled(envelope.id, payment.amount, epoch, now())?;
         // A gift in a direct message: the other side's phones hear of it.
         if let (true, Some(conversation), Some(recipient)) = (opened, envelope.conversation, envelope.recipient) {
@@ -932,48 +996,20 @@ fn return_strays(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
     Ok(())
 }
 
-/// Pays what is owed, as Earn 10 free ORN does: each payout is first looked
-/// for on the network, and one that went through is never sent again.
+/// Pays what is owed, as `rays::pay_owed` does: each payout is first looked
+/// for on the network, one that went through is never sent again, and one
+/// that can't be paid doesn't hold up the rest.
 fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
-    let unpaid = app.store().envelope_unpaid()?;
-    if unpaid.is_empty() {
-        return Ok(());
-    }
-    let network = app.payments();
-    let mut used = app.store().envelope_used()?;
-    let mut resumed = false;
-    for payout in unpaid {
-        let to = crate::referrals::address_id(&payout.wallet)?;
-        if let Some(sequence) = paid(network.as_ref(), from, &to, payout.amount, payout.epoch).into_iter().find(|s| !used.contains(s)) {
-            app.store().envelope_payout_done(payout.id, sequence)?;
-            used.insert(sequence);
-            continue;
-        }
-        match payout.outcome.as_deref() {
-            Some("sent") => continue,
-            Some(_) if now().saturating_sub(payout.tried.unwrap_or(0)) < RETRY_AFTER => continue,
-            Some(_) if !resumed => {
-                payer.run(&["resume"])?;
-                resumed = true;
-                continue;
-            }
-            _ => {}
-        }
-        let spendable = network.spendable(from)?;
-        ensure!(spendable >= payout.amount + fee(payout.amount), "the envelope wallet is short of ORN");
-        // Marked before running, so a crash part-way goes through `resume`,
-        // never straight to a second payment.
-        app.store().envelope_tried(payout.id, "failed")?;
-        let amount = crate::store::orn(payout.amount);
-        match payer.run(&["send", "--to", &payout.wallet, "--amount", &amount]) {
-            Ok(_) => app.store().envelope_tried(payout.id, "sent")?,
-            Err(error) => {
-                eprintln!("envelopes: payout {} failed: {error:#}", payout.id);
-                return Ok(());
-            }
-        }
-    }
-    Ok(())
+    let unpaid = app.store().envelope_unpaid()?.into_iter().map(|p| (p.id, p.wallet, p.amount, p.epoch, p.tried, p.outcome)).collect();
+    let book = crate::rays::Book {
+        what: "envelope payout",
+        paid: Store::envelope_payout_done,
+        tried: Store::envelope_tried,
+        sequences: Store::envelope_used,
+        since: Store::envelope_since,
+        a_day: Store::envelope_a_day,
+    };
+    crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }
 
 /// Settles envelopes, ends old ones and pays out, every 15 seconds.
@@ -1075,9 +1111,8 @@ mod tests {
         // Not someone else's verified wallet.
         assert!(store.envelope_post(a, To::Room, &"b".repeat(64), 1, UNIT, 1, 10, t + 0).is_err());
         let id = store.envelope_post(a, To::Room, &pay, 4, 3 * UNIT, 3, 10, t + 0).unwrap();
-        // Posting the same payment again is the same envelope; another account can't.
+        // Posting the same payment again is the same envelope.
         assert_eq!(store.envelope_post(a, To::Room, &pay, 4, 3 * UNIT, 3, 10, t + 5).unwrap(), id);
-        assert!(store.envelope_post(b, To::Room, &pay, 4, 3 * UNIT, 3, 10, t + 5).is_err());
         let message = store.envelope(id).unwrap().unwrap().room_message.unwrap();
         let row = store.room_rows(Some(b), false, "m.id = ?1", "ASC", message, 1).unwrap().remove(0);
         // It stays up: not by its sender, nor by a moderator.
@@ -1088,6 +1123,7 @@ mod tests {
         // Settling: nobody opens it yet.
         assert!(store.envelope_open(id, b, None, &Guard::default(), 10, t + 10, 5).is_err());
         assert!(store.envelope_settled(id, to_pay(3 * UNIT), 11, t + 20).unwrap());
+        assert!(store.envelope_post(b, To::Room, &pay, 4, 3 * UNIT, 3, 10, t + 25).is_err());
         // The sender can't open their own; Ben opens once.
         assert!(store.envelope_open(id, a, None, &Guard::default(), 11, t + 30, 5).is_err());
         assert_eq!(store.room_envelopes_open(b, t + 25).unwrap().len(), 1);
@@ -1130,6 +1166,106 @@ mod tests {
         assert!(payouts[2].amount >= left - fee(left) && payouts[2].amount <= left + to_pay(3 * UNIT) - 3 * UNIT);
         store.envelope_tidy(41, later + 60).unwrap();
         assert_eq!(store.envelope_unpaid().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_payout_that_cant_be_paid_doesnt_hold_up_the_rest() {
+        let network = Arc::new(crate::wallets::Fake::default());
+        let from = orien_crypto::Hash32([9; 32]);
+        network.spendable.lock().unwrap().push((from, 100 * UNIT));
+        let folder = std::env::temp_dir().join(format!("envelope-round-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let app = App::new(Store::in_memory().unwrap(), crate::images::Folder::open(&folder).unwrap(), "https://orien.network", true, crate::mail::Mailer::log_only(), crate::screen::Screener::off(), network, &"0".repeat(64)).unwrap();
+        let payer = crate::earn::Payer { program: "/usr/bin/true".into(), wallet: folder.join("w"), genesis: folder.join("g"), home: folder.clone() };
+        let id = {
+            let store = app.store();
+            let a = account(&store, "Ana", &"a".repeat(64));
+            store.envelope_post(a, To::Room, &"a".repeat(64), 1, 9 * UNIT, 3, 1, 1_000).unwrap()
+        };
+        let row = |kind: &str, wallet: &str, amount: u64, outcome: Option<&str>, tried: u64| {
+            let store = app.store();
+            store
+                .db
+                .execute(
+                    "INSERT INTO envelope_payouts (envelope, kind, wallet, amount, at, epoch, outcome, tried) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5, ?6)",
+                    params![id, kind, wallet, amount as i64, outcome, tried as i64],
+                )
+                .unwrap();
+            store.db.last_insert_rowid()
+        };
+        let (b, c) = ("b".repeat(64), "c".repeat(64));
+        let bad = row("grab", "not a wallet", UNIT, None, 0);
+        let large = row("grab", &b, i64::MAX as u64, None, 0);
+        let good = row("grab", &b, UNIT, None, 0);
+        let same = row("grab", &b, UNIT, None, 0);
+        // Two that failed long ago: finished first, not sent again in the same round.
+        let failed = [row("grab", &c, UNIT, Some("failed"), 1), row("grab", &c, 2 * UNIT, Some("failed"), 1)];
+        // The wallet's day is spent, but a refund still goes.
+        let day = now() / 86_400;
+        let refund = row("refund", &"a".repeat(64), 3 * UNIT, None, 0);
+        assert!(pay_round(&app, &payer, &from).unwrap_err().to_string().contains("short of ORN for 1"));
+        let outcome = |id: i64| -> Option<String> { app.store().db.query_row("SELECT outcome FROM envelope_payouts WHERE id = ?1", [id], |r| r.get(0)).unwrap() };
+        assert_eq!((outcome(bad), outcome(large)), (None, None));
+        assert_eq!(outcome(good).as_deref(), Some("sent"));
+        assert_eq!(outcome(same), None, "waits until the first is matched to its payment");
+        assert!(failed.iter().all(|id| outcome(*id).as_deref() == Some("resumed:0")));
+        assert_eq!(outcome(refund).as_deref(), Some("sent"));
+        // At the ceiling a share waits, unmarked; a refund doesn't.
+        app.store().db.execute("UPDATE payer_days SET spent = ?1 WHERE day = ?2", params![crate::earn::ENVELOPES_A_DAY as i64, day as i64]).unwrap();
+        let share = row("grab", &"d".repeat(64), UNIT, None, 0);
+        let stray = row("stray", &"e".repeat(64), UNIT, None, 0);
+        let _ = pay_round(&app, &payer, &from);
+        assert_eq!(outcome(share), None);
+        assert_eq!(outcome(stray).as_deref(), Some("sent"));
+        assert!(app.store().envelope_unpaid().unwrap().iter().any(|p| p.id == share), "still owed");
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn a_payment_two_people_post_goes_back() {
+        let store = Store::in_memory().unwrap();
+        let (a, b) = (account(&store, "Ana", &"a".repeat(64)), account(&store, "Ben", &"b".repeat(64)));
+        let unlinked = "f".repeat(64);
+        // Ben posts Ana's payment before she does: neither gets it.
+        let taken = store.envelope_post(b, To::Room, &unlinked, 4, 3 * UNIT, 1, 10, 1_000).unwrap();
+        let envelope = store.envelope(taken).unwrap().unwrap();
+        assert!(!store.envelope_may_settle(&envelope, 1_005).unwrap(), "not while someone else may still post it");
+        assert!(store.envelope_post(a, To::Room, &unlinked, 4, 3 * UNIT, 1, 10, 1_010).unwrap_err().to_string().contains("goes back"));
+        assert_eq!(store.envelope(taken).unwrap().unwrap().status, "failed");
+        assert!(store.envelope_settled(taken, to_pay(3 * UNIT), 10, 1_100).is_err());
+        assert!(store.envelope_stray(&unlinked, 4, to_pay(3 * UNIT), 12, 9_000).unwrap());
+        // Posted by one only, it opens a minute after its payment shows, even past the ten minutes.
+        let alone = store.envelope_post(a, To::Room, &unlinked, 5, 3 * UNIT, 1, 10, 2_000).unwrap();
+        let envelope = store.envelope(alone).unwrap().unwrap();
+        assert!(!store.envelope_may_settle(&envelope, 2_000 + SETTLE_FOR - 10).unwrap());
+        store.envelope_tidy(10, 2_000 + SETTLE_FOR).unwrap();
+        assert!(store.envelope_may_settle(&envelope, 2_050 + SETTLE_FOR).unwrap());
+        assert!(store.envelope_settled(alone, to_pay(3 * UNIT), 10, 2_050 + SETTLE_FOR).unwrap());
+        assert!(store.envelope_post(b, To::Room, &unlinked, 5, 3 * UNIT, 1, 10, 2_700).is_err());
+        assert_eq!(store.envelope(alone).unwrap().unwrap().status, "open");
+        // From her own linked wallet at once, and nobody can contest it.
+        let own = store.envelope_post(a, To::Room, &"a".repeat(64), 6, 3 * UNIT, 1, 10, 3_000).unwrap();
+        assert!(store.envelope_post(b, To::Room, &"a".repeat(64), 6, 3 * UNIT, 1, 10, 3_001).is_err());
+        let envelope = store.envelope(own).unwrap().unwrap();
+        assert_eq!(envelope.status, "settling");
+        assert!(store.envelope_may_settle(&envelope, 3_002).unwrap());
+    }
+
+    #[test]
+    fn an_envelope_never_holds_more_than_was_paid() {
+        let store = Store::in_memory().unwrap();
+        let a = account(&store, "Ana", &"a".repeat(64));
+        for orn in [MAX_ORN + 1, i64::MAX as u64, u64::MAX, u64::MAX / 1001 * 1000 + 1000] {
+            assert!(store.envelope_post(a, To::Room, &"a".repeat(64), 1, orn, 2, 10, 1_000).is_err(), "{orn}");
+        }
+        assert_eq!(to_pay(u64::MAX), u64::MAX);
+        let id = store.envelope_post(a, To::Room, &"a".repeat(64), 1, MAX_ORN, 2, 10, 1_000).unwrap();
+        // One kept from before the limit, asking for more than its payment.
+        store.db.execute("UPDATE envelopes SET total = -5, pay = 7 WHERE id = ?1", [id]).unwrap();
+        assert!(!store.envelope_settled(id, UNIT, 10, 1_010).unwrap());
+        assert_eq!(store.envelope_unpaid().unwrap()[0].amount, UNIT - fee(UNIT));
+        let refund = store.envelope_unpaid().unwrap()[0].id;
+        assert_eq!(store.envelope_a_day(refund).unwrap(), None, "a refund never waits for a ceiling");
     }
 
     #[test]

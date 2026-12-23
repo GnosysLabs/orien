@@ -17418,7 +17418,7 @@
               key = await invoke("order_fill_buy", { serverId: f.o.id, orderPubkey: f.o.order_pubkey, orn: f.o.orn, lamports: f.o.lamports, hash: f.o.hash,
                 buyerOrien: f.o.buyer_orien, buyerName: f.o.seller_name || null, payout: refund, password });
             } else {
-              key = await invoke("board_take_sol", { offer: f.o.id, refund, orn: plainOrn(f.orn), password });
+              key = await invoke("board_take_sol", { offer: f.o.id, refund, orn: plainOrn(f.orn), lamports: f.lamports, password });
             }
             items.push({ key, offer: f.o.id, name: f.o.seller_name || (isBuy ? "Buyer" : "Seller"), orn: f.orn, lamports: f.lamports });
             return true;
@@ -17500,7 +17500,7 @@
       } else if (isBuy) {
         await invoke(taken.coin === "sol" ? "board_take_buy_sol" : "board_take_buy", { offer: taken.id, payout: $("bt-refund").value, orn: plainOrn(taken.orn), password });
       } else {
-        await invoke(taken.coin === "sol" ? "board_take_sol" : "board_take", { offer: taken.id, refund: $("bt-refund").value, orn: plainOrn(taken.orn), password });
+        await invoke(taken.coin === "sol" ? "board_take_sol" : "board_take", { offer: taken.id, refund: $("bt-refund").value, orn: plainOrn(taken.orn), ...(taken.coin === "sol" ? { lamports: taken.lamports } : {}), password });
       }
       $("bt-pw").value = "";
       board.taking = null;

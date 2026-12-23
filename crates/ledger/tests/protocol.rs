@@ -110,6 +110,7 @@ impl Net {
             resilience_from: None,
             versions_from: None,
             stakers_25_from: None,
+            sales_from: None,
             release_key: None,
         };
         genesis.validate().unwrap();

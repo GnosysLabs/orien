@@ -32,9 +32,17 @@ pub const LAPSES_ALLOWED: i64 = 2;
 /// The swap rules of a wallet that sells part of an order (posting one
 /// needs them).
 pub const PART_SWAP_VERSION: u32 = 5;
+/// Said to a buyer whose price isn't the offer's any more.
+pub const PRICE_CHANGED: &str = "The price just changed. Look at it again before you buy.";
 /// Sell offers one buyer may have taken and under way at once.
 pub const MAX_TAKES: i64 = 5;
+/// Parts of one locked order a buyer may have at once that they haven't paid.
+pub const MAX_UNPAID: i64 = 2;
 const WEEK: u64 = 7 * 24 * 3600;
+/// The first moment whose trades count as ORN's price: 21 December 2026,
+/// midnight Pacific. Those before it were tests of the Exchange. They stay in
+/// the database and among their own traders' trades, and out of the public history.
+pub const TRADES_SINCE: u64 = 1_797_840_000;
 /// The smallest swap, as the wallet allows on a quiet Bitcoin day. On a
 /// busy one the wallet asks for more before anyone pays.
 pub const MIN_SATS: u64 = orien_swap::swap::MIN_SATS;
@@ -65,6 +73,14 @@ pub struct SwapOffer {
     /// For a part someone bought of an order: that order. The seller's
     /// wallet sells it on the order's approval.
     pub parent: Option<i64>,
+    /// Its ORN are locked on the Orien network until they sell or come back,
+    /// and the Market sells them: the seller's wallet can be closed (see
+    /// locked.rs).
+    pub locked: bool,
+    /// For an order that went on under another number, as a new price gives
+    /// it one: the number it has now. This one can't be bought any more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<i64>,
 }
 
 /// An offer as one of its two sides sees it, with what their wallet needs.
@@ -92,17 +108,28 @@ pub struct MySwap {
     pub due: Option<u64>,
     /// Whether this side's wallet has reported how the swap ended.
     pub finished: bool,
+    /// For the seller, when the ORN are locked: the account that sells them
+    /// for the Market, and the number of the order that locked them, once
+    /// the Market has seen it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sale_seq: Option<u64>,
+    /// For the seller: ORN held for buyers who never paid. They go back into
+    /// this order by themselves, within hours.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coming_back: Option<u64>,
 }
 
 const OFFER: &str = "SELECT o.id, o.seller, a.name, a.picture,
         (SELECT COUNT(*) FROM swap_offers d WHERE d.state = 'done' AND (d.seller = o.seller OR d.taker = o.seller)),
         o.orn, o.sats, o.state, o.created, o.coin,
-        EXISTS (SELECT 1 FROM app_seen s WHERE s.account = o.seller
+        o.sale IS NOT NULL OR EXISTS (SELECT 1 FROM app_seen s WHERE s.account = o.seller
                 AND s.at > CAST(strftime('%s', 'now') AS INTEGER) - 120) AND NOT (EXISTS (SELECT 1 FROM swap_ready r WHERE r.offer = o.id AND r.ready = 0
                     AND r.at > CAST(strftime('%s', 'now') AS INTEGER) - 120)
                 AND NOT EXISTS (SELECT 1 FROM swap_ready r WHERE r.offer = o.id AND r.ready = 1
                     AND r.at > CAST(strftime('%s', 'now') AS INTEGER) - 120)),
-        o.side, o.parent
+        o.side, o.parent, o.sale IS NOT NULL, o.replaced_by
      FROM swap_offers o JOIN accounts a ON a.id = o.seller";
 
 fn offer_row(row: &rusqlite::Row) -> rusqlite::Result<SwapOffer> {
@@ -122,6 +149,8 @@ fn offer_row(row: &rusqlite::Row) -> rusqlite::Result<SwapOffer> {
         seller_online: row.get(10)?,
         side: row.get(11)?,
         parent: row.get(12)?,
+        locked: row.get(13)?,
+        replaced_by: row.get(14)?,
     })
 }
 
@@ -198,6 +227,28 @@ impl Store {
         if !has_joined {
             self.db.execute("ALTER TABLE swap_offers ADD COLUMN joined INTEGER", [])?;
         }
+        // Added for sell orders that lock their ORN: the order whose locked
+        // ORN this one sells (its own number, or the one it was split from),
+        // and whether a part's ORN went back into the order.
+        let has_sale = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'sale'")?.exists([])?;
+        if !has_sale {
+            self.db.execute_batch(
+                "ALTER TABLE swap_offers ADD COLUMN sale INTEGER;
+                 ALTER TABLE swap_offers ADD COLUMN returned INTEGER;",
+            )?;
+        }
+        self.db.execute("CREATE INDEX IF NOT EXISTS swap_offers_sale ON swap_offers(sale) WHERE sale IS NOT NULL", [])?;
+        // Added for new prices, each of which gives an order a new number: the
+        // number that came next, and the first one the order had.
+        let has_replaced = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'replaced_by'")?.exists([])?;
+        if !has_replaced {
+            self.db.execute_batch(
+                "ALTER TABLE swap_offers ADD COLUMN replaced_by INTEGER;
+                 ALTER TABLE swap_offers ADD COLUMN first INTEGER;",
+            )?;
+        }
+        self.db.execute("CREATE INDEX IF NOT EXISTS swap_offers_replaced ON swap_offers(replaced_by) WHERE replaced_by IS NOT NULL", [])?;
+        self.create_sale_tables()?;
         // What each of the seller's devices says of an open offer: whether
         // it can lock for it unattended (an offer posted before that app,
         // never approved there, can't).
@@ -208,21 +259,48 @@ impl Store {
                  ready INTEGER NOT NULL,
                  at INTEGER NOT NULL,
                  PRIMARY KEY (offer, device)
-             );",
+             );
+             -- The last number an offer was given. Offers go with a deleted
+             -- account, and SQLite would give the newest one's number again.
+             CREATE TABLE IF NOT EXISTS swap_numbers (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);",
         )?;
         Ok(())
     }
 
+    /// The first time: offers are numbered past every number still written
+    /// down anywhere. Once all tables are there.
+    pub(crate) fn number_offers(&self) -> Result<()> {
+        self.db.execute(
+            "INSERT OR IGNORE INTO swap_numbers (id, last)
+             SELECT 1, MAX((SELECT COALESCE(MAX(id), 0) FROM swap_offers), (SELECT COALESCE(MAX(offer), 0) FROM sell_sales),
+                           (SELECT COALESCE(MAX(offer), 0) FROM sell_parts), (SELECT COALESCE(MAX(offer), 0) FROM swap_ready),
+                           (SELECT COALESCE(MAX(ref), 0) FROM trades_goal_trades WHERE source = 'offer'))",
+            [],
+        )?;
+        Ok(())
+    }
+
+    /// The number for the next offer, which none ever had. Every row of
+    /// `swap_offers` is written with one.
+    pub(crate) fn offer_number(&self) -> Result<i64> {
+        // What an older release of this server gave counts too.
+        Ok(self.db.query_row(
+            "UPDATE swap_numbers SET last = MAX(last, (SELECT COALESCE(MAX(id), 0) FROM swap_offers)) + 1 WHERE id = 1 RETURNING last",
+            [],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Swaps finished as done whose dollar value was kept, newest first,
     /// before `before` (seconds since 1970): what ORN traded for, with no
-    /// names or addresses. Up to `limit`.
+    /// names or addresses. None from before `TRADES_SINCE`. Up to `limit`.
     pub fn swap_history(&self, before: Option<u64>, limit: u32) -> Result<Vec<serde_json::Value>> {
         let mut statement = self.db.prepare(
             "SELECT orn, coin, sats, usd, finished FROM swap_offers
-             WHERE state = 'done' AND finished IS NOT NULL AND usd IS NOT NULL AND finished < ?1
+             WHERE state = 'done' AND usd IS NOT NULL AND finished < ?1 AND finished >= ?3
              ORDER BY finished DESC, id DESC LIMIT ?2",
         )?;
-        let rows = statement.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit], |r| {
+        let rows = statement.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit, TRADES_SINCE as i64], |r| {
             let coin: String = r.get(1)?;
             let price = r.get::<_, i64>(2)? as u64;
             let mut swap = serde_json::json!({
@@ -344,7 +422,7 @@ impl Store {
         // the other side waits five minutes, not thirty.
         self.db.execute(
             "UPDATE swap_offers SET due = ?1
-             WHERE state = 'held' AND offer_code IS NULL AND due > ?1 AND due - ?2 <= ?1 - ?3
+             WHERE state = 'held' AND sale IS NULL AND offer_code IS NULL AND due > ?1 AND due - ?2 <= ?1 - ?3
                AND NOT EXISTS (
                    SELECT 1 FROM app_seen s
                    WHERE s.account = CASE WHEN swap_offers.side = 'buy' THEN swap_offers.taker ELSE swap_offers.seller END
@@ -371,6 +449,15 @@ impl Store {
             // was to lock the ORN.
             let buyers_turn: bool =
                 self.db.query_row("SELECT offer_code IS NOT NULL FROM swap_offers WHERE id = ?1", [id], |r| r.get(0))?;
+            if self.sale_of(id)?.is_some() {
+                // Its ORN may be held for this buyer until their deadline:
+                // they are for sale again once the network gives them back.
+                self.end_take(id)?;
+                if buyers_turn {
+                    self.db.execute("INSERT INTO swap_lapses (account, at) VALUES (?1, ?2)", params![taker, at])?;
+                }
+                continue;
+            }
             if side == "buy" {
                 if buyers_turn {
                     // The buyer who posted this buy offer never paid after a seller
@@ -448,6 +535,13 @@ impl Store {
     /// "btc", in satoshis), with where the seller is paid and which wallet
     /// sells. A SOL offer needs its payout: the buyer's lock names it.
     pub fn post_offer(&self, seller: i64, coin: &str, orn: u64, price: u64, payout: Option<&str>, wallet: Option<&str>) -> Result<SwapOffer> {
+        let id = self.insert_offer(seller, coin, orn, price, payout, wallet, "open")?;
+        Ok(self.swap_offer(id)?.expect("just written"))
+    }
+
+    /// Checks an offer and writes it, in `state`: its number.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn insert_offer(&self, seller: i64, coin: &str, orn: u64, price: u64, payout: Option<&str>, wallet: Option<&str>, state: &str) -> Result<i64> {
         let sats = price;
         let payout = match coin {
             "btc" => {
@@ -474,19 +568,19 @@ impl Store {
             bail!("offer more than nothing");
         }
         let open: i64 = self.db.query_row(
-            "SELECT COUNT(*) FROM swap_offers WHERE seller = ?1 AND state IN ('open', 'held', 'swapping') AND parent IS NULL",
+            "SELECT COUNT(*) FROM swap_offers WHERE seller = ?1 AND state IN ('locking', 'open', 'held', 'swapping') AND parent IS NULL",
             [seller],
             |r| r.get(0),
         )?;
         if open >= MAX_OFFERS {
             bail!("you can have {MAX_OFFERS} sell orders up at once: withdraw one to post another");
         }
-        let at = now();
+        let (at, id) = (now(), self.offer_number()?);
         self.db.execute(
-            "INSERT INTO swap_offers (seller, orn, sats, state, created, updated, payout, wallet, coin) VALUES (?1, ?2, ?3, 'open', ?4, ?4, ?5, ?6, ?7)",
-            params![seller, orn as i64, sats as i64, at, payout, wallet, coin],
+            "INSERT INTO swap_offers (id, seller, orn, sats, state, created, updated, payout, wallet, coin) VALUES (?9, ?1, ?2, ?3, ?8, ?4, ?4, ?5, ?6, ?7)",
+            params![seller, orn as i64, sats as i64, at, payout, wallet, coin, state, id],
         )?;
-        Ok(self.swap_offer(self.db.last_insert_rowid())?.expect("just written"))
+        Ok(id)
     }
 
     /// A buy offer: `buyer` wants `orn` ORN and will pay `price` of `coin`
@@ -531,18 +625,36 @@ impl Store {
         if open >= MAX_OFFERS {
             bail!("you can have {MAX_OFFERS} buy orders up at once: withdraw one to post another");
         }
-        let at = now();
+        let (at, id) = (now(), self.offer_number()?);
         self.db.execute(
-            "INSERT INTO swap_offers (seller, orn, sats, state, created, updated, taker_address, coin, side)
-             VALUES (?1, ?2, ?3, 'open', ?4, ?4, ?5, ?6, 'buy')",
-            params![buyer, orn as i64, price as i64, at, address, coin],
+            "INSERT INTO swap_offers (id, seller, orn, sats, state, created, updated, taker_address, coin, side)
+             VALUES (?7, ?1, ?2, ?3, 'open', ?4, ?4, ?5, ?6, 'buy')",
+            params![buyer, orn as i64, price as i64, at, address, coin, id],
         )?;
-        Ok(self.swap_offer(self.db.last_insert_rowid())?.expect("just written"))
+        Ok(self.swap_offer(id)?.expect("just written"))
     }
 
     pub fn swap_offer(&self, id: i64) -> Result<Option<SwapOffer>> {
         let sql = format!("{OFFER} WHERE o.id = ?1");
-        Ok(self.db.query_row(&sql, [id], offer_row).optional()?)
+        let mut offer = self.db.query_row(&sql, [id], offer_row).optional()?;
+        if let Some(offer) = offer.as_mut().filter(|offer| offer.replaced_by.is_some()) {
+            // Straight to where it stands now, however often it changed.
+            offer.replaced_by = Some(self.offer_now(id)?);
+        }
+        Ok(offer)
+    }
+
+    /// The number the order that was `id` has now: `id` itself unless it was
+    /// replaced.
+    pub(crate) fn offer_now(&self, id: i64) -> Result<i64> {
+        Ok(self.db.query_row(
+            "WITH RECURSIVE after(id) AS (
+                 SELECT ?1 UNION SELECT o.replaced_by FROM after JOIN swap_offers o ON o.id = after.id WHERE o.replaced_by IS NOT NULL
+             )
+             SELECT after.id FROM after LEFT JOIN swap_offers o ON o.id = after.id WHERE o.replaced_by IS NULL",
+            [id],
+            |r| r.get(0),
+        )?)
     }
 
     /// The Orien wallet an offer's ORN come from, when it says.
@@ -595,6 +707,13 @@ impl Store {
     /// same price, and the rest, which stays on the board. Each must be at
     /// least the coin's smallest swap.
     pub fn take_swap_part(&self, buyer: i64, id: i64, address: &str, orn: Option<u64>) -> Result<MySwap> {
+        self.take_swap_for(buyer, id, address, orn, None)
+    }
+
+    /// `take_swap_part`, for no more than `most`: what the buyer agreed to
+    /// pay, in the coin's smallest unit, for the ORN they ask for. When it
+    /// costs more now, nothing is taken.
+    pub fn take_swap_for(&self, buyer: i64, id: i64, address: &str, orn: Option<u64>, most: Option<u64>) -> Result<MySwap> {
         self.lapse_swaps()?;
         let address = crate::store::orien_address(address)?;
         let lapses: i64 = self.db.query_row(
@@ -622,26 +741,48 @@ impl Store {
         if offer.seller == buyer {
             bail!("this is your own offer");
         }
-        if self.not_ready(id)? {
+        // Its seller set another price, and it has another number since.
+        if offer.replaced_by.is_some() {
+            bail!(PRICE_CHANGED);
+        }
+        if !offer.locked && self.not_ready(id)? {
             bail!("the seller's Orien Wallet hasn't approved this offer yet, so it can't be taken right now");
         }
         let at = now();
-        if let Some(part) = orn.filter(|part| *part < offer.orn) {
-            return self.take_part(buyer, &offer, part, &address, at);
+        if offer.locked {
+            self.can_sell(id)?;
+            self.can_hold(buyer, id)?;
         }
+        if let Some(part) = orn.filter(|part| *part < offer.orn) {
+            return self.take_part(buyer, &offer, part, &address, at, most);
+        }
+        // Someone bought some of them first. A wallet that says what its buyer
+        // agreed to pay gives fewer back, so none are held for it.
+        if most.is_some() && orn.is_some_and(|asked| asked > offer.orn) {
+            bail!("Someone just bought part of this order, so less of it is left. Look at it again before you buy.");
+        }
+        let price = offer.lamports + offer.sats;
+        if most.is_some_and(|most| price > most) {
+            bail!(PRICE_CHANGED);
+        }
+        let tx = self.db.unchecked_transaction()?;
         let taken = self.db.execute(
             "UPDATE swap_offers SET state = 'held', taker = ?2, taker_address = ?5, due = ?3, updated = ?4
-             WHERE id = ?1 AND state = 'open' AND side = 'sell'",
-            params![id, buyer, at + HOLD_SECONDS, at, address],
+             WHERE id = ?1 AND state = 'open' AND side = 'sell' AND orn = ?6 AND sats = ?7",
+            params![id, buyer, at + HOLD_SECONDS, at, address, offer.orn as i64, price as i64],
         )?;
         if taken == 0 {
             bail!("someone else took this offer a moment ago");
         }
+        if offer.locked {
+            self.start_part(id, most.is_none())?;
+        }
+        tx.commit()?;
         self.my_swap(id, buyer)
     }
 
     /// Splits `part` ORN off open sell offer `offer` for `buyer` to take.
-    fn take_part(&self, buyer: i64, offer: &SwapOffer, part: u64, address: &str, at: u64) -> Result<MySwap> {
+    fn take_part(&self, buyer: i64, offer: &SwapOffer, part: u64, address: &str, at: u64, most: Option<u64>) -> Result<MySwap> {
         let (price, minimum, unit) = match offer.coin.as_str() {
             "sol" => (offer.lamports, MIN_LAMPORTS, "SOL"),
             _ => (offer.sats, MIN_SATS, "BTC"),
@@ -653,6 +794,9 @@ impl Store {
             let value = units as f64 / if unit == "SOL" { 1e9 } else { 1e8 };
             format!("{value:.9}").trim_end_matches('0').trim_end_matches('.').to_string()
         };
+        if most.is_some_and(|most| paid > most) {
+            bail!(PRICE_CHANGED);
+        }
         if part == 0 || paid < minimum {
             bail!("take at least {} {unit} worth of this offer", show(minimum));
         }
@@ -668,12 +812,15 @@ impl Store {
         if shrunk == 0 {
             bail!("someone else took this offer a moment ago");
         }
+        let id = self.offer_number()?;
         tx.execute(
-            "INSERT INTO swap_offers (seller, orn, sats, state, created, updated, payout, wallet, coin, side, taker, taker_address, due, parent)
-             SELECT seller, ?2, ?3, 'held', ?4, ?4, payout, wallet, coin, 'sell', ?5, ?6, ?7, id FROM swap_offers WHERE id = ?1",
-            params![offer.id, part as i64, paid as i64, at, buyer, address, at + HOLD_SECONDS],
+            "INSERT INTO swap_offers (id, seller, orn, sats, state, created, updated, payout, wallet, coin, side, taker, taker_address, due, parent, sale)
+             SELECT ?8, seller, ?2, ?3, 'held', ?4, ?4, payout, wallet, coin, 'sell', ?5, ?6, ?7, id, sale FROM swap_offers WHERE id = ?1",
+            params![offer.id, part as i64, paid as i64, at, buyer, address, at + HOLD_SECONDS, id],
         )?;
-        let id = tx.last_insert_rowid();
+        if offer.locked {
+            self.start_part(id, most.is_none())?;
+        }
         tx.commit()?;
         self.my_swap(id, buyer)
     }
@@ -723,6 +870,9 @@ impl Store {
     /// An open SOL sell order of `seller`'s, as (orn, lamports, wallet,
     /// payout), if it's one they can add to or merge.
     fn mergeable(&self, seller: i64, id: i64) -> Result<(u64, u64, Option<String>, Option<String>)> {
+        if self.sale_of(id)?.is_some() {
+            bail!("This order's ORN are locked, so nothing can be added to it. Place another order instead.");
+        }
         let row: Option<(i64, i64, Option<String>, Option<String>)> = self
             .db
             .query_row(
@@ -823,6 +973,10 @@ impl Store {
         let Some((side, maker, taker, state, offer_code)) = row else {
             bail!("only an offer of yours that nobody has taken can be withdrawn");
         };
+        if self.sale_of(id)?.is_some() {
+            // Its ORN have to come back: see `return_sale`.
+            bail!("only an offer of yours that nobody has taken can be withdrawn");
+        }
         if state == "open" && maker == account {
             self.db.execute("UPDATE swap_offers SET state = 'closed', updated = ?2 WHERE id = ?1", params![id, now()])?;
             return Ok(None);
@@ -863,6 +1017,13 @@ impl Store {
         let Some((side, held_by, state, offer_code, runner, runner_at)) = row else { bail!("there is no such offer") };
         if side != "sell" || held_by != Some(taker) || state != "held" {
             bail!("only a sell offer you took and nobody is swapping yet can be dropped");
+        }
+        if self.sale_of(id)?.is_some() {
+            // The Market locks within seconds: only before that.
+            if !self.drop_unsigned(id)? {
+                bail!("the ORN are already locked for you, so this take can't be cancelled now");
+            }
+            return Ok(());
         }
         // Once the seller's wallet has started on it, the swap goes on: a
         // lock it is making could land after the take went back on the
@@ -906,14 +1067,14 @@ impl Store {
     /// For tests: a swap between two accounts, finished as done just now.
     #[doc(hidden)]
     pub fn swap_done_for_tests(&self, seller: i64, buyer: i64, orn: u64, coin: &str, amount: u64) -> i64 {
-        let at = now() as i64;
+        let (at, id) = (now() as i64, self.offer_number().unwrap());
         self.db
             .execute(
-                "INSERT INTO swap_offers (seller, orn, sats, state, taker, created, updated, coin, finished) VALUES (?1, ?2, ?3, 'done', ?4, ?5, ?5, ?6, ?5)",
-                params![seller, orn as i64, amount as i64, buyer, at, coin],
+                "INSERT INTO swap_offers (id, seller, orn, sats, state, taker, created, updated, coin, finished) VALUES (?7, ?1, ?2, ?3, 'done', ?4, ?5, ?5, ?6, ?5)",
+                params![seller, orn as i64, amount as i64, buyer, at, coin, id],
             )
             .unwrap();
-        self.db.last_insert_rowid()
+        id
     }
 
     /// For tests: how many lapses are counted against buyers.
@@ -987,6 +1148,10 @@ impl Store {
         if !mine {
             bail!("that is not one of your offers");
         }
+        // The Market sells locked ORN, whatever the seller's wallets say.
+        if self.sale_of(id)?.is_some() {
+            return Ok(());
+        }
         self.db.execute(
             "INSERT INTO swap_ready (offer, device, ready, at) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (offer, device) DO UPDATE SET ready = ?3, at = ?4",
@@ -1013,6 +1178,10 @@ impl Store {
         let swap = self.my_swap(id, seller)?;
         if !swap.selling {
             bail!("only the seller's wallets run an offer");
+        }
+        // The Market runs a sale of locked ORN itself.
+        if swap.offer.locked {
+            return Ok(false);
         }
         let (runner, runner_at): (Option<String>, Option<u64>) =
             self.db.query_row("SELECT runner, runner_at FROM swap_offers WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
@@ -1042,6 +1211,9 @@ impl Store {
             // orien-lock refuses a lock paying the same address both ways.
             if reply.refund == offer.payout {
                 bail!("your refund address is the seller's payout address: give your own wallet's address");
+            }
+            if orien_swap::solana::address(&reply.lock).is_err() {
+                bail!("that reply code is damaged: its lock isn't a Solana address");
             }
             reply.hash == offer.hash
         } else {
@@ -1087,6 +1259,16 @@ impl Store {
             [id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
+        // Of a locked sale this server itself saw whether the SOL arrived: it
+        // reports for the seller, and no buyer's word changes that.
+        let all_done = match self.sale_of(id)? {
+            Some(_) => self.db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM swap_finishes f JOIN swap_offers o ON o.id = f.offer AND o.seller = f.account WHERE f.offer = ?1 AND f.done)",
+                [id],
+                |r| r.get(0),
+            )?,
+            None => all_done,
+        };
         if reports >= 2 || (waited && reports == 1) {
             let state = if all_done { "done" } else { "cancelled" };
             self.db.execute(
@@ -1122,6 +1304,7 @@ impl Store {
         // Only the ORN seller's own wallets need payout, wallet and runner.
         let selling = if offer.side == "buy" { Some(account) == taker } else { account == seller };
         let (payout, wallet, runner) = if selling { (payout, wallet, runner) } else { (None, None, None) };
+        let sale = if selling && offer.locked { self.sale_for_seller(id)? } else { None };
         Ok(MySwap {
             offer,
             selling,
@@ -1140,6 +1323,9 @@ impl Store {
                 .query_row("SELECT 1 FROM swap_finishes WHERE offer = ?1 AND account = ?2", params![id, account], |_| Ok(()))
                 .optional()?
                 .is_some(),
+            agent: sale.as_ref().map(|(agent, ..)| agent.clone()),
+            sale_seq: sale.as_ref().and_then(|(_, seq, _)| *seq),
+            coming_back: sale.map(|(.., back)| back),
         })
     }
 
@@ -1147,12 +1333,28 @@ impl Store {
     /// polls to know what to do next.
     pub fn my_swaps(&self, account: i64) -> Result<Vec<MySwap>> {
         self.lapse_swaps()?;
-        let ids: Vec<i64> = {
+        let mut ids: Vec<i64> = {
             let mut statement = self.db.prepare(
-                "SELECT id FROM swap_offers WHERE (seller = ?1 OR taker = ?1) AND state != 'closed' ORDER BY updated DESC LIMIT 50",
+                // A part whose buyer never paid is shown with the order its
+                // ORN go back into (`coming_back`), not by itself. An order
+                // with a new number keeps the place of its first one.
+                "SELECT id FROM swap_offers o WHERE (seller = ?1 OR taker = ?1) AND state != 'closed'
+                   AND NOT (o.sale IS NOT NULL AND o.state IN ('held', 'returning') AND o.taker IS NULL
+                            AND EXISTS (SELECT 1 FROM swap_offers x WHERE x.sale = o.sale AND COALESCE(x.first, x.id) < COALESCE(o.first, o.id)
+                                          AND x.taker IS NULL AND x.state IN ('open', 'held', 'returning')))
+                 ORDER BY updated DESC LIMIT 50",
             )?;
             statement.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
+        // Last, the seller's numbers that a new price replaced lately, so that
+        // each of their wallets finds what became of the one it knows.
+        let mut replaced = self.db.prepare(
+            "SELECT o.id FROM sell_sales s JOIN swap_offers o ON o.sale = s.offer
+             WHERE s.seller = ?1 AND s.state != 'over' AND o.seller = ?1 AND o.replaced_by IS NOT NULL ORDER BY o.updated DESC, o.id DESC LIMIT 20",
+        )?;
+        for id in replaced.query_map([account], |r| r.get(0))? {
+            ids.push(id?);
+        }
         ids.into_iter().map(|id| self.my_swap(id, account)).collect()
     }
 
@@ -1255,6 +1457,12 @@ mod tests {
         assert!(history[0]["usd"] == 650.0 && history[0].get("seller").is_none() && history[0]["at"].as_u64().unwrap() > 0);
         let at = history[0]["at"].as_u64().unwrap();
         assert!(store.swap_history(Some(at), 30).unwrap().is_empty(), "paged by time");
+        // The test trades from before the Exchange opened are kept, and left out of it.
+        let finished = |at: u64| store.db.execute("UPDATE swap_offers SET finished = ?1 WHERE id = ?2", params![at as i64, posted.id]).unwrap();
+        finished(TRADES_SINCE - 1);
+        assert!(store.swap_history(None, 30).unwrap().is_empty(), "a test trade");
+        finished(TRADES_SINCE);
+        assert_eq!(store.swap_history(None, 30).unwrap().len(), 1, "the first that counts");
     }
 
     #[test]

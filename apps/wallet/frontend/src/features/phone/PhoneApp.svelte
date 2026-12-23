@@ -15,6 +15,7 @@
   import SolanaAssets from '../home/SolanaAssets.svelte';
   import { networkOf } from '../home/panels.ts';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Telescope from '@lucide/svelte/icons/telescope';
   import WalletConnect from '../walletconnect/WalletConnect.svelte';
@@ -34,7 +35,8 @@
   import { refreshPeople, type SwapUnit } from '../../services/payments.ts';
   import { setupRobots } from '../../services/robots.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
-  import { formatAmount } from '../../services/amount.ts';
+  import { briefAmount, formatAmount } from '../../services/amount.ts';
+  import { toUnits } from '../../services/staking.ts';
   import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
   import { indexActivity, matches, type Filter, type Row } from '../activity/activity.ts';
   import ActivityRow from '../activity/ActivityRow.svelte';
@@ -71,7 +73,7 @@
     banner?: Snippet<[boolean?, boolean?]>;
   } = $props();
   const view = display();
-  const { t, settings } = view;
+  const { t, format, settings } = view;
   const network = $derived(controls?.community && watching(controls.community));
   const chat = $derived(controls?.messages && watching(controls.messages));
 
@@ -91,6 +93,16 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  // ORN in sell orders have left the balance. They were listed on a computer: there is no Exchange page here.
+  let inOrders = $state<string>();
+  $effect(() => { void owner; inOrders = undefined; });
+  $effect(() => {
+    void owner; void snapshot.overview.balance; void snapshot.otherAssets?.find(a => a.unit === 'SOL')?.balance;
+    const read = controls?.sellable;
+    let current = true;
+    read?.().then(({ locked }) => { if (current) inOrders = Number(toUnits(locked)) > 0 ? locked : undefined; }, () => {});
+    return () => { current = false; };
+  });
   const panelId = $props.id();
   let chain = $state<number>();
   let wc = $state<WalletConnect>();
@@ -361,7 +373,7 @@
 {/if}
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
-    <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+    <Portfolio {snapshot} {inOrders} client={controls.portfolio} close={() => portfolio = false}
       launch={target => { portfolio = false; switchChain(target.chain, target); }}
       select={(next, action) => {
         portfolio = false;
@@ -441,6 +453,9 @@
               <button class="pill" onclick={() => open('Staking')}>
                 <Layers size={14}/>{snapshot.overview.staked} {t('ORN staked')}
               </button>
+            {/if}
+            {#if !settings.hidden && asset.unit === 'ORN' && inOrders}
+              <span class="pill"><ArrowLeftRight size={14}/>{format('{0} ORN in sell orders', briefAmount(inOrders, view.expanded))}</span>
             {/if}
             <button class="pill" onclick={() => { tab = 'Explorer'; morePage = undefined; }}>
               <i class:ok={snapshot.overview.quorum} aria-hidden="true"></i>{t(status)}

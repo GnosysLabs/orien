@@ -4,12 +4,12 @@
   import { display } from '../../preferences.svelte.ts';
   import { errorText, isFinished, type Order } from '../../services/exchange.ts';
   import { bookUnit, effective, ornText, priceIn } from '../../services/market.ts';
-  import { exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
+  import { exchangeFailure, offerTitle, orderTitle, saleLine, saleNote, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { clock, freeAt, heldStatus, isHeld, isSelling } from './held.ts';
   import Held from './Held.svelte';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
-  import { openLines, orderLine, reveal, solText, type OrderLine } from './openOrders.ts';
+  import { openLines, orderLine, reveal, rowKey, solText, type OrderLine } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
   import ShareOffer from './ShareOffer.svelte';
 
@@ -42,13 +42,10 @@
   let tabsRow = $state<HTMLElement>();
   let headRow = $state<HTMLElement>();
   /** The order of the row pointed at in the book comes into view. */
-  $effect(() => {
-    if (session.linked?.from !== 'book' || tab !== 'open') return;
-    const { row } = session.linked;
-    void tick().then(() => {
-      const line = section?.querySelector<HTMLElement>(`[data-row="${row}"]`);
-      if (section && line) reveal(section, line, (tabsRow?.offsetHeight ?? 0) + (headRow?.offsetHeight ?? 0));
-    });
+  $effect(() => { if (session.linked?.from === 'book' && tab === 'open') see(session.linked.row); });
+  const see = (row: string) => void tick().then(() => {
+    const line = section?.querySelector<HTMLElement>(`[data-row="${row}"]`);
+    if (section && line) reveal(section, line, (tabsRow?.offsetHeight ?? 0) + (headRow?.offsetHeight ?? 0));
   });
   /** Pointing at an order lights up its row in the book. */
   const point = (line: OrderLine) => line.row && tab === 'open' ? {
@@ -64,7 +61,7 @@
   const holdings = $derived([['ORN', orn], ['SOL', sol]].filter((x): x is [string, string] => x[1] !== null));
 
   async function withdraw(id: number) {
-    if (withdrawing !== id) { withdrawing = id; return; }
+    if (withdrawing !== id) { withdrawing = id; see(rowKey('sell', id)); return; }
     busy = true; problem = '';
     try {
       await session.service.cancelOffer(id, asking ? password : null);
@@ -77,6 +74,8 @@
   }
   async function cancel(order: Order) {
     problem = '';
+    // What cancelling brings is said under the order: that line comes into view too.
+    if (cancelling.confirming !== order.id && order.offer) see(rowKey('sell', order.offer));
     const failed = await tapCancel(cancelling, order.id, () => session.service.cancel(order.id), next => cancelling = next);
     if (failed !== null) problem = exchangeFailure(errorText(failed), d).text;
     else if (cancelling.done.includes(order.id)) void session.refresh();
@@ -106,6 +105,7 @@
     <div class="line bal head" aria-hidden="true"><span>{t('Asset')}</span><span class="r">{t('Balance')}</span></div>
     {#each holdings as [unit, amount] (unit)}
       <div class="line bal"><span class="title">{unit}</span><span class="r">{amount}</span></div>
+      {#if unit === 'ORN' && session.inOrders}<div class="line bal"><span>{t('In sell orders')}</span><span class="r">{session.inOrders} ORN</span></div>{/if}
     {:else}<p class="none">—</p>{/each}
   {:else if !session.mine}
     <p class="none">{engineText(session.problem, d)}</p>
@@ -119,18 +119,20 @@
       <span class="r">{t('Size (ORN)')}</span><span class="r">{d.format('Total ({0})', code)}</span><span class="status">{t('Status')}</span><span></span><span></span></div>
     {#each list as line (line.id)}
       {@const { order, offer } = line}
+      {@const sale = line.sale && (order && cancelling.done.includes(order.id) ? 'returning' : line.sale)}
+      {@const back = sale === 'returning' || (sale && order?.problem) || (sale && (order ? cancelling.confirming === order.id : withdrawing === offer?.id))}
       {#if order}
-        {@const said = cancelStatus(cancelling, order.id, order.stage)}
-        {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
+        {@const said = sale ? null : cancelStatus(cancelling, order.id, order.stage)}
+        {@const button = order.canCancel && sale !== 'returning' ? cancelButton(cancelling, order.id, 'Cancel') : null}
         {@const held = !said && isHeld(order)}
         {@const free = held ? freeAt(order, Date.now() / 1000) : null}
-        <div class="line {line.side}" class:live={!!line.row && !said && !held} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
+        <div class="line {line.side}" class:live={!!line.row && !said && !held && !sale} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
           onclick={() => show(order.id)} {...point(line)}>
           <button class="title" aria-label={orderTitle(order, d)} onclick={e => { e.stopPropagation(); show(order.id); }}>{t(line.side === 'buy' ? 'Buy' : 'Sell')}</button>
           {@render figures(line)}
-          <span class="status">{said ? t(said) : held ? t(heldStatus(order, Date.now() / 1000)) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
+          <span class="status">{sale ? saleLine(sale, order, d) : said ? t(said) : held ? t(heldStatus(order, Date.now() / 1000)) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
           <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
-            {#if line.card && !said}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
+            {#if line.card && !said && sale !== 'returning'}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
             {#if button}
               <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
                 {t(button.label)}</button>
@@ -138,19 +140,21 @@
               <button class="action" disabled>{free.likely ? d.format('Cancel from {0}', clock(free.at, settings.language)) : t('Cancel')}</button>
             {/if}
           </span>
-          {#if held || (!said && isSelling(order))}<div class="about"><Held {order}/></div>{/if}
+          {#if held || (!said && isSelling(order))}<div class="about"><Held {order}/></div>
+          {:else if back}<p class="about">{saleNote(order, d)}</p>{/if}
           <ChevronRight size={14}/>
         </div>
       {:else if offer}
-        <div class="line mine {line.side}" class:live={!offer.offline} class:linked={session.linked?.row === line.row} data-row={line.row} role="presentation" {...point(line)}>
+        <div class="line mine {line.side}" class:live={!offer.offline && !sale} class:linked={session.linked?.row === line.row} data-row={line.row} role="presentation" {...point(line)}>
           <span class="title" title={offerTitle(offer, d)}>{t('Sell')}</span>
           {@render figures(line)}
-          <span class="status">{offer.offline ? t('Seller offline') : t('Live on the order book')}</span>
+          <span class="status">{sale ? saleLine(sale, undefined, d) : offer.offline ? t('Seller offline') : t('Live on the order book')}</span>
           <span class="acts">
             {#if line.card}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
-            <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
-              {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
+            {#if sale !== 'returning'}<button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
+              {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>{/if}
           </span>
+          {#if back}<p class="about">{saleNote(undefined, d)}</p>{/if}
           <span></span>
         </div>
       {/if}
@@ -190,7 +194,8 @@
   .acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: default; }
   .acts :global(.action) { min-height: 28px; }
   .acts :global(.action) { white-space: nowrap; }
-  .about { grid-column: 2 / 7; grid-row: 2; padding-bottom: 8px; }
+  .about { grid-column: 2 / 7; grid-row: 2; margin: 0; padding-bottom: 8px; }
+  p.about { margin-top: -8px; }
   .line.mine { cursor: default; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 0 var(--gx); border-bottom: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }
@@ -203,6 +208,7 @@
     .line .status { grid-area: 2 / 2 / auto / 5; padding: 0; font-size: 12px; }
     .line.head .status, .line.live .status { display: none; }
     .about { grid-column: 2 / 6; grid-row: 3; }
+    p.about { margin-top: 0; font-size: 12px; }
     .acts { grid-column: 5; grid-row: 1 / span 2; }
     .acts :global(.action > span) { display: none; }
     .line > :global(:last-child) { grid-column: 6; grid-row: 1 / span 2; }

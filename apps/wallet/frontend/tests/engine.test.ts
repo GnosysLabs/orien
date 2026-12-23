@@ -27,6 +27,11 @@ test('engine text is translated exactly, by template, or left as it came', () =>
   // Capitalised and closed with a full stop, as the alerts say it.
   assert.equal(engineText('Your buy order stopped. Order expired; SOL returned to your wallet.', de),
     'Deine Kauforder wurde gestoppt. Order abgelaufen; SOL an deine Wallet zurückgegeben.');
+  // Two sentences around a price, and an apostrophe.
+  assert.equal(engineText('A buyer is paying 0.42 SOL. It arrives by itself, also with this app closed.', de),
+    'Ein Käufer bezahlt 0.42 SOL. Sie kommen von selbst an, auch wenn diese App geschlossen ist.');
+  assert.equal(engineText("This wallet has 1,000 ORN free. The most it can list is 999.99 ORN: the rest covers the network's fees.", de),
+    'Diese Wallet hat 1,000 ORN frei. Höchstens 999.99 ORN können angeboten werden: Der Rest deckt die Netzwerkgebühren.');
   // Unknown text, and English, stay as they came.
   assert.equal(engineText('Could not reach Solana: timed out', shown('en')), 'Could not reach Solana: timed out');
   assert.equal(engineText('Something only the network says.', de), 'Something only the network says.');

@@ -13,6 +13,7 @@
 //!    (b) relay `claim` on Solana with S (can only pay the recorded `seller_sol`).
 //!    Seller is paid in ~1 minute.
 
+use crate::books::{CLAIM_MARGIN_SECONDS, MAX_LOCK_EPOCHS, ClaimStep, FilledGone, LockSays, filled_gone_step, gone_after_orn_claimed, lock_says, orn_claimed_step, secret_out_alarms};
 use crate::store::{Store, now};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_ledger::AccountId;
@@ -31,6 +32,26 @@ pub const DEFAULT_MAX_ORDER_LAMPORTS: u64 = 10 * solana::LAMPORTS_PER_SOL;
 pub const MAX_FUNDED_ORDERS: i64 = 5;
 /// Minimum remaining lifetime (seconds) for a newly registered funded order.
 pub const MIN_ORDER_LIFE_SECONDS: i64 = 300;
+/// The shortest time an order must be able to hold its SOL for a seller: the
+/// 30 minutes the seller's wallet wants left before it locks its ORN, and
+/// the margin the ORN are claimed with.
+pub const MIN_FILL_WINDOW_SECONDS: i64 = 1_800 + CLAIM_MARGIN_SECONDS;
+/// The most of these orders an account may hold without having locked its ORN.
+const MAX_RESERVED: i64 = 5;
+/// How long after a fill's deadline its seller's ORN lock is surely over,
+/// where its end was never read: wallets lock for four epochs.
+const LOCK_OVER_SECONDS: i64 = 6 * 3600;
+
+/// What is kept of a filled order's settlement.
+#[derive(Debug, Default)]
+struct FundedMarks {
+    /// The epoch the seller's ORN lock ends.
+    lock_until: Option<u64>,
+    /// The last SOL claim sent, and when (Solana time).
+    claim: Option<(String, i64)>,
+    /// When Solana was last seen holding the SOL for this seller.
+    seen_at: Option<i64>,
+}
 
 /// Public view of a funded buy order (NEVER includes the secret S).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -84,6 +105,9 @@ pub trait OrderChain: Send + Sync {
     fn relay_fill(&self, order_pubkey: &Pubkey, seller: &Pubkey, fill_window: i64) -> Result<String>;
     /// Relays `claim(order, seller, buyer, secret)` and returns the tx signature.
     fn relay_claim(&self, order_pubkey: &Pubkey, seller: &Pubkey, buyer: &Pubkey, secret: &[u8; 32]) -> Result<String>;
+    /// Whether a sent transaction landed: `Some(true)` confirmed without
+    /// error, `Some(false)` landed with an error, `None` not (yet) seen.
+    fn landed(&self, signature: &str) -> Result<Option<bool>>;
     /// Relays `reopen(order, buyer)` after a fill window lapses.
     fn relay_reopen(&self, order_pubkey: &Pubkey, buyer: &Pubkey) -> Result<String>;
     /// Relays `expire(order, buyer)` after order expiry.
@@ -141,6 +165,14 @@ impl OrderChain for LiveOrderChain {
         self.send_ix(order::claim(&self.program, order_pubkey, seller, buyer, secret))
     }
 
+    fn landed(&self, signature: &str) -> Result<Option<bool>> {
+        Ok(match self.solana.transaction_status(signature)? {
+            None => None,
+            Some(status) if status.error.is_some() => Some(false),
+            Some(status) => matches!(status.level, solana::Landed::Confirmed | solana::Landed::Finalized).then_some(true),
+        })
+    }
+
     fn relay_reopen(&self, order_pubkey: &Pubkey, buyer: &Pubkey) -> Result<String> {
         self.send_ix(order::reopen(&self.program, order_pubkey, buyer))
     }
@@ -172,6 +204,12 @@ pub struct FakeOrderChain {
     pub claims: Mutex<Vec<(Pubkey, Pubkey, Pubkey, [u8; 32])>>,
     pub reopens: Mutex<Vec<Pubkey>>,
     pub expires: Mutex<Vec<Pubkey>>,
+    /// While set, SOL claims are taken but never land.
+    pub lose_claims: Mutex<bool>,
+    /// SOL claims sent, and whether each landed.
+    pub sent: Mutex<Vec<(String, bool)>>,
+    /// While set, fills fail with this error.
+    pub fill_error: Mutex<Option<String>>,
 }
 
 impl FakeOrderChain {
@@ -195,6 +233,9 @@ impl OrderChain for FakeOrderChain {
         Ok(self.orders.lock().unwrap().get(order_pubkey).cloned())
     }
     fn relay_fill(&self, order_pubkey: &Pubkey, seller: &Pubkey, fill_window: i64) -> Result<String> {
+        if let Some(error) = self.fill_error.lock().unwrap().clone() {
+            bail!(error);
+        }
         let mut map = self.orders.lock().unwrap();
         let acct = map.get_mut(order_pubkey).ok_or_else(|| anyhow!("order not found"))?;
         let t = *self.clock.lock().unwrap();
@@ -224,9 +265,18 @@ impl OrderChain for FakeOrderChain {
         if *self.clock.lock().unwrap() >= acct.fill_deadline {
             bail!("fill deadline passed");
         }
-        map.remove(order_pubkey);
-        self.claims.lock().unwrap().push((*order_pubkey, *seller, *buyer, *secret));
-        Ok(format!("fake-claim-{}", solana::text(order_pubkey)))
+        let mut sent = self.sent.lock().unwrap();
+        let signature = format!("fake-claim-{}-{}", solana::text(order_pubkey), sent.len());
+        let lands = !*self.lose_claims.lock().unwrap();
+        sent.push((signature.clone(), lands));
+        if lands {
+            map.remove(order_pubkey);
+            self.claims.lock().unwrap().push((*order_pubkey, *seller, *buyer, *secret));
+        }
+        Ok(signature)
+    }
+    fn landed(&self, signature: &str) -> Result<Option<bool>> {
+        Ok(self.sent.lock().unwrap().iter().find(|s| s.0 == signature).and_then(|s| s.1.then_some(true)))
     }
     fn relay_reopen(&self, order_pubkey: &Pubkey, _buyer: &Pubkey) -> Result<String> {
         let mut map = self.orders.lock().unwrap();
@@ -319,7 +369,170 @@ impl Store {
                  finished INTEGER,
                  usd REAL
              );
-             CREATE INDEX IF NOT EXISTS funded_orders_state ON funded_orders(state, created);",
+             CREATE INDEX IF NOT EXISTS funded_orders_state ON funded_orders(state, created);
+             -- Every SOL claim sent for an order, so it counts done if any landed.
+             CREATE TABLE IF NOT EXISTS funded_claims (
+                 order_id INTEGER NOT NULL REFERENCES funded_orders(id) ON DELETE CASCADE,
+                 sig TEXT NOT NULL,
+                 at INTEGER NOT NULL,
+                 UNIQUE (order_id, sig)
+             );
+             -- Who asked to have an order reserved for them, when last, and
+             -- when a reservation of theirs last ran out with no ORN locked.
+             CREATE TABLE IF NOT EXISTS funded_reservations (
+                 order_id INTEGER NOT NULL REFERENCES funded_orders(id) ON DELETE CASCADE,
+                 seller INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 seller_sol TEXT NOT NULL,
+                 at INTEGER NOT NULL,
+                 lapsed INTEGER,
+                 PRIMARY KEY (order_id, seller)
+             );",
+        )?;
+        // The seller's ORN lock's end, when Solana last held the SOL for
+        // them, and the epoch before which the order isn't sold again: an
+        // earlier seller's ORN lock under the same secret is still open.
+        for column in ["lock_until", "seen_at", "resell_from"] {
+            let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('funded_orders') WHERE name = ?1", [column], |r| r.get(0))?;
+            if !has {
+                self.db.execute(&format!("ALTER TABLE funded_orders ADD COLUMN {column} INTEGER"), [])?;
+            }
+        }
+        // The Orien wallet a reservation's ORN are to be locked from.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('funded_reservations') WHERE name = 'wallet'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE funded_reservations ADD COLUMN wallet TEXT", [])?;
+        }
+        Ok(())
+    }
+
+    fn funded_marks(&self, id: i64) -> Result<FundedMarks> {
+        let claim = self
+            .db
+            .query_row("SELECT sig, at FROM funded_claims WHERE order_id = ?1 ORDER BY at DESC, rowid DESC LIMIT 1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(self.db.query_row("SELECT lock_until, seen_at FROM funded_orders WHERE id = ?1", [id], |r| {
+            Ok(FundedMarks { lock_until: r.get::<_, Option<i64>>(0)?.map(|u| u as u64), claim, seen_at: r.get(1)? })
+        })?)
+    }
+
+    fn keep_funded_lock_until(&self, id: i64, until: u64) -> Result<()> {
+        self.db.execute(
+            "UPDATE funded_orders SET lock_until = COALESCE(lock_until, ?2) WHERE id = ?1",
+            params![id, until.min(i64::MAX as u64) as i64],
+        )?;
+        Ok(())
+    }
+
+    /// Keeps order `id` from being sold again before epoch `until`, when an
+    /// earlier seller's ORN lock ends: the next sale lets the secret out,
+    /// and that lock could then be claimed for nothing.
+    fn keep_funded_resell_from(&self, id: i64, until: u64) -> Result<()> {
+        self.db.execute(
+            "UPDATE funded_orders SET resell_from = MAX(COALESCE(resell_from, 0), ?2) WHERE id = ?1",
+            params![id, until.min(i64::MAX as u64) as i64],
+        )?;
+        Ok(())
+    }
+
+    fn funded_resell_from(&self, id: i64) -> Result<Option<u64>> {
+        Ok(self.db.query_row("SELECT resell_from FROM funded_orders WHERE id = ?1", [id], |r| r.get::<_, Option<i64>>(0))?.map(|e| e as u64))
+    }
+
+    /// The day `seller` last reserved order `id`.
+    fn funded_reserved_day(&self, id: i64, seller: i64) -> Result<Option<u64>> {
+        let at: Option<i64> = self
+            .db
+            .query_row("SELECT at FROM funded_reservations WHERE order_id = ?1 AND seller = ?2", params![id, seller], |r| r.get(0))
+            .optional()?;
+        Ok(at.map(|at| at as u64 / 86_400))
+    }
+
+    fn funded_seen(&self, id: i64, at: i64) -> Result<()> {
+        self.db.execute("UPDATE funded_orders SET seen_at = ?2 WHERE id = ?1", params![id, at])?;
+        Ok(())
+    }
+
+    fn funded_claim_sent(&self, id: i64, sig: &str, at: i64) -> Result<()> {
+        self.db.execute("INSERT OR IGNORE INTO funded_claims (order_id, sig, at) VALUES (?1, ?2, ?3)", params![id, sig, at])?;
+        Ok(())
+    }
+
+    fn funded_claims(&self, id: i64) -> Result<Vec<String>> {
+        let mut stmt = self.db.prepare("SELECT sig FROM funded_claims WHERE order_id = ?1 ORDER BY at")?;
+        let rows = stmt.query_map([id], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whether `seller` may have `order` reserved: not just after letting it
+    /// run out, nor while holding `MAX_RESERVED` others with no ORN locked.
+    fn may_reserve_funded(&self, order: i64, seller: i64) -> Result<()> {
+        let at = now() as i64;
+        let lapsed: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM funded_reservations WHERE order_id = ?1 AND seller = ?2 AND lapsed > ?3)",
+            params![order, seller, at - crate::books::UNFILLED_COOLDOWN_SECONDS],
+            |r| r.get(0),
+        )?;
+        if lapsed {
+            bail!("your last try at this order ran out before your ORN were locked; try again in an hour");
+        }
+        let held: i64 = self.db.query_row(
+            "SELECT COUNT(*) FROM funded_reservations r JOIN funded_orders o ON o.id = r.order_id
+             WHERE r.seller = ?1 AND r.order_id != ?2 AND o.state = 'open'
+               AND r.at + o.max_fill_window > ?3 AND (r.lapsed IS NULL OR r.lapsed < r.at)",
+            params![seller, order, at],
+            |r| r.get(0),
+        )?;
+        if held >= MAX_RESERVED {
+            bail!("you already hold {held} buy orders without having locked your ORN; finish those first");
+        }
+        Ok(())
+    }
+
+    fn funded_reserved(&self, order: i64, seller: i64, seller_sol: &str, wallet: &str) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO funded_reservations (order_id, seller, seller_sol, at, wallet) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (order_id, seller) DO UPDATE SET seller_sol = ?3, at = ?4, wallet = ?5",
+            params![order, seller, seller_sol, now() as i64, wallet],
+        )?;
+        Ok(())
+    }
+
+    /// `seller`'s own reservation of `order`: the SOL address and the Orien
+    /// wallet it was made with, and when.
+    fn funded_reservation(&self, order: i64, seller: i64) -> Result<Option<(String, Option<String>, i64)>> {
+        Ok(self
+            .db
+            .query_row("SELECT seller_sol, wallet, at FROM funded_reservations WHERE order_id = ?1 AND seller = ?2", params![order, seller], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .optional()?)
+    }
+
+    /// Refuses `wallet` for `seller`'s reservation of `order` unless it is
+    /// theirs alone there. Every sale of an order uses the same hash, so an
+    /// earlier seller's ORN lock would pass for a later seller's. One account
+    /// keeps to one wallet, so that no wallet used is ever forgotten.
+    fn may_sell_funded_from(&self, order: i64, seller: i64, wallet: &str) -> Result<()> {
+        let taken: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM funded_reservations WHERE order_id = ?1 AND seller != ?2 AND wallet = ?3)",
+            params![order, seller, wallet],
+            |r| r.get(0),
+        )?;
+        if taken {
+            bail!("another account already used that wallet for this order; use a wallet of your own");
+        }
+        if let Some((_, Some(before), _)) = self.funded_reservation(order, seller)?
+            && before != wallet
+        {
+            bail!("you started selling into this order from another wallet; go on with that one");
+        }
+        Ok(())
+    }
+
+    fn funded_reservation_lapsed(&self, order: i64, seller_sol: &str) -> Result<()> {
+        self.db.execute(
+            "UPDATE funded_reservations SET lapsed = ?3 WHERE order_id = ?1 AND seller_sol = ?2",
+            params![order, seller_sol, now() as i64],
         )?;
         Ok(())
     }
@@ -342,6 +555,9 @@ impl Store {
         }
         if on_chain.terms.amount > max_lamports {
             bail!("buy orders are limited to {} SOL per order for now", max_lamports as f64 / 1e9);
+        }
+        if on_chain.terms.max_fill_window < MIN_FILL_WINDOW_SECONDS {
+            bail!("a buy order must give its seller at least {} minutes", MIN_FILL_WINDOW_SECONDS / 60);
         }
         if on_chain.terms.orn_amount == 0 {
             bail!("order more than nothing");
@@ -434,6 +650,7 @@ impl Store {
 
     /// Marks an open funded order as filled once BOTH the Solana fill AND
     /// the Orien ORN lock have been verified directly on-chain.
+    #[allow(clippy::too_many_arguments)]
     pub fn mark_funded_filled(
         &self,
         id: i64,
@@ -442,12 +659,13 @@ impl Store {
         lock_from: &str,
         lock_seq: u64,
         fill_deadline: i64,
+        lock_until: Option<u64>,
     ) -> Result<FundedOrder> {
         let updated = self.db.execute(
             "UPDATE funded_orders
-             SET state = 'filled', seller = ?2, seller_sol = ?3, lock_from = ?4, lock_seq = ?5, fill_deadline = ?6, updated = ?7
+             SET state = 'filled', seller = ?2, seller_sol = ?3, lock_from = ?4, lock_seq = ?5, fill_deadline = ?6, updated = ?7, lock_until = ?8
              WHERE id = ?1 AND state = 'open'",
-            params![id, seller, seller_sol, lock_from, lock_seq as i64, fill_deadline, now() as i64],
+            params![id, seller, seller_sol, lock_from, lock_seq as i64, fill_deadline, now() as i64, lock_until.map(|u| u.min(i64::MAX as u64) as i64)],
         )?;
         if updated == 0 {
             bail!("that order is no longer open");
@@ -476,7 +694,7 @@ impl Store {
         self.db.execute(
             "UPDATE funded_orders
              SET state = 'open', seller = NULL, seller_sol = NULL, lock_from = NULL, lock_seq = NULL,
-                 fill_deadline = NULL, orn_claimed = 0, updated = ?2
+                 fill_deadline = NULL, orn_claimed = 0, lock_until = NULL, seen_at = NULL, updated = ?2
              WHERE id = ?1 AND state = 'filled' AND orn_claimed = 0",
             params![id, now() as i64],
         )?;
@@ -512,14 +730,14 @@ impl Store {
         self.add_happening("swap", None, &data, finished.map_or_else(now, |f| f as u64))
     }
 
-    /// Finished funded buy orders with dollar prices, newest first before `before`.
+    /// Finished funded buy orders with dollar prices, newest first before `before`, none from before `TRADES_SINCE`.
     pub fn funded_order_history(&self, before: Option<u64>, limit: u32) -> Result<Vec<serde_json::Value>> {
         let mut stmt = self.db.prepare(
             "SELECT orn, lamports, usd, finished FROM funded_orders
-             WHERE state = 'done' AND finished IS NOT NULL AND usd IS NOT NULL AND finished < ?1
+             WHERE state = 'done' AND usd IS NOT NULL AND finished < ?1 AND finished >= ?3
              ORDER BY finished DESC, id DESC LIMIT ?2",
         )?;
-        let rows = stmt.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit], |r| {
+        let rows = stmt.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit, crate::swaps::TRADES_SINCE as i64], |r| {
             Ok(serde_json::json!({
                 "orn": r.get::<_, i64>(0)? as u64,
                 "coin": "sol",
@@ -532,27 +750,10 @@ impl Store {
     }
 }
 
-/// Verifies that the Orien lock `(lock_from, lock_seq)` is proven on Orien
-/// with the exact `buyer_orien`, `orn`, `hash`, and at least `min_epochs_left`.
-/// Returns `Ok(true)` if the lock is already claimed with `expected_secret`,
-/// `Ok(false)` if it is waiting and valid to claim now, or `Err` otherwise.
-pub fn verify_orien_lock(
-    payments: &dyn crate::wallets::Payments,
-    lock_from: &AccountId,
-    lock_seq: u64,
-    buyer_orien: &AccountId,
-    orn: u64,
-    expected_hash: &[u8; 32],
-    expected_secret: Option<&[u8; 32]>,
-    min_epochs_left: u64,
-) -> Result<bool> {
-    let Some(proven) = payments.proven_lock(lock_from, lock_seq)? else {
-        bail!("the seller's ORN lock is not proven on Orien yet");
-    };
-    check_proven_lock(&proven, buyer_orien, orn, expected_hash, expected_secret, min_epochs_left)
-}
-
-/// `verify_orien_lock` on a lock already read from Orien.
+/// Checks a lock as read from Orien: that it pays exactly `buyer_orien`,
+/// `orn` and `hash`, with at least `min_epochs_left`. `Ok(true)` if it is
+/// already claimed with `expected_secret`, `Ok(false)` if it is waiting and
+/// valid to claim now, or `Err` otherwise.
 pub fn check_proven_lock(
     proven: &orien_net::client::ProvenLock,
     buyer_orien: &AccountId,
@@ -584,144 +785,365 @@ pub fn check_proven_lock(
     Ok(false)
 }
 
+/// Reserves order `order` on Solana for `seller`, paid at `seller_sol` for
+/// ORN locked from the Orien address `wallet`, with the relayer's SOL. Gives the transaction, or none if it is theirs already.
+/// Asked again by a wallet whose first try hasn't landed. Blocking.
+pub fn reserve(app: &crate::api::App, chain: &dyn OrderChain, order: &FundedOrder, seller: i64, seller_sol: &Pubkey, wallet: &str) -> Result<Option<String>> {
+    static RESERVING: Mutex<()> = Mutex::new(());
+    let _one = RESERVING.lock().unwrap_or_else(|p| p.into_inner());
+    let order_pk = solana::address(&order.order_pubkey)?;
+    let Some(acct) = chain.read_order(&order_pk)? else {
+        bail!("that order is no longer on Solana");
+    };
+    app.store_lock().may_sell_funded_from(order.id, seller, wallet)?;
+    if acct.state == STATE_FILLED && &acct.seller == seller_sol {
+        let own = app.store_lock().funded_reservation(order.id, seller)?;
+        if own.is_none_or(|(sol, _, _)| sol != solana::text(seller_sol)) {
+            bail!("someone else is already filling that order");
+        }
+        return Ok(None);
+    }
+    if acct.state != STATE_OPEN {
+        bail!("someone else is already filling that order");
+    }
+    if acct.terms.min_bond > 0 {
+        bail!("this order requires a SOL bond to fill");
+    }
+    if !crate::books::fillable(Some(acct.terms.max_fill_window), acct.terms.expiry, chain.now()?, MIN_FILL_WINDOW_SECONDS) {
+        bail!(crate::books::TOO_LITTLE_TIME);
+    }
+    app.store_lock().may_reserve_funded(order.id, seller)?;
+    let resell_from = app.store_lock().funded_resell_from(order.id)?;
+    if let Some(from) = resell_from
+        && app.payments().epoch().context("the Orien network is not answering right now; try again in a minute")? < from
+    {
+        bail!("an earlier seller's ORN are still locked for this order; try another order, or this one later");
+    }
+    let day = crate::books::take_reservation(app, seller)?;
+    app.store_lock().funded_reserved(order.id, seller, &solana::text(seller_sol), wallet)?;
+    match chain.relay_fill(&order_pk, seller_sol, acct.terms.max_fill_window) {
+        Ok(sig) => Ok(Some(sig)),
+        Err(e) => {
+            crate::books::reservation_refused(app, seller, day, &e)?;
+            Err(e)
+        }
+    }
+}
+
+/// Checks `seller`'s report that they locked order `order`'s ORN: they
+/// reserved it, with the wallet the lock is from; the order is on Solana for
+/// them with time left to settle; and the lock on Orien pays the buyer the
+/// ORN under the order's hash, and ends soon enough. The seller's SOL
+/// address, the fill's deadline and the epoch the lock ends. Blocking.
+///
+/// Whoever reports a lock is paid for it, so it must be their own: an earlier
+/// seller's lock under the same hash can still be waiting. For the same
+/// reason a good lock refused here keeps the order from being sold until it
+/// ends. The next sale lets the secret out, and this lock's ORN with it.
+///
+/// A lock too late to settle, or a long one, would only keep the buyer's SOL
+/// held: the ORN can't be claimed any more, and the order goes back only
+/// once the lock is over.
+pub fn check_lock(app: &crate::api::App, chain: &dyn OrderChain, order: &FundedOrder, seller: i64, lock_from: &AccountId, lock_seq: u64) -> Result<(String, i64, u64)> {
+    let (seller_sol, wallet, reserved_at) =
+        app.store_lock().funded_reservation(order.id, seller)?.ok_or_else(|| anyhow!("you haven't reserved that order"))?;
+    if wallet.as_deref() != Some(lock_from.to_string().as_str()) {
+        bail!("that ORN lock isn't from the wallet you reserved this order with");
+    }
+    let acct = chain.read_order(&solana::address(&order.order_pubkey)?)?.ok_or_else(|| anyhow!("that order is no longer on Solana"))?;
+    let t = chain.now()?;
+    // Solana may not show their fill yet. Once its time is up, an open order
+    // is one that went back.
+    if acct.state != STATE_FILLED && t < reserved_at.saturating_add(order.max_fill_window) {
+        bail!("Solana hasn't finalized your fill yet; try again in a few seconds");
+    }
+    let buyer_orien = order.buyer_orien.parse::<AccountId>().map_err(|_| anyhow!("bad buyer address"))?;
+    let hash: [u8; 32] = hex::decode(&order.hash).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| anyhow!("bad hash"))?;
+    let proven = app.payments().proven_lock(lock_from, lock_seq)?.ok_or_else(|| anyhow!("the seller's ORN lock is not proven on Orien yet"))?;
+    check_proven_lock(&proven, &buyer_orien, order.orn, &hash, None, 1)?;
+    let until = proven.made.as_ref().map(|e| e.until).ok_or_else(|| anyhow!("no active ORN lock found at that address and sequence"))?;
+    let refuse = |why: String| -> Result<(String, i64, u64)> {
+        app.store_lock().keep_funded_resell_from(order.id, until)?;
+        bail!(why)
+    };
+    if until > proven.epoch.saturating_add(MAX_LOCK_EPOCHS) {
+        return refuse(format!("that ORN lock runs too long; lock until at most {MAX_LOCK_EPOCHS} epochs ahead"));
+    }
+    if acct.state != STATE_FILLED || solana::text(&acct.seller) != seller_sol {
+        return refuse("your time to sell into that order ran out, so the sale was not made; your ORN come back to your wallet when their lock ends".into());
+    }
+    if t + CLAIM_MARGIN_SECONDS >= acct.fill_deadline {
+        return refuse("too little time is left to settle this sale, so it was not made; your ORN come back to your wallet when their lock ends".into());
+    }
+    // Checked here too: Solana takes a fill sent without this server.
+    if app.store_lock().funded_resell_from(order.id)?.is_some_and(|from| proven.epoch < from) {
+        return refuse("an earlier seller's ORN are still locked for this order, so the sale was not made; your ORN come back to your wallet when their lock ends".into());
+    }
+    Ok((seller_sol, acct.fill_deadline, until))
+}
+
+/// What Orien says of a filled order's ORN lock (see `books::lock_says`),
+/// keeping the lock's end the first time it is read.
+fn funded_lock_says(app: &crate::api::App, order: &FundedOrder, t: i64) -> Result<LockSays> {
+    let lock = funded_lock(app, order);
+    let mut until = app.store_lock().funded_marks(order.id)?.lock_until;
+    // A lock over before its end was kept: long past the deadline, its end
+    // is past too.
+    if until.is_none() && t >= order.fill_deadline.unwrap_or(i64::MAX).saturating_add(LOCK_OVER_SECONDS) {
+        until = lock.as_ref().ok().and_then(|l| l.as_ref()).map(|l| l.epoch);
+    }
+    Ok(lock_says(&lock, until))
+}
+
+fn funded_lock(app: &crate::api::App, order: &FundedOrder) -> Result<Option<orien_net::client::ProvenLock>> {
+    let (Some(from), Some(seq)) = (order.lock_from.as_deref(), order.lock_seq) else { return Ok(None) };
+    let from = from.parse::<AccountId>().map_err(|_| anyhow!("bad lock address"))?;
+    let lock = app.payments().proven_lock_checked(&from, seq)?;
+    if let Some(escrow) = lock.as_ref().and_then(|l| l.made.as_ref()) {
+        app.store_lock().keep_funded_lock_until(order.id, escrow.until)?;
+    }
+    Ok(lock)
+}
+
+/// The end of a filled order's ORN lock when the order may go back before it:
+/// the lock runs longer than any this server now takes, and was reported so
+/// late that this server can never have tried to claim it, so the secret
+/// hasn't left here. The order is then not sold again until the lock ends.
+/// On Solana anyone may reopen an order past its deadline, so waiting here
+/// protected nobody. Any other long lock is left alone and the founder told.
+fn may_go_back_early(app: &crate::api::App, order: &FundedOrder, t: i64) -> Result<Option<u64>> {
+    let Some(deadline) = order.fill_deadline.filter(|d| t >= *d) else { return Ok(None) };
+    let Ok(Some(proven)) = funded_lock(app, order) else { return Ok(None) };
+    let Some(until) = app.store_lock().funded_marks(order.id)?.lock_until else { return Ok(None) };
+    if until <= proven.epoch.saturating_add(MAX_LOCK_EPOCHS) {
+        return Ok(None);
+    }
+    // `updated` is when the lock was reported, by this server's clock.
+    // Solana's time as read here can run behind it by up to
+    // `SPARE_TIME_BEHIND`, so only a report later than that allows for counts.
+    let never_tried = order.updated as i64 + CLAIM_MARGIN_SECONDS - crate::order_solana::SPARE_TIME_BEHIND >= deadline;
+    if proven.checked && proven.secret.is_none() && never_tried {
+        return Ok(Some(until));
+    }
+    app.alerts().trouble_every(
+        &format!("funded-order-{}-long-lock", order.id),
+        format!(
+            "Funded buy order #{} is past its deadline, but its seller's ORN lock runs until epoch {until} (now {}), and the ORN may have been claimed. The buyer's {} lamports wait until then. Check the lock on Orien, then reopen the order on Solana by hand if its secret is not out.",
+            order.id, proven.epoch, order.lamports
+        ),
+        std::time::Duration::from_secs(86_400),
+    );
+    Ok(None)
+}
+
+/// Whether any SOL claim sent for order `id` landed.
+fn funded_claim_landed(app: &crate::api::App, chain: &dyn OrderChain, id: i64) -> Result<bool> {
+    let sigs = app.store_lock().funded_claims(id)?;
+    Ok(sigs.iter().any(|sig| chain.landed(sig).unwrap_or(None) == Some(true)))
+}
+
+/// The seller was paid: the order is done, and both are told. Whether it
+/// wasn't known yet.
+fn funded_done(app: &Arc<crate::api::App>, order: &FundedOrder, sig: Option<&str>) -> Result<bool> {
+    let new = app.store_lock().mark_funded_done(order.id, sig)?;
+    if new {
+        if let Some(seller) = order.seller {
+            let store = app.store_lock();
+            if let Some(day) = store.funded_reserved_day(order.id, seller)? {
+                crate::books::reservation_sold(&store, seller, day)?;
+            }
+        }
+        app.alerts().fine(&format!("funded-order-{}", order.id), &format!("Funded buy order #{}: its seller was paid after all.", order.id));
+        notify_done(app, order);
+    }
+    Ok(new)
+}
+
+/// A filled order is gone from Solana: done if its SOL was claimed for the
+/// seller, closed if it went back to the buyer, and the founder told when
+/// the buyer has the ORN too. Kept while Orien can't say. Whether it is done.
+fn funded_gone(app: &Arc<crate::api::App>, chain: &dyn OrderChain, order: &FundedOrder, t: i64) -> Result<bool> {
+    let landed = funded_claim_landed(app, chain, order.id)?;
+    let seen = order.fill_deadline.map(|d| (d, app.store_lock().funded_marks(order.id).ok().and_then(|m| m.seen_at).unwrap_or(0)));
+    let step = if order.orn_claimed {
+        match (landed, gone_after_orn_claimed(seen, t)) {
+            (true, _) | (_, "done") => FilledGone::Done,
+            (_, "released") => FilledGone::Owed,
+            _ => FilledGone::Unsure,
+        }
+    } else {
+        let says = if landed { LockSays::Unknown } else { funded_lock_says(app, order, t)? };
+        filled_gone_step(landed, seen, t, says)
+    };
+    let closed = if t >= order.expiry { "expired" } else { "cancelled" };
+    match step {
+        FilledGone::Done => return funded_done(app, order, None),
+        FilledGone::Released => app.store_lock().close_funded_order(order.id, closed)?,
+        FilledGone::Owed | FilledGone::Unsure => {
+            app.store_lock().close_funded_order(order.id, closed)?;
+            let sure = if step == FilledGone::Unsure { " (it may have been claimed for the seller just before its deadline; check Solana)" } else { "" };
+            app.alerts().event(format!("🔴 {}{sure}.", owed_text(order)));
+        }
+        FilledGone::Wait => eprintln!("funded order #{}: gone from Solana; Orien can't say yet whether its ORN were claimed", order.id),
+    }
+    Ok(false)
+}
+
+fn owed_text(order: &FundedOrder) -> String {
+    format!(
+        "Funded buy order #{}: its {} ORN were claimed for the buyer, but its SOL can no longer be claimed for the seller: {} is owed {} lamports",
+        order.id,
+        crate::store::orn(order.orn),
+        order.seller_sol.as_deref().unwrap_or("the seller"),
+        order.lamports
+    )
+}
+
 /// Runs one settlement & housekeeping pass across all active funded buy orders.
 ///
 /// SECURITY INVARIANT: the server NEVER uses or relays secret S until it has
-/// verified the seller's ORN lock directly against Orien validators.
+/// verified the seller's ORN lock directly against Orien validators, with
+/// Solana still holding the SOL for that seller long enough to claim it.
 pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
     let Some(chain) = app.order_chain() else {
         return Ok(0);
     };
+    static SETTLING: Mutex<()> = Mutex::new(());
+    let _one = SETTLING.lock().unwrap_or_else(|p| p.into_inner());
     let ids = app.store_lock().active_funded_order_ids()?;
     let mut settled = 0usize;
-    let chain_now = chain.now()?;
+    let t = chain.now()?;
     for id in ids {
-        let Some(rec) = app.store_lock().funded_order_with_secret(id)? else { continue };
-        let order = rec.order;
-        let Ok(order_pk) = solana::address(&order.order_pubkey) else { continue };
-        let Ok(buyer_pk) = solana::address(&order.buyer_sol) else { continue };
-        let on_chain = match chain.read_order(&order_pk) {
-            Ok(v) => v,
-            Err(e) => {
-                eprintln!("funded order #{id}: cannot read Solana account: {e}");
-                continue;
-            }
-        };
-
-        // 1. Account already closed on Solana. Taken on one read of the
-        // paid service, as before; a "no account" from the free public
-        // services gets here only once they all said so twice, 30 s apart
-        // (`order_solana`).
-        let Some(acct) = on_chain else {
-            if order.orn_claimed {
-                // Both ORN and SOL are settled.
-                if app.store_lock().mark_funded_done(id, None)? {
-                    settled += 1;
-                    notify_done(app, &order);
-                }
-            } else {
-                let status = if chain_now >= order.expiry { "expired" } else { "cancelled" };
-                app.store_lock().close_funded_order(id, status)?;
-            }
-            continue;
-        };
-
-        // 2. Order expired on Solana -> relay expire to refund buyer.
-        if chain_now >= acct.terms.expiry && !order.orn_claimed {
-            if let Err(e) = chain.relay_expire(&order_pk, &buyer_pk) {
-                eprintln!("funded order #{id}: cannot relay expire: {e}");
-            } else {
-                eprintln!("funded order #{id}: expired and refunded buyer");
-                app.store_lock().close_funded_order(id, "expired")?;
-            }
-            continue;
-        }
-
-        // 3. Any on-chain lapsed fill (whether or not the seller reported an ORN lock) -> relay reopen.
-        if !order.orn_claimed && acct.state == STATE_FILLED && chain_now >= acct.fill_deadline {
-            if let Err(e) = chain.relay_reopen(&order_pk, &buyer_pk) {
-                eprintln!("funded order #{id}: cannot relay reopen: {e}");
-            } else {
-                eprintln!("funded order #{id}: fill lapsed, reopened order");
-                app.store_lock().reopen_funded_order(id)?;
-            }
-            continue;
-        }
-
-        // 4. Open order — nothing to settle yet.
-        if order.state == "open" {
-            continue;
-        }
-
-        // 5. Filled order within window: verify ORN lock directly on Orien FIRST.
-        let (Some(lock_from_hex), Some(lock_seq)) = (order.lock_from.as_deref(), order.lock_seq) else {
-            continue;
-        };
-        let Ok(lock_from) = lock_from_hex.parse::<AccountId>() else { continue };
-        let Ok(buyer_orien) = order.buyer_orien.parse::<AccountId>() else { continue };
-        let Ok(hash_bytes) = hex::decode(&order.hash) else { continue };
-        let Ok(expected_hash): Result<[u8; 32], _> = hash_bytes.try_into() else { continue };
-
-        let mut orn_claimed = order.orn_claimed;
-        if !orn_claimed {
-            match verify_orien_lock(
-                app.payments().as_ref(),
-                &lock_from,
-                lock_seq,
-                &buyer_orien,
-                order.orn,
-                &expected_hash,
-                Some(&rec.secret),
-                1,
-            ) {
-                Ok(true) => {
-                    // Already claimed on Orien (e.g. buyer's own open wallet claimed it).
-                    app.store_lock().mark_funded_orn_claimed(id)?;
-                    orn_claimed = true;
-                }
-                Ok(false) => {
-                    // Verified directly on Orien! Claim ORN for buyer_orien with S.
-                    match app.payments().claim_lock(&lock_from, lock_seq, &buyer_orien, order.orn, rec.secret) {
-                        Ok(()) => {
-                            // Never log rec.secret!
-                            eprintln!("funded order #{id}: claimed {} ORN on Orien for buyer", crate::store::orn(order.orn));
-                            app.store_lock().mark_funded_orn_claimed(id)?;
-                            orn_claimed = true;
-                        }
-                        Err(e) => {
-                            eprintln!("funded order #{id}: ORN claim failed: {e}");
-                            continue;
-                        }
-                    }
-                }
-                Err(e) => {
-                    eprintln!("funded order #{id}: waiting for valid ORN lock: {e}");
-                    continue;
-                }
-            }
-        }
-
-        // 6. ONLY after ORN is claimed on Orien: relay `claim` on Solana to pay seller.
-        if orn_claimed && !order.sol_claimed && acct.state == STATE_FILLED && chain_now < acct.fill_deadline {
-            match chain.relay_claim(&order_pk, &acct.seller, &acct.terms.buyer, &rec.secret) {
-                Ok(sig) => {
-                    // Never log rec.secret!
-                    eprintln!(
-                        "funded order #{id}: relayed Solana claim sig={sig} to {}",
-                        solana::text(&acct.seller)
-                    );
-                    if app.store_lock().mark_funded_done(id, Some(&sig))? {
-                        settled += 1;
-                        notify_done(app, &order);
-                    }
-                }
-                Err(e) => {
-                    eprintln!("funded order #{id}: Solana claim relay failed: {e}");
-                }
-            }
+        match settle_order(app, chain.as_ref(), id, t) {
+            Ok(done) => settled += usize::from(done),
+            Err(e) => eprintln!("funded order #{id}: {e:#}"),
         }
     }
     Ok(settled)
+}
+
+/// One order's part of `settle_once`. Whether it is newly done.
+fn settle_order(app: &Arc<crate::api::App>, chain: &dyn OrderChain, id: i64, t: i64) -> Result<bool> {
+    let Some(OrderWithSecret { mut order, secret }) = app.store_lock().funded_order_with_secret(id)? else { return Ok(false) };
+    let order_pk = solana::address(&order.order_pubkey)?;
+    let buyer_pk = solana::address(&order.buyer_sol)?;
+
+    // 1. Account already closed on Solana. Taken on one read of the
+    // paid service, as before; a "no account" from the free public
+    // services gets here only once they all said so twice, 30 s apart
+    // (`order_solana`).
+    let Some(acct) = chain.read_order(&order_pk).context("cannot read Solana account")? else {
+        if order.state == "filled" {
+            return funded_gone(app, chain, &order, t);
+        }
+        app.store_lock().close_funded_order(id, if t >= order.expiry { "expired" } else { "cancelled" })?;
+        return Ok(false);
+    };
+    let filled = order.state == "filled";
+    // Solana holds the SOL for this very fill: not reopened since, nor
+    // filled again by someone else.
+    let held = filled
+        && acct.state == STATE_FILLED
+        && Some(solana::text(&acct.seller)) == order.seller_sol
+        && Some(acct.fill_deadline) == order.fill_deadline;
+
+    // 2. A filled order whose ORN aren't known to be claimed.
+    if filled && !order.orn_claimed {
+        if held {
+            app.store_lock().funded_seen(id, t)?;
+        }
+        let claimed = if held && t + CLAIM_MARGIN_SECONDS < acct.fill_deadline {
+            claim_orn(app, &order, &secret)?
+        } else {
+            // Too late to claim the ORN here. The order goes back only once
+            // Orien proves they weren't claimed and can't be any more: a
+            // second seller's sale would let this one's secret out.
+            match funded_lock_says(app, &order, t)? {
+                LockSays::Revealed => {
+                    app.store_lock().mark_funded_orn_claimed(id)?;
+                    true
+                }
+                LockSays::Unknown => match may_go_back_early(app, &order, t)? {
+                    Some(until) => {
+                        app.store_lock().keep_funded_resell_from(id, until)?;
+                        false
+                    }
+                    None => return Ok(false),
+                },
+                LockSays::Unclaimed if held && t < acct.fill_deadline => return Ok(false),
+                LockSays::Unclaimed => false,
+            }
+        };
+        if !claimed && held && t < acct.fill_deadline {
+            return Ok(false);
+        }
+        order.orn_claimed = claimed;
+    }
+
+    // 3. ORN claimed for the buyer: the seller's SOL must follow. Done once
+    // that claim has landed; sent again if it hasn't.
+    if filled && order.orn_claimed {
+        if funded_claim_landed(app, chain, id)? {
+            return funded_done(app, &order, None);
+        }
+        if !held || secret_out_alarms(acct.fill_deadline, t) {
+            app.alerts().trouble_once(&format!("funded-order-{id}"), format!("{}. Check Solana.", owed_text(&order)));
+            return Ok(false);
+        }
+        let sent = app.store_lock().funded_marks(id)?.claim;
+        let sent = sent.map(|(sig, at)| (at, chain.landed(&sig).unwrap_or(None)));
+        if orn_claimed_step(sent, acct.fill_deadline, t) == ClaimStep::Send {
+            // Never log the secret!
+            let sig = chain.relay_claim(&order_pk, &acct.seller, &acct.terms.buyer, &secret).context("Solana claim relay failed")?;
+            eprintln!("funded order #{id}: sent the SOL claim to {} ({sig})", solana::text(&acct.seller));
+            app.store_lock().funded_claim_sent(id, &sig, t)?;
+            if chain.landed(&sig).unwrap_or(None) == Some(true) {
+                return funded_done(app, &order, Some(&sig));
+            }
+        }
+        return Ok(false);
+    }
+
+    // 4. Order expired on Solana -> relay expire to refund buyer.
+    if t >= acct.terms.expiry {
+        chain.relay_expire(&order_pk, &buyer_pk).context("cannot relay expire")?;
+        eprintln!("funded order #{id}: expired and refunded buyer");
+        app.store_lock().close_funded_order(id, "expired")?;
+        return Ok(false);
+    }
+
+    // 5. A lapsed fill (whether or not the seller reported an ORN lock) -> relay reopen.
+    if acct.state == STATE_FILLED && t >= acct.fill_deadline {
+        chain.relay_reopen(&order_pk, &buyer_pk).context("cannot relay reopen")?;
+        eprintln!("funded order #{id}: fill lapsed, reopened order");
+        if !filled {
+            app.store_lock().funded_reservation_lapsed(id, &solana::text(&acct.seller))?;
+        }
+        app.store_lock().reopen_funded_order(id)?;
+    } else if filled {
+        // Reopened on Solana by someone else.
+        app.store_lock().reopen_funded_order(id)?;
+    }
+    Ok(false)
+}
+
+/// Checks a filled order's ORN lock directly on Orien and claims it for the
+/// buyer. Whether the buyer has the ORN.
+fn claim_orn(app: &crate::api::App, order: &FundedOrder, secret: &[u8; 32]) -> Result<bool> {
+    let id = order.id;
+    let (Some(from), Some(seq)) = (order.lock_from.as_deref(), order.lock_seq) else { return Ok(false) };
+    let from = from.parse::<AccountId>().map_err(|_| anyhow!("bad lock address"))?;
+    let buyer_orien = order.buyer_orien.parse::<AccountId>().map_err(|_| anyhow!("bad buyer address"))?;
+    let hash: [u8; 32] = hex::decode(&order.hash).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| anyhow!("bad hash"))?;
+    let lock = funded_lock(app, order)?.ok_or_else(|| anyhow!("the seller's ORN lock is not proven on Orien yet"))?;
+    // Already claimed on Orien (e.g. buyer's own open wallet claimed it)?
+    if !check_proven_lock(&lock, &buyer_orien, order.orn, &hash, Some(secret), 1).context("waiting for a valid ORN lock")? {
+        app.payments().claim_lock(&from, seq, &buyer_orien, order.orn, *secret).context("ORN claim failed")?;
+        // Never log the secret!
+        eprintln!("funded order #{id}: claimed {} ORN on Orien for buyer", crate::store::orn(order.orn));
+    }
+    app.store_lock().mark_funded_orn_claimed(id)?;
+    Ok(true)
 }
 
 fn notify_done(app: &Arc<crate::api::App>, order: &FundedOrder) {

@@ -2,7 +2,7 @@
 //! the wait. Run with `--nocapture` to see one account's coins step by step.
 
 use orien_crypto::Hash32;
-use orien_crypto::keytree::KeyTree;
+use orien_crypto::keytree::{KeyTree, TreeSignature};
 use orien_crypto::merkle;
 use orien_ledger::close::{self, Cheat, Pin, Statement};
 use orien_ledger::{
@@ -364,6 +364,28 @@ fn a_validator_caught_cheating_loses_its_stake_and_its_place() {
     let (second, b) = vote(&committee, 2, 3, 3, Hash32([2; 32]));
     let reuse = Cheat::KeyReuse { one: (first, a.signature.clone()), other: (second, b.signature) };
     assert_eq!(reuse.cheater(&committee), Some(3));
+    // Signatures that do not both hold under one validator's key prove
+    // nothing, whatever shape they have.
+    let Cheat::KeyReuse { one: (_, a_signature), other: (_, b_signature) } = &reuse else { unreachable!() };
+    let claim = |one: &TreeSignature, other: &TreeSignature| {
+        Cheat::KeyReuse { one: (first, one.clone()), other: (second, other.clone()) }.cheater(&committee)
+    };
+    let elsewhere = vote(&committee, 1, 2, 3, Hash32([2; 32])).1.signature;
+    assert_eq!(claim(a_signature, &elsewhere), None);
+    assert_eq!(claim(&elsewhere, b_signature), None);
+    for length in [0, 1, 3, 300] {
+        let mut misshapen = a_signature.clone();
+        misshapen.path.resize(length, Hash32([0; 32]));
+        assert_eq!(claim(&misshapen, b_signature), None);
+        assert_eq!(claim(b_signature, &misshapen), None);
+        assert_eq!(claim(&misshapen, &misshapen), None);
+    }
+    // More votes than validators, or two from one, are no certificate.
+    let one_each: Vec<_> = (0..4).map(|place| Vote { validator: place, ..one.clone() }).collect();
+    assert!(committee.plausible_votes(&[]) && committee.plausible_votes(&one_each));
+    assert!(!committee.plausible_votes(&[one.clone(), one.clone()]));
+    let too_many: Vec<_> = (0..5).map(|place| Vote { validator: place, ..one.clone() }).collect();
+    assert!(!committee.plausible_votes(&too_many));
 
     // Nothing an honest validator signs makes proof against it.
     let same_order = Cheat::TwoVotes { one: (to_ana.clone(), one.clone()), other: (to_ana, one) };

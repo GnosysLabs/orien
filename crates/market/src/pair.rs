@@ -34,6 +34,8 @@ const SLOTS: [&str; 4] = ["a", "b", "c", "d"];
 struct Mailbox {
     opened: Instant,
     slots: [Option<Vec<u8>>; 4],
+    /// The internet addresses that opened it or wrote in it: at most five.
+    devices: Vec<String>,
 }
 
 /// The open mailboxes, by code, and recent opens and writes by address.
@@ -75,7 +77,8 @@ fn slot_index(slot: &str) -> Option<usize> {
 /// Opens a mailbox under a free code from 1 to 9999.
 pub async fn open(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let pairs = app.pairs();
-    if !pairs.allowed(&crate::push::sender(&headers), true) {
+    let who = crate::quota::visitor(&headers);
+    if !pairs.allowed(&who, true) {
         return answer(StatusCode::TOO_MANY_REQUESTS, json!({ "error": "too many codes for now; try again later" }));
     }
     let mut open = pairs.open.lock().unwrap();
@@ -90,7 +93,7 @@ pub async fn open(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
         }
         let code = (u16::from_le_bytes(bytes) % 9999) + 1;
         if let std::collections::hash_map::Entry::Vacant(free) = open.entry(code) {
-            free.insert(Mailbox { opened: Instant::now(), slots: Default::default() });
+            free.insert(Mailbox { opened: Instant::now(), slots: Default::default(), devices: vec![who] });
             return answer(StatusCode::OK, json!({ "code": code }));
         }
     }
@@ -112,7 +115,8 @@ pub async fn write(State(app): State<Arc<App>>, headers: HeaderMap, Path((code, 
         return answer(StatusCode::PAYLOAD_TOO_LARGE, json!({ "error": "at most 16 KB" }));
     }
     let pairs = app.pairs();
-    if !pairs.allowed(&crate::push::sender(&headers), false) {
+    let who = crate::quota::visitor(&headers);
+    if !pairs.allowed(&who, false) {
         return answer(StatusCode::TOO_MANY_REQUESTS, json!({ "error": "too many tries for now; try again later" }));
     }
     let mut open = pairs.open.lock().unwrap();
@@ -122,6 +126,9 @@ pub async fn write(State(app): State<Arc<App>>, headers: HeaderMap, Path((code, 
         return answer(StatusCode::CONFLICT, json!({ "error": "already written" }));
     }
     mailbox.slots[index] = Some(data);
+    if !mailbox.devices.contains(&who) {
+        mailbox.devices.push(who);
+    }
     answer(StatusCode::OK, json!({}))
 }
 
@@ -140,14 +147,21 @@ pub async fn read(State(app): State<Arc<App>>, Path((code, slot)): Path<(u16, St
     }
 }
 
-/// Closes a mailbox, when the devices are done or a match failed.
-pub async fn close(State(app): State<Arc<App>>, Path(code): Path<u16>) -> Response {
+/// Closes a mailbox, when the devices are done or a match failed. Only from
+/// an internet address that opened it or wrote in it: anyone else is told it
+/// isn't there. A device that changed networks midway can't close it either,
+/// and it runs out by itself; wallets don't wait on the answer.
+pub async fn close(State(app): State<Arc<App>>, headers: HeaderMap, Path(code): Path<u16>) -> Response {
     let pairs = app.pairs();
     let mut open = pairs.open.lock().unwrap();
     Mailboxes::sweep(&mut open);
-    match open.remove(&code) {
-        Some(_) => answer(StatusCode::OK, json!({})),
-        None => answer(StatusCode::NOT_FOUND, json!({ "error": "that code has run out" })),
+    let who = crate::quota::visitor(&headers);
+    match open.get(&code).is_some_and(|mailbox| mailbox.devices.contains(&who)) {
+        true => {
+            open.remove(&code);
+            answer(StatusCode::OK, json!({}))
+        }
+        false => answer(StatusCode::NOT_FOUND, json!({ "error": "that code has run out" })),
     }
 }
 

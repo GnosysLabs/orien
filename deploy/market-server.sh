@@ -32,6 +32,7 @@ BIN=/usr/local/bin/orien-market
 DATA=/var/lib/orien-market
 DB=$DATA/market.db
 CLOSED=$DATA/exchange-closed
+SALE_KEY=/etc/orien-market/sale-key
 RECORD=/usr/local/lib/orien-market/deployed
 HISTORY=/var/log/orien-market-deploys.log
 # A page that only needs the server and its database, so a slow validator
@@ -186,6 +187,21 @@ if [ "$OLD" = "$WANT" ]; then
     say "this exact program is already live; nothing to do"
     printf '%s %s %s\n' "$COMMIT" "$REF" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RECORD"
     finish same 0
+fi
+
+# The key the Market seals the secrets of locked sell orders with. Made once,
+# here, never replaced, and in no backup: with a copy of the database but not
+# this, nobody can hand out their ORN. Without it the Market lists none.
+if [ ! -e "$SALE_KEY" ] && [ ! -L "$SALE_KEY" ]; then
+    if (umask 077 && head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n' > "$SALE_KEY.new") &&
+        [ "$(wc -c < "$SALE_KEY.new")" -eq 64 ] && chown "$SERVICE:" "$SALE_KEY.new" && chmod 400 "$SALE_KEY.new" &&
+        mv -nT "$SALE_KEY.new" "$SALE_KEY"; then
+        say "made the key locked sell orders are sealed with ($SALE_KEY)"
+    else
+        rm -f "$SALE_KEY.new"
+        say "couldn't make $SALE_KEY"
+        finish failed 1
+    fi
 fi
 
 # Backups: the program as orien-market.bak-YYYYMMDD<letter>, the database as

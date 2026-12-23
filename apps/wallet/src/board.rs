@@ -623,16 +623,34 @@ fn merge_own_sales(dir: &Path, mine: &Value) -> bool {
     merged
 }
 
+/// How far a price may be off what was shown, in lamports: each part taken
+/// from an order rounds what is left of it.
+const ROUNDING: u64 = 10;
+const PRICE_CHANGED: &str = "The price just changed. Look at it again before you buy.";
+
+/// Whether a buy is what the buyer was shown, each as (ORN units, lamports):
+/// the same ORN, for no more SOL.
+fn as_shown(shown: (u64, u64), now: (u64, u64)) -> bool {
+    now.0 == shown.0 && now.1 <= shown.1.saturating_add(ROUNDING)
+}
+
 /// Takes `orn` units of a SOL offer for this wallet, `address`: all of it,
 /// or part, which the board splits off as a swap of its own (its id is
 /// returned, with the ORN units it is for). The buyer pays from `refund`,
 /// their own SOL wallet, and anything left over or refunded goes back
-/// there; it must already hold SOL.
-pub fn take_sol(dir: &Path, wallet: &Path, offer: i64, orn: u64, address: &str, refund: &str) -> Result<(i64, u64), String> {
+/// there; it must already hold SOL. `lamports`: the price the buyer was
+/// shown for `orn`. A take the board answers with any other is given back,
+/// and never paid.
+pub fn take_sol(dir: &Path, wallet: &Path, offer: i64, orn: u64, lamports: u64, address: &str, refund: &str) -> Result<(i64, u64), String> {
     let refund = check_sol_refund(refund)?;
-    let taken = call(dir, "POST", &format!("/swaps/{offer}/take"), Some(json!({ "address": address, "swap_version": 4, "orn": orn })))?;
-    let offer = taken["swap"]["offer"]["id"].as_i64().unwrap_or(offer);
-    let orn = taken["swap"]["offer"]["orn"].as_u64().unwrap_or(orn);
+    let most = lamports.saturating_add(ROUNDING);
+    let taken = call(dir, "POST", &format!("/swaps/{offer}/take"), Some(json!({ "address": address, "swap_version": 4, "orn": orn, "most": most })))?;
+    let part = &taken["swap"]["offer"];
+    let offer = part["id"].as_i64().unwrap_or(offer);
+    if !as_shown((orn, lamports), (part["orn"].as_u64().unwrap_or(orn), part["lamports"].as_u64().unwrap_or(u64::MAX))) {
+        let _ = call(dir, "POST", &format!("/swaps/{offer}/release"), Some(json!({})));
+        return Err(PRICE_CHANGED.into());
+    }
     let mut saved = load(dir);
     saved.links.retain(|link| link.offer != offer);
     saved.links.push(Link { offer, selling: false, bitcoin: refund, coin: "sol".into(), swap: None, finished: false, wallet: Some(wallet.to_path_buf()) });
@@ -1775,10 +1793,15 @@ pub fn drive_sol(orien: &AppOrien, dir: &Path, mine: &Value, sol: &mut Vec<crate
             // Buyer: the seller's ORN are locked; check them and reply at
             // once. Paying is the buyer's to do, from their own wallet.
             (false, None) if state == "swapping" => match item["offer_code"].as_str() {
-                Some(code) => solswaps::buy(&orien.with_wallet(&wallet), cluster, code, &link.bitcoin).map(|mut kept| {
+                Some(code) => solswaps::buy(&orien.with_wallet(&wallet), cluster, code, &link.bitcoin).and_then(|mut kept| {
+                    // The seller's code asks for the price that was taken.
+                    if !as_shown((orn, item["offer"]["lamports"].as_u64().unwrap_or(0)), (kept.swap.orn, kept.swap.lamports)) {
+                        return Err(PRICE_CHANGED.into());
+                    }
                     kept.board = Some(id);
                     link.swap = Some(kept.id.clone());
                     sol.push(kept);
+                    Ok(())
                 }),
                 None => Ok(()),
             },
@@ -1879,7 +1902,17 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{board_route, market_call, session_route};
+    use super::{as_shown, board_route, market_call, session_route};
+
+    #[test]
+    fn a_buy_is_only_what_was_shown_for_it() {
+        assert!(as_shown((500, 20_000_000), (500, 20_000_000)));
+        assert!(as_shown((500, 20_000_000), (500, 20_000_001)), "rounded");
+        assert!(as_shown((500, 20_000_000), (500, 19_000_000)), "cheaper");
+        assert!(!as_shown((500, 20_000_000), (500, 40_000_000)));
+        assert!(!as_shown((500, 20_000_000), (400, 16_000_000)), "other ORN");
+        assert!(!as_shown((500, 20_000_000), (500, u64::MAX)), "no price said");
+    }
 
     // The phone app asks for nesting and the Carnival Arena through `market_call`.
     // Each route is one method and one exact path; nothing near it gets through.

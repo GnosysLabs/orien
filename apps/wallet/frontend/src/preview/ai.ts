@@ -57,7 +57,7 @@ export function sampleAi(kind: string | null): AiClient {
 
 const asks: Record<string, Ask['acts'][number]> = {
   buy: { kind: 'buy_order', orn: '13.5', sol: '0.05', price: '0.0037' },
-  sell: { kind: 'sell_order', orn: '620', sol: '2.542', price: '0.0041' },
+  sell: { kind: 'sell_order', orn: '620', sol: '2.542', price: '0.0041', locked: true },
   'buy-now': { kind: 'buy_now', orn: '100', sol: '0.405', price: '0.00405' },
   far: { kind: 'buy_order', orn: '13.5', sol: '0.0945', price: '0.007', far: 'above', recent: '0.0039' },
   'sell-now': { kind: 'sell_now', orn: '100', sol: '0.38', price: '0.0038' },
@@ -78,11 +78,11 @@ const lists: Record<string, Ask['acts']> = {
     { kind: 'reprice', side: 'sell', orn: '120', sol: '0.4944', was: '0.0044', price: '0.00412' },
     { kind: 'buy_order', orn: '12', sol: '0.0468', price: '0.0039' },
     { kind: 'buy_order', orn: '20', sol: '0.076', price: '0.0038' },
-    { kind: 'sell_order', orn: '80', sol: '0.336', price: '0.0042' },
+    { kind: 'sell_order', orn: '80', sol: '0.336', price: '0.0042', locked: true },
   ],
   'list-far': [
     { kind: 'cancel', side: 'sell', orn: '120', sol: '0.528', price: '0.0044' },
-    { kind: 'sell_order', orn: '120', sol: '0.24', price: '0.002', far: 'below', recent: '0.0039' },
+    { kind: 'sell_order', orn: '120', sol: '0.24', price: '0.002', far: 'below', recent: '0.0039', locked: true },
     { kind: 'buy_order', orn: '20', sol: '0.076', price: '0.0038' },
   ],
   'list-replies': [

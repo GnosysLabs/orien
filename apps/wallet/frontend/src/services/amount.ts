@@ -12,3 +12,6 @@ export function formatAmount(text: string, expanded: boolean): string {
   const digits = fraction.slice(0, Math.max(2, first + 2)).replace(/(\d{2,}?)0+$/, '$1');
   return whole + '.' + digits;
 }
+
+/** The same for a figure beside the balance: a whole amount without its zeros. */
+export const briefAmount = (text: string, expanded = false) => expanded ? formatAmount(text, true) : formatAmount(text, false).replace(/\.00$/, '');

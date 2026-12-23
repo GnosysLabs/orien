@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -60,6 +60,13 @@
   const found = $derived(detail ? session.order(detail) : undefined);
   $effect(() => { if (detail && found) last = { for: detail, order: found }; });
   const order = $derived(found ?? (detail && last?.for === detail ? last.order : undefined));
+  // The wallet's balance follows as soon as ORN are locked, sold or given back.
+  let free: string | undefined;
+  $effect(() => {
+    const now = session.sellable?.free, before = free;
+    free = now;
+    if (before !== undefined && now !== before) untrack(() => void refreshWallet?.());
+  });
   // The 24 hours up to now, as exchanges count them: where the price moved, its range and what
   // changed hands. The clock moves on so a quiet hour lets old trades fall out of the window.
   let now = $state(Date.now() / 1000);
@@ -117,7 +124,7 @@
   </header>
   <main aria-label={t('Exchange')}>
     {#if detail}
-      <Detail {session} {order} back={() => detail = undefined}/>
+      <Detail {session} {order} gone={!found && !!session.mine?.signedIn} back={() => detail = undefined}/>
     {:else}
       <div class="strip">
         <dl class="facts">

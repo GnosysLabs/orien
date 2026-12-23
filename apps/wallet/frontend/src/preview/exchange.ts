@@ -1,4 +1,4 @@
-import type { Book, BuyPart, Offer, OrienExchange, Order, SellOffer } from '../services/exchange.ts';
+import type { Book, BuyPart, Offer, OrienExchange, Order, Sellable, SellOffer } from '../services/exchange.ts';
 
 // Synthetic market and orders for the stand-alone preview. Nothing is signed
 // or sent; an order advances each time the list is read, as the real one does.
@@ -25,7 +25,10 @@ function trades() {
   return out;
 }
 
-export function sampleExchange(open = true): OrienExchange {
+// What a sell order locks on top of its ORN for fees.
+const listable = (orn: number) => Math.max(0, Math.floor((orn - 65 * 0.000065) / 1.001 * UNIT) / UNIT);
+
+export function sampleExchange(open = true, balance: () => string | null = () => null): OrienExchange {
   const buyOrder = (id: number, name: string | null, orn: number, price: number, mine = false, total = orn): Offer => {
     const sol = orn * price, solTotal = total * price;
     return {
@@ -76,16 +79,23 @@ export function sampleExchange(open = true): OrienExchange {
     [201, 'Halcyon', 300, 0.00396, false, false], [202, 'Mira Lin', 120, 0.00399, false, true], [203, 'Tern', 800, 0.00403, false, false],
     [204, 'You', 450, 0.00408, true, false], [205, 'Quill', 1_100, 0.00412, false, false], [206, 'Rook', 650, 0.00427, false, false],
     [207, 'Sable', 1_800, 0.00436, false, false], [208, 'Basalt', 700, 0.00445, false, false],
-  ].map(([id, seller, orn, price, mine, offline]) => ({
+  ].map(([id, seller, orn, price, mine, offline]): SellOffer => ({
     id: id as number, seller: seller as string, orn: String(orn), sol: String(+((orn as number) * (price as number)).toFixed(9)),
-    price: String(price), mine: mine as boolean, offline: offline as boolean, min: '0.01',
+    price: String(price), mine: mine as boolean, offline: offline as boolean, min: '0.01', locked: !offline,
+    ...(mine ? { stage: 'open' } : {}),
   }));
+  const saleText = { locking: 'Locking your ORN. It is on the Exchange in a moment.',
+    open: 'On the Exchange. Your ORN are locked until they sell or you cancel. You can close the wallet.', returning: 'Cancelled. Your ORN come back in a moment.' };
+  // The sample wallet's other sell orders: one just placed, one just cancelled. Neither is on the book.
+  const own = (id: number, orn: number, price: number, stage: SellOffer['stage']): SellOffer =>
+    ({ id, seller: 'You', orn: String(orn), sol: String(+(orn * price).toFixed(9)), price: String(price), mine: true, offline: false, min: '0.01', locked: true, stage });
+  standing.push(own(209, 300, 0.0042, 'locking'), own(210, 120, 0.0044, 'returning'));
 
   // Both sides as the Market lists them, for cards shared in chats and Community (exchange/share.ts).
   // The sample viewer is account 1 (preview/messages.ts).
   const units = (text: string) => Math.round(Number(text) * UNIT);
   const board = () => [
-    ...standing.map(o => ({
+    ...standing.filter(o => (o.stage ?? 'open') === 'open').map(o => ({
       id: o.id, side: 'sell', coin: 'sol', state: 'open', seller: o.mine ? 1 : 1000 + o.id, seller_name: o.mine ? 'rowan' : o.seller, seller_picture: null,
       seller_done: 3, seller_online: !o.offline, orn: units(o.orn), lamports: units(o.sol), sats: 0, created: now() - 7200, parent: null,
     })),
@@ -113,6 +123,9 @@ export function sampleExchange(open = true): OrienExchange {
       stageText: "This wallet's Solana balance is 0.012 SOL short. Add it to this wallet's Solana address and this app pays by itself." },
     { ...base, id: 'sample-offer-locking', kind: 'offer', offer: 43, role: 'sell', stage: 'locking', orn: '25', sol: '0.05', payout: fake('me'),
       created: now() - 30, stageText: 'A buyer took your offer. Locking your ORN for them; nothing to do.' },
+    // Sell orders with their ORN locked, one at each stage.
+    ...standing.filter(o => o.mine).map((o): Order => ({ ...base, id: 'offer-' + o.id, kind: 'offer', offer: o.id, role: 'sell', stage: o.stage!, locked: true,
+      orn: o.orn, sol: o.sol, payout: fake('me'), created: now() - (o.stage === 'open' ? 7200 : 15), canCancel: o.stage !== 'returning', stageText: saleText[o.stage!] })),
     // Most of it came; the last seller's wallet never sent.
     { ...base, id: 'sample-buy-held', role: 'buy', stage: 'settling', serverId: 24, orn: '500', sol: '1.945', ornBought: '395.3144', arrived: '1.945', created: now() - 5400,
       parts: [{ orn: '104.6856', sol: '0.407227', since: now() - 2700, sendBy: now() - 900, backAt: now() + 11_700, state: 'waiting' }] },
@@ -189,12 +202,20 @@ export function sampleExchange(open = true): OrienExchange {
       return goalPage();
     },
     async offers() { return structuredClone(standing); },
-    async postOffer(orn, sol) {
-      standing.push({ id: 300 + standing.length, seller: 'You', orn, sol, price: String(+(Number(sol) / Number(orn)).toFixed(9)), mine: true, offline: false, min: '0.01' });
+    async sellable(): Promise<Sellable> {
+      const free = Number((balance() ?? '0').replaceAll(',', ''));
+      const locked = free ? standing.filter(o => o.mine).reduce((sum, o) => sum + Number(o.orn), 0) : 0;
+      return { free: String(free), locked: String(+locked.toFixed(9)), most: String(listable(free)) };
     },
-    async takeOffer(offerId, orn, _refund, _password) {
+    async postOffer(orn, sol) {
+      await new Promise(done => setTimeout(done, 2500));
+      const id = 300 + standing.length;
+      standing.push(own(id, Number(orn), Number(sol) / Number(orn), 'open'));
+      orders.unshift({ ...base, id: 'offer-' + id, kind: 'offer', offer: id, role: 'sell', stage: 'open', locked: true, orn, sol, payout: fake('me'), created: now(), canCancel: true,
+        stageText: saleText.open });
+    },
+    async takeOffer(offerId, orn, sol, _refund, _password) {
       const found = standing.find(o => o.id === offerId);
-      const sol = String(+(Number(orn) * Number(found?.price ?? 0)).toFixed(9));
       const id = 'sample-offer-' + (orders.length + 1);
       const payAddress = fake('payoffer' + id);
       orders.unshift({
@@ -246,6 +267,13 @@ export function sampleExchange(open = true): OrienExchange {
     },
     async cancel(id) {
       const order = orders.find(o => o.id === id);
+      const offer = order?.locked ? standing.find(o => o.id === order.offer) : undefined;
+      // The ORN come back a moment after the cancel.
+      if (order && offer) {
+        order.stage = offer.stage = 'returning'; order.canCancel = false; order.stageText = saleText.returning;
+        setTimeout(() => { standing.splice(standing.indexOf(offer), 1); orders.splice(orders.indexOf(order), 1); }, 6000);
+        return;
+      }
       if (order) { order.stage = 'cancelled'; order.finished = true; order.canCancel = false; order.cancelledWhy = 'You cancelled it.'; }
     },
     async finish(id) {

@@ -344,6 +344,12 @@
   });
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
+  // The ORN in sell orders have left the balance: read again when it moves, and when a sale's SOL comes in.
+  $effect(() => {
+    void snapshot.overview.balance; void snapshot.otherAssets?.find(a => a.unit === 'SOL')?.balance;
+    const session = exchangeSession;
+    if (session) untrack(() => void session.readSellable());
+  });
   // The balances' worth: read while the wallet's own page shows them.
   $effect(() => {
     const session = !phone && !page && !settings.hidden && exchangeSession;
@@ -644,7 +650,7 @@
 {/if}
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
-    <Portfolio {snapshot} market={exchangeSession} client={controls.portfolio} close={() => portfolio = false}
+    <Portfolio {snapshot} market={exchangeSession} inOrders={exchangeSession?.inOrders} client={controls.portfolio} close={() => portfolio = false}
       launch={target => { portfolio = false; switchChain(target.chain, target); }}
       select={(next, action) => {
         portfolio = false;
@@ -830,7 +836,7 @@
             }}/>
         {/key}
       {:else}
-      <BalanceCard {asset} swap={!phone && canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
+      <BalanceCard {asset} swap={!phone && canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} inOrders={exchangeSession?.inOrders} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}>
         {#snippet worth()}{#if exchangeSession}<Worth market={exchangeSession} unit={asset.unit} balance={asset.balance}/>{/if}{/snippet}
       </BalanceCard>

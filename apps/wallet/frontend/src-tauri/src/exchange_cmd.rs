@@ -7,7 +7,10 @@
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
     approval, check_session,
-    exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
+    exchange::{
+        self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View,
+        offers::{self, sales::{self, Sells}},
+    },
     messages::Network,
     money, payments,
     profile::Profile,
@@ -16,9 +19,9 @@ use crate::{
 #[cfg(not(target_os = "macos"))]
 use crate::payment_auth::Remember;
 use orien_crypto::Hash32;
-use orien_ledger::{Fees, Kind};
+use orien_ledger::{Fees, Kind, SignedOrder};
 use orien_net::{
-    client::Client,
+    client::{Client, Selling},
     keys::{OpenError, Wallet},
     unlock::Signing,
 };
@@ -273,6 +276,75 @@ impl Orien for Ledger<'_> {
     fn claim(&self, lock: &LockRef, payee: &Hash32, amount: u64, secret: [u8; 32]) -> anyhow::Result<()> {
         self.send(Kind::Claim { from: lock.from, seq: lock.seq, secret }, *payee, amount, None)?;
         Ok(())
+    }
+}
+
+/// Said when the wallet's own numbers couldn't be read from the network.
+const BALANCE: &str = "Couldn't read this wallet's balance just now. Try again in a moment.";
+
+impl Ledger<'_> {
+    /// The open wallet's key number `index`, for what is made from the words.
+    fn order_key(&self, index: u32) -> Option<[u8; 32]> {
+        match &*self.signing.as_ref()?.lock().unwrap_or_else(|e| e.into_inner()) {
+            Signing::Here(wallet) => Some(wallet.order_key(index)),
+            Signing::Unlocked { .. } => None,
+        }
+    }
+
+    /// What this wallet signed and hasn't seen final yet, from its file.
+    fn pending(&self) -> Result<Option<SignedOrder>> {
+        Wallet::peek_pending(&self.file).map_err(|e| e.to_string())
+    }
+}
+
+impl Sells for Ledger<'_> {
+    fn fees(&self) -> Fees {
+        self.fees
+    }
+    fn spendable(&self) -> Result<u64> {
+        let next = Wallet::peek(&self.file).map_or(0, |(_, next)| next);
+        let units = self.client.account(&self.me, next).spendable.ok_or(BALANCE)?;
+        Ok(units.clamp(0, u64::MAX.into()) as u64)
+    }
+    fn selling(&self) -> Result<Selling> {
+        self.client.sales(&self.me).map_err(|_| "Couldn't read this wallet's sell orders from the Orien network just now. Try again in a moment.".into())
+    }
+    fn not_open_yet(&self) -> bool {
+        self.client.follow();
+        !self.client.committee().selling()
+    }
+    fn sell(&self, seq: u64, agent: &Hash32, amount: u64, root: [u8; 32], until: u64) -> anyhow::Result<()> {
+        self.send(Kind::Sell { root, until }, *agent, amount, Some(seq)).map(|_| ())
+    }
+    fn withdraw(&self, seq: u64) -> anyhow::Result<()> {
+        self.send(Kind::Withdraw { seq }, self.me, 0, None).map(|_| ())
+    }
+    fn signed_sale(&self) -> Result<Option<(Hash32, [u8; 32])>> {
+        Ok(self.pending()?.and_then(|signed| match signed.order.kind {
+            Kind::Sell { root, .. } => Some((signed.order.to, root)),
+            _ => None,
+        }))
+    }
+    fn never_made(&self, seq: u64) -> Result<bool> {
+        // Every command that signs holds this from before it saves a sale
+        // until it has ended: free, none is left that could still sign one.
+        let _held = match &self.root {
+            Some(root) => match crate::payments::lock_profile(root) {
+                Ok(held) => Some(held),
+                Err(_) => return Ok(false),
+            },
+            None => None,
+        };
+        if self.pending()?.is_some_and(|signed| signed.order.seq == seq && matches!(signed.order.kind, Kind::Sell { .. })) {
+            return Ok(false);
+        }
+        // Signed all the same, with the wallet's file put back since: then
+        // validators hold an order at its number that isn't final.
+        let status = self.client.account(&self.me, 0);
+        if status.spendable.is_none() {
+            return Err(BALANCE.into());
+        }
+        Ok(status.seq > seq || status.locks.is_empty())
     }
 }
 
@@ -635,7 +707,7 @@ static LATEST: Mutex<Option<(String, bool, Vec<View>, Option<String>)>> = Mutex:
 /// Whether an order is in the middle of something (so it is stepped and
 /// shown every few seconds rather than every 15).
 fn moving(view: &View) -> bool {
-    !matches!(view.stage, "done" | "cancelled" | "open")
+    !matches!(view.stage, "done" | "cancelled" | "open") && !view.slow
 }
 
 pub(crate) fn moving_orders() -> bool {
@@ -839,6 +911,9 @@ fn step_core(ctx: &Context, generation: u64, owner: &str) -> Result<Stepped> {
             Err(e) if e == UNREACHED || e == "signed-out" => {}
             Err(e) => problem = Some(e),
         }
+    } else {
+        // Locked ORN on their way back come back without the Market too.
+        orders.extend(offers::step_sales(&env, &ledger, &owner, &ctx.profile.file, Some(&|password: Option<&str>| open_granted(ctx, &client, password))));
     }
     Ok(Stepped { orders, signed_in, board_read, recovered, problem: orders_problem.or(problem) })
 }
@@ -1270,7 +1345,7 @@ fn cancel_with(ctx: &Context, owner: &str, id: &str) -> Result<()> {
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
         // Remembered only once it worked; the steps wait for this lock.
         offers::cancel_offer(&ctx.env(), owner, &ctx.profile.file, offer)?;
-        exchange::news::withdrawn_here(&ctx.profile.root, owner, offer);
+        exchange::news::withdrawn_here(&ctx.profile.root, owner, offers::row_of(&ctx.profile.root, owner, offer));
         return Ok(());
     }
     if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(owner, &ctx.profile.file)) {
@@ -1333,6 +1408,11 @@ pub struct OfferView {
     mine: bool,
     offline: bool,
     min: String,
+    /// Its ORN are locked on the network, so it sells with its seller's
+    /// wallet closed.
+    locked: bool,
+    /// Where this wallet's own locked offer stands (`sales::stage_of`).
+    stage: Option<&'static str>,
 }
 
 /// The open sell offers (asks) for SOL, as (view, ask for planning).
@@ -1358,11 +1438,11 @@ fn read_offers(session: &dyn Board) -> Result<Vec<(OfferView, offers::Ask)>> {
                 .filter(|o| o["side"].as_str() == Some("sell") && o["coin"].as_str() == Some("sol") && o["state"].as_str() == Some("open"))
                 .filter(|o| o["book"].as_bool() != Some(true) && o["order_pubkey"].is_null())
                 // As in 1.x: a seller whose wallet is closed is left off the board (their own offers stay listed).
-                .filter(|o| o["seller_online"].as_bool() != Some(false) || mine_ids.contains(&o["id"].as_i64().unwrap_or(0)))
+                .filter(|o| o["seller_online"].as_bool() != Some(false) || sales::is_locked(o) || mine_ids.contains(&o["id"].as_i64().unwrap_or(0)))
                 .map(|o| {
                     let id = o["id"].as_i64().unwrap_or(0);
                     let (orn, lamports) = (orn_units(&o["orn"]), orn_units(&o["lamports"]));
-                    let mine = mine_ids.contains(&id);
+                    let (mine, locked) = (mine_ids.contains(&id), sales::is_locked(o));
                     (
                         OfferView {
                             id,
@@ -1371,7 +1451,9 @@ fn read_offers(session: &dyn Board) -> Result<Vec<(OfferView, offers::Ask)>> {
                             sol: exchange::show_sol(lamports),
                             price: per_orn(lamports, orn),
                             mine,
-                            offline: o["seller_online"].as_bool() == Some(false),
+                            offline: !locked && o["seller_online"].as_bool() == Some(false),
+                            locked,
+                            stage: (mine && locked).then_some("open"),
                             min: money::show(offers::min_part(orn, lamports) as i128),
                         },
                         offers::Ask { id, orn, lamports, mine },
@@ -1386,14 +1468,53 @@ fn read_offers(session: &dyn Board) -> Result<Vec<(OfferView, offers::Ask)>> {
 #[tauri::command]
 pub async fn exchange_offers(app: AppHandle, generation: u64, owner: String) -> Result<Vec<OfferView>> {
     run(app, generation, move |app| {
-        payments::current(app, generation, &owner)?;
-        Ok(read_offers(&Session(Network::new(app).map_err(str::to_string)?))?.into_iter().map(|(v, _)| v).collect())
+        let profile = payments::current(app, generation, &owner)?;
+        let mut offers: Vec<OfferView> = read_offers(&Session(Network::new(app).map_err(str::to_string)?))?.into_iter().map(|(v, _)| v).collect();
+        // One just cancelled here may still be on the Market's list.
+        let stages = offers::stages(&profile.root, &owner);
+        for offer in offers.iter_mut().filter(|o| o.mine) {
+            offer.stage = stages.get(&offer.id).copied().or(offer.stage);
+        }
+        Ok(offers)
     })
     .await
 }
 
-/// Puts a sell offer on the board (any part of it can be bought). Approved
-/// like a payment; nothing is locked until someone takes it.
+/// This wallet's ORN as the Exchange counts them.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sellable {
+    /// What it can spend.
+    free: String,
+    /// What its sell orders have locked, the parts being bought included.
+    locked: String,
+    /// The most one more sell order can list.
+    most: String,
+}
+
+fn sellable(profile: &Profile) -> Result<Sellable> {
+    let client = profile.client();
+    client.follow();
+    let ledger = Ledger::new(&client, profile, None);
+    let free = ledger.spendable()?;
+    let locked = match ledger.selling() {
+        Ok(network) => network.locked(),
+        // Its validators can't say yet: no sale can have been made either.
+        Err(_) if ledger.not_open_yet() => 0,
+        Err(error) => return Err(error),
+    };
+    Ok(Sellable { free: money::show(free.into()), locked: money::show(locked.into()), most: money::show(sales::most(&ledger.fees, free).into()) })
+}
+
+/// How much ORN this wallet has free, how much its sell orders hold, and the
+/// most one more can list.
+#[tauri::command]
+pub async fn exchange_sellable(app: AppHandle, generation: u64, owner: String) -> Result<Sellable> {
+    run(app, generation, move |app| sellable(&payments::current(app, generation, &owner)?)).await
+}
+
+/// Locks ORN on the Orien network and puts them on the board (any part can be
+/// bought, with this wallet closed too). Approved like a payment.
 #[tauri::command]
 pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _payout: String, password: Option<String>) -> Result<()> {
     newest_wallet(&app).await?;
@@ -1404,27 +1525,59 @@ pub async fn exchange_post_offer(app: AppHandle, generation: u64, owner: String,
         }
         let (units, lamports) = (money::read(&orn)?, exchange::read_sol(&sol)?);
         let _writer = payments::writer(&ctx.profile)?;
+        // Said before the person is asked for anything.
+        {
+            let client = ctx.profile.client();
+            client.follow();
+            sales::can_list(&Ledger::new(&client, &ctx.profile, None), units)?;
+        }
         let (wallet, used) = unlocked(
             app,
             generation,
             &ctx.profile,
-            &format!("offer {} ORN for {} SOL", money::show(units as i128), exchange::show_sol(lamports)),
+            &format!("sell {} ORN for {} SOL. They are locked until they sell or you cancel", money::show(units as i128), exchange::show_sol(lamports)),
             password,
         )?;
-        post_offer_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), units, lamports).map(|_| ())
+        post_offer_with(&ctx, &owner, generation, wallet, used.as_ref().map(|p| p.as_str()), units, lamports).map(|_| ())
     })
     .await
 }
 
-/// `exchange_post_offer` once the wallet is open: the offer's number.
-fn post_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, units: u64, lamports: u64) -> Result<i64> {
-    scan_quietly(ctx, owner, generation, wallet);
+/// `exchange_post_offer` once the wallet is open (it holds the writer): the
+/// offer's number.
+fn post_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet, used: Option<&str>, units: u64, lamports: u64) -> Result<i64> {
+    scan_quietly(ctx, owner, generation, &wallet);
     // Paid to this wallet's own Solana address, as in 1.x.
-    let (payout, _) = own_sol(&ctx.profile, wallet);
-    // Approved here once, as in 1.x: later steps of this offer (locking
-    // the ORN when someone takes it) go ahead with this approval.
+    let (payout, _) = own_sol(&ctx.profile, &wallet);
+    let client = ctx.profile.client();
+    client.follow();
+    let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
+    let order_key = |i: u32| ledger.order_key(i).expect("the wallet was opened here");
+    // Approved here once, as in 1.x: a step that finishes the lock, or brings
+    // the ORN back, goes ahead with this approval.
     let approve = |offer: i64, total: u64| approval::approve(&ctx.profile.root, offer, total, &ctx.profile.file, used);
-    offers::post_offer(&ctx.env(), owner, &ctx.profile.file, units, lamports, &payout, &approve)
+    sales::post_offer(&ctx.env(), &ledger, owner, &ctx.profile.file, units, lamports, &payout, &order_key, &approve)
+}
+
+/// Gives this wallet's open sell order `id` a new price: `sol` for the `orn`
+/// seen as left of it, and nothing if that isn't what is left. Its ORN stay
+/// locked, and nothing is signed. The Market gives it a new number; its row
+/// stays the one it was.
+#[tauri::command]
+pub async fn exchange_reprice_offer(app: AppHandle, generation: u64, owner: String, id: String, sol: String, orn: String) -> Result<()> {
+    run(app, generation, move |app| {
+        let ctx = context(app, generation, &owner)?;
+        let offer = offers::offer_of(&id).ok_or("Could not find that sell order.")?;
+        reprice_with(&ctx, &owner, offer, exchange::read_sol(&sol)?, money::read(&orn)?).map(|_| ())
+    })
+    .await
+}
+
+/// `exchange_reprice_offer` with the Market at hand: the order's number now.
+fn reprice_with(ctx: &Context, owner: &str, offer: i64, lamports: u64, orn: u64) -> Result<i64> {
+    // Never at the same time as the background steps move it along.
+    let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+    sales::reprice_offer(&ctx.env(), owner, offer, lamports, orn)
 }
 
 #[derive(Serialize)]
@@ -1442,11 +1595,12 @@ pub struct TakeStarted {
     short_by: Option<String>,
 }
 
-/// Takes `orn` of an offer (all or part). The buyer pays from their own SOL
-/// wallet to the address returned. Needs the wallet open (its keys make the
+/// Takes `orn` of an offer (all or part) for at most `sol`, the price the
+/// person was shown for them. The buyer pays from their own SOL wallet to the
+/// address returned. Needs the wallet open (its keys make the
 /// address), so with a password it asks for one, like placing a buy order.
 #[tauri::command]
-pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, _refund: String, password: Option<String>, batch: Option<String>) -> Result<TakeStarted> {
+pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String, offer: i64, orn: String, sol: String, _refund: String, password: Option<String>, batch: Option<String>) -> Result<TakeStarted> {
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
@@ -1454,22 +1608,26 @@ pub async fn exchange_take_offer(app: AppHandle, generation: u64, owner: String,
             return Err("signed-out".into());
         }
         let units = money::read(&orn)?;
+        let agreed = offers::Agreed::shown(units, exchange::read_sol(&sol)?);
         let _writer = payments::writer(&ctx.profile)?;
         let (wallet, used) = unlocked_in(app, generation, &ctx.profile, &format!("buy {} ORN from a sell offer", money::show(units as i128)), password, batch.as_deref())?;
-        take_offer_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), offer, units, batch.as_deref())
+        take_offer_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), offer, agreed, batch.as_deref())
     })
     .await
 }
 
 /// `exchange_take_offer` once the wallet is open.
 #[allow(clippy::too_many_arguments)]
-fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, offer: i64, units: u64, batch: Option<&str>) -> Result<TakeStarted> {
+fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, offer: i64, agreed: offers::Agreed, batch: Option<&str>) -> Result<TakeStarted> {
+    let units = agreed.orn;
     scan_quietly(ctx, owner, generation, wallet);
     // Paid from, and refunded to, this wallet's own Solana address (1.x).
     // Too little SOL there: said now, before the offer is held for nothing.
     let (refund, own) = own_sol(&ctx.profile, wallet);
     let mut expect = 0;
     if let Some((_, ask)) = read_offers(&*ctx.market)?.into_iter().find(|(v, _)| v.id == offer) {
+        // Already another price: said before the seller's order is held for nothing.
+        agreed.check(units.min(ask.orn), offers::cost_of(&ask, units))?;
         let need = offers::estimate_to_pay(&ctx.sol, offers::cost_of(&ask, units.min(ask.orn)))? + FEE;
         expect = need;
         // Less what it already owes the offers it took and orders it is paying.
@@ -1494,7 +1652,7 @@ fn take_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet,
     // but this command fails after, the step that finds it on the board
     // pays it with this approval (or gives it back without one).
     approval::approve(&ctx.profile.root, offer, units, &ctx.profile.file, used)?;
-    let started = offers::take_offer(&ctx.env(), owner, &ctx.profile.file, offer, units, &refund, expect, &keys)?;
+    let started = offers::take_offer(&ctx.env(), owner, &ctx.profile.file, offer, agreed, &refund, expect, &keys)?;
     // Approved at taking, as in 1.x: claiming the ORN later needs no prompt.
     // The take went through: an approval that couldn't be kept never
     // fails it (the buy would take SOL elsewhere too). The take then asks
@@ -1525,7 +1683,7 @@ pub async fn exchange_cancel_offer(app: AppHandle, generation: u64, owner: Strin
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
         offers::cancel_offer(&ctx.env(), &owner, &ctx.profile.file, offer)?;
-        exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
+        exchange::news::withdrawn_here(&ctx.profile.root, &owner, offers::row_of(&ctx.profile.root, &owner, offer));
         Ok(())
     })
     .await
@@ -1558,10 +1716,14 @@ fn finish_offer_with(ctx: &Context, owner: &str, generation: u64, wallet: Wallet
     let ledger = Ledger::under_writer(&client, &ctx.profile, Signing::Here(wallet));
     let env = ctx.env();
     offers::approve_open(&env, owner, &ctx.profile.file, offer, used)?;
+    let row = offers::offer_id(offers::row_of(&ctx.profile.root, owner, offer));
     let started = std::time::Instant::now();
     for round in 0.. {
         let stepped = offers::step(&env, &ledger, owner, &ctx.profile.file, Some(&approved), None)?;
-        let view = stepped.views.into_iter().find(|v| v.offer == Some(offer)).ok_or("Could not find that swap.")?;
+        let Some(view) = stepped.views.into_iter().find(|v| v.offer == Some(offer) || v.id == row) else {
+            // A sell order whose ORN are all back is no longer listed.
+            return if round > 0 { Ok(()) } else { Err("Could not find that swap.".into()) };
+        };
         let past = !view.needs_approval && !matches!(view.stage, "locking" | "claim" | "approve") && round >= 1;
         let stuck = view.problem.is_some() && started.elapsed() > Duration::from_secs(10);
         if past || stuck || started.elapsed() > Duration::from_secs(75) {

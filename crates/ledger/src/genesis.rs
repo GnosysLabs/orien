@@ -1,4 +1,4 @@
-use crate::types::{AccountId, COIN, Certificate, Confirmation, Kind, Receipt, Vote, confirmation_item};
+use crate::types::{AccountId, COIN, Certificate, Confirmation, Kind, SALE_SECRETS, Receipt, Vote, confirmation_item};
 use crate::versions::ReleaseKey;
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::{Hash32, Tag, hash, keytree, merkle};
@@ -116,6 +116,11 @@ pub struct Genesis {
     /// this, has its own in `work`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stakers_25_from: Option<u64>,
+    /// The first epoch in which coins may be locked for sale (`Kind::Sell`).
+    /// None for a network that never opens it; the live network, made before
+    /// this, has its own in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sales_from: Option<u64>,
     /// The key that signs notices of upgrades on this network. None for a
     /// network that takes none; the live network's is the Orien release
     /// key, in `work`.
@@ -201,8 +206,9 @@ impl Work {
 }
 
 /// The fee rule: a share of each payment, never less than `min` and never
-/// more than `max`, for payments and locked payments. Stake, unstake and
-/// claim orders pay `min`. A share of the
+/// more than `max`, for payments, locked payments and the parts of a sale.
+/// Every other order pays `min` (the first withdrawal of a sale pays nothing:
+/// see `State`). A share of the
 /// amount keeps the fee about the same in real money however the coin's
 /// value moves; the minimum stops floods of tiny payments, and the maximum
 /// keeps a large payment from paying far more than the work it costs.
@@ -221,12 +227,19 @@ impl Fees {
     /// The fee for an order of this kind and amount.
     pub fn on(&self, kind: &Kind, amount: u64) -> u64 {
         match kind {
-            Kind::Payment | Kind::Lock { .. } => {
+            Kind::Payment | Kind::Lock { .. } | Kind::Part { .. } => {
                 let share = (amount as u128 * self.rate as u128 / 1_000_000) as u64;
                 share.clamp(self.min, self.max.max(self.min))
             }
             _ => self.min,
         }
+    }
+
+    /// What a sale of `listed` coins locks on top of them, so that it can pay
+    /// the fee of every part it may be sold in, and of giving back the rest.
+    pub fn reserve(&self, listed: u64) -> u64 {
+        let shares = (listed as u128 * self.rate as u128 / 1_000_000) as u64;
+        shares.saturating_add(self.min.saturating_mul(SALE_SECRETS as u64 + 1))
     }
 }
 
@@ -282,6 +295,7 @@ impl Genesis {
             resilience_from: None,
             versions_from: None,
             stakers_25_from: None,
+            sales_from: None,
             release_key: None,
         }
     }
@@ -355,6 +369,10 @@ impl Genesis {
             bytes.extend_from_slice(b"stakers 25");
             bytes.extend_from_slice(&epoch.to_le_bytes());
         }
+        if let Some(epoch) = self.sales_from {
+            bytes.extend_from_slice(b"sales");
+            bytes.extend_from_slice(&epoch.to_le_bytes());
+        }
         if let Some(key) = &self.release_key {
             bytes.extend_from_slice(b"release key");
             bytes.extend_from_slice(key.root.as_bytes());
@@ -405,6 +423,17 @@ impl Genesis {
             crate::work::LIVE_STAKERS_25_FROM
         } else {
             self.stakers_25_from.unwrap_or(u64::MAX)
+        }
+    }
+
+    /// The first epoch in which this network takes sales: on the live
+    /// network the one set in `work`, on any other the one its genesis file
+    /// names, and never without one.
+    pub fn sales_from(&self) -> u64 {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            crate::work::LIVE_SALES_FROM
+        } else {
+            self.sales_from.unwrap_or(u64::MAX)
         }
     }
 
@@ -564,6 +593,9 @@ pub struct Committee {
     /// The first epoch whose checkpoint gives stake 25% of the coins it
     /// releases rather than 7% (never, as u64::MAX).
     stakers_25_from: u64,
+    /// The first epoch in which coins may be locked for sale (never, as
+    /// u64::MAX).
+    sales_from: u64,
     /// The key that signs notices of upgrades, if the network takes any.
     release_key: Option<ReleaseKey>,
 }
@@ -628,6 +660,7 @@ impl Committee {
         let resilience_from = genesis.resilience_from();
         let versions_from = genesis.versions_from();
         let stakers_25_from = genesis.stakers_25_from();
+        let sales_from = genesis.sales_from();
         let release_key = genesis.release_key();
         Committee {
             network,
@@ -642,6 +675,7 @@ impl Committee {
             resilience_from,
             versions_from,
             stakers_25_from,
+            sales_from,
             release_key,
         }
     }
@@ -728,6 +762,24 @@ impl Committee {
         Committee { stakers_25_from: epoch, ..self.clone() }
     }
 
+    /// The first epoch in which coins may be locked for sale on this
+    /// network (never, as u64::MAX).
+    pub fn sales_from(&self) -> u64 {
+        self.sales_from
+    }
+
+    /// Whether this validator set's epoch is one in which coins may be
+    /// locked for sale.
+    pub fn selling(&self) -> bool {
+        self.epoch >= self.sales_from
+    }
+
+    /// The same validators on a network that opens sales at `epoch`: for
+    /// trying an upgrade on a network that does not name one.
+    pub fn with_sales_from(&self, epoch: u64) -> Committee {
+        Committee { sales_from: epoch, ..self.clone() }
+    }
+
     /// The key that signs this network's notices of upgrades, if any.
     pub fn release_key(&self) -> Option<ReleaseKey> {
         self.release_key
@@ -804,6 +856,7 @@ impl Committee {
             resilience_from: self.resilience_from,
             versions_from: self.versions_from,
             stakers_25_from: self.stakers_25_from,
+            sales_from: self.sales_from,
             release_key: self.release_key,
         }
     }
@@ -890,6 +943,16 @@ impl Committee {
             stake += self.verify_signed(item, signature)?;
         }
         Ok(stake)
+    }
+
+    /// Whether these could be the votes of a good certificate, by their
+    /// number alone: no more than there are validators, and no validator
+    /// twice. Costs no signature check. Every certificate that
+    /// `verify_certificate` accepts passes, since it takes votes only in
+    /// rising validator order, each from a validator of this epoch.
+    pub fn plausible_votes(&self, votes: &[Vote]) -> bool {
+        let mut seen = std::collections::BTreeSet::new();
+        votes.len() <= self.members.len() && votes.iter().all(|vote| seen.insert(vote.validator))
     }
 
     /// Checks that a certificate holds votes of this epoch from more than

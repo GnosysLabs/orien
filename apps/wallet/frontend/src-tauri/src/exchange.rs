@@ -2265,6 +2265,13 @@ pub struct View {
     /// Parts of a buy order whose SOL is held for a seller just now (book
     /// orders, and sales into them).
     pub parts: Vec<PartView>,
+    /// A sell order whose ORN are locked on the Orien network
+    /// (`offers::sales`): `stage` is "locking", "open" or "returning", or
+    /// "paying" and "done" for what someone is buying or bought of it.
+    pub locked: bool,
+    /// What it waits for comes within the hour, not in seconds.
+    #[serde(skip)]
+    pub slow: bool,
 }
 
 /// A held part as the window shows it. Times are Unix seconds.
@@ -2340,6 +2347,8 @@ pub fn view(o: &KeptOrder) -> View {
             .filter(|_| holds(&o.stage))
             .map(|h| PartView { orn: money::show(h.orn as i128), sol: show_sol(h.lamports), since: h.since, send_by: h.send_by, back_at: h.back_at, state: h.state.clone() })
             .collect(),
+        locked: false,
+        slow: false,
     }
 }
 

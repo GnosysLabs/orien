@@ -1,18 +1,16 @@
-//! Whole ORN–SOL swaps against a pretend Orien and a pretend Solana. The
-//! pretend Solana reads the real transactions the swap builds, checks their
-//! signatures, and applies Solana's rules (fees, "nothing or the rent
-//! minimum") and orien-lock's, so the bytes themselves are tested.
+//! Whole ORN–SOL swaps against a pretend Orien and the pretend Solana of
+//! `orien_swap::test_sol`.
 
-use anyhow::{Result, anyhow, bail, ensure};
-use ed25519_dalek::{Signature, VerifyingKey};
+use anyhow::{Result, anyhow, ensure};
 use orien_crypto::Hash32;
 use orien_swap::sol::{
     CUSHION, FEE, LAST_CLAIM_SECONDS, MIN_LAMPORTS, ORN_EPOCHS, RESEND_SECONDS, SAFETY_SECONDS, SOL_LOCK_SECONDS, Sol, SolOffer, SolReply, SolStage, SolSwap,
 };
-use orien_swap::solana::{self, Keypair, LOCK_LEN, LAMPORTS_PER_SOL, Landed, Lock, Pubkey};
+use orien_swap::solana::{self, Keypair, LOCK_LEN, LAMPORTS_PER_SOL, Lock, Pubkey};
+use orien_swap::test_sol::{PROGRAM, TestSol, rent};
 use orien_swap::swap::{LockRef, LockState, Orien, Role, Waiting};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 // ---------------------------------------------------------------- Orien
@@ -101,239 +99,6 @@ impl Orien for Side {
     }
 }
 
-// ---------------------------------------------------------------- Solana
-
-const PROGRAM: Pubkey = [77; 32];
-
-fn rent(len: u64) -> u64 {
-    (len + 128) * 6_960
-}
-
-#[derive(Clone, Default)]
-struct Chain {
-    time: i64,
-    balances: HashMap<Pubkey, u64>,
-    /// orien-lock accounts' data, by address.
-    locks: HashMap<Pubkey, Vec<u8>>,
-    secrets: HashMap<Pubkey, [u8; 32]>,
-    landed: HashMap<String, Landed>,
-    /// Given 113 bytes but not yet handed to orien-lock.
-    sized: HashSet<Pubkey>,
-    /// Programs: they hold SOL but can never be paid.
-    programs: HashSet<Pubkey>,
-    /// Transactions sent; with `lose_sends`, they never land.
-    sent: usize,
-    lose_sends: bool,
-    /// Only one Solana service answers: what it doesn't show isn't known to
-    /// be missing.
-    lone: bool,
-}
-
-#[derive(Clone)]
-struct FakeSol(Rc<RefCell<Chain>>);
-
-fn compact(bytes: &[u8], at: &mut usize) -> Result<usize> {
-    let (mut n, mut shift) = (0usize, 0);
-    loop {
-        let byte = *bytes.get(*at).ok_or_else(|| anyhow!("short"))?;
-        *at += 1;
-        n |= ((byte & 0x7f) as usize) << shift;
-        if byte & 0x80 == 0 {
-            return Ok(n);
-        }
-        shift += 7;
-    }
-}
-
-fn take<'a>(bytes: &'a [u8], at: &mut usize, n: usize) -> Result<&'a [u8]> {
-    let slice = bytes.get(*at..*at + n).ok_or_else(|| anyhow!("short"))?;
-    *at += n;
-    Ok(slice)
-}
-
-impl Chain {
-    fn run(&mut self, tx: &[u8]) -> Result<String> {
-        let mut at = 0;
-        let signatures: Vec<[u8; 64]> =
-            (0..compact(tx, &mut at)?).map(|_| take(tx, &mut at, 64).map(|s| s.try_into().unwrap())).collect::<Result<_>>()?;
-        let message = &tx[at..];
-        let header = take(tx, &mut at, 3)?.to_vec();
-        let keys: Vec<Pubkey> = (0..compact(tx, &mut at)?).map(|_| take(tx, &mut at, 32).map(|k| k.try_into().unwrap())).collect::<Result<_>>()?;
-        take(tx, &mut at, 32)?;
-        ensure!(signatures.len() == header[0] as usize, "signature count");
-        for (signature, key) in signatures.iter().zip(&keys) {
-            VerifyingKey::from_bytes(key)?.verify_strict(message, &Signature::from_bytes(signature)).map_err(|_| anyhow!("bad signature"))?;
-        }
-        let signer = |i: usize| i < header[0] as usize;
-        let mut next = self.clone();
-        let payer = keys[0];
-        let fee = FEE * signatures.len() as u64;
-        let balance = next.balances.entry(payer).or_default();
-        ensure!(*balance >= fee, "the payer can't pay the fee");
-        *balance -= fee;
-        for _ in 0..compact(tx, &mut at)? {
-            let program = keys[take(tx, &mut at, 1)?[0] as usize];
-            let accounts: Vec<usize> = (0..compact(tx, &mut at)?).map(|_| take(tx, &mut at, 1).map(|b| b[0] as usize)).collect::<Result<_>>()?;
-            let n = compact(tx, &mut at)?;
-            let data = take(tx, &mut at, n)?.to_vec();
-            next.apply(&program, &keys, &accounts, &data, &signer)?;
-        }
-        // Solana's rule: every ordinary account holds nothing or at least the
-        // rent minimum; a lock account at least its deposit.
-        for program in &next.programs {
-            ensure!(next.balances.get(program) == self.balances.get(program), "a program's balance can't change");
-        }
-        for (key, balance) in &next.balances {
-            let minimum = if next.locks.contains_key(key) { rent(LOCK_LEN) } else { rent(0) };
-            ensure!(*balance == 0 || *balance >= minimum, "{} would be left below the rent minimum", solana::text(key));
-        }
-        *self = next;
-        let id = solana::text(&signatures[0]);
-        self.landed.insert(id.clone(), Landed::Finalized);
-        Ok(id)
-    }
-
-    fn apply(&mut self, program: &Pubkey, keys: &[Pubkey], accounts: &[usize], data: &[u8], signer: &dyn Fn(usize) -> bool) -> Result<()> {
-        let key = |i: usize| keys[accounts[i]];
-        let u64_at = |range: std::ops::Range<usize>| u64::from_le_bytes(data[range].try_into().unwrap());
-        if *program == solana::SYSTEM_PROGRAM {
-            ensure!(signer(accounts[0]), "the sender must sign");
-            let from = key(0);
-            match u32::from_le_bytes(data[..4].try_into().unwrap()) {
-                // Allocate: the lock account, still the System Program's and empty.
-                8 => {
-                    ensure!(!self.locks.contains_key(&from) && !self.sized.contains(&from), "already in use");
-                    ensure!(u64_at(4..12) == LOCK_LEN, "only lock accounts here");
-                    self.sized.insert(from);
-                }
-                // Assign: to orien-lock, once sized.
-                1 => {
-                    ensure!(data[4..36] == PROGRAM && self.sized.remove(&from), "only lock accounts here");
-                    self.locks.insert(from, vec![0; LOCK_LEN as usize]);
-                }
-                0 => {
-                    let (lamports, space) = (u64_at(4..12), u64_at(12..20));
-                    let to = key(1);
-                    ensure!(signer(accounts[1]), "a new account signs");
-                    ensure!(self.balances.get(&to).copied().unwrap_or(0) == 0, "already in use");
-                    ensure!(data[20..52] == PROGRAM && space == LOCK_LEN, "only lock accounts here");
-                    self.debit(&from, lamports)?;
-                    *self.balances.entry(to).or_default() += lamports;
-                    self.locks.insert(to, vec![0; LOCK_LEN as usize]);
-                }
-                2 => {
-                    let lamports = u64_at(4..12);
-                    self.debit(&from, lamports)?;
-                    *self.balances.entry(key(1)).or_default() += lamports;
-                }
-                other => bail!("system instruction {other}"),
-            }
-            return Ok(());
-        }
-        ensure!(*program == PROGRAM, "unknown program");
-        // orien-lock, as programs/orien-lock does it.
-        let lock = key(0);
-        let stored = self.locks.get(&lock).cloned().ok_or_else(|| anyhow!("not a lock account"))?;
-        let held = self.balances.get(&lock).copied().unwrap_or(0);
-        match data[0] {
-            0 => {
-                ensure!(signer(accounts[0]) && data.len() == 113 && stored[0] == 0, "lock refused");
-                ensure!(data[33..65] != data[65..97] && held >= u64_at(105..113), "lock refused");
-                let mut written = data.to_vec();
-                written[0] = 1;
-                self.locks.insert(lock, written);
-            }
-            1 => {
-                ensure!(stored[0] == 1 && data.len() == 33, "claim refused");
-                let deadline = i64::from_le_bytes(stored[97..105].try_into().unwrap());
-                ensure!(key(1).as_slice() == &stored[33..65] && key(2).as_slice() == &stored[65..97], "wrong accounts");
-                ensure!(orien_ledger::types::lock_hash(data[1..33].try_into().unwrap()).as_slice() == &stored[1..33], "wrong secret");
-                ensure!(self.time < deadline, "too late");
-                let amount = u64::from_le_bytes(stored[105..113].try_into().unwrap());
-                *self.balances.entry(key(1)).or_default() += amount;
-                *self.balances.entry(key(2)).or_default() += held - amount;
-                self.close(&lock);
-                self.secrets.insert(lock, data[1..33].try_into().unwrap());
-            }
-            2 => {
-                ensure!(stored[0] == 1 && key(1).as_slice() == &stored[65..97], "refund refused");
-                ensure!(self.time >= i64::from_le_bytes(stored[97..105].try_into().unwrap()), "too early");
-                *self.balances.entry(key(1)).or_default() += held;
-                self.close(&lock);
-            }
-            _ => bail!("unknown instruction"),
-        }
-        Ok(())
-    }
-
-    fn debit(&mut self, from: &Pubkey, lamports: u64) -> Result<()> {
-        let balance = self.balances.entry(*from).or_default();
-        ensure!(*balance >= lamports, "insufficient funds");
-        *balance -= lamports;
-        Ok(())
-    }
-
-    fn close(&mut self, lock: &Pubkey) {
-        self.balances.remove(lock);
-        self.locks.remove(lock);
-    }
-}
-
-impl Sol for FakeSol {
-    fn lock_program(&self) -> Option<Pubkey> {
-        Some(PROGRAM)
-    }
-    fn balance(&self, who: &Pubkey) -> Result<u64> {
-        Ok(self.0.borrow().balances.get(who).copied().unwrap_or(0))
-    }
-    fn account(&self, who: &Pubkey) -> Result<Option<solana::Account>> {
-        let chain = self.0.borrow();
-        let lamports = chain.balances.get(who).copied().unwrap_or(0);
-        Ok(if let Some(data) = chain.locks.get(who) {
-            Some(solana::Account { lamports, owner: PROGRAM, data: data.clone(), executable: false })
-        } else if chain.programs.contains(who) {
-            Some(solana::Account { lamports, owner: [9; 32], data: vec![], executable: true })
-        } else if lamports > 0 {
-            Some(solana::Account { lamports, owner: solana::SYSTEM_PROGRAM, data: vec![], executable: false })
-        } else if chain.lone {
-            return Err(solana::OneSaysMissing.into());
-        } else {
-            None
-        })
-    }
-    fn lock(&self, at: &Pubkey) -> Result<Option<Lock>> {
-        let chain = self.0.borrow();
-        let Some(data) = chain.locks.get(at) else {
-            return if chain.lone { Err(solana::OneSaysMissing.into()) } else { Ok(None) };
-        };
-        let account = solana::Account { lamports: chain.balances.get(at).copied().unwrap_or(0), owner: PROGRAM, data: data.clone(), executable: false };
-        Ok(Lock::read(&account, &PROGRAM))
-    }
-    fn time(&self) -> Result<i64> {
-        Ok(self.0.borrow().time)
-    }
-    fn rent(&self, len: u64) -> Result<u64> {
-        Ok(rent(len))
-    }
-    fn blockhash(&self) -> Result<[u8; 32]> {
-        Ok([1; 32])
-    }
-    fn send(&self, tx: &[u8]) -> Result<String> {
-        let mut chain = self.0.borrow_mut();
-        chain.sent += 1;
-        if chain.lose_sends {
-            return Ok(format!("lost {}", chain.sent));
-        }
-        chain.run(tx)
-    }
-    fn landed(&self, signature: &str) -> Result<Option<Landed>> {
-        Ok(self.0.borrow().landed.get(signature).copied())
-    }
-    fn secret(&self, lock: &Pubkey, hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
-        Ok(self.0.borrow().secrets.get(lock).copied().filter(|s| &orien_ledger::types::lock_hash(s) == hash))
-    }
-}
-
 // ---------------------------------------------------------------- setup
 
 const ORN: u64 = 500;
@@ -341,7 +106,7 @@ const PRICE: u64 = 2 * LAMPORTS_PER_SOL / 10;
 
 struct World {
     ledger: Rc<RefCell<Ledger>>,
-    sol: FakeSol,
+    sol: TestSol,
     seller: Side,
     buyer: Side,
     fee_secret: [u8; 32],
@@ -354,9 +119,9 @@ fn world() -> World {
     let ledger = Rc::new(RefCell::new(Ledger::default()));
     let (s, b) = (Hash32([1; 32]), Hash32([2; 32]));
     ledger.borrow_mut().balances.insert(s, 10_000);
-    let sol = FakeSol(Rc::new(RefCell::new(Chain { time: 1_800_000_000, ..Chain::default() })));
+    let sol = TestSol::at(1_800_000_000);
     let (payout, wallet) = (Keypair::from_secret(&[11; 32]), Keypair::from_secret(&[12; 32]));
-    sol.0.borrow_mut().balances.insert(wallet.pubkey(), 5 * LAMPORTS_PER_SOL);
+    sol.chain().balances.insert(wallet.pubkey(), 5 * LAMPORTS_PER_SOL);
     World {
         seller: Side { ledger: ledger.clone(), me: s },
         buyer: Side { ledger: ledger.clone(), me: b },
@@ -403,8 +168,8 @@ impl World {
     }
 
     fn pass_seconds(&self, seconds: i64) {
-        let before = self.sol.0.borrow().time;
-        self.sol.0.borrow_mut().time = before + seconds;
+        let before = self.sol.chain().time;
+        self.sol.chain().time = before + seconds;
         let epochs = ((before + seconds) / 3_600 - before / 3_600) as u64;
         for _ in 0..epochs {
             self.ledger.borrow_mut().close();
@@ -453,7 +218,7 @@ fn a_whole_swap_pays_both_sides_and_sends_the_leftovers_home() {
 #[test]
 fn a_whole_swap_needs_only_one_solana_service() {
     let w = world();
-    w.sol.0.borrow_mut().lone = true;
+    w.sol.chain().lone = true;
     let mut seller = w.sell();
     let mut buyer = w.take(&mut seller);
     w.pay(&buyer.pay_address().unwrap(), buyer.to_pay);
@@ -476,14 +241,14 @@ fn a_refund_needs_only_one_solana_service_but_not_its_word_alone() {
     w.pass_seconds(SOL_LOCK_SECONDS);
     // The one service that answers wrongly says the lock is gone: its SOL
     // isn't given up on.
-    let locks = std::mem::take(&mut w.sol.0.borrow_mut().locks);
-    w.sol.0.borrow_mut().lone = true;
+    let locks = std::mem::take(&mut w.sol.chain().locks);
+    w.sol.chain().lone = true;
     for _ in 0..4 {
         let _ = buyer.step(&w.sol, &w.buyer);
         assert!(!buyer.finished() && !matches!(buyer.stage, SolStage::Cancelled { .. }), "{:?}", buyer.stage);
     }
     // It shows the lock again: refunded, and known gone from the refund.
-    w.sol.0.borrow_mut().locks = locks;
+    w.sol.chain().locks = locks;
     for _ in 0..6 {
         let _ = buyer.step(&w.sol, &w.buyer);
     }
@@ -677,7 +442,7 @@ fn bad_offers_and_addresses_are_refused() {
 /// A program on the pretend chain, holding some SOL.
 fn program_at(w: &World, seed: u8) -> Pubkey {
     let key = Keypair::from_secret(&[seed; 32]).pubkey();
-    let mut chain = w.sol.0.borrow_mut();
+    let mut chain = w.sol.chain();
     chain.programs.insert(key);
     chain.balances.insert(key, LAMPORTS_PER_SOL);
     key
@@ -738,11 +503,11 @@ fn the_seller_sends_no_claim_close_to_the_deadline() {
     let deadline = buyer.deadline.unwrap();
 
     // Every claim from now on is lost on the way.
-    w.sol.0.borrow_mut().lose_sends = true;
+    w.sol.chain().lose_sends = true;
     let _ = seller.step(&w.sol, &w.seller);
     let _ = seller.step(&w.sol, &w.seller);
     assert_eq!(seller.stage, SolStage::Claiming);
-    let sends = || w.sol.0.borrow().sent;
+    let sends = || w.sol.chain().sent;
 
     // Well before the deadline, a lost claim is sent again.
     let before = sends();
@@ -751,7 +516,7 @@ fn the_seller_sends_no_claim_close_to_the_deadline() {
     assert_eq!(sends(), before + 1, "resent");
 
     // Close to it, never: a late claim would show the secret too late.
-    let now = w.sol.0.borrow().time;
+    let now = w.sol.chain().time;
     w.pass_seconds(deadline - LAST_CLAIM_SECONDS - now + 1);
     let before = sends();
     let _ = seller.step(&w.sol, &w.seller);

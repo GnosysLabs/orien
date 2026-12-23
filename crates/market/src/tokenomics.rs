@@ -54,7 +54,8 @@ pub struct Tokenomics {
     pub fees_pot: u128,
     /// Forfeited by validators caught cheating: gone for good.
     pub burned: u128,
-    /// In locked payments (swaps) not yet claimed or refunded.
+    /// In locked payments (swaps) not yet claimed or refunded, and in sell
+    /// orders that lock their coins.
     pub locked: u128,
     /// Everything staked: behind wallets' own validators and behind
     /// validators others run. `delegated` is the second part alone.
@@ -151,7 +152,7 @@ pub fn of(state: &State, epoch: u64, start_time: u64, cap: u64, now: u64) -> Tok
         rewards_pot: holds(&REWARDS),
         fees_pot: holds(&FEES),
         burned: holds(&FORFEITED),
-        locked: state.escrowed(),
+        locked: state.escrowed() + state.on_sale().max(0) as u128,
         staked,
         delegated,
         unstaking,
@@ -264,5 +265,35 @@ mod tests {
         assert_eq!((t.stakers, t.delegators), (2, 1));
         // The one with coins behind a validator holds the most.
         assert_eq!((t.top[0].address.clone(), t.top[0].holds, t.top[0].staked), (backs.to_string(), 550 * COIN, 400 * COIN as u64));
+    }
+
+    #[test]
+    fn coins_in_sell_orders_count_as_locked() {
+        use orien_ledger::{Kind, Order};
+        let (seller, agent) = (Hash32([7; 32]), Hash32([8; 32]));
+        let mut accounts = BTreeMap::new();
+        accounts.insert(MINT, account(-1_000 * COIN as i128, 0));
+        accounts.insert(seller, account(1_000 * COIN as i128, 0));
+        let bytes = borsh::to_vec(&(&accounts, &BTreeSet::<Hash32>::new())).unwrap();
+        let mut state = State::from_snapshot(&bytes, orien_ledger::Fees::NONE).unwrap();
+        let order = |kind, from, to, amount| Order {
+            kind,
+            from,
+            seq: 0,
+            to,
+            amount,
+            max_fee: 0,
+            next_key: Hash32::default(),
+            spare: Hash32::default(),
+        };
+        state.apply(&order(Kind::Sell { root: [0; 32], until: 100 }, seller, agent, 600 * COIN as u64)).unwrap();
+        // Part of it is on its way to a buyer: still locked, and once only.
+        let part = Kind::Part { seller, seq: 0, index: 0, hash: [0; 32], proof: [[0; 32]; 6], until: 9 };
+        state.apply(&order(part, agent, Hash32([9; 32]), 250 * COIN as u64)).unwrap();
+        // The Market reads all this from a validator's snapshot.
+        let state = State::from_snapshot(&state.snapshot(), orien_ledger::Fees::NONE).unwrap();
+        let t = of(&state, 9, 0, 100_000_000 * COIN as u64, 3600);
+        assert_eq!((t.locked, t.in_wallets), (600 * COIN, 400 * COIN));
+        assert_eq!(t.locked + t.in_wallets, t.released as u128);
     }
 }

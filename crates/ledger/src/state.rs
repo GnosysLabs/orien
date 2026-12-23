@@ -4,7 +4,7 @@
 use crate::attendance::{self, Attendance};
 use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator};
 use crate::genesis::{Fees, Genesis};
-use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
+use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SALE_EPOCHS, SALE_SECRETS, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash, secrets_root};
 use crate::versions::{self, Notice, Release, Versions};
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::merkle;
@@ -188,6 +188,20 @@ pub enum Reject {
     /// A commission above the most allowed, or a commission order that
     /// names an amount.
     BadCommission { most: u32 },
+    /// Locking coins for sale is not open yet on this network.
+    SalesNotYet { from: u64 },
+    /// A part or a return of a sale that is not there, or that another
+    /// account is the agent of.
+    NoSuchSale,
+    /// A part of a sale its seller has withdrawn.
+    SaleWithdrawn,
+    /// A part under a secret hash an earlier part already used, or one the
+    /// sale did not commit to.
+    BadSaleHash,
+    /// More of a sale than it has left.
+    SaleTooSmall { left: i128, needed: u64 },
+    /// A withdrawal that names an amount.
+    NamesAmount,
 }
 
 impl fmt::Display for Reject {
@@ -249,6 +263,12 @@ impl fmt::Display for Reject {
                 "a commission is at most {}%, and its order names no amount",
                 most / 10_000
             ),
+            Reject::SalesNotYet { from } => write!(f, "locking coins for sale opens at epoch {from}"),
+            Reject::NoSuchSale => f.write_str("no sale with this agent is waiting there"),
+            Reject::SaleWithdrawn => f.write_str("the seller has withdrawn that sale"),
+            Reject::BadSaleHash => f.write_str("that secret hash is used already, or is not one the sale committed to"),
+            Reject::SaleTooSmall { left, needed } => write!(f, "the sale has {left} left, and this needs {needed}"),
+            Reject::NamesAmount => f.write_str("a withdrawal ends the whole sale, so its order names no amount"),
         }
     }
 }
@@ -381,6 +401,43 @@ pub struct Escrow {
     pub until: u64,
 }
 
+/// Coins locked for sale by a `Sell` order, named by the seller and the
+/// number of that order.
+///
+/// Within an epoch, coins leave it only in the orders of its agent (`Part`
+/// and `Return`), which go in order like any account's, so two orders can
+/// never both be promised the same coins, however differently validators
+/// hear of them. Everything another account can do to a sale (its seller
+/// withdrawing it, a buyer claiming a part or letting it lapse) takes
+/// effect on what is left at a checkpoint, where every validator holds the
+/// same orders. So the order in which these reach a validator changes
+/// nothing, as for payments.
+#[derive(Clone, Debug, Default, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct Sale {
+    /// The one account that may hand out parts of it or give it back.
+    pub agent: AccountId,
+    /// Commits to the hashes of the secrets its parts are claimed with.
+    pub root: [u8; 32],
+    /// What is left goes back when this epoch begins. Zero in a validator
+    /// that has heard of a part before the sale itself.
+    pub until: u64,
+    /// Coins neither sold nor in a part in progress. Signed for the same
+    /// reason as a balance.
+    pub left: i128,
+    /// Which of the secrets have been used, one bit each.
+    pub used: u64,
+    /// Its seller has withdrawn it: no new parts, and what is left goes back
+    /// at the next checkpoint.
+    pub withdrawn: bool,
+}
+
+/// Every sale, by seller and number.
+pub type Sales = BTreeMap<(AccountId, u64), Sale>;
+
+/// The parts of sales in progress: the locked payment each is, and the sale
+/// it came from. When the locked payment lapses, its coins go back there.
+type Parts = BTreeMap<(AccountId, u64), (AccountId, u64)>;
+
 /// Why coins came into an account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub enum Income {
@@ -466,6 +523,13 @@ pub struct State {
     /// (see `versions`). Kept from the epoch that switches those rules on;
     /// part of `root()` once there is any.
     versions: Versions,
+    /// Coins locked for sale, and the parts of them in progress, which are
+    /// among `escrows` too. Part of `root()` while there are any.
+    sales: Sales,
+    parts: Parts,
+    /// The first epoch in which coins may be locked for sale. Never, until
+    /// it is set.
+    sales_from: u64,
     /// Every credit to an account since `record_credits`, when it was
     /// called. Never part of the root or of snapshots, and never read by
     /// the rules.
@@ -496,6 +560,9 @@ impl State {
             delegation_from: u64::MAX,
             attendance: Attendance::new(),
             versions: Versions::default(),
+            sales: Sales::new(),
+            parts: Parts::new(),
+            sales_from: u64::MAX,
             credits: None,
         }
     }
@@ -572,6 +639,11 @@ impl State {
             let bytes = borsh::to_vec(&self.versions).expect("writing to memory cannot fail");
             leaves.push(hash(Tag::Versions, &[&bytes]));
         }
+        // And last the sales, while there are any.
+        if self.has_sales() {
+            let bytes = borsh::to_vec(&(&self.sales, &self.parts)).expect("writing to memory cannot fail");
+            leaves.push(hash(Tag::Sales, &[&bytes]));
+        }
         merkle::Tree::of(merkle::Kind::State, &leaves)
     }
 
@@ -615,6 +687,15 @@ impl State {
     /// before they existed, so that while a network is being upgraded a
     /// validator still on the version before can read it.
     pub fn snapshot(&self) -> Vec<u8> {
+        // While there are sales, they are written last.
+        if self.has_sales() {
+            return borsh::to_vec(&(
+                (&self.accounts, &self.banned, &self.escrows, &self.revealed, &self.delegations, &self.attendance, &self.versions),
+                &self.sales,
+                &self.parts,
+            ))
+            .expect("writing to memory cannot fail");
+        }
         // Once the releases validators run are kept, they are written last.
         if !self.versions.is_empty() {
             return borsh::to_vec(&(
@@ -684,8 +765,14 @@ impl State {
             Attendance,
             Versions,
         );
+        // And one taken while there are sales has them after all of that.
+        type Selling = (Versioned, Sales, Parts);
+        let (before, sales, parts) = match borsh::from_slice::<Selling>(bytes) {
+            Ok((before, sales, parts)) => (Some(before), sales, parts),
+            Err(_) => (None, Sales::new(), Parts::new()),
+        };
         let ((accounts, banned, escrows, revealed, delegations, attendance), versions) =
-            match borsh::from_slice::<Versioned>(bytes) {
+            match before.map_or_else(|| borsh::from_slice::<Versioned>(bytes), Ok) {
                 Ok((accounts, banned, escrows, revealed, delegations, attendance, versions)) => {
                     ((accounts, banned, escrows, revealed, delegations, attendance), versions)
                 }
@@ -730,6 +817,9 @@ impl State {
             delegation_from: u64::MAX,
             attendance,
             versions,
+            sales,
+            parts,
+            sales_from: u64::MAX,
             credits: None,
         })
     }
@@ -783,6 +873,52 @@ impl State {
         self.delegation_from
     }
 
+    /// Sets the first epoch in which coins may be locked for sale. Every
+    /// validator sets it alike, from its network.
+    pub fn set_sales_from(&mut self, epoch: u64) {
+        self.sales_from = epoch;
+    }
+
+    pub fn sales_from(&self) -> u64 {
+        self.sales_from
+    }
+
+    fn has_sales(&self) -> bool {
+        !self.sales.is_empty() || !self.parts.is_empty()
+    }
+
+    /// The sale `seller` made as order `seq`, while it has coins left or a
+    /// part in progress.
+    pub fn sale(&self, seller: &AccountId, seq: u64) -> Option<&Sale> {
+        self.sales.get(&(*seller, seq))
+    }
+
+    /// Every sale `seller` has, with the coins in its parts in progress.
+    pub fn sales_of(&self, seller: &AccountId) -> Vec<(u64, Sale, u64)> {
+        // One pass over the parts, however many sales the account has: anyone
+        // can ask a validator for this.
+        let mut selling: BTreeMap<u64, u64> = BTreeMap::new();
+        for (part, (_, seq)) in self.parts.iter().filter(|(_, (of, _))| of == seller) {
+            let amount = self.escrows.get(part).map_or(0, |escrow| escrow.amount);
+            let sum = selling.entry(*seq).or_insert(0);
+            *sum = sum.saturating_add(amount);
+        }
+        self.sales
+            .range((*seller, 0)..=(*seller, u64::MAX))
+            .map(|((_, seq), sale)| (*seq, sale.clone(), selling.get(seq).copied().unwrap_or(0)))
+            .collect()
+    }
+
+    /// The sale a locked payment is a part of, while it is in progress.
+    pub fn part_of(&self, from: &AccountId, seq: u64) -> Option<(AccountId, u64)> {
+        self.parts.get(&(*from, seq)).copied()
+    }
+
+    /// Coins in sales, not counting their parts in progress.
+    pub fn on_sale(&self) -> i128 {
+        self.sales.values().map(|sale| sale.left).sum()
+    }
+
     /// Refuses an order of a kind this network has not opened yet.
     ///
     /// A validator asks this before anything else about an order, and
@@ -792,6 +928,9 @@ impl State {
     pub fn opens(&self, kind: &Kind) -> Result<(), Reject> {
         if kind.is_delegation() && self.epoch < self.delegation_from {
             return Err(Reject::DelegationNotYet { from: self.delegation_from });
+        }
+        if kind.is_sale() && self.epoch < self.sales_from {
+            return Err(Reject::SalesNotYet { from: self.sales_from });
         }
         Ok(())
     }
@@ -888,12 +1027,18 @@ impl State {
     }
 
     /// At the checkpoint closing `epoch`: every locked payment whose time is
-    /// up goes back to its sender, and secrets revealed a week ago are let go.
+    /// up goes back to its sender, or to the sale it is a part of; then what
+    /// is left of every sale that is over goes back to its seller. Secrets
+    /// revealed a week ago are let go.
     pub fn refund_expired(&mut self, epoch: u64) {
         let expired: Vec<_> =
             self.escrows.iter().filter(|(_, e)| e.until <= epoch + 1).map(|(key, _)| *key).collect();
         for key in expired {
             let escrow = self.escrows.remove(&key).expect("listed just now");
+            if let Some(from) = self.parts.remove(&key) {
+                self.sales.entry(from).or_default().left += escrow.amount as i128;
+                continue;
+            }
             self.accounts.entry(key.0).or_insert_with(|| Account::holding(0)).balance += escrow.amount as i128;
             self.credit(Credit {
                 account: key.0,
@@ -904,6 +1049,30 @@ impl State {
             });
         }
         self.revealed.retain(|_, (_, revealed)| revealed.saturating_add(REVEALED_EPOCHS) > epoch);
+        self.end_sales(epoch);
+    }
+
+    /// Gives back what is left of every sale withdrawn, or whose time is up
+    /// at the checkpoint closing `epoch`, and lets go of those with nothing
+    /// left and no part in progress. A part never outlasts its sale, so one
+    /// still in progress belongs to a sale withdrawn or sold out.
+    fn end_sales(&mut self, epoch: u64) {
+        let over = |sale: &Sale| sale.left > 0 && (sale.withdrawn || sale.until <= epoch + 1);
+        let ended: Vec<_> = self.sales.iter().filter(|(_, sale)| over(sale)).map(|(key, _)| *key).collect();
+        for key in ended {
+            let sale = self.sales.get_mut(&key).expect("listed just now");
+            let (left, agent) = (std::mem::take(&mut sale.left), sale.agent);
+            self.accounts.entry(key.0).or_insert_with(|| Account::holding(0)).balance += left;
+            self.credit(Credit {
+                account: key.0,
+                income: Income::Refund,
+                amount: left as u64,
+                counterparty: Some(agent),
+                order: Some(key),
+            });
+        }
+        let busy: BTreeSet<_> = self.parts.values().copied().collect();
+        self.sales.retain(|key, sale| sale.left != 0 || busy.contains(key));
     }
 
     /// Which of their latest checkpoints each validator signed.
@@ -952,7 +1121,10 @@ impl State {
     /// A validator still catching up can see this in passing. A closed
     /// epoch must not contain it.
     pub fn overdrawn(&self) -> Option<AccountId> {
-        self.accounts.iter().find(|(id, account)| account.balance < 0 && **id != MINT).map(|(id, _)| *id)
+        // The same of a sale: more handed out than was ever locked, or parts
+        // of one that is not there.
+        let account = self.accounts.iter().find(|(id, account)| account.balance < 0 && **id != MINT).map(|(id, _)| *id);
+        account.or_else(|| self.sales.iter().find(|(_, sale)| sale.left < 0 || sale.until == 0).map(|((seller, _), _)| *seller))
     }
 
     /// Every coin in every account, staked and waiting ones included.
@@ -961,6 +1133,7 @@ impl State {
     pub fn total(&self) -> i128 {
         self.accounts.values().map(Account::holdings).sum::<i128>()
             + self.escrows.values().map(|e| e.amount as i128).sum::<i128>()
+            + self.on_sale()
             + self.delegations.values().map(|record| record.holdings() as i128).sum::<i128>()
     }
 
@@ -1181,16 +1354,17 @@ impl State {
         signed_by: &SignedBy,
     ) -> Result<Accepted, Reject> {
         self.opens(&order.kind)?;
-        // A commission order moves no coins, and is the one kind that names
-        // no amount.
-        if order.amount == 0 && !matches!(order.kind, Kind::Commission { .. }) {
+        // A commission order moves no coins, and a withdrawal ends a whole
+        // sale: these alone name no amount.
+        if order.amount == 0 && !matches!(order.kind, Kind::Commission { .. } | Kind::Withdraw { .. }) {
             return Err(Reject::ZeroAmount);
         }
-        // A payee claiming a locked payment may hold nothing yet.
+        // A payee claiming a locked payment may hold nothing yet, and nor may
+        // a sale's agent, whose fees the sale pays.
         let newcomer = Account::holding(0);
         let account = match self.accounts.get(&order.from) {
             Some(account) => account,
-            None if matches!(order.kind, Kind::Claim { .. }) => &newcomer,
+            None if matches!(order.kind, Kind::Claim { .. } | Kind::Part { .. } | Kind::Return { .. }) => &newcomer,
             None => return Err(Reject::UnknownAccount),
         };
         if order.seq < account.seq {
@@ -1218,7 +1392,16 @@ impl State {
         // the secret may make it: the seller who just took a swap's Bitcoin,
         // for a buyer whose wallet is closed.
         let open_claim = matches!(order.kind, Kind::Claim { .. }) && self.epoch >= self.open_claims_from;
-        let names_another = matches!(order.kind, Kind::Payment | Kind::Lock { .. } | Kind::Delegate | Kind::Undelegate);
+        let names_another = matches!(
+            order.kind,
+            Kind::Payment
+                | Kind::Lock { .. }
+                | Kind::Delegate
+                | Kind::Undelegate
+                | Kind::Sell { .. }
+                | Kind::Part { .. }
+                | Kind::Return { .. }
+        );
         if !names_another && order.to != order.from && !open_claim {
             return Err(Reject::NotOwnAccount);
         }
@@ -1286,6 +1469,54 @@ impl State {
                     return Err(Reject::NotAValidator);
                 }
             }
+            Kind::Sell { until, .. } => {
+                // One that reaches the network late is taken all the same:
+                // refused for good, it would leave its seller unable to make
+                // another order. No part of it can be long enough, and it
+                // goes back at the checkpoint closing this epoch. Zero marks
+                // a sale not heard of yet, so no order may name it.
+                let (earliest, latest) = (self.epoch + SALE_EPOCHS.start(), self.epoch + SALE_EPOCHS.end());
+                if *until == 0 || *until > latest {
+                    return Err(Reject::BadDeadline { earliest, latest });
+                }
+                if order.amount <= self.fees.min {
+                    return Err(Reject::LockTooSmall { least: self.fees.min });
+                }
+            }
+            Kind::Part { seller, seq, index, hash, proof, until } => {
+                let sale = self.sales.get(&(*seller, *seq)).filter(|sale| sale.agent == order.from && sale.until > 0);
+                let sale = sale.ok_or(Reject::NoSuchSale)?;
+                if sale.withdrawn {
+                    return Err(Reject::SaleWithdrawn);
+                }
+                let fresh = (*index as usize) < SALE_SECRETS && sale.used & 1 << index == 0;
+                if !fresh || secrets_root(hash, *index, proof) != sale.root {
+                    return Err(Reject::BadSaleHash);
+                }
+                // A part never outlasts its sale.
+                let (earliest, latest) = (self.epoch + LOCK_EPOCHS.start(), (self.epoch + LOCK_EPOCHS.end()).min(sale.until));
+                if !(earliest..=latest).contains(until) {
+                    return Err(Reject::BadDeadline { earliest, latest });
+                }
+                if order.amount <= self.fees.min {
+                    return Err(Reject::LockTooSmall { least: self.fees.min });
+                }
+            }
+            Kind::Return { seq } => {
+                let sale = self.sales.get(&(order.to, *seq));
+                if !sale.is_some_and(|sale| sale.agent == order.from && sale.until > 0) {
+                    return Err(Reject::NoSuchSale);
+                }
+            }
+            // Taken whether or not the sale is still there. By the time this
+            // reaches a validator the last of it may have been sold, and an
+            // order that could then never become final would leave its
+            // account unable to make another.
+            Kind::Withdraw { .. } => {
+                if order.amount != 0 {
+                    return Err(Reject::NamesAmount);
+                }
+            }
             _ => {}
         }
         if let Kind::Stake { validator, .. } = &order.kind
@@ -1297,7 +1528,7 @@ impl State {
         // for an order is not a promise that its funds are still there: a
         // checkpoint can undo the payment that provided them, or take the
         // stake of a validator that cheated.
-        let fee = self.fees.on(&order.kind, order.amount);
+        let fee = self.fee_of(order);
         if order.max_fee < fee {
             return Err(Reject::FeeTooLow { fee, accepted: order.max_fee });
         }
@@ -1312,7 +1543,16 @@ impl State {
             Kind::Claim { .. } => 0,
             // Neither takes coins from the balance: one releases coins
             // already locked, the other moves none.
-            Kind::Undelegate | Kind::Commission { .. } => fee,
+            Kind::Undelegate | Kind::Commission { .. } | Kind::Withdraw { .. } => fee,
+            // These take coins from the sale, and their fee with them.
+            Kind::Part { seller, seq, .. } => {
+                self.sale_holds((seller, seq), order.amount.saturating_add(fee))?;
+                0
+            }
+            Kind::Return { seq } => {
+                self.sale_holds((order.to, seq), order.amount.saturating_add(fee))?;
+                0
+            }
             _ => order.amount.saturating_add(fee),
         };
         if account.balance < spends as i128 {
@@ -1323,6 +1563,38 @@ impl State {
         }
         self.locks.insert((order.from, order.seq), digest);
         Ok(Accepted::Fresh)
+    }
+
+    /// What `order` pays, as its account's next one: the network's fee for
+    /// its kind, except that withdrawing a sale is free. A seller who listed
+    /// every coin has none left to pay with, and could not otherwise take
+    /// them back without the agent until the sale's time is up. Free once for
+    /// each sale, whose own order paid a fee, so nobody can make free orders
+    /// without end.
+    ///
+    /// Only the account's own earlier orders decide it, and those go in
+    /// order, so every validator reckons the same.
+    fn fee_of(&self, order: &Order) -> u64 {
+        match order.kind {
+            Kind::Withdraw { seq } if self.withdraws(order, seq).is_some_and(|sale| !sale.withdrawn) => 0,
+            _ => self.fees.on(&order.kind, order.amount),
+        }
+    }
+
+    /// The sale a withdrawal ends, if it is still there. Only an earlier
+    /// order of the account can have made it: a validator catching up may
+    /// hold the makings of a later one, from a part it heard of first.
+    fn withdraws(&self, order: &Order, seq: u64) -> Option<&Sale> {
+        self.sales.get(&(order.from, seq)).filter(|_| seq < order.seq)
+    }
+
+    /// Refuses to take `needed` from a sale that has less left.
+    fn sale_holds(&self, sale: (AccountId, u64), needed: u64) -> Result<(), Reject> {
+        let left = self.sales.get(&sale).map_or(0, |sale| sale.left);
+        if left < needed as i128 {
+            return Err(Reject::SaleTooSmall { left, needed });
+        }
+        Ok(())
     }
 
     /// Applies an order that a valid certificate proves final. The caller
@@ -1345,11 +1617,13 @@ impl State {
             Kind::Claim { from, seq, .. } => self.revealed.contains_key(&(*from, *seq)),
             _ => false,
         };
+        let fee = self.fee_of(order);
         let sender = self.accounts.entry(order.from).or_insert_with(|| Account::holding(0));
-        let fee = if claimed_already { 0 } else { self.fees.on(&order.kind, order.amount) };
+        let fee = if claimed_already { 0 } else { fee };
         sender.seq += 1;
-        // A claim pays its fee out of the locked amount.
-        if !matches!(order.kind, Kind::Claim { .. }) {
+        // A claim pays its fee out of the locked amount, and a sale's agent
+        // out of the sale.
+        if !matches!(order.kind, Kind::Claim { .. } | Kind::Part { .. } | Kind::Return { .. }) {
             sender.balance -= fee as i128;
         }
         if sender.signer == Signer::First {
@@ -1418,6 +1692,56 @@ impl State {
             Kind::Commission { rate } => {
                 self.delegations.entry(order.from).or_default().set_commission(*rate, self.epoch);
             }
+            Kind::Sell { root, until } => {
+                sender.balance -= order.amount as i128;
+                self.credit(Credit {
+                    account: order.from,
+                    income: Income::Sent,
+                    amount: order.amount,
+                    counterparty: Some(order.to),
+                    order: Some((order.from, order.seq)),
+                });
+                // A validator can learn of a part before the sale it is of.
+                let sale = self.sales.entry((order.from, order.seq)).or_default();
+                sale.agent = order.to;
+                sale.root = *root;
+                sale.until = *until;
+                sale.left += order.amount as i128;
+            }
+            Kind::Part { seller, seq, index, hash, until, .. } => {
+                let from = (*seller, *seq);
+                let sale = self.sales.entry(from).or_default();
+                sale.left -= order.amount as i128 + fee as i128;
+                sale.used |= 1u64.checked_shl(u32::from(*index)).unwrap_or(0);
+                // As for a locked payment: its claim may have come first.
+                let key = (order.from, order.seq);
+                if !self.revealed.contains_key(&key) {
+                    let escrow = Escrow { to: order.to, amount: order.amount, hash: *hash, until: *until };
+                    self.escrows.insert(key, escrow);
+                    self.parts.insert(key, from);
+                }
+            }
+            Kind::Return { seq } => {
+                let sale = self.sales.entry((order.to, *seq)).or_default();
+                sale.left -= order.amount as i128 + fee as i128;
+                let seller = self.accounts.entry(order.to).or_insert_with(|| Account::holding(0));
+                seller.balance += order.amount as i128;
+                self.credit(Credit {
+                    account: order.to,
+                    income: Income::Refund,
+                    amount: order.amount,
+                    counterparty: Some(order.from),
+                    order: Some((order.to, *seq)),
+                });
+            }
+            Kind::Withdraw { seq } => {
+                // The sale is an earlier order of the same account, so it is
+                // here unless a checkpoint has let it go. One that names a
+                // later order ends nothing (see `withdraws`).
+                if let Some(sale) = self.sales.get_mut(&(order.from, *seq)).filter(|_| *seq < order.seq) {
+                    sale.withdrawn = true;
+                }
+            }
             Kind::Claim { .. } if claimed_already => {}
             Kind::Claim { from, seq, secret } => {
                 // The payee is paid, whoever made the claim. Before claims
@@ -1425,6 +1749,7 @@ impl State {
                 let payee = self.accounts.entry(order.to).or_insert_with(|| Account::holding(0));
                 payee.balance += order.amount as i128 - fee as i128;
                 self.escrows.remove(&(*from, *seq));
+                self.parts.remove(&(*from, *seq));
                 self.revealed.insert((*from, *seq), (*secret, self.epoch));
                 self.credit(Credit {
                     account: order.to,

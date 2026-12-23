@@ -51,7 +51,7 @@ const MISSING_GAP: Duration = Duration::from_secs(300);
 /// behind this server's own clock. A deadline must never be thought
 /// further off than it is: ORN are claimed for a buyer only with time left
 /// to pay the seller on Solana.
-const SPARE_TIME_BEHIND: i64 = 300;
+pub(crate) const SPARE_TIME_BEHIND: i64 = 300;
 /// A free service's account doesn't count when it is this many slots (about
 /// a minute) older than another's answer.
 const SPARE_BEHIND_SLOTS: u64 = 150;
@@ -349,6 +349,14 @@ fn service_failed(error: &anyhow::Error) -> bool {
     error.chain().any(|cause| cause.is::<std::io::Error>()) || ["is busy", "cannot reach", "gave no JSON"].iter().any(|said| text.contains(said))
 }
 
+/// Whether a transaction that couldn't be sent cost nothing: Solana tried it
+/// before taking it and refused. Not when it says the transaction is already
+/// done: then an earlier send of it got through.
+pub(crate) fn refused_unsent(error: &anyhow::Error) -> bool {
+    let text = format!("{error:#}").to_lowercase();
+    text.contains("simulation failed") && !text.contains("already been processed")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -387,5 +395,8 @@ mod tests {
         assert!(service_failed(&anyhow!("https://x is busy (429); asking the other services")));
         assert!(service_failed(&anyhow::Error::new(std::io::Error::other("timed out")).context("cannot reach https://x")));
         assert!(!service_failed(&anyhow!("https://x: Transaction simulation failed: Error processing Instruction 0")));
+        assert!(refused_unsent(&anyhow!("https://x: Transaction simulation failed: Error processing Instruction 0").context("Solana didn't take the part")));
+        assert!(!refused_unsent(&anyhow!("https://x: Transaction simulation failed: This transaction has already been processed")));
+        assert!(!refused_unsent(&anyhow::Error::new(std::io::Error::other("timed out")).context("cannot reach https://x")));
     }
 }
