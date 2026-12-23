@@ -189,6 +189,15 @@ impl Store {
         if !has_parent {
             self.db.execute("ALTER TABLE swap_offers ADD COLUMN parent INTEGER", [])?;
         }
+        // An order's parts are looked for each time a shared offer's card asks
+        // what became of it.
+        self.db.execute("CREATE INDEX IF NOT EXISTS swap_offers_parent ON swap_offers(parent) WHERE parent IS NOT NULL", [])?;
+        // Added to tell a merged order from a withdrawn one: the order it
+        // went into (unknown for those merged before).
+        let has_joined = self.db.prepare("SELECT 1 FROM pragma_table_info('swap_offers') WHERE name = 'joined'")?.exists([])?;
+        if !has_joined {
+            self.db.execute("ALTER TABLE swap_offers ADD COLUMN joined INTEGER", [])?;
+        }
         // What each of the seller's devices says of an open offer: whether
         // it can lock for it unattended (an offer posted before that app,
         // never approved there, can't).
@@ -778,8 +787,8 @@ impl Store {
         let tx = self.db.unchecked_transaction()?;
         let at = now();
         let closed = tx.execute(
-            "UPDATE swap_offers SET state = 'closed', updated = ?2 WHERE id = ?1 AND state = 'open' AND orn = ?3 AND sats = ?4",
-            params![from, at, from_orn as i64, from_lamports as i64],
+            "UPDATE swap_offers SET state = 'closed', joined = ?5, updated = ?2 WHERE id = ?1 AND state = 'open' AND orn = ?3 AND sats = ?4",
+            params![from, at, from_orn as i64, from_lamports as i64, into],
         )?;
         let grown = tx.execute(
             "UPDATE swap_offers SET orn = orn + ?2, sats = sats + ?3, updated = ?4 WHERE id = ?1 AND state = 'open' AND orn = ?5 AND sats = ?6",

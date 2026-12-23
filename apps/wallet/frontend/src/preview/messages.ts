@@ -321,10 +321,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     claims: ['sol_rider', 'kai', 'nor', 'chris', 'minerva', 'lin', 'austin', 'abc', 'zed', 'tova'].map((name, i) => ({ id: 60 + i, name, orn: split[i]!, luckiest: i === 6 })) };
   envelopes.push(emptied);
   room.messages.push({ ...message(people[5]!, 1, 'Red envelope'), kind: 'envelope', envelope: emptied });
-  // Exchange offers shared here, numbered as in preview/exchange.ts: one to buy, one to sell into, one that's gone.
+  // Exchange offers shared here, numbered as in preview/exchange.ts: one to buy, one to sell into, some that ended.
   const shareOffer = (side: 'sell' | 'buy', offer: number, orn: number, sol: number, said = '') =>
     [said, offerLine(side, orn, sol), offerLink({ side, offer })].filter(Boolean).join('\n');
-  room.messages.push(message(people[2]!, 0.4, shareOffer('sell', 190, 75, 0.2925)),
+  room.messages.push(message(people[4]!, 0.5, shareOffer('buy', 32, 1_000, 3.9)), message(people[2]!, 0.4, shareOffer('sell', 190, 75, 0.2925)),
     message(people[3]!, 0.3, shareOffer('sell', 205, 1_100, 4.532, 'Selling some of what I mined this month. Any amount is fine 🌅')),
     message(people[0]!, 0.2, shareOffer('buy', 2, 1_500, 5.685)));
   // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.

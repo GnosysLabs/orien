@@ -87,40 +87,112 @@ export function cardOf(order: Order, offers: readonly SellOffer[], buys: readonl
   return found && buyCard(found);
 }
 
-// Every card on screen shares one read of the list, again each half minute while any is in view.
-export type ReadBoard = () => Promise<unknown>;
-type Reader = { read: ReadBoard; update: (board: Board | undefined) => void };
+/**
+ * What the Market says became of an order. It names nobody, like the public trade history.
+ * `trading`: nothing of it is left to take, and a trade isn't finished yet. `refunded`: a trade
+ * fell through and both sides got their coins back. `joined`: merged into another order.
+ */
+export type OutcomeState = 'open' | 'trading' | 'filled' | 'withdrawn' | 'expired' | 'refunded' | 'joined';
+export type Outcome = OfferRef & { state: OutcomeState;
+  /** All the order was for. */ orn: number; sol: number;
+  /** How much of it really traded, finished trades only. */ filled: number; filledSol: number;
+  /** What those trades were worth in dollars then, when known. */ usd: number | null;
+  /** When the last of them finished, in seconds. */ at: number | null };
+const states: readonly string[] = ['open', 'trading', 'filled', 'withdrawn', 'expired', 'refunded', 'joined'] satisfies OutcomeState[];
+/** Whether an order can still change: one that ended never does. */
+export const ended = (outcome?: Outcome | null) => !!outcome && outcome.state !== 'open' && outcome.state !== 'trading';
+
+const nameOf = ({ side, offer }: OfferRef) => side + '-' + offer;
+/** How many orders one question is about: the app sends the Market no path over 300 letters. */
+const asked = 14;
+export const outcomesPath = (refs: readonly OfferRef[]) => 'swaps/history/orders?of=' + refs.map(nameOf).join(',');
+/** What became of the orders asked about, or nothing when the answer isn't that. */
+export function parseOutcomes(page: unknown): Outcome[] | undefined {
+  const { orders } = (page ?? {}) as { orders?: unknown };
+  if (!Array.isArray(orders)) return;
+  const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+  return (orders as Record<string, unknown>[]).flatMap(o => {
+    if (!o || (o.side !== 'sell' && o.side !== 'buy') || typeof o.id !== 'number' || !states.includes(o.state as string) || !number(o.orn) || !number(o.lamports)) return [];
+    return [{ side: o.side, offer: o.id, state: o.state as OutcomeState, orn: number(o.orn) / 1e9, sol: number(o.lamports) / 1e9,
+      filled: number(o.filled) / 1e9, filledSol: number(o.filled_lamports) / 1e9, usd: number(o.usd) || null, at: number(o.at) || null }];
+  });
+}
+
+// Every card on screen shares one read of the list, and of what became of its own orders, again
+// each half minute while any is in view.
+export type ReadBoard = (path: string) => Promise<unknown>;
+/** What a card is told: the open offers, `undefined` when they can't be read just now; and what
+ *  became of its order, `null` when the Market can't say, `undefined` when it wasn't asked yet. */
+type Update = (board: Board | undefined, outcome: Outcome | null | undefined) => void;
+type Reader = { read: ReadBoard; shared: OfferRef; update: Update };
 const readers = new Set<Reader>();
+const outcomes = new Map<string, Outcome | null>();
 let kept: { at: number; board: Board } | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reading: Promise<void> | undefined;
+
+/** Asks about the orders on screen that can still change, or only those not asked about yet. */
+async function readOutcomes(onlyNew = false) {
+  const read = readers.values().next().value?.read;
+  const wanted = new Map([...readers].map(({ shared }) => [nameOf(shared), shared]));
+  const refs = [...wanted].filter(([name]) => onlyNew ? !outcomes.has(name) : !ended(outcomes.get(name))).map(([, shared]) => shared);
+  if (!read) return;
+  await Promise.all(Array.from({ length: Math.ceil(refs.length / asked) }, async (_, at) => {
+    const some = refs.slice(at * asked, (at + 1) * asked);
+    let found: Outcome[] | undefined;
+    try { found = parseOutcomes(await read(outcomesPath(some))); } catch { /* An older Market, or none just now. */ }
+    for (const ref of some) {
+      const outcome = found && findOutcome(found, ref);
+      // What was known stays when it can't be read again.
+      if (outcome || !outcomes.has(nameOf(ref))) outcomes.set(nameOf(ref), outcome ?? null);
+    }
+  }));
+}
+const findOutcome = (found: Outcome[], { side, offer }: OfferRef) => found.find(o => o.side === side && o.offer === offer);
+const tell = (board: Board | undefined) => { for (const { shared, update } of readers) update(board, outcomes.get(nameOf(shared))); };
 
 /** Reads the list now. Resolves once every card has it, or has been told it can't be read. */
 export function refreshBoard(): Promise<void> {
   return reading ??= (async () => {
     clearTimeout(timer);
     const first = readers.values().next().value;
-    try {
-      const board = first && parseBoard(await first.read());
-      if (board) kept = { at: Date.now(), board };
-      for (const reader of readers) reader.update(board ?? undefined);
-    } catch { for (const reader of readers) reader.update(undefined); }
-    finally {
-      reading = undefined;
-      if (readers.size) timer = setTimeout(refreshBoard, 30_000);
-    }
+    let board: Board | undefined;
+    await Promise.all([readOutcomes(), (async () => {
+      try { board = first && parseBoard(await first.read(boardPath)); } catch { /* Told below. */ }
+    })()]);
+    if (board) kept = { at: Date.now(), board };
+    tell(board);
+    reading = undefined;
+    if (readers.size) timer = setTimeout(refreshBoard, 30_000);
+    // Cards that came on screen meanwhile.
+    askNew();
   })();
 }
-/** Keeps a card told of the open offers; `undefined` when they can't be read just now. */
-export function watchBoard(read: ReadBoard, update: Reader['update']) {
-  const reader = { read, update };
+let asking = false;
+/** Asks about orders whose cards just came on screen, all of them at once. */
+function askNew() {
+  if (asking || reading || ![...readers].some(({ shared }) => !outcomes.has(nameOf(shared)))) return;
+  asking = true;
+  setTimeout(async () => {
+    if (!reading) {
+      await readOutcomes(true);
+      if (kept) tell(kept.board);
+    }
+    asking = false;
+    askNew();
+  }, 0);
+}
+/** Keeps a card told of the open offers and of what became of its own. */
+export function watchBoard(read: ReadBoard, shared: OfferRef, update: Update) {
+  const reader = { read, shared, update };
   readers.add(reader);
   const fresh = kept && Date.now() - kept.at < 30_000;
-  if (fresh) update(kept!.board);
+  if (fresh) update(kept!.board, outcomes.get(nameOf(shared)));
   if (readers.size === 1) {
     clearTimeout(timer);
     timer = setTimeout(refreshBoard, fresh ? 30_000 - (Date.now() - kept!.at) : 0);
   }
+  if (fresh) askNew();
   return () => {
     readers.delete(reader);
     if (!readers.size) clearTimeout(timer);
