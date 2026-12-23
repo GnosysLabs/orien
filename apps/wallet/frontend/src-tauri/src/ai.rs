@@ -53,7 +53,8 @@ const PATIENCE: Duration = Duration::from_secs(45);
 const SAME: Duration = Duration::from_secs(120);
 /// How long the person has to answer a question.
 const ANSWER: Duration = Duration::from_secs(10 * 60);
-/// Changes one computer's AI apps may have going at once.
+/// Changes one computer's AI apps may have going at once. Reactions aren't
+/// counted: they wait in a line of their own (`wait_in_line`).
 const AT_ONCE: usize = 6;
 /// The tool that makes several changes with one yes, and how many.
 const LIST: &str = "make_changes";
@@ -611,6 +612,8 @@ struct Action {
     by: String,
     /// The tool and its arguments, to know the same call sent twice.
     asked: String,
+    /// Only reactions: made one call after another.
+    in_line: bool,
     done: Option<(Instant, Result<Value>)>,
 }
 
@@ -665,6 +668,7 @@ fn nothing_done(at: usize, why: &str) -> String {
 
 fn act(mut call: Call, asked: String, list: bool, steps: Vec<Step>) -> Result<Value> {
     let by = call.by.clone();
+    let in_line = steps.iter().all(|step| step.tool == social::REACT);
     {
         let mut actions = lock(&ACTIONS);
         if let Some(id) = already(&actions, &by, &asked) {
@@ -675,19 +679,41 @@ fn act(mut call: Call, asked: String, list: bool, steps: Vec<Step>) -> Result<Va
             }
             return Ok(answer);
         }
-        if actions.iter().filter(|action| action.done.is_none()).count() >= AT_ONCE {
-            return Err("Several changes are still going or waiting for the person. Wait for those first (check_action).".into());
+        if let Some(why) = full(&actions, in_line) {
+            return Err(why.into());
         }
         actions.retain(|action| action.done.as_ref().is_none_or(|(at, _)| at.elapsed() < Duration::from_secs(3600)));
         call.action = NEXT.fetch_add(1, Ordering::Relaxed);
-        actions.push(Action { id: call.action, by: by.clone(), asked, done: None });
+        actions.push(Action { id: call.action, by: by.clone(), asked, in_line, done: None });
     }
     let id = call.action;
     std::thread::spawn(move || {
+        if in_line {
+            wait_in_line(id);
+        }
         let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| carry_out(&call, list, &steps)));
         finish(id, made.unwrap_or_else(|_| Err("Something went wrong in Orien Wallet. Look at what is there now before you do anything else.".into())));
     });
     outcome(&by, id, PATIENCE)
+}
+
+/// Why no more can be taken on now, if so.
+fn full(actions: &[Action], in_line: bool) -> Option<&'static str> {
+    let going = actions.iter().filter(|action| action.done.is_none() && action.in_line == in_line).count();
+    match in_line {
+        true if going >= social::REACTIONS_A_DAY => Some("Too many reactions are still waiting to go out. Wait for those first (check_action)."),
+        false if going >= AT_ONCE => Some("Several changes are still going or waiting for the person. Wait for those first (check_action)."),
+        _ => None,
+    }
+}
+
+/// Waits until the reactions asked for before action `id` are through. An AI
+/// often sends a lot of them at the same moment: so each is finished, and
+/// answered, before the next begins. After a Stop or a lock the ones ahead
+/// end at once, and so does the wait.
+fn wait_in_line(id: u64) {
+    let ahead = |actions: &mut Vec<Action>| actions.iter().any(|action| action.in_line && action.id < id && action.done.is_none());
+    drop(FINISHED.wait_while(lock(&ACTIONS), ahead));
 }
 
 fn finish(id: u64, result: Result<Value>) {

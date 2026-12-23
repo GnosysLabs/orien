@@ -29,7 +29,7 @@ use std::{
     io::Read,
     path::{Component, Path, PathBuf, Prefix},
     sync::{Mutex, MutexGuard},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager};
 
@@ -120,8 +120,8 @@ pub fn tools() -> Vec<Tool> {
                 "pictures": pictures,
                 "to": id("The id of the reply being answered, from community_post."),
             }), &["post"])),
-        tool("react_to_post", "React to a post", Need::Post,
-            "Puts one emoji from the person on a Community post or reply. One that is already there (your_reactions) stays; only the person can take it off, in the wallet. This goes without asking the person.",
+        tool(REACT, "React to a post", Need::Post,
+            "Puts one emoji from the person on a Community post or reply. One that is already there (your_reactions) stays; only the person can take it off, in the wallet. This goes without asking the person. Ask for as many as you need at once, best up to 20 together with make_changes: the wallet sends them one after another, about one a second, so don't wait between them yourself.",
             object(json!({
                 "post": id("The id of the post, or of a reply read with community_post."),
                 "emoji": text("One emoji, such as 🔥 or ❤️."),
@@ -175,7 +175,7 @@ pub fn prepare(call: &Call, tool: &str, args: &Value) -> std::result::Result<Pla
     let plan = match tool {
         "post_to_community" => new_post(&member, args),
         "reply_to_post" => reply(&member, args),
-        "react_to_post" => react(&member, args),
+        REACT => react(&member, args),
         "repost" => repost(&member, args),
         "delete_my_post" => delete(&member, args),
         "upload_video" => video::upload(&member, args),
@@ -222,7 +222,7 @@ impl<'a> Member<'a> {
         if !self.network.signed_in() {
             return Err(said("signed-out"));
         }
-        let account = &self.network.get("me").map_err(said)?["account"];
+        let account = &self.paced(1, true, || self.network.get("me")).map_err(said)?["account"];
         match (account["id"].as_u64(), account["name"].as_str()) {
             (Some(id), Some(name)) => Ok(Me { id, name: name.into() }),
             _ => Err(said("unavailable")),
@@ -232,8 +232,40 @@ impl<'a> Member<'a> {
     /// One of the Community page's own requests, read the way the page's are.
     /// With `viewer`, only while that account is the one signed in.
     fn ask(&self, viewer: Option<u64>, request: Value) -> std::result::Result<Value, &'static str> {
-        let request: Request = serde_json::from_value(request).map_err(|_| "invalid")?;
-        request.run(&self.call.app, self.generation, viewer, &self.network)
+        // With a viewer, who is signed in is asked first.
+        let cost = if viewer.is_some() { 2 } else { 1 };
+        // "slow-down" is also the Market's own limit on posts, which a few
+        // seconds don't change.
+        let again = !matches!(request["kind"].as_str(), Some("publish" | "upload"));
+        let mut request = Some(request);
+        self.paced(cost, again, || {
+            let request = if again { request.clone() } else { request.take() };
+            let request: Request = request.and_then(|request| serde_json::from_value(request).ok()).ok_or("invalid")?;
+            request.run(&self.call.app, self.generation, viewer, &self.network)
+        })
+    }
+
+    /// Sends something to the Market, which takes `cost` requests, when it is
+    /// its turn (`PACE`). With `again`, what the Market turned away for being
+    /// too much at once is sent again a little later: it did nothing.
+    fn paced<T>(&self, cost: u32, again: bool, mut send: impl FnMut() -> std::result::Result<T, &'static str>) -> std::result::Result<T, &'static str> {
+        let mut waits = PAUSES.iter().filter(|_| again);
+        loop {
+            let turn = lock(&PACE).turn(cost, Instant::now());
+            // Not once it was stopped or locked meanwhile.
+            loop {
+                self.call.still().map_err(|why| ended(&why))?;
+                let left = turn.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                std::thread::sleep(left.min(Duration::from_millis(250)));
+            }
+            match (send(), waits.next()) {
+                (Err("slow-down"), Some(pause)) => lock(&PACE).pause(*pause, Instant::now()),
+                (sent, _) => return sent,
+            }
+        }
     }
 
     /// A post and its replies. Keeps which post each reply is under.
@@ -251,6 +283,48 @@ impl<'a> Member<'a> {
         let known = seen(id);
         let thread = self.thread(known.as_ref().and_then(|reply| reply.parent).unwrap_or(id))?;
         found(&thread, id, known).ok_or_else(|| said("not-found"))
+    }
+}
+
+/// When the next request may go out. The Market takes 10 a second from one
+/// address, and 40 more at once, and turns the rest away. The wallet's window
+/// and whoever else is on this connection share that, so AI apps together
+/// keep to half.
+struct Pace {
+    next: Option<Instant>,
+}
+
+static PACE: Mutex<Pace> = Mutex::new(Pace { next: None });
+/// Between two requests.
+const APART: Duration = Duration::from_millis(200);
+/// How many may go without waiting, after a quiet moment.
+const FREE: u32 = 10;
+/// How long nothing is sent after the Market turned a request away, each
+/// time it does so again.
+const PAUSES: [Duration; 4] = [Duration::from_secs(1), Duration::from_secs(2), Duration::from_secs(4), Duration::from_secs(8)];
+
+impl Pace {
+    /// Takes the next turn, for `cost` requests: when it is.
+    fn turn(&mut self, cost: u32, now: Instant) -> Instant {
+        // `next` runs ahead of the clock by what was sent lately.
+        let next = self.next.map_or(now, |next| next.max(now));
+        self.next = Some(next + APART * cost);
+        now + (next + APART * cost).saturating_duration_since(now).saturating_sub(APART * FREE)
+    }
+
+    /// Nothing goes out for a while.
+    fn pause(&mut self, pause: Duration, now: Instant) {
+        let next = now + pause + APART * FREE;
+        self.next = Some(self.next.map_or(next, |at| at.max(next)));
+    }
+}
+
+/// Why a call was ended, as a code of `said`.
+fn ended(why: &str) -> &'static str {
+    match why {
+        super::STOPPED => "stopped",
+        super::OTHER_WALLET => "other-wallet",
+        _ => "closed",
     }
 }
 
@@ -833,9 +907,19 @@ fn react(member: &Member, args: &Value) -> Result<Plan> {
             return Ok(there);
         }
         member.current()?;
+        // Counted before it goes: others may be going too.
+        let at = now();
+        {
+            let mut reacted = lock(&REACTED);
+            room(&mut reacted, at)?;
+            reacted.push(at);
+        }
         let sent = member.ask(Some(me.id), json!({"kind":"react","id":id,"emoji":emoji}));
-        if matches!(sent, Ok(_) | Err("unconfirmed")) {
-            lock(&REACTED).push(now());
+        if !matches!(sent, Ok(_) | Err("unconfirmed")) {
+            let mut reacted = lock(&REACTED);
+            if let Some(this) = reacted.iter().position(|one| *one == at) {
+                reacted.remove(this);
+            }
         }
         match sent {
             Ok(_) => Ok(there),
@@ -897,10 +981,12 @@ fn delete(member: &Member, args: &Value) -> Result<Plan> {
 
 // ---- Reactions go out without a yes ----
 
+/// The tool that reacts.
+pub const REACT: &str = "react_to_post";
 /// When the AI reacted, in Unix seconds. Nobody is asked about a reaction, so
 /// one that runs away must not flood other people's posts with them.
 static REACTED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
-const REACTIONS_A_DAY: usize = 200;
+pub const REACTIONS_A_DAY: usize = 200;
 
 fn room(reacted: &mut Vec<u64>, now: u64) -> Result<()> {
     reacted.retain(|at| at + 86_400 > now);
@@ -1107,6 +1193,9 @@ fn said(code: &str) -> String {
         "posting-five" => "Community paused this account's posts because they repeat. Try again in 5 minutes.",
         "posting-thirty" => "Community paused this account's posts because they repeat. Try again in 30 minutes.",
         "posting-day" => "Community paused this account's posts because they repeat. Try again tomorrow.",
+        "stopped" => super::STOPPED,
+        "other-wallet" => super::OTHER_WALLET,
+        "closed" => super::CLOSED,
         "super-stays" => "That is a super reaction, and those stay.",
         _ => return format!("Community refused that. It may be the words, or the account. {VERIFY}"),
     }.into()
@@ -1467,9 +1556,36 @@ mod tests {
         assert!(room(&mut reacted, 1000 + 86_400).is_ok(), "the first is a day old");
     }
 
+    /// Against the Market's own limit (deploy/nginx-orien-market-limits.conf):
+    /// 10 requests a second, and 40 more at once.
+    #[test]
+    fn a_burst_of_reactions_stays_under_the_markets_limit() {
+        let start = Instant::now();
+        let mut pace = Pace { next: None };
+        // 200 reactions as `react` sends them: me, the post, the post again,
+        // and the reaction after who is signed in.
+        let (mut held, mut last, mut now) = (0f64, start, start);
+        for cost in std::iter::repeat_n([1, 1, 1, 2], REACTIONS_A_DAY).flatten() {
+            now = now.max(pace.turn(cost, now));
+            held = (held - (now - last).as_secs_f64() * 10.0).max(0.0) + f64::from(cost);
+            last = now;
+            assert!(held <= 15.0, "the window keeps the rest");
+        }
+        let took = (now - start).as_secs();
+        assert!((190..=200).contains(&took), "about one a second: {took}");
+        // Quiet for a while: a look at Community isn't slowed down.
+        let later = now + Duration::from_secs(5);
+        assert!((0..10).all(|_| pace.turn(1, later) == later));
+        assert!(pace.turn(1, later) > later);
+        // Turned away: nobody goes for that long, however quiet it was.
+        let quiet = later + Duration::from_secs(60);
+        pace.pause(PAUSES[1], quiet);
+        assert!(pace.turn(1, quiet) >= quiet + PAUSES[1]);
+    }
+
     #[test]
     fn every_refusal_is_a_sentence() {
-        for code in ["signed-out", "account-changed", "locked", "profile", "not-found", "unavailable", "unconfirmed", "slow-down", "checks-down", "moderated", "ai-trick", "recovery",
+        for code in ["stopped", "other-wallet", "closed", "signed-out", "account-changed", "locked", "profile", "not-found", "unavailable", "unconfirmed", "slow-down", "checks-down", "moderated", "ai-trick", "recovery",
             "blocked", "invalid", "posting-repeat", "posting-turn", "posting-feed", "posting-minute", "posting-five", "posting-thirty", "posting-day", "super-stays", "refused"] {
             let sentence = said(code);
             assert!(sentence.ends_with('.') && sentence.contains(' ') && !(code.contains('-') && sentence.contains(code)), "{code}: {sentence}");

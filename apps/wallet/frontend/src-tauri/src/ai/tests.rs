@@ -162,7 +162,7 @@ fn another_app_goes_by_the_name_it_gives() {
 
 #[test]
 fn the_same_call_again_never_places_a_second_order() {
-    let action = |id, by: &str, asked: &str, done| Action { id, by: by.into(), asked: asked.into(), done };
+    let action = |id, by: &str, asked: &str, done| Action { id, by: by.into(), asked: asked.into(), in_line: false, done };
     let long_ago = Instant::now().checked_sub(SAME * 2);
     let actions = [
         action(1, "claude", "going", None),
@@ -184,7 +184,7 @@ fn the_same_call_again_never_places_a_second_order() {
 /// they are kept once for the whole wallet.
 #[test]
 fn a_change_waits_for_the_person_and_tells_only_its_own_app() {
-    lock(&ACTIONS).push(Action { id: 9001, by: "claude".into(), asked: "x".into(), done: None });
+    lock(&ACTIONS).push(Action { id: 9001, by: "claude".into(), asked: "x".into(), in_line: false, done: None });
     let going = outcome("claude", 9001, Duration::ZERO).unwrap();
     assert_eq!((going["status"].as_str(), going["action"].as_u64()), (Some("working"), Some(9001)));
     assert!(going["what_now"].as_str().unwrap().starts_with("Still going."));
@@ -223,6 +223,35 @@ fn a_change_waits_for_the_person_and_tells_only_its_own_app() {
     assert_eq!(answer.recv_timeout(ANSWER), Err(mpsc::RecvTimeoutError::Disconnected));
     assert_eq!(STOPS.load(Ordering::Acquire), before + 1);
     lock(&ACTIONS).retain(|action| action.id != 9001);
+}
+
+/// However many reactions come at the same moment, all are taken, and go out
+/// one after another in the order they were asked for.
+#[test]
+fn reactions_wait_in_line_and_none_is_turned_away() {
+    let action = |id, in_line| Action { id, by: "line".into(), asked: id.to_string(), in_line, done: None };
+    let mut going: Vec<Action> = (0..AT_ONCE as u64).map(|id| action(id, false)).collect();
+    assert!(full(&going, false).is_some());
+    assert_eq!(full(&going, true), None, "other changes don't hold them up");
+    going = (0..social::REACTIONS_A_DAY as u64).map(|id| action(id, true)).collect();
+    assert!(full(&going, true).is_some());
+    assert_eq!(full(&going[1..], true), None);
+    assert_eq!(full(&going, false), None, "nor they other changes");
+
+    let ids = 8001..8031;
+    lock(&ACTIONS).extend(ids.clone().map(|id| action(id, true)));
+    let (went, order) = mpsc::channel();
+    for id in ids.clone().rev() {
+        let went = went.clone();
+        std::thread::spawn(move || {
+            wait_in_line(id);
+            went.send(id).unwrap();
+            finish(id, Ok(json!(id)));
+        });
+    }
+    let order: Vec<u64> = ids.clone().map(|_| order.recv_timeout(Duration::from_secs(20)).unwrap()).collect();
+    assert_eq!(order, ids.clone().collect::<Vec<_>>());
+    lock(&ACTIONS).retain(|action| action.by != "line");
 }
 
 /// Each reason the person reads has its own words for the AI, where theirs
