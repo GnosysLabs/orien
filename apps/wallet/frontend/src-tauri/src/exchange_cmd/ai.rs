@@ -664,7 +664,7 @@ pub(crate) fn read(call: &Call, tool: &str) -> Result<Value> {
     match tool {
         "wallet_status" => status(call, &ctx),
         "market" => market(&*ctx.market, &call.owner),
-        "my_orders" => Ok(json!({ "orders": listed(call)?.iter().filter(|view| !view.finished).map(order).collect::<Vec<_>>() })),
+        "my_orders" => Ok(json!({ "orders": listed(call)?.iter().filter(|view| open_or_going(view)).map(order).collect::<Vec<_>>() })),
         _ => Ok(json!({ "trades": listed(call)?.iter().filter_map(trade).take(50).collect::<Vec<_>>() })),
     }
 }
@@ -729,6 +729,12 @@ fn listed(call: &Call) -> Result<Vec<View>> {
 
 fn units(view: &View) -> (u64, u64) {
     (money::read(&view.orn).unwrap_or(0), exchange::read_sol(&view.sol).unwrap_or(0))
+}
+
+/// A cancelled buy order isn't finished for a while: the wallet still looks
+/// after SOL that may come to it late. It is over all the same.
+fn open_or_going(view: &View) -> bool {
+    !view.finished && view.stage != "cancelled"
 }
 
 /// An open order or a trade going on, without anyone's name.
@@ -838,7 +844,7 @@ fn placed(id: &str, side: &str, orn: u64, lamports: u64) -> Value {
     })
 }
 
-fn prepare_place(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
+pub(super) fn prepare_place(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
     let (selling, orn, price) = (sells(args)?, orn_of(args, "orn")?, price_of(args, "price")?);
     let lamports = worth(orn, price, selling)?;
     check_size(selling, lamports)?;
@@ -859,7 +865,7 @@ fn prepare_place(trader: &Trader, args: &Value) -> std::result::Result<Plan, Ref
     })
 }
 
-fn prepare_reprice(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
+pub(super) fn prepare_reprice(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
     let (id, price) = (id_of(args)?, price_of(args, "price")?);
     let open = trader.open_order(&id)?;
     let lamports = worth(open.orn, price, open.selling)?;
@@ -894,7 +900,7 @@ fn prepare_reprice(trader: &Trader, args: &Value) -> std::result::Result<Plan, R
     })
 }
 
-fn prepare_cancel(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
+pub(super) fn prepare_cancel(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
     let id = id_of(args)?;
     let open = trader.open_order(&id)?;
     Ok(Plan {
@@ -913,7 +919,7 @@ fn prepare_cancel(trader: &Trader, args: &Value) -> std::result::Result<Plan, Re
     })
 }
 
-fn prepare_now(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
+pub(super) fn prepare_now(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
     let (selling, worst) = (sells(args)?, price_of(args, "worst_price")?);
     let (orn, sol) = (text_of(args, "orn"), text_of(args, "sol"));
     let (by, amount) = match (orn, sol) {

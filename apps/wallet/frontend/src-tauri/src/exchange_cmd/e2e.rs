@@ -1467,6 +1467,14 @@ impl Checks {
     }
 }
 
+/// What a tool call would do, as the person is asked, and what it counts;
+/// or why it is refused, and whether the log says so.
+#[allow(clippy::type_complexity)]
+fn planned(prepared: std::result::Result<crate::ai::Plan, crate::ai::Refused>) -> std::result::Result<(String, Spend), (String, bool)> {
+    let said = |act: crate::ai::Act| [Some(act.kind), act.side, act.orn, act.sol, act.was, act.price].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    prepared.map(|plan| (said(plan.act), plan.spends)).map_err(|refused| (refused.say, refused.log.is_some()))
+}
+
 /// Waits until `party`'s buy order `id` is open on the book.
 fn opened(party: &Party, id: &str) -> Result<()> {
     for _ in 0..90 {
@@ -1643,6 +1651,10 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
     let open = ai.open_order(&first)?;
     c.is("left of it", (open.selling, open.orn, open.lamports), (true, units("6"), lamports("0.12")));
 
+    let asked = ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.025" }));
+    c.is("the person is asked", planned(asked), Ok(("reprice sell 6 0.15 0.02 0.025".into(), orn("6"))));
+    c.is("and to cancel it", planned(ai::prepare_cancel(&ai, &json!({ "id": first }))), Ok(("cancel sell 6 0.12 0.02".into(), Spend::default())));
+    c.is("the same price is refused", planned(ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.02" }))).is_err(), true);
     let (second, left, cost) = ai.reprice(&first, lamports("0.025"))?;
     c.is("a new id", first != second, true);
     c.is("placed again for", (left, cost), (units("6"), lamports("0.15")));
@@ -1730,6 +1742,15 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     let before = snapshot(&w.all());
     c.is("the best sell order", ai::best(buyer.market(), &buyer.owner, false), Ok(Some(lamports("0.02"))));
     c.is("the best but one's own", ai::best(w.sellers[0].market(), &w.sellers[0].owner, false), Ok(Some(lamports("0.021"))));
+    let now = |side: &str, by: &str, amount: &str, worst: &str| planned(ai::prepare_now(&ai, &json!({ "side": side, by: amount, "worst_price": worst })));
+    let place = |side: &str, orn: &str, price: &str| planned(ai::prepare_place(&ai, &json!({ "side": side, "orn": orn, "price": price })));
+    c.is("a buy as it is asked", now("buy", "orn", "13", "0.022"), Ok(("buy_now 13 0.271 0.022".into(), sol("0.271"))));
+    c.is("a buy by SOL as it is asked", now("buy", "sol", "0.1", "0.02"), Ok(("buy_now 5 0.1 0.02".into(), sol("0.1"))));
+    c.is("nothing at that price", now("buy", "orn", "5", "0.019").is_err_and(|(say, _)| say.contains("The best price now is 0.02 SOL")), true);
+    c.is("nobody buys", now("sell", "orn", "5", "0.001").is_err_and(|(say, _)| say.contains("no buy orders")), true);
+    c.is("an order below the best", place("buy", "5", "0.019"), Ok(("buy_order 5 0.095 0.019".into(), sol("0.095"))));
+    c.is("one that would cost more than taking", place("buy", "5", "0.02").is_err_and(|(say, _)| say.contains("Use trade_now")), true);
+    c.is("more ORN than there are", place("sell", "9000", "0.03").is_err_and(|(say, _)| say.contains("ORN of it is free")), true);
     let none = ai.buy_now("orn", "5", lamports("0.019"), lamports("1"));
     c.is(&format!("nothing to buy below the best ({none:?})"), none.is_err(), true);
 
@@ -1762,6 +1783,11 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     c.is("whose buy orders", (theirs.iter().filter(|b| b.mine).count(), own.iter().filter(|b| b.mine).count(), own.len()), (0, 1, 2));
     c.is("the best buy order", ai::best(buyer.market(), &buyer.owner, true), Ok(Some(lamports("0.025"))));
     c.is("the best but one's own", ai::best(buyer.market(), &w.sellers[3].owner, true), Ok(Some(lamports("0.02"))));
+    c.is("a sale as it is asked", now("sell", "orn", "7", "0.02"), Ok(("sell_now 7 0.16 0.02".into(), orn("7"))));
+    c.is("one that would get less than selling now", place("sell", "5", "0.025").is_err_and(|(say, _)| say.contains("Use trade_now")), true);
+    // It traded at 0.02 to 0.022 just now.
+    c.is("too low to sell", place("sell", "5", "0.009").is_err_and(|(say, logged)| logged && say.contains("too far below")), true);
+    c.is("too high to buy", now("buy", "orn", "5", "0.04").is_err_and(|(say, logged)| logged && say.contains("too far above")), true);
     let none = ai.sell_now(units("5"), lamports("0.026"));
     c.is(&format!("nobody to sell to above the best ({none:?})"), none.is_err(), true);
     let sold = ai.sell_now(units("7"), lamports("0.02"))?;
