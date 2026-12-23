@@ -2,6 +2,10 @@
   import { onMount } from 'svelte';
   import { shortAddress } from '../../components/format.ts';
   import Receive from './Receive.svelte';
+  import LookalikeWarning from '../send/LookalikeWarning.svelte';
+  import Suspicious from '../activity/Suspicious.svelte';
+  import { imitated, markSuspicious, type Known } from '../../services/lookalike.ts';
+  import { knownAddresses, pastPayments } from '../../services/payments.ts';
   import SendFields from '../send/SendFields.svelte';
   import NetworkRecipient from '../send/NetworkRecipient.svelte';
   import Avatar from '../messages/Avatar.svelte';
@@ -13,7 +17,7 @@
   import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import SolanaSwapAction from './SolanaSwapAction.svelte';
   import Activity from '../activity/Activity.svelte';
-  import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
+  import { compact, indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
   import { briefAmount, formatAmount } from '../../services/amount.ts';
   import { loadNetworkBalances, payments, type HistoryPage, type Payment, type NetworkHome } from '../../services/portfolio.ts';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -242,6 +246,7 @@
     if (person && (person !== payee || result.summary.recipient !== person.address)) throw 'Choose the recipient again.';
     review = result;
     acknowledged = false;
+    checked = '';
     mode = 'review';
   }
   async function approve(row: Holding, id: number) {
@@ -294,10 +299,19 @@
   }
   const settled = (r: Receipt) => r.status === 'Confirmed' || r.status === 'finalized';
   const records = $derived(payments(historyPage, receipt, asset?.unit));
-  const entries = $derived(indexActivity(records.map(r => ({
-    direction: r.sent ? 'sent' : 'received', counterparty: r.peer, kind: 'payment', amount: r.amount,
+  const paid = $derived(records.map(r => ({
+    direction: r.sent ? 'sent' as const : 'received' as const, counterparty: r.peer, kind: 'payment' as const, amount: r.amount,
     fee: r.fee, time: r.time, note: null, reference: r.hash, finalized: r.finalized,
-  }))).filter(row => matches(row, filter) && row.time >= startOfPeriod(period)));
+  })));
+  const known = $derived<Known[]>([...knownAddresses(snapshot), ...asset?.address ? [{ address: asset.address, name: snapshot.walletName }] : []]);
+  const past = $derived([...asset?.chain === solana ? pastPayments(snapshot, 'USDT') : [], { unit: asset?.unit ?? '', entries: paid }]);
+  const marked = $derived(markSuspicious(paid, asset?.unit ?? '', known, past));
+  // By transaction: the address its sender's was made to look like.
+  const imitations = $derived(new Map(marked.flatMap(r => r.imitates ? [[r.reference, r.imitates]] : [])));
+  // A member picked by name has the address the Market vouches for.
+  const lookalike = $derived(review && !payee ? imitated(review.summary.recipient, known, past) : undefined);
+  let checked = $state('');
+  const entries = $derived(indexActivity(marked).filter(row => matches(row, filter) && row.time >= startOfPeriod(period)));
   const loadingHistory = $derived((loading && !catalog) || (reading && !historyPage && !records.length));
   const emptyText = $derived(!asset?.address || historyError || historyPage?.incomplete ? t('Not available')
     : historyPage?.next ? 'No payments in this range' : t('No payments yet'));
@@ -401,6 +415,22 @@
   {/if}
 {/snippet}
 
+{#snippet line(record: Payment)}
+  <button class="tx" onclick={() => detail = record}>
+    <span class="tx-icon" class:received={!record.sent}>
+      {#if record.sent}<ArrowUpRight size={16}/>{:else}<ArrowDownLeft size={16}/>{/if}
+    </span>
+    <span class="tx-main">
+      <span class="title">{t(record.sent ? 'Sent' : 'Received')}</span>
+      <span class="sub">{shortAddress(record.peer || record.hash)}</span>
+    </span>
+    <span class="tx-side">
+      <span class="amt" class:received={!record.sent}>{record.sent ? '−' : '+'}{settings.hidden ? '••••' : record.amount} {asset?.unit}</span>
+      <span class="sub">{new Date(record.time * 1000).toLocaleDateString(settings.language, { month: 'short', day: 'numeric' })}</span>
+    </span>
+  </button>
+{/snippet}
+
 {#snippet historyFooter()}
   {#if asset && asset.address && (historyError || historyPage?.next || historyPage?.incomplete || reading || historyPage?.since)}
     <div class="history-footer">
@@ -461,20 +491,13 @@
     {/if}
     {#if present}
       <div class="phone-activity">
-        {#each records as record (record.hash)}
-          <button class="tx" onclick={() => detail = record}>
-            <span class="tx-icon" class:received={!record.sent}>
-              {#if record.sent}<ArrowUpRight size={16}/>{:else}<ArrowDownLeft size={16}/>{/if}
-            </span>
-            <span class="tx-main">
-              <span class="title">{t(record.sent ? 'Sent' : 'Received')}</span>
-              <span class="sub">{shortAddress(record.peer || record.hash)}</span>
-            </span>
-            <span class="tx-side">
-              <span class="amt" class:received={!record.sent}>{record.sent ? '−' : '+'}{settings.hidden ? '••••' : record.amount} {asset?.unit}</span>
-              <span class="sub">{new Date(record.time * 1000).toLocaleDateString(settings.language, { month: 'short', day: 'numeric' })}</span>
-            </span>
-          </button>
+        {#if imitations.size}
+          <Suspicious count={imitations.size}>
+            {#each records.filter(r => imitations.has(r.hash)) as record (record.hash)}{@render line(record)}{/each}
+          </Suspicious>
+        {/if}
+        {#each records.filter(r => !imitations.has(r.hash)) as record (record.hash)}
+          {@render line(record)}
         {:else}
           {#if loadingHistory || asset?.address}
             <div class="phone-note">{loadingHistory ? t('Loading…') : emptyText}</div>
@@ -490,6 +513,7 @@
   </div>
 {/if}
 {#if detail && asset}
+  {@const imitates = imitations.get(detail.hash)}
   <Modal size="lg" title={t('Payment details')} subtitle={asset.name + ' · ' + date(detail.time)} close={() => detail = undefined} z={30}>
     <div class="portfolio-layout">
       <div class="context">
@@ -500,7 +524,8 @@
         {#if detail.fee}<div><small>Network fee</small>{settings.hidden ? '••••' : detail.fee} {asset.unit}</div>{/if}
       </div>
       <div class="asset-actions">
-        {#if detail.peer}<div><small>{detail.sent ? 'To' : 'From'}</small><code>{detail.peer}</code></div>{/if}
+        {#if detail.peer}<div><small>{detail.sent ? 'To' : 'From'}</small>{#if imitates}<span class="fake" dir="ltr">{compact(detail.peer)}</span>{:else}<code>{detail.peer}</code>{/if}</div>{/if}
+        {#if imitates}<p class="warning" role="note">{format('This address was made to look like {0}. Don’t send to it.', imitates.name || compact(imitates.address))}</p>{/if}
         <div><small>Transaction ID</small><code>{detail.hash}</code></div>
       </div>
     </div>
@@ -629,10 +654,11 @@
         <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
         <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
       </div>
+      {#if lookalike}<LookalikeWarning address={q.recipient} like={lookalike} bind:checked disabled={busy}/>{/if}
       {#if repeatPayment}
         <label class="ack"><input type="checkbox" bind:checked={acknowledged}/>I checked the previous payment to this recipient. I want to send again.</label>
       {/if}
-      <button class="action primary" disabled={!canSend || (repeatPayment && !acknowledged)} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
+      <button class="action primary" disabled={!canSend || (repeatPayment && !acknowledged) || (!!lookalike && checked !== q.recipient)} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
       <button class="action" disabled={busy} onclick={() => {
         if (!phoneTransfers) return back();
         dismiss();
@@ -652,7 +678,7 @@
   .payment-review b, .payment-review code { color: var(--ink); overflow-wrap: anywhere; }
   .payment-review .action { min-height: 36px; }
   label.ack { display: flex; align-items: center; gap: 8px; }
-  label.ack input { width: auto; }
+  label.ack input { width: auto; appearance: auto; -webkit-appearance: auto; }
   .notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
   .network-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .network > .network-pending, .network > .summary { margin-top: 16px; }
@@ -689,9 +715,11 @@
   .summary { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--stroke); }
   .back { justify-self: start; color: var(--dim); padding: 5px 0; }
   .actions button { flex: 1; }
+  .fake { font: 13px ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
+  .warning { color: var(--ink); }
   code { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; font-size: 13px; }
   label:not(.option) { display: grid; gap: 8px; font-weight: 540; }
-  .option input { accent-color: var(--accent); }
+  .option input { accent-color: var(--accent); appearance: auto; -webkit-appearance: auto; }
   [role="alert"] { color: var(--ink); }
   .tools :global(.spin) { animation: spin 1s linear infinite; }
   @media (min-width: 680px) {

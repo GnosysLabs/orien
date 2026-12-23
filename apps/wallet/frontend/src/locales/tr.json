@@ -2585,5 +2585,13 @@
   "Waiting": "Bekliyor",
   "Show details": "Ayrıntıları göster",
   "Hide details": "Ayrıntıları gizle",
-  "Drag to resize. Double-click to reset.": "Boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın."
+  "Drag to resize. Double-click to reset.": "Boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın.",
+  "Suspicious": "Şüpheli",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Tanıdığınız adreslere benzesin diye oluşturulmuş adreslerden gelen çok küçük ödemeler. Bu adresleri kopyalamayın ve onlara bir şey göndermeyin.",
+  "This address was made to look like {0}. Don’t send to it.": "Bu adres {0} gibi görünsün diye oluşturuldu. Ona bir şey göndermeyin.",
+  "Check this address": "Bu adresi kontrol edin",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Başı ve sonu {0} ile aynı, ama farklı bir adres. Dolandırıcılar yanlış adrese göndermeniz için benzer adresler oluşturur.",
+  "This address": "Bu adres",
+  "The one you know": "Tanıdığınız adres",
+  "I checked the full address": "Adresin tamamını kontrol ettim"
 }

@@ -37,7 +37,10 @@
   let issue = $state('');
   let active = true;
   const to = $derived(addressText(text, unit));
-  const valid = $derived(!addressProblem(to, snapshot, book, unit));
+  // The lookalike address the person has checked and still wants to pay.
+  let checked = $state('');
+  const problem = $derived(addressProblem(to, snapshot, book, unit));
+  const valid = $derived(!problem || (typeof problem === 'object' && checked === to));
   const ready = $derived(valid && !amountProblem(amount.trim(), unit));
   const pending = $derived(receipt?.state === 'pending' || receipt?.state === 'confirmed');
 
@@ -156,7 +159,7 @@
     {/if}
     <button class="action" disabled={sending} onclick={() => review = undefined}>{t('Edit')}</button>
   {:else}
-    <SendForm {snapshot} {payments} {book} {unit} {lastRecipient} bind:text bind:selected bind:amount
+    <SendForm {snapshot} {payments} {book} {unit} {lastRecipient} bind:text bind:selected bind:checked bind:amount
       {ready} busy={loading || quoting} disabled={quoting} canMax={valid && !loading}
       max={() => quote(true)} review={() => quote()}>
       {#if maximum && maximum.recipient === to && maximum.amount === amount && payer === quotedPayer}

@@ -3,6 +3,15 @@ import type { pending } from './labels-pending.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'Suspicious',
+  'Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.',
+  'This address was made to look like {0}. Don’t send to it.',
+  'Check this address',
+  'It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.',
+  'This address',
+  'The one you know',
+  'I checked the full address',
+
   'The directory received a reply.',
   'A connection check failed.',
   'Out of sync.',

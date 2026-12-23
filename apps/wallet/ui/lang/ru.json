@@ -2745,8 +2745,8 @@
       "Не удалось проверить предыдущий обмен. {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ Это похоже на адрес {0}, но это не он. Проверьте, откуда вы его скопировали."
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "Он начинается и заканчивается как {0}, но это другой адрес. Мошенники создают похожие адреса, чтобы вы отправили не туда."
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "Нексус",
   "OrienTube": "Видео Orien",
   "Orienverse": "Вселенная Orien",
-  "Shared an Exchange offer": "Предложение на Бирже"
+  "Shared an Exchange offer": "Предложение на Бирже",
+  "Suspicious": "Подозрительные",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "Крошечные платежи с адресов, похожих на знакомые вам. Не копируйте эти адреса и ничего на них не отправляйте.",
+  "Check this address": "Проверьте этот адрес",
+  "This address": "Этот адрес",
+  "The one you know": "Знакомый вам адрес",
+  "I checked the full address": "Я проверил(а) адрес целиком"
 }

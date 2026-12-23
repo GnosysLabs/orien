@@ -2745,8 +2745,8 @@
       "Tidak dapat memeriksa swap sebelumnya. {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ Ini terlihat seperti alamat {0} tetapi tidak sama. Periksa dari mana Anda menyalinnya."
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "Awal dan akhirnya seperti {0}, tetapi ini alamat yang berbeda. Penipu membuat alamat mirip agar Anda mengirim ke alamat yang salah."
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "Neksus",
   "OrienTube": "OrienTube",
   "Orienverse": "Semesta Orien",
-  "Shared an Exchange offer": "Membagikan penawaran Bursa"
+  "Shared an Exchange offer": "Membagikan penawaran Bursa",
+  "Suspicious": "Mencurigakan",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "Pembayaran sangat kecil dari alamat yang dibuat mirip dengan alamat yang Anda kenal. Jangan salin alamat ini atau mengirim ke sana.",
+  "Check this address": "Periksa alamat ini",
+  "This address": "Alamat ini",
+  "The one you know": "Yang Anda kenal",
+  "I checked the full address": "Saya sudah memeriksa alamat lengkapnya"
 }

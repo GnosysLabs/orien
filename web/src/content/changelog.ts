@@ -35,6 +35,8 @@ export const CHANGELOG: Entry[] = [
       'After you send or swap on Solana, your balance changes as soon as Solana confirms it, even if you close the window.',
       'A cancelled buy order says so as soon as its SOL is back in your wallet, and leaves the public order book right away.',
       'You can cancel several orders at once.',
+      'Tiny payments from scam addresses made to look like ones you know are tucked away in Activity as Suspicious, so you don’t copy the wrong address.',
+      'Sending to an address that looks like one you know, but isn’t it, asks you to check the full address first.',
       'After you allow what your AI app asked for, the wallet shows how far it is on every page: what is done, what is being placed, what waits, and why something wasn’t done.',
       'An open order that isn’t on the public order book yet says so, and what it is waiting for.',
       'New buy orders reach the order book sooner, and the book no longer waits for your own orders to load.',

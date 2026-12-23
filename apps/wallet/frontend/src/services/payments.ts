@@ -1,6 +1,7 @@
 import officialWallets from './official.json' with { type: 'json' };
-import type { Snapshot, Unit } from './wallet.ts';
+import type { ActivityEntry, Snapshot, Unit } from './wallet.ts';
 import type { Look } from './community.ts';
+import { imitated, markSuspicious, type History, type Known } from './lookalike.ts';
 
 export interface Quote {
   amount: string | null;
@@ -250,18 +251,37 @@ export function suggestions(query: string, book: Map<string, Recipient>) {
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, 5);
 }
 
-export function addressProblem(address: string, snapshot: Snapshot, book: Map<string, Recipient>, unit: Unit = 'ORN') {
+/** Every address the person saved or owns, on any network, and Orien's own. */
+export function knownAddresses(snapshot: Snapshot): Known[] {
+  const own = [{ address: snapshot.overview.address, solanaAddress: snapshot.solanaAddress, name: snapshot.walletName }, ...snapshot.wallets ?? []];
+  return [
+    ...Object.entries(snapshot.contacts ?? {}).map(([address, name]) => ({ address, name })),
+    ...(snapshot.people ?? []).flatMap(({ name, wallets }) => wallets.flatMap(wallet =>
+      [wallet.address, wallet.solana].flatMap(address => address ? [{ address, name }] : []))),
+    ...own.flatMap(({ address, solanaAddress, name }) => [address, solanaAddress].flatMap(one => one ? [{ address: one, name }] : [])),
+    ...Object.entries(official).map(([address, name]) => ({ address, name })),
+  ];
+}
+
+/** What was paid from and to this wallet's address for `unit`. SOL, USDC and USDT share one. */
+export function pastPayments(snapshot: Snapshot, unit: string): History[] {
+  if (unit === 'ORN') return [{ unit, entries: snapshot.entries }];
+  return (snapshot.otherAssets ?? []).filter(asset => asset.unit !== 'ORN');
+}
+
+/** Marks payments from lookalike addresses in one unit's activity. */
+export function flagLookalikes(entries: readonly ActivityEntry[], snapshot: Snapshot, unit: Unit) {
+  const others = pastPayments(snapshot, unit).filter(history => history.unit !== unit);
+  return markSuspicious(entries, unit, knownAddresses(snapshot), [...others, { unit, entries }]);
+}
+
+/** Why `address` can't be paid. A lookalike can, once the person has checked
+ * it: then this is the address it could be taken for. */
+export function addressProblem(address: string, snapshot: Snapshot, book: Map<string, Recipient>, unit: Unit = 'ORN'): 'invalid' | 'self' | 'reserved' | Known | null {
   if (!isRecipient(address, snapshot.payment?.approval === 'preview', unit)) return 'invalid';
   if (address === sender(snapshot, unit)) return 'self';
   if (unit === 'ORN' && /^(00|01|02|03)\1{31}$/.test(address)) return 'reserved';
-  if (!book.has(address)) {
-    for (const place of book.values()) {
-      if (place.address.slice(0, 4) === address.slice(0, 4) && place.address.slice(-4) === address.slice(-4)) {
-        return place;
-      }
-    }
-  }
-  return null;
+  return imitated(address, [...book.values(), ...knownAddresses(snapshot)], pastPayments(snapshot, unit)) ?? null;
 }
 
 // Never strip an invalid character into a different, valid payment amount.

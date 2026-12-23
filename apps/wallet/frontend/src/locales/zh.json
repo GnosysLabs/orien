@@ -2585,5 +2585,13 @@
   "Waiting": "等待中",
   "Show details": "显示详情",
   "Hide details": "隐藏详情",
-  "Drag to resize. Double-click to reset.": "拖动可调整大小，双击即可还原。"
+  "Drag to resize. Double-click to reset.": "拖动可调整大小，双击即可还原。",
+  "Suspicious": "可疑",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "来自仿冒地址的极小额付款，这些地址故意做得像您认识的地址。请勿复制这些地址，也不要向其转账。",
+  "This address was made to look like {0}. Don’t send to it.": "此地址故意做得像 {0}。请勿向其转账。",
+  "Check this address": "请核对此地址",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "它的开头和结尾与 {0} 相同，但却是另一个地址。骗子会制作相似的地址，让您转错。",
+  "This address": "此地址",
+  "The one you know": "您认识的地址",
+  "I checked the full address": "我已核对完整地址"
 }

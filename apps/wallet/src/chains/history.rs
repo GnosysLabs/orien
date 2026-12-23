@@ -64,10 +64,8 @@ pub(super) fn read(
             let (units, peer) = match (unit, item.movement) {
                 ("SOL", Some(Movement::Sol { units, peer })) => (units, Some(peer)),
                 ("SOL", Some(Movement::PoolSwap { sol, .. })) => (sol, None),
-                (
-                    "USDC" | "USDT",
-                    Some(Movement::Token { units } | Movement::PoolSwap { token: units, .. }),
-                ) => (units, None),
+                ("USDC" | "USDT", Some(Movement::Token { units, peer })) => (units, peer),
+                ("USDC" | "USDT", Some(Movement::PoolSwap { token, .. })) => (token, None),
                 _ => continue,
             };
             let Some(time) = item.time else {
