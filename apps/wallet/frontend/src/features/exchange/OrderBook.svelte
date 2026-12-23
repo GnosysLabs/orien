@@ -3,7 +3,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
-  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, type Reach, type Row, type Side } from '../../services/market.ts';
+  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, volumeIn, type Reach, type Row, type Side } from '../../services/market.ts';
   import { sharing } from '../collectables/share.ts';
   import OfferSheet from './OfferSheet.svelte';
   import { reveal, rowKey } from './openOrders.ts';
@@ -28,7 +28,12 @@
   const code = $derived(shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase());
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const unit = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : price(sol);
-  const total = (sol: number) => shownMoney === 'sol' ? bookTotal(sol) : price(sol);
+  // A long total goes without its cents, so it never runs into the size beside it.
+  const total = (sol: number) => {
+    if (shownMoney === 'sol') return bookTotal(sol);
+    const text = price(sol);
+    return text.length > 10 ? volumeIn(sol, shownMoney, session.rates, settings.language) : text;
+  };
   const levels = $derived(stacked(book));
   /** What a click on an order would trade, as its hover text says it: the total of every order
    *  down to it at its own price, and the worst of those prices. */
@@ -147,7 +152,8 @@
   .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
   .cols span { white-space: nowrap; }
   .cols span:nth-child(n+2), .num { text-align: right; }
-  @container (max-width: 251px) { .cols, .row, header, .middle, .pressure, .none { --gx: 14px; gap: 6px; font-size: 12px; } header { font-size: 13px; } }
+  @container (max-width: 251px) { .cols, .row, header, .middle, .pressure, .none { --gx: 14px; gap: 6px; font-size: 12px; } header { font-size: 13px; }
+    .cols, .row { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr) minmax(0, 1.1fr); } .cols { align-items: end; } .cols span { white-space: normal; } .num { justify-self: end; } }
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
