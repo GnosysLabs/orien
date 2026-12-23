@@ -1467,8 +1467,8 @@
       "0 から {0} までのコミッションを入力してください。"
     ],
     [
-      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
-      "ここにステークできるのは最大 {0} ORN です。それを超えるとこのバリデーターの収益は増えないため、後ろにいる全員の取り分が減ります。"
+      "^Only ([0-9.,]+) ORN fits\\.$",
+      "あと {0} ORN までです。"
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "あなたのステーク",
   "Staked behind you": "あなたの後ろのステーク",
   "Backers": "支援者",
-  "Room at full pay": "満額で稼げる残り枠",
+  "Room left": "残り枠",
   "Commission": "コミッション",
   "The share you keep of what ORN staked behind you earn.": "あなたの後ろにステークされた ORN の収益のうち、あなたが受け取る割合。",
   "Change": "変更",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "新しいか、最近のチェックポイントを逃しています。",
   "It runs an old release.": "古いリリースで動いています。",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "この1時間のバリデータではないため、後ろの ORN は何も獲得できません。",
-  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "すでに上限まで稼いでいます。これ以上 ORN をステークしても、ここにステークしている全員の収益が減るだけです。",
+  "This validator is full.": "このバリデーターは満杯です。",
   "Nobody has put a name to it.": "まだ名前が付けられていません。",
   "Its commission is about to rise.": "コミッションがまもなく上がります。",
   "Its operator hasn't set a commission yet.": "運営者がまだコミッションを設定していません。",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "チェックポイントに遅れず付いています。",
   "It runs a current release.": "最新のリリースで動いています。",
   "It is one of this hour's validators.": "この1時間のバリデータの1つです。",
-  "More ORN behind it would earn in full.": "さらに ORN をステークしても、満額の収益を得られます。",
+  "It has room for more ORN.": "まだ ORN を受け入れる枠があります。",
   "It has a name.": "名前があります。",
   "No commission raise is on the way.": "コミッションの引き上げ予定はありません。",
   "This validator has stopped. Unstake to get your ORN back.": "このバリデータは停止しました。アンステークして ORN を取り戻してください。",

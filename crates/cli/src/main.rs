@@ -1735,7 +1735,7 @@ fn validators(json: bool, genesis: &Path) -> Result<()> {
         println!("    reached at     {}", operator.address);
         println!("    own stake      {} ORN", coins(operator.own as i128));
         println!(
-            "    staked behind  {} ORN from {} account(s); {} ORN more would still earn in full",
+            "    staked behind  {} ORN from {} account(s); room for {} ORN more",
             coins(operator.delegated as i128),
             operator.backers,
             coins(*room as i128)

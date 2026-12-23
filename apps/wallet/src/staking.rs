@@ -494,13 +494,10 @@ pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i1
     // that validator earns, so the app does not send it.
     match caution {
         Some(Caution::Crowded { room: 0 }) => {
-            return Err("It already earns the most it can. More ORN behind it only lowers what everyone there earns.".into());
+            return Err("This validator is full.".into());
         }
         Some(Caution::Crowded { room }) => {
-            return Err(format!(
-                "The most you can stake here is {} ORN. Past that this validator can't earn more, so everyone behind it gets less.",
-                money::show((room - room % orien_ledger::COIN) as i128)
-            ));
+            return Err(format!("Only {} ORN fits.", money::show((room - room % orien_ledger::COIN) as i128)));
         }
         _ => {}
     }

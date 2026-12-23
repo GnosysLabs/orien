@@ -48,7 +48,7 @@ test('staking time and native warnings keep the values in each language', () => 
     const time = stakingTime(t, format);
     assert.equal(time.when(1), t('in about an hour'));
     assert.equal(time.long(48), format('About {0} days', 2));
-    const warning = "The most you can stake here is 14,225 ORN. Past that this validator can't earn more, so everyone behind it gets less.";
+    const warning = 'Only 14,225 ORN fits.';
     const rendered = stakingMessage(warning, t, format);
     assert.ok(rendered.includes('14,225'));
     if (code !== 'en') assert.notEqual(rendered, warning);

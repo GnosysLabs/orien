@@ -298,10 +298,8 @@ fn room_check(operator: &Operator, room: u64) -> Check {
             "Full: coins behind it count up to {WEIGHT_CAP} times its own stake, and it is there. More would \
              not count or earn."
         ),
-        0 => "Full: a validator earns on at most an eighth of the vote, and it is there. More behind it won't earn \
-              more, and lowers what everyone behind it earns."
-            .into(),
-        room => format!("{} ORN more behind it would earn in full.", coins(room as i128)),
+        0 => "Full: it has reached an eighth of the vote.".into(),
+        room => format!("It has room for {} more ORN.", coins(room as i128)),
     };
     Check { id: "room", ok: room > 0, says }
 }
@@ -740,7 +738,7 @@ mod tests {
         assert_eq!(failing(&found), Vec::<&str>::new(), "{found:?}");
         let ids: Vec<&str> = found.iter().map(|check| check.id).collect();
         assert_eq!(ids, ["reachable", "agreeing", "current", "chosen", "room", "named", "priced", "steady"]);
-        assert_eq!(found[4].says, "150000 ORN more behind it would earn in full.");
+        assert_eq!(found[4].says, "It has room for 150000 more ORN.");
     }
 
     #[test]
