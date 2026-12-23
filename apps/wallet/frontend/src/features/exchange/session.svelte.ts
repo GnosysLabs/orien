@@ -1,5 +1,6 @@
-import { errorText, findOrder, parseOffers, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type Sellable, type SellOffer } from '../../services/exchange.ts';
+import { errorText, findOrder, OneRead, parseOffers, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type Sellable, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
+import { listingOf, Opened } from './listing.ts';
 import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, tradesSince, unitsOf, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -11,6 +12,8 @@ const isBookView = (text: unknown): text is BookView => text === 'all' || text =
 
 /** How often the prices behind the wallet's balances are read; the market renews its own every five minutes. */
 const pricesEvery = 120_000;
+/** How often the book is read while an order of one's own is on its way there. */
+const bookEvery = 5_000;
 type HistoryPage = { swaps?: unknown; more?: unknown; since?: unknown };
 /** When the oldest row of a history page finished, whatever its coin: where the next page starts. */
 function oldestAt(rows: unknown): number | null {
@@ -43,7 +46,11 @@ export class ExchangeSession {
   marketKnown = $state(false);
   /** SOL the wallet found and returned by itself; shown once until dismissed. */
   recovered = $state.raw<{ sol: string; to: string }>();
+  /** What failed of the book, or else of the orders: the two that matter most. */
   problem = $state('');
+  private failed = { book: '', mine: '' };
+  private failure(of: 'book' | 'mine', text: string) { this.failed[of] = text; this.problem = this.failed.book || this.failed.mine; }
+  /** Whether the market's side is being read. */
   loading = $state(false);
   /** The order whose page is open. */
   paying = $state<string>();
@@ -59,7 +66,12 @@ export class ExchangeSession {
   readonly goal: GoalSession;
   /** Places buy orders; kept here so leaving the page and coming back can't place one twice. */
   readonly placing: Placing;
-  private poller: Poller;
+  // The book and the market are read apart from this wallet's own orders: those step through Solana,
+  // which can take long, and the book must not stand still meanwhile.
+  private board: Poller;
+  private steps: Poller;
+  private bookRead = new OneRead(() => this.readBook());
+  private mineRead = new OneRead(() => this.readMine());
   constructor(readonly service: OrienExchange) {
     this.goal = new GoalSession(service);
     this.placing = new Placing(service);
@@ -70,7 +82,8 @@ export class ExchangeSession {
         this.trades = kept.trades; this.sales = kept.sales; this.rates = kept.rates; this.marketKnown = true;
       }
     } catch { /* nothing kept */ }
-    this.poller = new Poller(() => this.read(), undefined, () => document.hidden);
+    this.board = new Poller(() => this.readBoard(), undefined, () => document.hidden);
+    this.steps = new Poller(() => this.mineRead.run(), undefined, () => document.hidden);
   }
 
   setMoney(money: Money) { this.money = money; save('ex-cur', money); }
@@ -79,41 +92,58 @@ export class ExchangeSession {
   link(row: string | undefined, from: 'book' | 'orders') { this.linked = row ? { row, from } : undefined; }
   dismissRecovered() { this.recovered = undefined; }
   private quick: ReturnType<typeof setInterval> | undefined;
-  private again = () => { void this.poller.tick(); };
+  private again = () => { void this.refresh(); };
   private back = () => { this.again(); void this.goal.refresh(); };
   start() {
-    this.poller.start();
+    this.board.start();
+    this.steps.start();
     this.goal.start();
     // Signing in happens elsewhere in the app: look again on coming back, and quickly while signed out.
     window.addEventListener('focus', this.back);
     document.addEventListener('visibilitychange', this.back);
     this.quick = setInterval(() => { if (recheckDelay(this.signedIn) !== null) this.again(); }, 3_000);
     // While a swap or order is under way, its checklist follows every step: the orders are read
-    // every 2 seconds (the wallet steps them in the background and answers at once).
-    this.follow = setInterval(() => { if (this.moving && !document.hidden) void this.readMine(); }, 2_000);
+    // every 2 seconds (the wallet steps them in the background and answers at once). And while one
+    // is on its way to the book, the book is read often, so it shows there as soon as it is in.
+    this.follow = setInterval(() => {
+      if (document.hidden) return;
+      if (this.moving) void this.mineRead.run();
+      if (this.goingUp && Date.now() - this.bookRead.began >= bookEvery) void this.bookRead.run();
+    }, 2_000);
   }
   private follow: ReturnType<typeof setInterval> | undefined;
-  private reading = false;
   private get moving() { return this.orders.some(o => !['done', 'cancelled', 'open'].includes(o.stage)); }
+  private opened = new Opened();
+  /** Where an order is on its way to the public order book; nothing once it is there. */
+  listing(order: Order) {
+    const listed = order.kind === 'offer' ? this.offers.some(o => o.mine && o.id === order.offer && (o.stage ?? 'open') === 'open')
+      : !!this.book?.offers.some(o => o.mine && o.id === order.serverId);
+    return listingOf(order, listed, this.opened.of(order.id), Date.now() / 1000, this.offers);
+  }
+  /** One that takes long waits for the usual reads. */
+  private get goingUp() { return this.orders.some(o => { const listing = this.listing(o); return !!listing && !listing.slow; }); }
   private locks: string | undefined;
-  /** A sell order's ORN were just locked, sold or given back: the book and what is locked are read at once. */
-  private locksMoved() {
+  /** An order just opened, or a sell order's ORN were locked, sold or given back: the book is read at once, and what is locked. */
+  private ordersMoved(opened: boolean) {
     const now = this.orders.filter(o => o.locked).map(o => `${o.id}:${o.stage}:${o.orn}`).join(' '), before = this.locks;
     this.locks = now;
-    if (before !== undefined && now !== before) { void this.readOffers(); void this.readSellable(); }
+    const locksMoved = before !== undefined && now !== before;
+    if (opened || locksMoved) void this.bookRead.fresh();
+    if (locksMoved) void this.readSellable();
   }
   private async readMine() {
-    if (this.reading) return;
-    this.reading = true;
     try {
       const mine = await this.service.mine();
+      const opened = this.opened.see(mine.orders, Date.now() / 1000);
       this.mine = mine;
-      this.goalMoved(); this.locksMoved();
+      this.failure('mine', mine.problem ? errorText(mine.problem) : '');
+      this.goalMoved(); this.ordersMoved(opened);
       if (mine.recovered) this.recovered = mine.recovered;
-    } catch { /* the full read says what failed */ } finally { this.reading = false; }
+    } catch (error) { this.failure('mine', errorText(error)); }
   }
   stop() {
-    this.poller.stop();
+    this.board.stop();
+    this.steps.stop();
     this.goal.stop();
     window.removeEventListener('focus', this.back);
     document.removeEventListener('visibilitychange', this.back);
@@ -134,23 +164,25 @@ export class ExchangeSession {
   readSellable = () => this.service.sellable().then(sellable => { this.sellable = sellable; }, () => {});
   /** The ORN in this wallet's sell orders, when there are any. They have left its balance. */
   get inOrders(): string | undefined { return this.sellable && unitsOf(this.sellable.locked) > 0 ? this.sellable.locked : undefined; }
-  /** One read now, unless one is already running. */
-  refresh() { return this.poller.tick(); }
+  /** Everything read now; what is already being read, once. */
+  async refresh() { await Promise.all([this.board.tick(), this.steps.tick()]); }
 
-  // Each answer is shown the moment it arrives: the orders step through Solana and can be slow,
-  // and they must not hold back the book, the prices and the chart.
-  private async read() {
+  /** The public order book: both its sides, each shown the moment it arrives. */
+  private async readBook() {
+    await Promise.all([
+      this.service.book().then(
+        book => { this.book = book; this.failure('book', ''); if (!this.marketKnown && book.solUsd) this.rates = parseRates(null, book.solUsd); if (this.mine) this.goalMoved(); },
+        reason => { this.failure('book', errorText(reason)); }),
+      this.readOffers(),
+    ]);
+  }
+
+  /** Everything the page shows but this wallet's own orders. */
+  private async readBoard() {
     this.loading = true;
-    let failed: unknown = null;
     try {
       await Promise.allSettled([
-        this.service.mine().then(
-          mine => { this.mine = mine; this.goalMoved(); this.locksMoved(); if (mine.recovered) this.recovered = mine.recovered; },
-          reason => { failed ??= reason; }),
-        this.service.book().then(
-          book => { this.book = book; if (!this.marketKnown && book.solUsd) this.rates = parseRates(null, book.solUsd); if (this.mine) this.goalMoved(); },
-          reason => { failed = reason; }),
-        this.readOffers(),
+        this.bookRead.run(),
         this.readSellable(),
         this.readMarket(),
         this.service.market('swaps/history?mine=1').then(
@@ -158,8 +190,6 @@ export class ExchangeSession {
           // Signed out, nobody's trades are the person's; otherwise those known stay marked.
           reason => { if (errorText(reason) === 'signed-out') this.own = []; }),
       ]);
-      // The orders and the book matter most: say what failed of them.
-      this.problem = failed !== null ? errorText(failed) : (this.mine?.problem ? errorText(this.mine.problem) : '');
     } finally { this.loading = false; }
   }
 
@@ -226,7 +256,8 @@ export class ExchangeSession {
   async untilKnown(id: string) {
     for (let i = 0; i < 6 && !this.order(id); i++) {
       if (i) await new Promise(r => setTimeout(r, 1500));
-      await this.refresh();
+      else void this.board.tick();
+      await this.mineRead.run();
     }
   }
 

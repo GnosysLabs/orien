@@ -1,9 +1,9 @@
-import type { AiClient, AiState, Ask, AskHost } from '../services/ai.ts';
+import type { AiClient, AiState, Ask, AskHost, Progress } from '../services/ai.ts';
 
 const ago = (minutes: number) => Math.floor(Date.now() / 1000) - minutes * 60;
 
 // Sample data for Settings → Connect your AI. Nothing here reaches an AI app, an order or a post.
-// ?ai=none|stopped|unavailable opens it in another state; ?ask=buy|sell|buy-now|sell-now|reprice|cancel|post|reply|quote|repost|react|delete|video|far|list|list-far|list-replies|list-posts asks.
+// ?ai=none|stopped|unavailable opens it in another state; ?ask=buy|sell|buy-now|sell-now|reprice|cancel|post|reply|quote|repost|react|delete|video|far|list|list-far|list-long|list-replies|list-posts asks.
 export function sampleAi(kind: string | null): AiClient {
   const none = kind === 'none';
   let state: AiState = {
@@ -91,12 +91,34 @@ const lists: Record<string, Ask['acts']> = {
     { kind: 'reply', name: 'Priya', text: 'Welcome! Start with the slider at half and see how warm it gets.' },
     { kind: 'reply', name: 'Leo', text: 'Great guide, thank you for writing it all down.' },
   ],
+  // What takes a few minutes: twelve orders with one yes.
+  'list-long': [
+    ...[0.000139, 0.000144, 0.000151, 0.00016, 0.000172, 0.000189, 0.00021, 0.000238].map((price): Ask['acts'][number] =>
+      ({ kind: 'sell_order', orn: '500', sol: (500 * price).toFixed(4), price: String(price), locked: true })),
+    ...[0.000126, 0.000116, 0.000106, 0.0000926].map((price): Ask['acts'][number] =>
+      ({ kind: 'buy_order', orn: '900', sol: (900 * price).toFixed(4), price: String(price) })),
+  ],
   'list-posts': [asks.reply!, asks.post!, asks.repost!, asks['buy-now']!],
 };
 /** What a SOL is worth, as the Market lists it: ?price=none leaves it unknown. */
 export const samplePrices = (kind: string | null) => async () => kind === 'none' ? null : { usd: 141.2, eur: 120.6, jpy: 21_950, mxn: 2542 };
 /** ?ask=buy asks once; ?ask=buy,cancel asks one after the other; ?ask=list asks for six changes at once. */
-export function sampleAsk(names: string | null): AskHost | undefined {
+/**
+ * Once allowed, each change takes a moment, and a buy order a little longer to reach the order book.
+ * ?fail=9 (counted from 1) has one that isn't made; ?pace=0 stands still at ?at=5.
+ */
+export function sampleAsk(names: string | null, query = new URLSearchParams()): AskHost | undefined {
+  const began: { ask: Ask; at: number; skip: readonly number[] }[] = [];
+  const pace = Number(query.get('pace') ?? 1400), fail = (query.get('fail') ?? '').split(',').map(Number);
+  function goes({ ask, at, skip }: typeof began[number]): Progress {
+    const turn = pace ? (performance.now() - at) / pace : Number(query.get('at') ?? 0) + .5;
+    const parts = ask.acts.filter((_, i) => !skip.includes(i)).map((act, i): Progress['parts'][number] =>
+      i > turn ? { act, state: 'waiting' } : i + 1 > turn ? { act, state: 'doing' }
+        : fail.includes(i + 1) ? { act, state: 'not', why: 'Order not placed. The wallet couldn\'t reach Solana. Try again later.' }
+        : { act, state: act.kind === 'buy_order' && turn < i + 4 ? 'listing' : 'done' });
+    return { id: ask.id, app: ask.app, parts };
+  }
+
   let waiting: Ask[] = (names ?? '').split(',').flatMap((name, i) => {
     const acts = lists[name] ?? (asks[name] && [asks[name]]);
     // Its name comes with trades, when there are several wallets.
@@ -106,6 +128,11 @@ export function sampleAsk(names: string | null): AskHost | undefined {
   return {
     next: async after => waiting.find(item => item.id > after) ?? new Promise(() => {}),
     open: async () => waiting.map(item => item.id),
-    async answer(id) { waiting = waiting.filter(item => item.id !== id); },
+    async answer(id, allow, skip = []) {
+      const ask = waiting.find(item => item.id === id);
+      if (ask && allow) began.push({ ask, at: performance.now(), skip });
+      waiting = waiting.filter(item => item.id !== id);
+    },
+    progress: async () => began.map(goes),
   };
 }

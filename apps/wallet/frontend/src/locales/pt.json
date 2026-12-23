@@ -2575,5 +2575,14 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "O preço desta ordem mudou {0} vezes, o máximo para uma ordem. Cancele-a e coloque os ORN à venda de novo.",
   "That was asked a lot just now. Try again in a moment.": "Isso foi pedido muitas vezes agora há pouco. Tente de novo em instantes.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Você já pegou {0} partes desta ordem que ainda não foram pagas. Deixe que terminem antes de pegar mais.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Suas últimas {0} ordens de venda ainda esperam pelos ORN. Tente de novo em uma hora."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Suas últimas {0} ordens de venda ainda esperam pelos ORN. Tente de novo em uma hora.",
+  "Going on the order book": "Entrando no livro de ordens",
+  "Usually under a minute": "Normalmente menos de um minuto",
+  "Taking longer than usual": "Demorando mais que o normal",
+  "Keep Orien Wallet open until the order is on the order book.": "Mantenha a Orien Wallet aberta até a ordem entrar no livro de ordens.",
+  "{0} of {1} done": "{0} de {1} concluídos",
+  "{0} not done": "{0} não feitos",
+  "Waiting": "Aguardando",
+  "Show details": "Mostrar detalhes",
+  "Hide details": "Ocultar detalhes"
 }

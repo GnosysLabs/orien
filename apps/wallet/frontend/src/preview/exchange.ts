@@ -28,7 +28,8 @@ function trades() {
 // What a sell order locks on top of its ORN for fees.
 const listable = (orn: number) => Math.max(0, Math.floor((orn - 65 * 0.000065) / 1.001 * UNIT) / UNIT);
 
-export function sampleExchange(open = true, balance: () => string | null = () => null): OrienExchange {
+/** `placing` ('go' or 'slow'): orders on their way to the book, one at each step. With 'live' they go on to it by themselves, the orders answering slowly. */
+export function sampleExchange(open = true, balance: () => string | null = () => null, placing: string | null = null): OrienExchange {
   const buyOrder = (id: number, name: string | null, orn: number, price: number, mine = false, total = orn): Offer => {
     const sol = orn * price, solTotal = total * price;
     return {
@@ -148,15 +149,36 @@ export function sampleExchange(open = true, balance: () => string | null = () =>
     { ...base, id: 'sample-buy-stopped', role: 'buy', stage: 'cancelled', orn: '90', sol: '0.28', finished: true, created: now() - 86_400 * 3,
       cancelledWhy: 'You cancelled it.' },
   ];
+  // Those on their way to the book, by themselves: not among trades under way.
+  if (placing) standing.splice(standing.findIndex(o => o.stage === 'returning'), 1);
+  if (placing) orders.splice(0, orders.length, ...orders.filter(o => o.finished || o.stage === 'open' || (o.locked && o.stage === 'locking')));
+  if (placing === 'go' || placing === 'slow') {
+    const late = placing === 'slow' ? 200 : 0;
+    orders.unshift(...(['pay', 'opening', 'registering', 'open'] as const).map((stage, i): Order => ({ ...base, id: 'sample-placing-' + stage, role: 'buy', stage, fromWallet: true,
+      orn: '900', sol: String([3.33, 3.24, 3.06, 2.97][i]), payAddress: fake('placing' + i), payAmount: '3.4', created: now() - late - [4, 14, 26, 31][i]!, canCancel: stage !== 'opening',
+      ...(stage === 'open' ? { serverId: 40 } : {}) })));
+  }
   const steps = new Map<string, number>();
   const stages = ['pay', 'pay', 'opening', 'registering', 'open'] as const;
+  if (placing === 'live') for (const [i, sol] of [3.33, 3.24, 3.06].entries()) {
+    const id = 'sample-placing-' + i;
+    orders.unshift({ ...base, id, role: 'buy', stage: 'pay', fromWallet: true, orn: '900', sol: String(sol), payAddress: fake(id), payAmount: '3.4', created: now(), canCancel: true });
+    steps.set(id, -i);
+  }
+  const listed = (order: Order) => {
+    order.serverId = 50 + book.offers.length;
+    const offer = buyOrder(order.serverId, 'You', Number(order.orn), +(Number(order.sol) / Number(order.orn)).toFixed(9), true);
+    setTimeout(() => book.offers.push(offer), 1500);
+  };
   const advance = () => {
     for (const order of orders) {
       const n = steps.get(order.id);
       if (n === undefined || order.role !== 'buy' || order.finished) continue;
       const next = Math.min(n + 1, stages.length - 1);
       steps.set(order.id, next);
-      order.stage = stages[next]!;
+      const was = order.stage;
+      order.stage = stages[Math.max(0, next)]!;
+      if (placing && order.stage === 'open' && was !== 'open') listed(order);
       if (order.stage === 'opening') order.arrived = order.payAmount;
       order.canCancel = order.stage === 'open' || order.stage === 'pay';
     }
@@ -164,6 +186,7 @@ export function sampleExchange(open = true, balance: () => string | null = () =>
   return {
     async book() { return structuredClone(book); },
     async mine() {
+      if (placing === 'live') await new Promise(done => setTimeout(done, 2500));
       advance();
       const recovered = sampleRecovered; sampleRecovered = null;
       return { signedIn: true, orders: structuredClone(orders), recovered };

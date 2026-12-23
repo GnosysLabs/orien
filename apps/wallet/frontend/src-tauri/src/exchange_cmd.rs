@@ -648,9 +648,53 @@ fn read_book(session: &dyn Board, owner: &str) -> Result<Book> {
     })
 }
 
+/// How long the order book waits for what Solana says of this wallet, once
+/// the Market has given the orders.
+const BESIDE_BOOK: Duration = Duration::from_millis(1500);
+
+/// What `ask` finds out, on a thread of its own.
+fn beside<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -> std::sync::mpsc::Receiver<T> {
+    let (tell, answer) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = tell.send(ask());
+    });
+    answer
+}
+
+/// The last balance read of each Solana address, for when the next one is slow.
+static OWN_SOL: Mutex<std::collections::BTreeMap<String, u64>> = Mutex::new(std::collections::BTreeMap::new());
+
+/// The SOL `sol` says is at `address`, kept for next time.
+fn read_own_sol(sol: &Solana, address: &str) -> Option<u64> {
+    let balance = solana::address(address).ok().and_then(|key| sol.balance(&key).ok())?;
+    OWN_SOL.lock().unwrap_or_else(|p| p.into_inner()).insert(address.into(), balance);
+    Some(balance)
+}
+
+/// The order book as `read` has it, with this wallet's SOL and the extras
+/// asked for meanwhile: Solana being slow or busy never holds the orders
+/// back. What isn't there `wait` after them is left out this time, but for a
+/// balance known from before.
+fn book_with(read: impl FnOnce() -> Result<Book>, own: Option<(Solana, String)>, extras: impl FnOnce() -> Extras + Send + 'static, wait: Duration) -> Result<Book> {
+    let address = own.as_ref().map(|(_, address)| address.clone());
+    let (balance, extras) = (own.map(|(sol, address)| beside(move || read_own_sol(&sol, &address))), beside(extras));
+    let mut book = read()?;
+    let until = std::time::Instant::now() + wait;
+    let left = || until.saturating_duration_since(std::time::Instant::now());
+    let (take, order) = extras.recv_timeout(left()).unwrap_or_default();
+    book.take_extra_sol = take.map(exchange::show_sol);
+    book.order_extra_sol = order.map(exchange::show_sol);
+    let known = || OWN_SOL.lock().unwrap_or_else(|p| p.into_inner()).get(address.as_deref()?).copied();
+    book.own_sol = balance.and_then(|balance| balance.recv_timeout(left()).ok().flatten()).or_else(known).map(exchange::show_sol);
+    Ok(book)
+}
+
+/// SOL a take, and a buy order, need besides the SOL for the ORN.
+type Extras = (Option<u64>, Option<u64>);
+
 /// What a take and a buy order need besides the SOL for the ORN, asked of
 /// Solana once and kept: rents hardly change.
-fn extras() -> (Option<u64>, Option<u64>) {
+fn extras() -> Extras {
     static KEPT: Mutex<(Option<u64>, Option<u64>)> = Mutex::new((None, None));
     let mut kept = KEPT.lock().unwrap_or_else(|p| p.into_inner());
     if kept.0.is_none() || kept.1.is_none() {
@@ -666,16 +710,9 @@ fn extras() -> (Option<u64>, Option<u64>) {
 pub async fn exchange_book(app: AppHandle, generation: u64, owner: String) -> Result<Book> {
     run(app, generation, move |app| {
         let profile = payments::current(app, generation, &owner)?;
-        let mut book = read_book(&Session(Network::new(app).map_err(str::to_string)?), &owner)?;
-        let (take, order) = extras();
-        book.take_extra_sol = take.map(exchange::show_sol);
-        book.order_extra_sol = order.map(exchange::show_sol);
-        book.own_sol = profile
-            .solana_address()
-            .and_then(|a| solana::address(&a).ok())
-            .and_then(|key| exchange::solana_for(exchange::cluster()).balance(&key).ok())
-            .map(exchange::show_sol);
-        Ok(book)
+        let session = Session(Network::new(app).map_err(str::to_string)?);
+        let own = profile.solana_address().map(|address| (exchange::solana_for(exchange::cluster()), address));
+        book_with(|| read_book(&session, &owner), own, extras, BESIDE_BOOK)
     })
     .await
 }
@@ -710,6 +747,87 @@ fn moving(view: &View) -> bool {
     !matches!(view.stage, "done" | "cancelled" | "open") && !view.slow
 }
 
+// ---- New buy orders ----------------------------------------------------------------------
+
+/// Set when a buy order was just placed, for `follow_placed` (in `watch`).
+static PLACED: Mutex<bool> = Mutex::new(false);
+static RING: std::sync::Condvar = std::sync::Condvar::new();
+/// While new buy orders are followed, a second or two apart.
+static FOLLOWING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How long a new buy order is followed at most: the ordinary steps go on
+/// with it all the same.
+const FOLLOW_FOR: Duration = Duration::from_secs(180);
+
+/// A buy order was just placed: it shows in the window at once, and is
+/// followed until it is on the order book.
+fn placed_now(ctx: &Context, owner: &str) {
+    show_kept(ctx, owner);
+    *PLACED.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    RING.notify_all();
+}
+
+/// The buy orders and sales as they are kept now, put into `orders`: a step
+/// that began earlier may have read them before they moved on.
+fn put_kept(ctx: &Context, owner: &str, orders: &mut Vec<View>) {
+    for view in mine(ctx, owner, exchange::load(&ctx.profile.root)) {
+        match orders.iter_mut().find(|o| o.kind == view.kind && o.id == view.id) {
+            Some(old) => *old = view,
+            None => orders.push(view),
+        }
+    }
+    orders.sort_by_key(|o| std::cmp::Reverse(o.created));
+}
+
+/// What the window is shown of this wallet's buy orders, brought up to date.
+/// The list is read while `LATEST` is held, so it never goes back a step.
+fn show_kept(ctx: &Context, owner: &str) {
+    let mut latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, _, orders, _)) = latest.as_mut().filter(|(o, ..)| o == owner) {
+        put_kept(ctx, owner, orders);
+    }
+}
+
+/// Steps the open wallet's new buy orders alone, every couple of seconds,
+/// until all are on the order book. Nothing here signs a payment: an unpaid
+/// one waits for the ordinary steps, as ever.
+fn follow_placed(app: &AppHandle) {
+    let mut until = std::time::Instant::now() + FOLLOW_FOR;
+    let mut opened = std::collections::HashMap::new();
+    loop {
+        if std::mem::take(&mut *PLACED.lock().unwrap_or_else(|e| e.into_inner())) {
+            until = std::time::Instant::now() + FOLLOW_FOR;
+        }
+        // The wallet the ordinary steps would step now.
+        let found = match crate::unlocked_wallet(app) {
+            Some((generation, owner)) => context(app, generation, &owner).map(|ctx| (ctx, owner)),
+            None => last_owner(app).ok_or_else(String::new).and_then(|owner| locked_context(app, &owner).map(|ctx| (ctx, owner))),
+        };
+        let going = found.and_then(|(ctx, owner)| follow_once(&ctx, &owner, &mut opened));
+        if going == Ok(false) || std::time::Instant::now() >= until {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}
+
+/// One look at the new buy orders: whether any is still on its way.
+fn follow_once(ctx: &Context, owner: &str, opened: &mut std::collections::HashMap<String, std::time::Instant>) -> Result<bool> {
+    let client = ctx.profile.client();
+    let (_, going) = exchange::step_placed(&ctx.env(), &Ledger::new(&client, &ctx.profile, None), owner, &ctx.profile.file, opened)?;
+    show_kept(ctx, owner);
+    Ok(going)
+}
+
+/// Whether all that moves are new buy orders being followed: then the whole
+/// list needn't be stepped every few seconds too, all through the free
+/// Solana services.
+fn only_followed() -> bool {
+    let followed = |view: &View| view.kind == "book" && view.role == "buy" && matches!(view.stage, "pay" | "opening" | "registering");
+    let latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    let all = latest.as_ref().map(|(_, _, orders, _)| orders.iter().filter(|o| moving(o)).map(followed).collect::<Vec<_>>()).unwrap_or_default();
+    FOLLOWING.load(std::sync::atomic::Ordering::Relaxed) && !all.is_empty() && !all.contains(&false)
+}
+
 pub(crate) fn moving_orders() -> bool {
     LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving))
 }
@@ -730,7 +848,7 @@ pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Re
 /// `exchange_mine`, waited for.
 fn mine_now(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
     payments::current(app, generation, owner)?;
-    let fresh = exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 2;
+    let fresh = exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < if only_followed() { 6 } else { 2 };
     match STEPPING.try_lock() {
         Ok(_held) if !fresh => step_mine(app, generation, owner),
         Ok(_held) => match latest(owner) {
@@ -781,19 +899,26 @@ fn last_owner(app: &AppHandle) -> Option<String> {
 static LAST_OWNER: Mutex<Option<String>> = Mutex::new(None);
 
 fn step_locked(app: &AppHandle, owner: &str) -> Result<Mine> {
+    step_with(app, locked_context(app, owner)?, u64::MAX, owner)
+}
+
+fn locked_context(app: &AppHandle, owner: &str) -> Result<Context> {
     use tauri::Manager;
     let root = app.path().data_dir().map_err(|_| "profile")?.join(crate::profile::FOLDER);
     let profile = Profile::open(&root, Some(owner)).map_err(|_| "The selected wallet is no longer available.".to_string())?;
     let cluster = exchange::cluster();
-    let ctx = Context { market: Box::new(Session(Network::new(app).map_err(str::to_string)?)), sol: exchange::solana_for(cluster), cluster, profile };
-    step_with(app, ctx, u64::MAX, owner)
+    Ok(Context { market: Box::new(Session(Network::new(app).map_err(str::to_string)?)), sol: exchange::solana_for(cluster), cluster, profile })
 }
 
 fn step_with(app: &AppHandle, ctx: Context, generation: u64, owner: &str) -> Result<Mine> {
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
-    let stepped = step_core(&ctx, generation, owner)?;
+    let mut stepped = step_core(&ctx, generation, owner)?;
     tell(app, &ctx.profile.root, owner, &stepped.orders, stepped.board_read);
-    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((owner.to_string(), stepped.signed_in, stepped.orders.clone(), stepped.problem.clone()));
+    let mut latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    // New buy orders may have gone on while the rest was stepped.
+    put_kept(&ctx, owner, &mut stepped.orders);
+    *latest = Some((owner.to_string(), stepped.signed_in, stepped.orders.clone(), stepped.problem.clone()));
+    drop(latest);
     LAST_STEP.store(exchange::now(), std::sync::atomic::Ordering::Relaxed);
     Ok(Mine { signed_in: stepped.signed_in, orders: stepped.orders, recovered: stepped.recovered, problem: stepped.problem })
 }
@@ -1079,12 +1204,22 @@ pub fn watch(app: AppHandle) {
             std::thread::sleep(Duration::from_secs(15));
         }
     });
+    let new = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            drop(RING.wait_while(PLACED.lock().unwrap_or_else(|e| e.into_inner()), |placed| !*placed));
+            FOLLOWING.store(true, std::sync::atomic::Ordering::Relaxed);
+            // Whatever happens in it, the next new order is followed too.
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| follow_placed(&new)));
+            FOLLOWING.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
     std::thread::spawn(move || {
         loop {
             // Every 3 seconds while a swap or order is under way, so each
             // step shows as it happens; every 15 otherwise.
             let busy = moving_orders();
-            let gap = if busy { 3 } else { 15 };
+            let gap = if !busy { 15 } else if only_followed() { 6 } else { 3 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let open = crate::unlocked_wallet(&app);
             let last = last_owner(&app);
@@ -1193,6 +1328,7 @@ fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: 
             request,
         },
     )?;
+    placed_now(ctx, owner);
     // Approved now for paying it from this wallet later, as for a take:
     // a payment that didn't go is tried again by the steps unattended.
     if let Some(index) = exchange::load(&ctx.profile.root).iter().find(|o| o.id == id).and_then(|o| o.key_index) {
@@ -1820,6 +1956,68 @@ fn plan_buy_with(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Opti
         })
         .collect();
     Ok(Planned { parts, orn: money::show(plan.orn as i128), sol: exchange::show_sol(plan.lamports), capped: plan.capped, why: plan.why, fitted })
+}
+
+#[cfg(test)]
+mod book_tests {
+    use super::*;
+    use crate::exchange::tests::{Chain, b58};
+
+    fn book() -> Result<Book> {
+        struct Empty;
+        impl Market for Empty {
+            fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+                Err(UNREACHED.into())
+            }
+            fn my_book_orders(&self) -> Result<Value> {
+                Err(UNREACHED.into())
+            }
+            fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+                Err(UNREACHED.into())
+            }
+            fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+                Err(UNREACHED.into())
+            }
+            fn board_get(&self, _: &str) -> Result<Value> {
+                Ok(json!({ "offers": [] }))
+            }
+        }
+        impl Board for Empty {
+            fn signed_in(&self) -> bool {
+                true
+            }
+        }
+        read_book(&Empty, "someone")
+    }
+
+    /// Solana being slow, or not answering at all, never holds the order
+    /// book back; the balance known from before stands in.
+    #[test]
+    fn the_order_book_never_waits_for_a_slow_solana() {
+        let (chain, address) = (Chain::new(), [0x51; 32]);
+        chain.pay(&address, 2_500_000_000);
+        // One that takes a request and never answers.
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let slow = || Solana::with(&[&format!("http://{}", silent.local_addr().unwrap())], None);
+        let wait = Duration::from_millis(300);
+        let never = || {
+            std::thread::sleep(Duration::from_secs(5));
+            (Some(1), Some(1))
+        };
+
+        let started = std::time::Instant::now();
+        let first = book_with(book, Some((slow(), b58(&address))), never, wait).unwrap();
+        assert_eq!((first.own_sol, first.take_extra_sol, first.order_extra_sol), (None, None, None));
+        assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+
+        let good = book_with(book, Some((chain.connect(), b58(&address))), || (Some(1_000_000_000), Some(2_000_000_000)), Duration::from_secs(10)).unwrap();
+        assert_eq!((good.own_sol.as_deref(), good.take_extra_sol.as_deref(), good.order_extra_sol.as_deref()), (Some("2.5"), Some("1"), Some("2")));
+
+        let again = book_with(book, Some((slow(), b58(&address))), never, wait).unwrap();
+        assert_eq!(again.own_sol.as_deref(), Some("2.5"), "as last read");
+        let other = book_with(book, Some((slow(), b58(&[0x52; 32]))), never, wait).unwrap();
+        assert_eq!(other.own_sol, None, "never another address's");
+    }
 }
 
 #[cfg(test)]

@@ -982,6 +982,14 @@ fn placed(id: &str, side: &str, orn: u64, lamports: u64) -> Value {
     })
 }
 
+/// Whether order `id`, placed for this wallet, isn't on the order book yet.
+pub(crate) fn going_up(root: &std::path::Path, owner: &str, id: &str) -> bool {
+    match offers::offer_of(id) {
+        Some(offer) => offers::going_up(root, owner, offer),
+        None => exchange::load(root).iter().any(|order| order.id == id && exchange::being_placed(order)),
+    }
+}
+
 pub(super) fn prepare_place(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refused> {
     let (selling, orn, price) = (sells(args)?, orn_of(args, "orn")?, price_of(args, "price")?);
     let lamports = worth(orn, price, selling)?;

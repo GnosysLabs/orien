@@ -1680,6 +1680,10 @@ export const labels = [
   'You sell at most', 'Allow all {0}', 'Allow {0} of {1}',
   '{0} wants to post to Community', '{0} wants to reply to {1}', '{0} wants to quote {1}', '{0} wants to react to {1}’s post',
   '{0} wants to repost {1}’s post', '{0} wants to delete your post', '{0} wants to upload a video', '{0} wants to change a video',
+  // An order on its way to the order book, and how far the changes of a list are.
+  'Going on the order book', 'Usually under a minute', 'Taking longer than usual',
+  'Keep Orien Wallet open until the order is on the order book.', '{0} of {1} done', '{0} not done',
+  'Waiting', 'Show details', 'Hide details',
   // Page names: written the way each language would say them.
   'Nexus', 'OrienTube', 'Orienverse', 'Nexus is hidden while privacy mode is on.',
 ] as const;

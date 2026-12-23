@@ -2372,6 +2372,13 @@ pub fn now_of(dir: &Path, owner: &str, offer: i64) -> i64 {
     with_lists(dir, |lists| Ok(sales::now_of(&lists.links.orders, owner, offer))).unwrap_or(offer)
 }
 
+/// Whether sell order `offer` was placed and isn't on the order book yet: its
+/// ORN are still being locked. Only a look, so it never waits for a step.
+pub fn going_up(dir: &Path, owner: &str, offer: i64) -> bool {
+    let up = |link: &Link| link.offer == offer && link.owner == owner && !link.finished && link.sale.as_ref().is_some_and(|sale| !sale.open && sale.returning.is_none());
+    Lists::load(dir).is_ok_and(|lists| lists.links.links.iter().any(up))
+}
+
 /// The number the row of the order that is now offer `offer` goes by: its
 /// first, so that it stays one row whatever its price.
 pub fn row_of(dir: &Path, owner: &str, offer: i64) -> i64 {

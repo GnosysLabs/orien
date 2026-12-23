@@ -2575,5 +2575,14 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "Bu emrin fiyatı {0} kez değişti; bir emir için en fazla bu kadar olur. İptal edin ve ORN'leri yeniden satışa koyun.",
   "That was asked a lot just now. Try again in a moment.": "Bu az önce çok sık istendi. Birazdan tekrar deneyin.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Bu emrin henüz ödenmemiş {0} parçasını zaten aldınız. Daha fazlasını almadan önce bitmelerini bekleyin.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Son {0} satış emriniz hâlâ ORN'lerini bekliyor. Bir saat sonra tekrar deneyin."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Son {0} satış emriniz hâlâ ORN'lerini bekliyor. Bir saat sonra tekrar deneyin.",
+  "Going on the order book": "Emir defterine ekleniyor",
+  "Usually under a minute": "Genellikle bir dakikadan kısa",
+  "Taking longer than usual": "Her zamankinden uzun sürüyor",
+  "Keep Orien Wallet open until the order is on the order book.": "Emir, emir defterine girene kadar Orien Wallet'ı açık tutun.",
+  "{0} of {1} done": "{1} işlemden {0} tamam",
+  "{0} not done": "{0} yapılmadı",
+  "Waiting": "Bekliyor",
+  "Show details": "Ayrıntıları göster",
+  "Hide details": "Ayrıntıları gizle"
 }

@@ -7,7 +7,9 @@
   import { exchangeFailure, offerTitle, orderTitle, saleLine, saleNote, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { clock, freeAt, heldStatus, isHeld, isSelling } from './held.ts';
+  import Going from './Going.svelte';
   import Held from './Held.svelte';
+  import { offerListing } from './listing.ts';
   import { cancelButton, cancelStatus, idle, stopAsking, tapCancel } from './cancelling.ts';
   import { openLines, orderLine, reveal, rowKey, solText, type OrderLine } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
@@ -125,12 +127,13 @@
         {@const said = sale ? null : cancelStatus(cancelling, order.id, order.stage)}
         {@const button = order.canCancel && sale !== 'returning' ? cancelButton(cancelling, order.id, 'Cancel') : null}
         {@const held = !said && isHeld(order)}
+        {@const going = said || back ? undefined : session.listing(order)}
         {@const free = held ? freeAt(order, Date.now() / 1000) : null}
         <div class="line {line.side}" class:live={!!line.row && !said && !held && !sale} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
           onclick={() => show(order.id)} {...point(line)}>
           <button class="title" aria-label={orderTitle(order, d)} onclick={e => { e.stopPropagation(); show(order.id); }}>{t(line.side === 'buy' ? 'Buy' : 'Sell')}</button>
           {@render figures(line)}
-          <span class="status">{sale ? saleLine(sale, order, d) : said ? t(said) : held ? t(heldStatus(order, Date.now() / 1000)) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
+          <span class="status">{#if going}<Going listing={going}/>{:else}{sale ? saleLine(sale, order, d) : said ? t(said) : held ? t(heldStatus(order, Date.now() / 1000)) : line.row ? t('Live on the order book') : stageLine(order, d, true)}{/if}</span>
           <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
             {#if line.card && !said && sale !== 'returning'}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
             {#if button}
@@ -145,10 +148,11 @@
           <ChevronRight size={14}/>
         </div>
       {:else if offer}
+        {@const going = back ? undefined : offerListing(sale || undefined)}
         <div class="line mine {line.side}" class:live={!offer.offline && !sale} class:linked={session.linked?.row === line.row} data-row={line.row} role="presentation" {...point(line)}>
           <span class="title" title={offerTitle(offer, d)}>{t('Sell')}</span>
           {@render figures(line)}
-          <span class="status">{sale ? saleLine(sale, undefined, d) : offer.offline ? t('Seller offline') : t('Live on the order book')}</span>
+          <span class="status">{#if going}<Going listing={going}/>{:else}{sale ? saleLine(sale, undefined, d) : offer.offline ? t('Seller offline') : t('Live on the order book')}{/if}</span>
           <span class="acts">
             {#if line.card}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
             {#if sale !== 'returning'}<button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
