@@ -2575,5 +2575,14 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "이 주문의 가격은 {0}번 바뀌어 한 주문의 한도에 이르렀습니다. 취소하고 ORN을 다시 등록하세요.",
   "That was asked a lot just now. Try again in a moment.": "방금 너무 여러 번 요청되었습니다. 잠시 후 다시 시도하세요.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "이 주문에서 아직 결제되지 않은 부분을 이미 {0}개 가져갔습니다. 끝난 뒤에 더 가져가세요.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "최근 매도 주문 {0}개가 아직 ORN을 기다리고 있습니다. 한 시간 뒤에 다시 시도하세요."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "최근 매도 주문 {0}개가 아직 ORN을 기다리고 있습니다. 한 시간 뒤에 다시 시도하세요.",
+  "Going on the order book": "주문서에 올리는 중",
+  "Usually under a minute": "보통 1분 이내",
+  "Taking longer than usual": "평소보다 오래 걸리고 있습니다",
+  "Keep Orien Wallet open until the order is on the order book.": "주문이 주문서에 올라갈 때까지 Orien Wallet을 열어 두세요.",
+  "{0} of {1} done": "{1}개 중 {0}개 완료",
+  "{0} not done": "{0}개 실행 안 됨",
+  "Waiting": "대기 중",
+  "Show details": "자세히 보기",
+  "Hide details": "자세히 숨기기"
 }

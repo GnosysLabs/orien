@@ -621,6 +621,8 @@ pub fn run() {
             ai::ai_open,
             #[cfg(desktop)]
             ai::ai_answer,
+            #[cfg(desktop)]
+            ai::ai_progress,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             wallets::receive::receive_wallets,

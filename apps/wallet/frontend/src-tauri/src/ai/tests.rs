@@ -263,3 +263,36 @@ fn the_ai_is_told_what_to_do() {
     }
     assert_eq!(told("Order not placed.".into()), "Order not placed.");
 }
+
+/// From the person's yes on, each change they allowed says where it is, until
+/// all came to something; a fault leaves none hanging.
+#[test]
+fn what_was_allowed_says_how_far_it_is() {
+    let ready = |kind: &str, not| Ready {
+        needs: Need::Trade,
+        plan: Plan { act: Act { kind: kind.into(), ..Default::default() }, takes: Coins::default(), frees: Coins::default(), run: Box::new(|_, _| Ok(Value::Null)) },
+        not,
+    };
+    let list = [ready("sell_order", None), ready("react", None), ready("buy_order", Some(TAKEN_OUT)), ready("buy_order", None), ready("buy_order", None), ready("cancel", None)];
+    let (places, parts) = parts_of(&list);
+    assert_eq!(places, BTreeMap::from([(0, 0), (3, 1), (4, 2), (5, 3)]), "neither reactions nor what was taken out");
+
+    lock(&PROGRESS).push(Progress { id: 9101, app: "Codex".into(), root: PathBuf::new(), owner: String::new(), parts, ended: None });
+    let states = |up: &str| {
+        let all = lock(&PROGRESS);
+        let seen = shown(all.iter().find(|one| one.id == 9101).unwrap(), |order| order == up);
+        seen["parts"].as_array().unwrap().iter().map(|part| (part["state"].as_str().unwrap().to_string(), part["why"].as_str().map(str::to_string))).collect::<Vec<_>>()
+    };
+    let is = |state: &str| (state.to_string(), None);
+    assert_eq!(states(""), vec![is("waiting"); 4]);
+    progress(9101, |all| all.parts[0].now = Now::Done(Some("offer-7".into())));
+    progress(9101, |all| all.parts[1].now = Now::Done(Some("ab12".into())));
+    progress(9101, |all| all.parts[2].now = Now::Doing);
+    assert_eq!(states("ab12"), [is("done"), is("listing"), is("doing"), is("waiting")]);
+    assert_eq!(states("")[1], is("done"), "it is on the order book now");
+    let why = exchange::NO_SOLANA.to_string();
+    progress(9101, |all| all.parts[2].now = Now::Not(why.clone()));
+    finish(9101, Ok(Value::Null));
+    assert_eq!(states("")[2..], [("not".to_string(), Some(why)), ("not".to_string(), Some("Something went wrong.".to_string()))]);
+    lock(&PROGRESS).retain(|one| one.id != 9101);
+}

@@ -62,6 +62,11 @@ export interface AiClient { request(request: AiRequest): Promise<AiState> }
  * OK. `wallet` is the name of the one they trade with, given when there are several.
  */
 export type Ask = { id: number; app: string; wallet?: string; acts: Act[] };
+/**
+ * How far the changes of one yes are, in the order they are made. `listing`: placed, and on its way to the
+ * order book. `not`: it wasn't made, and `why`.
+ */
+export type Progress = { id: number; app: string; parts: { act: Act; state: 'waiting' | 'doing' | 'listing' | 'done' | 'not'; why?: string | null }[] };
 export type AskHost = {
   /** Waits for a question newer than `after`; null when none came for a while. */
   next(after: number): Promise<Ask | null>;
@@ -72,6 +77,8 @@ export type AskHost = {
    * post, reply or quote is to say instead, where the person changed it.
    */
   answer(id: number, allow: boolean, skip?: number[], words?: Record<number, string>): Promise<void>;
+  /** What the person allowed since the wallet was opened, the oldest first, as far as it is now. */
+  progress(): Promise<Progress[]>;
 };
 
 // Settings sits deep inside the page: the desktop hands it the client this way.

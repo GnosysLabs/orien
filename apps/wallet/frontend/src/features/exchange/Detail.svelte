@@ -14,6 +14,7 @@
   import { approx, exchangeFailure, LOCKS, moving, saleLine, saleNote, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { heldStatus, isHeld, isSelling } from './held.ts';
+  import Going from './Going.svelte';
   import Held from './Held.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
   import { cardOf } from './share.ts';
@@ -61,15 +62,18 @@
   const button = $derived(order?.canCancel && !stopped && sale !== 'returning' ? cancelButton(cancelling, order.id, 'Cancel') : null);
   // A take whose SOL is going back: the ORN never arrive, so no step is under way.
   const halted = $derived(stopped || order?.stage === 'refunding' || sale === 'returning');
+  /** On its way to the public order book, where nobody else can see it yet. */
+  const listing = $derived(order && !stopped && !said && sale !== 'returning' ? session.listing(order) : undefined);
   // The checklist: where the order is in it, one line per thing that happens, so every
   // check is ticked as it happens. i < step: done; i === step: under way.
   const step = $derived.by(() => {
     if (!order) return 0;
     const at = (stages: Record<string, number>, otherwise: number) => stages[order.stage] ?? otherwise;
+    if (order.stage === 'open' && listing) return order.locked ? 1 : 2;
     if (order.locked) return at({ locking: 0, open: 2, returning: 1, paying: 2, done: 4 }, 0);
     if (offer && selling) return at({ open: 0, approve: 1, locking: 1, reply: 2, paying: 2, claiming: 3, done: 4 }, 1);
     if (offer) return at({ waiting: 0, pay: 1, locking: 1, confirming: 2, claim: 3, refunding: 2, done: 4 }, 0);
-    if (buying) return at({ pay: 0, opening: 1, registering: 1, open: 3, settling: 3, cancelling: 3, done: 4 }, 1);
+    if (buying) return at({ pay: 0, opening: 1, registering: 2, open: 3, settling: 3, cancelling: 3, done: 4 }, 1);
     return at({ reserving: 0, locking: 1, settling: 2, reporting: 2, cancelling: 2, done: 4 }, 1);
   });
   const steps = $derived(order?.locked
@@ -81,9 +85,9 @@
     : buying
     ? [t('Waiting for payment'), t('Locking on Solana'), t('Live on the order book'), t('Done · ORN in your wallet')]
     : [t('Reserving the order'), t('Locking your ORN'), t('Finishing the sale'), t('Done · SOL in your Solana balance')]);
-  const live = $derived(!!order && buying && order.kind !== 'offer' && order.stage === 'open');
+  const live = $derived(!!order && buying && order.kind !== 'offer' && order.stage === 'open' && !listing);
   /** Nothing is waited for from this wallet: it can be closed. */
-  const resting = $derived(live || sale === 'open');
+  const resting = $derived(live || (sale === 'open' && !listing));
   const before = $derived(order?.expiry ? new Date(order.expiry * 1000).toLocaleTimeString(settings.language, { hour: 'numeric', minute: '2-digit' }) : '');
   const price = $derived(order ? pricePerOrn(toUnits(order.orn), toUnits(order.sol)) : null);
 
@@ -137,7 +141,8 @@
           {/each}
         </ol>
         <p class="status" class:good={resting || order.stage === 'done'} role="status">
-          {#if sale && (sale !== 'open' || order.needsApproval)}{saleLine(sale, order, d)}
+          {#if listing}<Going {listing}/>
+          {:else if sale && (sale !== 'open' || order.needsApproval)}{saleLine(sale, order, d)}
           {:else if said}{t(said)}
           {:else if stopped}{t('Stopped')}
           {:else if order.stage === 'done'}{t('✓ Complete')}
@@ -155,6 +160,9 @@
           <p class="fine">{t('Your payment arrived. Locking it on Solana so the order can go live.')}</p>
         {:else if live}
           <p class="fine">{format('{0} ORN for {1} SOL is on the order book. It fills by itself as people sell to it.', shown(order.orn), shown(order.sol))}</p>
+        {/if}
+        {#if buying && listing && listing.step !== 'paying'}
+          <p class="fine">{t('Keep Orien Wallet open until the order is on the order book.')}</p>
         {/if}
         {#if order.problem && !order.finished}<p class="problem" role="alert">{engineText(order.problem, d)}</p>{/if}
         {#if asking}

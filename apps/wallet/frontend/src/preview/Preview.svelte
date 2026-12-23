@@ -5,6 +5,7 @@
   import App from '../App.svelte';
   import PasswordPrompt, { type Prompt, type PromptHost } from '../desktop/PasswordPrompt.svelte';
   import AiAsk from '../desktop/AiAsk.svelte';
+  import AiProgress from '../desktop/AiProgress.svelte';
   import { provideAi } from '../services/ai.ts';
   import { sampleAi, sampleAsk, samplePrices } from './ai.ts';
   import sky from '../../../ui/community/welcome.jpg?inline';
@@ -60,7 +61,8 @@
   // ?ai=none|stopped|unavailable, ?ask=buy|sell|… and ?price=none (preview/ai.ts).
   const query = new URLSearchParams(location.search);
   provideAi(sampleAi(query.get('ai')));
-  const question = sampleAsk(query.get('ask'));
+  let progress = $state<AiProgress>();
+  const question = sampleAsk(query.get('ask'), query);
   // ?battle=map|fight|won opens the Orienverse and its adventure (preview/battle.ts says what each shows).
   if (new URLSearchParams(location.search).has('battle')) onMount(() => {
     let tries = 0;
@@ -95,7 +97,7 @@
 <App {source} initial={preferences()} onPreferences={save}>
   {#snippet banner(_busy?: boolean, _wide?: boolean, beside?: Snippet)}
     {#if demo}<PasswordPrompt host={demo}/>{/if}
-    {#if question}<AiAsk host={question} prices={samplePrices(query.get('price'))}/>{/if}
+    {#if question}<AiAsk host={question} prices={samplePrices(query.get('price'))} allowed={() => progress?.look()}/><AiProgress bind:this={progress} host={question}/>{/if}
     {@render beside?.()}
     <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
       options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>
