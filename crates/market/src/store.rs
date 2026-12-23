@@ -381,6 +381,7 @@ impl Store {
         store.create_sol_links()?;
         store.create_chain_links()?;
         store.create_referral_tables()?;
+        store.create_payout_alert_table()?;
         store.create_earn_tables()?;
         store.create_wheel_tables()?;
         store.create_rays_tables()?;
