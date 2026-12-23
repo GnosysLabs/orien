@@ -25,10 +25,7 @@ use std::time::Instant;
 /// changes it had begun and not finished are undone first.
 #[track_caller]
 pub(crate) fn lock_store(store: &Mutex<Store>) -> HeldStore<'_> {
-    let guard = store.lock().unwrap_or_else(|poisoned| {
-        store.clear_poison();
-        poisoned.into_inner()
-    });
+    let guard = lock_aside(store);
     // Nobody lets go of the store with changes half made on purpose.
     if !guard.db.is_autocommit()
         && let Err(error) = guard.db.execute_batch("ROLLBACK")
@@ -36,6 +33,96 @@ pub(crate) fn lock_store(store: &Mutex<Store>) -> HeldStore<'_> {
         eprintln!("marketplace error: cannot undo unfinished changes: {error}");
     }
     HeldStore { guard, since: Instant::now(), by: std::panic::Location::caller() }
+}
+
+/// Locks, and when that takes a wait, lets the server's other requests go on
+/// meanwhile: a save waits for the disk, which is slow at times, and a few
+/// requests waiting behind it would otherwise keep all the server's threads.
+fn lock_aside(store: &Mutex<Store>) -> std::sync::MutexGuard<'_, Store> {
+    use std::sync::TryLockError;
+    let wait = || {
+        store.lock().unwrap_or_else(|poisoned| {
+            store.clear_poison();
+            poisoned.into_inner()
+        })
+    };
+    match store.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(poisoned)) => {
+            store.clear_poison();
+            poisoned.into_inner()
+        }
+        Err(TryLockError::WouldBlock) => match tokio::runtime::Handle::try_current() {
+            Ok(runtime) if runtime.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => tokio::task::block_in_place(wait),
+            _ => wait(),
+        },
+    }
+}
+
+/// Connections to the database that only read. They see everything saved so
+/// far, and never wait for a save under way.
+struct Readers {
+    stores: Vec<Mutex<Store>>,
+    next: std::sync::atomic::AtomicUsize,
+}
+
+impl Readers {
+    const HOW_MANY: usize = 4;
+
+    /// None for a store kept in memory, which has the one connection.
+    fn beside(store: &Store) -> anyhow::Result<Readers> {
+        let stores = match store.db.path() {
+            Some(path) if !path.is_empty() => {
+                (0..Readers::HOW_MANY).map(|_| Store::open_to_read(std::path::Path::new(path)).map(Mutex::new)).collect::<anyhow::Result<_>>()?
+            }
+            _ => Vec::new(),
+        };
+        Ok(Readers { stores, next: Default::default() })
+    }
+
+    /// One that nobody uses now, else the next in turn.
+    fn pick(&self) -> Option<std::sync::MutexGuard<'_, Store>> {
+        if self.stores.is_empty() {
+            return None;
+        }
+        let first = self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let in_turn = |n: usize| &self.stores[first.wrapping_add(n) % self.stores.len()];
+        Some((0..self.stores.len()).find_map(|n| in_turn(n).try_lock().ok()).unwrap_or_else(|| lock_aside(in_turn(0))))
+    }
+}
+
+/// The store for reading: what it says all comes from one moment, and a
+/// write is refused.
+pub(crate) struct ReadStore<'a> {
+    guard: std::sync::MutexGuard<'a, Store>,
+}
+
+impl<'a> ReadStore<'a> {
+    fn new(guard: std::sync::MutexGuard<'a, Store>) -> anyhow::Result<ReadStore<'a>> {
+        // Left behind by a request that panicked.
+        if !guard.db.is_autocommit() {
+            guard.db.execute_batch("ROLLBACK")?;
+        }
+        guard.db.execute_batch("PRAGMA query_only = ON; BEGIN")?;
+        Ok(ReadStore { guard })
+    }
+}
+
+impl std::ops::Deref for ReadStore<'_> {
+    type Target = Store;
+    fn deref(&self) -> &Store {
+        &self.guard
+    }
+}
+
+impl Drop for ReadStore<'_> {
+    fn drop(&mut self) {
+        // Nothing was written, so there is nothing to undo; this only ends
+        // the reading. In memory the same connection writes afterwards.
+        if let Err(error) = self.guard.db.execute_batch("ROLLBACK; PRAGMA query_only = OFF") {
+            eprintln!("marketplace error: cannot finish reading: {error}");
+        }
+    }
 }
 
 /// The store while someone holds it. Everyone else waits meanwhile, so one
@@ -77,6 +164,7 @@ pub const COOKIE: &str = "orien_market";
 
 pub struct App {
     store: Mutex<Store>,
+    readers: Readers,
     mailer: Arc<Mailer>,
     screener: Arc<Screener>,
     pub(crate) images: Folder,
@@ -189,6 +277,7 @@ impl App {
         let site = origin.trim_end_matches('/').to_string();
         anyhow::ensure!(url::Url::parse(origin)?.host_str().is_some(), "the origin has no host");
         Ok(App {
+            readers: Readers::beside(&store)?,
             store: Mutex::new(store),
             mailer: Arc::new(mailer),
             screener: Arc::new(screener),
@@ -433,6 +522,30 @@ impl App {
         lock_store(&self.store)
     }
 
+    /// The store for a page that only reads: it never waits for a save.
+    /// What decides or records a payment, an order or anything else that is
+    /// then changed goes through `store`.
+    pub(crate) fn reading(&self) -> anyhow::Result<ReadStore<'_>> {
+        ReadStore::new(self.readers.pick().unwrap_or_else(|| lock_aside(&self.store)))
+    }
+
+    /// Ends the takes whose time ran out, if there are any, for a page that
+    /// then only reads.
+    pub(crate) fn lapse_swaps(&self) -> anyhow::Result<()> {
+        if self.reading()?.swaps_to_lapse()? { self.store().lapse_swaps() } else { Ok(()) }
+    }
+
+    /// Saves something small that nobody waits for, such as that an app is
+    /// open. Never anything about a payment or an order.
+    pub(crate) fn save_later(self: &Arc<App>, what: &'static str, save: impl FnOnce(&Store) -> anyhow::Result<()> + Send + 'static) {
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = save(&app.store()) {
+                eprintln!("{what}: {error:#}");
+            }
+        });
+    }
+
     /// The store itself, for work that locks it only now and then.
     pub(crate) fn store_cell(&self) -> &Mutex<Store> {
         &self.store
@@ -507,7 +620,11 @@ impl App {
 
     pub(crate) fn signed_in(&self, headers: &HeaderMap) -> Result<i64, Failure> {
         let token = cookie(headers).ok_or(Failure::SignIn)?;
-        lock_store(&self.store).session(&token)?.ok_or(Failure::SignIn)
+        let (account, renew) = self.reading()?.session_as_is(&token)?.ok_or(Failure::SignIn)?;
+        if renew {
+            return self.store().session(&token)?.ok_or(Failure::SignIn);
+        }
+        Ok(account)
     }
 
     pub(crate) fn session_cookie(&self, token: &str, max_age: u64) -> HeaderValue {
@@ -1021,7 +1138,7 @@ async fn signout(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 /// The signed-in account and all its listings.
 async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let store = app.store();
+    let store = app.reading()?;
     let account = store.account(id)?.ok_or(Failure::SignIn)?;
     let listings = store.listings_of(id)?;
     let unread = store.unread(id)?;
@@ -1251,7 +1368,7 @@ async fn react_to_message(
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let conversations = app.store().conversations(id)?;
+    let conversations = app.reading()?.conversations(id)?;
     Ok(Json(json!({ "conversations": conversations })).into_response())
 }
 
@@ -1602,9 +1719,12 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
     // funded Solana orders (never unfunded buy offers).
     let want_sells = sides.contains(&"sell");
     let want_buys = sides.contains(&"buy") && coins.contains(&"sol");
+    if want_sells {
+        app.lapse_swaps()?;
+    }
     let (sell_offers, wallets, funded_buys) = {
-        let store = app.store();
-        let sell_offers = if want_sells { store.open_swaps_in_sides(&coins, &["sell"])? } else { Vec::new() };
+        let store = app.reading()?;
+        let sell_offers = if want_sells { store.open_swaps_as_is(&coins, &["sell"])? } else { Vec::new() };
         let wallets: Vec<Option<String>> = sell_offers.iter().map(|o| if o.locked { Ok(None) } else { store.offer_wallet(o.id) }).collect::<anyhow::Result<_>>()?;
         let funded_buys = if want_buys { store.open_funded_orders()? } else { Vec::new() };
         (sell_offers, wallets, funded_buys)
@@ -1663,7 +1783,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
         }
     }
     if want_buys && let Some(chain) = app.book_chain.as_ref() {
-        let books = app.store().open_book_orders()?;
+        let books = app.reading()?.open_book_orders()?;
         let filler = chain.filler().map(|f| orien_swap::solana::text(&f));
         // Only orders that can still hold a part long enough to sell into.
         let window = crate::books::fill_window(app.payments.epoch_seconds());
@@ -1853,9 +1973,19 @@ async fn my_swaps(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
     // Orien Wallet asks this every few seconds while open: the seller is
     // there to lock the ORN of an offer someone takes.
-    app.store().saw_app(account)?;
+    let (seen, awaited) = {
+        let store = app.reading()?;
+        (store.app_seen(account)?, store.app_awaited(account)?)
+    };
+    let at = store::now();
+    if awaited || seen + crate::swaps::ONLINE_SECONDS / 2 <= at {
+        app.store().saw_app(account)?;
+    } else if seen + crate::swaps::SEEN_AGAIN <= at {
+        app.save_later("cannot note that a wallet is open", move |store| store.saw_app(account));
+    }
     crate::trades_goal::seen(&app, &headers, account);
-    let mut swaps = app.store().my_swaps(account)?;
+    app.lapse_swaps()?;
+    let mut swaps = app.reading()?.my_swaps_as_is(account)?;
     // The seller's open offers their wallet can no longer cover: off the
     // board, so they can withdraw it or top the wallet up.
     let asked: Vec<String> =
@@ -2183,7 +2313,7 @@ async fn swap_reply_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
 /// now. Called when a swap finishes and when the history is read, so swaps
 /// settled by waiting are priced too.
 async fn price_finished_swaps(app: &Arc<App>) {
-    let Ok(unpriced) = app.store().unpriced_swaps() else { return };
+    let Ok(unpriced) = app.reading().and_then(|store| store.unpriced_swaps()) else { return };
     if unpriced.is_empty() {
         return;
     }
@@ -2204,8 +2334,8 @@ pub(crate) fn price_swaps(app: &App) {
 
 /// Keeps the dollar value of finished funded buy orders, at SOL's price now.
 pub(crate) async fn price_finished_orders(app: &Arc<App>) {
-    let Ok(unpriced) = app.store().unpriced_funded_orders() else { return };
-    let parts = app.store().unpriced_book_parts().unwrap_or_default();
+    let Ok(unpriced) = app.reading().and_then(|store| store.unpriced_funded_orders()) else { return };
+    let parts = app.reading().and_then(|store| store.unpriced_book_parts()).unwrap_or_default();
     if unpriced.is_empty() && parts.is_empty() {
         return;
     }
@@ -2574,10 +2704,10 @@ async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(pag
     price_finished_swaps(&app).await;
     price_finished_orders(&app).await;
     if let Some(account) = own {
-        let swaps = app.store().own_trades(account, OWN_TRADES)?;
+        let swaps = app.reading()?.own_trades(account, OWN_TRADES)?;
         return Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "swaps": swaps }))).into_response());
     }
-    let store = app.store();
+    let store = app.reading()?;
     let mut combined = store.swap_history(page.before, 31)?;
     combined.extend(store.funded_order_history(page.before, 31)?);
     combined.extend(store.book_history(page.before, 31)?);
@@ -2609,7 +2739,10 @@ async fn order_outcomes(State(app): State<Arc<App>>, Query(asked): Query<Outcome
         price_finished_swaps(&app).await;
         price_finished_orders(&app).await;
     }
-    let orders = app.store().order_outcomes(&refs)?;
+    if refs.iter().any(|r| matches!(r, crate::order_outcomes::OrderRef::Sell(_))) {
+        app.lapse_swaps()?;
+    }
+    let orders = app.reading()?.order_outcomes_as_is(&refs)?;
     Ok(([(header::CACHE_CONTROL, "public, max-age=10")], Json(json!({ "orders": orders }))).into_response())
 }
 
@@ -2755,7 +2888,7 @@ async fn my_wallets(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 /// if that was asked for.
 async fn wallet(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let store = app.store();
+    let store = app.reading()?;
     let account = store.account(id)?.ok_or(Failure::SignIn)?;
     let wallets = store.proofs(id, &app.address)?;
     let proof = wallets.iter().find(|p| Some(&p.address) == account.wallet.as_ref()).cloned();
@@ -2811,11 +2944,11 @@ async fn search_profiles(State(app): State<Arc<App>>, headers: HeaderMap, Query(
 /// Wallet".
 async fn wallet_profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(address): Path<String>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let found = app.store().wallet_profiles(&[address], viewer);
+    let found = app.reading()?.wallet_profiles(&[address], viewer);
     let (_, profile) = found?.into_iter().next().ok_or(Failure::NotFound)?;
     // The badges too, as in the lookup of many wallets.
-    let badges = app.store().badges(profile.id).unwrap_or_default();
-    let look = app.store().look(profile.id).unwrap_or(serde_json::Value::Null);
+    let badges = app.reading()?.badges(profile.id).unwrap_or_default();
+    let look = app.reading()?.look(profile.id).unwrap_or(serde_json::Value::Null);
     let mut profile = public_wallet_profile(app.origin(), profile);
     profile["badges"] = json!(badges);
     profile["look"] = look;
@@ -2888,9 +3021,9 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
     if request.addresses.len() > crate::proofs::MAX_LOOKUP {
         return Err(Failure::Refused(format!("at most {} addresses at a time", crate::proofs::MAX_LOOKUP)));
     }
-    let found = app.store().wallet_profiles(&request.addresses, viewer)?;
+    let found = app.reading()?.wallet_profiles(&request.addresses, viewer)?;
     let profiles: serde_json::Map<String, serde_json::Value> = {
-        let store = app.store();
+        let store = app.reading()?;
         found
             .into_iter()
             .map(|(address, profile)| {
@@ -2910,13 +3043,13 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
         .filter(|a| a.len() == 64 && a.bytes().all(|b| b.is_ascii_hexdigit()) && !profiles.contains_key(a.as_str()))
         .cloned()
         .collect();
-    let nicknames = app.store().nicknames(&orien).unwrap_or_default();
+    let nicknames = app.reading()?.nicknames(&orien).unwrap_or_default();
     Ok(([(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")], Json(json!({ "profiles": profiles, "nicknames": nicknames }))).into_response())
 }
 
 /// A wallet's vault: sealed bytes, base64.
 async fn read_vault(State(app): State<Arc<App>>, Path(id): Path<String>) -> Answer {
-    let found = app.store().vault(&id).map_err(refused)?.ok_or(Failure::NotFound)?;
+    let found = app.reading()?.vault(&id).map_err(refused)?.ok_or(Failure::NotFound)?;
     // Started by a picture, not yet written: nothing to give.
     if found.0.is_empty() {
         return Err(Failure::NotFound);
@@ -3116,7 +3249,7 @@ async fn make_cover(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, n
 /// A seller's public profile: who they are and what they offer.
 async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let store = app.store();
+    let store = app.reading()?;
     // A block either way makes them nobody to each other, as for an unknown name.
     if store.is_suspended(id)? || viewer.is_some_and(|v| store.blocked_either(id, v).unwrap_or(false)) {
         return Err(Failure::NotFound);
@@ -3146,7 +3279,7 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
 
 /// A profile by its name, as /u/NAME shows it.
 async fn user(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>) -> Answer {
-    let id = app.store().account_by_name(&name)?.ok_or(Failure::NotFound)?;
+    let id = app.reading()?.account_by_name(&name)?.ok_or(Failure::NotFound)?;
     profile(State(app), headers, Path(id)).await
 }
 

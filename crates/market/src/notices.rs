@@ -551,7 +551,7 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Qu
     let mentions = room && matches!(ask.mentions.as_str(), "1" | "true");
     let social = matches!(ask.social.as_str(), "1" | "true");
     let trades = matches!(ask.trades.as_str(), "1" | "true");
-    let store = app.store();
+    let store = app.reading()?;
     // OrienTube is for members with a verified wallet.
     let videos = match app.orientube_library() {
         Some(library) if matches!(ask.videos.as_str(), "1" | "true") && store.wallet_verified(account)? => Some(library),

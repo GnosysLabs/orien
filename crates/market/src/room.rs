@@ -43,6 +43,9 @@ const PEOPLE: usize = 8;
 /// reading the chat (the app asks every few seconds while it's open and in
 /// front), and the most of them an answer names; the rest are counted.
 const HERE_FOR: u64 = 15;
+/// An open chat asks every few seconds: that someone reads it is saved only
+/// this often.
+const HERE_AGAIN: u64 = 5;
 const HERE_SHOWN: usize = 24;
 
 /// What a message just sent named.
@@ -708,6 +711,11 @@ impl Store {
         Ok(people)
     }
 
+    /// When `room_here_mark` last noted this account.
+    fn room_here_seen(&self, account: i64) -> Result<u64> {
+        Ok(self.db.query_row("SELECT seen FROM room_presence WHERE account = ?1", [account], |row| row.get(0)).optional()?.unwrap_or(0))
+    }
+
     /// `account` has the chat open and in front right now.
     pub fn room_here_mark(&self, account: i64) -> Result<()> {
         self.db.execute(
@@ -1327,12 +1335,17 @@ pub struct RoomAsk {
 
 async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query<RoomAsk>) -> Result<Response, Failure> {
     let viewer = app.signed_in(&headers).ok();
-    let store = app.store();
     if ask.here
         && let Some(viewer) = viewer
     {
-        store.room_here_mark(viewer)?;
+        let (seen, at) = (app.reading()?.room_here_seen(viewer)?, now());
+        if seen + HERE_FOR <= at {
+            app.store().room_here_mark(viewer)?;
+        } else if seen + HERE_AGAIN <= at {
+            app.save_later("cannot note who is in the chat", move |store| store.room_here_mark(viewer));
+        }
     }
+    let store = app.reading()?;
     let mut answer = store.room_page(viewer, &ask)?;
     answer["here"] = store.room_here(viewer)?;
     answer["typing"] = store.room_typing(viewer, &app.typing.who(crate::typing::Place::Room, viewer))?;

@@ -134,6 +134,25 @@ impl Store {
     /// Whether `account` may post, change and delete announcements.
     pub fn announcer(&self, account: i64) -> Result<bool> {
         self.seed_announcers()?;
+        self.is_announcer(account)
+    }
+
+    /// Whether `seed_announcers` has someone to add.
+    fn announcers_to_seed(&self) -> Result<bool> {
+        for name in ANNOUNCERS {
+            let to_add: bool = self.db.query_row(
+                "SELECT NOT EXISTS (SELECT 1 FROM announcement_meta WHERE key = ?1) AND EXISTS (SELECT 1 FROM accounts WHERE lower(name) = lower(?2))",
+                [&format!("announcer:{}", name.to_lowercase()), name],
+                |r| r.get(0),
+            )?;
+            if to_add {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn is_announcer(&self, account: i64) -> Result<bool> {
         if self.is_suspended(account)? {
             return Ok(false);
         }
@@ -280,7 +299,7 @@ impl Store {
             Some(viewer) => {
                 let read = self.announcements_read(viewer)?;
                 let unread: i64 = self.db.query_row("SELECT COUNT(*) FROM announcements WHERE id > ?1", [read], |row| row.get(0))?;
-                (self.announcer(viewer)?, unread)
+                (self.is_announcer(viewer)?, unread)
             }
             None => (false, 0),
         };
@@ -320,7 +339,10 @@ async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query
 
 async fn summary(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let viewer = app.signed_in(&headers).ok();
-    let answer = app.store().announcements_summary(viewer)?;
+    if viewer.is_some() && app.reading()?.announcers_to_seed()? {
+        app.store().seed_announcers()?;
+    }
+    let answer = app.reading()?.announcements_summary(viewer)?;
     Ok(([NO_STORE], Json(answer)).into_response())
 }
 

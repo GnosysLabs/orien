@@ -910,7 +910,7 @@ fn private(answer: Value) -> Response {
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
-    Ok(private(json!({ "groups": app.store().groups_of(account)? })))
+    Ok(private(json!({ "groups": app.reading()?.groups_of(account)? })))
 }
 
 #[derive(Deserialize)]

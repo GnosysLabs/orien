@@ -2174,7 +2174,7 @@ fn fresh(value: Value) -> Response {
 /// A pet account can't adopt, and neither can OrienBot.
 fn owner_of(app: &App, headers: &HeaderMap) -> Result<i64, Failure> {
     let account = app.signed_in(headers)?;
-    let store = app.store();
+    let store = app.reading()?;
     if store.pet_of_account(account)?.is_some() || store.pet_home_of_account(account)?.is_some() || store.room_bot_id()? == Some(account) {
         return Err(Failure::Forbidden("this account can't have an Orien".into()));
     }
@@ -2193,7 +2193,7 @@ async fn me(State(app): State<Arc<App>>, headers: HeaderMap, Query(seen): Query<
 
 async fn summary(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
-    Ok(fresh(json!({ "pet": app.store().pet_summary(owner, now())? })))
+    Ok(fresh(json!({ "pet": app.reading()?.pet_summary(owner, now())? })))
 }
 
 #[derive(Deserialize)]

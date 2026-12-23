@@ -1248,6 +1248,8 @@ impl Store {
             bail!("a post has at most {MAX_PICTURES} photos");
         }
         let at = now();
+        // Nobody sees the post before its photos, GIF and poll are there.
+        self.db.execute_batch("SAVEPOINT whole_post")?;
         self.db.execute(
             "INSERT INTO posts (author, kind, body, parent, created, reply_to) VALUES (?1, 'post', ?2, ?3, ?4, ?5)",
             params![author, body, parent, at as i64, reply_to],
@@ -1272,8 +1274,10 @@ impl Store {
         if let Err(error) = done {
             self.db.execute("DELETE FROM posts WHERE id = ?1", [id])?;
             self.db.execute("UPDATE post_pictures SET post = NULL WHERE post = ?1", [id])?;
+            self.db.execute_batch("RELEASE whole_post")?;
             return Err(error);
         }
+        self.db.execute_batch("RELEASE whole_post")?;
         if let Some(parent) = parent {
             self.notice_reply(id, author, parent, reply_to)?;
         }
@@ -1705,7 +1709,7 @@ async fn members(State(app): State<Arc<App>>, headers: HeaderMap, Query(find): Q
 
 async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Query<Before>) -> Result<Response, Failure> {
     let me = viewer(&app, &headers);
-    let store = app.store();
+    let store = app.reading()?;
     if page.only.as_deref() == Some("foryou") {
         let now = now();
         let at = page.at.unwrap_or(now).min(now).max(now.saturating_sub(86_400));
@@ -1755,7 +1759,7 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
     let board = app.community().snapshot();
     let you = match me {
         Some(account) => {
-            let store = app.store();
+            let store = app.reading()?;
             let name = store.account(account)?.map(|a| (a.name, a.picture));
             let verified = !store.verified_wallets(account)?.is_empty();
             let stats = board.as_ref().and_then(|b| b.accounts.get(&account).cloned());
@@ -1768,7 +1772,7 @@ async fn board_answer(State(app): State<Arc<App>>, headers: HeaderMap) -> Result
     // Each ranked miner's badges, beside their name.
     let mut shown = serde_json::to_value(&board).unwrap_or(Value::Null);
     if let (Some(board), Some(rows)) = (board.as_ref(), shown["miners"].as_array_mut()) {
-        let store = app.store();
+        let store = app.reading()?;
         for (row, miner) in rows.iter_mut().zip(&board.miners) {
             if let Some(account) = miner.account {
                 row["badges"] = json!(store.badges(account).unwrap_or_default());

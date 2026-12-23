@@ -224,6 +224,13 @@ impl Store {
         Store::with(Connection::open(path)?)
     }
 
+    /// Another connection to a database already open here, that only reads.
+    pub(crate) fn open_to_read(path: &Path) -> Result<Store> {
+        let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+        db.execute_batch("PRAGMA query_only = ON")?;
+        Ok(Store { db, sale_key: None })
+    }
+
     pub fn in_memory() -> Result<Store> {
         Store::with(Connection::open_in_memory()?)
     }
@@ -868,6 +875,15 @@ impl Store {
 
     /// The account a browser's token signs in, if it is still good.
     pub fn session(&self, token: &str) -> Result<Option<i64>> {
+        let Some((account, renew)) = self.session_as_is(token)? else { return Ok(None) };
+        if renew {
+            self.db.execute("UPDATE sessions SET expires = ?2 WHERE token = ?1", params![token_hash(token), now() + SESSION_SECONDS])?;
+        }
+        Ok(Some(account))
+    }
+
+    /// The same, only read, with whether the session is due to be renewed.
+    pub(crate) fn session_as_is(&self, token: &str) -> Result<Option<(i64, bool)>> {
         let hash = token_hash(token);
         let found: Option<(i64, u64)> = self
             .db
@@ -878,12 +894,8 @@ impl Store {
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
-        let Some((account, expires)) = found else { return Ok(None) };
         // Renewed at most once a day, to keep writes rare.
-        if expires < now() + SESSION_SECONDS - 24 * 3600 {
-            self.db.execute("UPDATE sessions SET expires = ?2 WHERE token = ?1", params![hash, now() + SESSION_SECONDS])?;
-        }
-        Ok(Some(account))
+        Ok(found.map(|(account, expires)| (account, expires < now() + SESSION_SECONDS - 24 * 3600)))
     }
 
     pub fn end_session(&self, token: &str) -> Result<()> {
