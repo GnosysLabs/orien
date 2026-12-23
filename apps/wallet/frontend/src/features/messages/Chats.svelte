@@ -91,7 +91,7 @@
   });
 </script>
 
-<section aria-label={t('Messages')}>
+<section aria-label={t('Messages')} class:larger={settings.chatText > 1}>
   <div class="search">
     <div class="field">
       <Search size={14}/>
@@ -180,11 +180,11 @@
   .search { padding: 16px 12px 12px 16px; }
   .field { min-height: 33px; color: var(--dim); border: 1px solid var(--stroke); border-radius: 7px; flex: 1; min-width: 0; padding: 0 4px 0 10px; }
   .field:focus-within { border-color: var(--accent); }
-  input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: 12.5px; outline: none; }
+  input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: calc(12.5px * var(--chat-text, 1)); outline: none; }
   .tabs, h2 { padding: 0 17px 8px; gap: 4px; }
-  h2 { color: var(--dim); font-size: 12px; font-weight: 500; }
+  h2 { color: var(--dim); font-size: calc(12px * var(--chat-text, 1)); font-weight: 500; }
   .sign-in span { max-width: 25ch; text-align: center; text-wrap: balance; }
-  .list { overflow: auto; padding: 2px 9px 12px; }
+  .list { overflow: hidden auto; padding: 2px 9px 12px; }
   .row { gap: 11px; width: 100%; padding: 13px 10px; border-radius: 7px; text-align: left; margin-bottom: 2px; }
   .chat { position: relative; }
   .face { position: absolute; top: calc(50% - 19px); left: 10px; border-radius: 50%; }
@@ -194,21 +194,26 @@
   .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature, .crew, .hex)) { background: var(--surface); }
   .info { min-width: 0; flex: 1; }
   .info > span { justify-content: space-between; gap: 5px; }
+  /* Larger words: the time goes under a name that needs the whole line, so the name isn't shrunk for it. */
+  .larger .info > span:first-child { flex-wrap: wrap; row-gap: 0; }
+  .larger .tabs { flex-wrap: wrap; }
+  :global(.orien:not(.phone)) .larger .tabs :global(button.ui-chip) { font-size: calc(12px * min(var(--chat-text, 1), 1.4)); min-height: calc(26px * min(var(--chat-text, 1), 1.4)); }
   .info > span + span { margin-top: 4px; }
   strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Let the avatar frame and name glow paint outside the line. Only text truncates. */
   small.preview { display: flex; align-items: center; min-width: 0; gap: 4px; overflow: visible; }
   .preview :global(.user) { flex: none; max-width: 60%; }
   .excerpt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  strong { font-size: 13px; font-weight: 520; }
+  strong { font-size: calc(13px * var(--chat-text, 1)); font-weight: 520; }
   /* "Adopt an Orien": the egg's colours, until it hatches. */
   strong.egg { background: linear-gradient(90deg, #ffe2a8, #ffb3e1, #b9a8ff, #8ff0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   /* The name truncates; its star sign stays beside it. */
-  .who { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+  /* A bought font or size, and a name shrunk to fit, are in em of this. */
+  .who { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; font-size: calc(14px * var(--chat-text, 1)); }
   .row > .who { flex: 1; }
-  time, small { font-size: 12px; color: var(--dim); }
+  time, small { font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); }
   small :global(svg) { display: inline; vertical-align: -1px; }
-  time { font-size: 11px; flex: none; }
+  time { font-size: calc(11px * var(--chat-text, 1)); flex: none; }
   i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   /* iPhone: 16 pt margins and filter chips tall enough to tap. */
   :global(.phone) .search { padding: 12px 6px 10px 16px; gap: 2px; }

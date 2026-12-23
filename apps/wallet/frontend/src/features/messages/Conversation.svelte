@@ -881,11 +881,11 @@
 <style>
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .heading, .find, .who, .notice, .reactions, article, .day { display: flex; gap: 10px; align-items: center; }
-  .heading { padding: 0 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
+  .heading { padding: 4px 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
   .who { flex: 1; min-width: 0; text-align: left; }
   .who > span { min-width: 0; }
   .here-count, .here-faces { display: flex; align-items: center; flex: none; }
-  .here-count { gap: 6px; color: var(--dim); font-size: 12px; }
+  .here-count { gap: 6px; color: var(--dim); font-size: calc(12px * var(--chat-text, 1)); }
   .here-count::before { content: ''; width: 7px; height: 7px; background: #4fc27f; border-radius: 50%; }
   .here-count:hover { color: var(--ink); }
   .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
@@ -896,22 +896,22 @@
   .here-faces button:not(.more):has(> :global(.look-frame)) { clip-path: none; }
   .here-faces button + button { margin-left: -8px; }
   .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
-  .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }
+  .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: calc(11px * var(--chat-text, 1)); }
   .packet { width: 20px; height: 14px; border-radius: 3px; background: radial-gradient(circle, #ffdb87 2.5px, transparent 3px), linear-gradient(154deg, #eb4635 49%, #b50f21 50%); }
-  .notice { font-size: 12px; padding: 9px 18px; justify-content: center; background: var(--panel); color: var(--quiet); }
+  .notice { font-size: calc(12px * var(--chat-text, 1)); padding: 9px 18px; justify-content: center; background: var(--panel); color: var(--quiet); }
   .typing { display: block; margin: 0 0 7px; }
   .who strong, .who small, .quote span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
+  .who strong { font-size: calc(14px * var(--chat-text, 1)); letter-spacing: -.018em; font-weight: 550; }
   /* The name truncates; a star sign stays beside it. */
   .who strong { display: flex; align-items: center; }
   .who .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  small { font-size: 11.5px; color: var(--dim); }
-  .find { font-size: 12px; color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
+  small { font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); }
+  .find { font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
   input, input:focus-visible { flex: 1; color: var(--ink); outline: none; min-width: 0; }
   .transcript { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 0 clamp(18px, 2.2vw, 46px) 8px; }
   .history { display: flow-root; }
   .retry { display: block; margin: 14px auto; }
-  .day, .system { justify-content: center; font-size: 11.5px; color: var(--dim); text-align: center; margin: 20px 0 12px; }
+  .day, .system { justify-content: center; font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); text-align: center; margin: 20px 0 12px; }
   .day::before, .day::after { content: ''; height: 1px; background: var(--divider); flex: 1; }
   article { position: relative; margin-top: 15px; gap: 9px; align-items: end; }
   article.same { margin-top: 4px; }
@@ -919,7 +919,7 @@
   /* OrienBot's face can't be opened, but stays at full strength, like everyone's. */
   .face button:disabled { opacity: 1; cursor: default; }
   .content { max-width: min(76%, 740px); min-width: 0; }
-  .byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
+  .byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: calc(12px * var(--chat-text, 1)); }
   .byline b { color: var(--quiet); font-weight: 550; }
   .direct .message-line { position: relative; }
   /* Room beside the bubble for its tools, after the face. */
@@ -929,7 +929,7 @@
   .own .byline { flex-direction: row-reverse; margin: 0 3px 5px 0; }
   .own .content:not(.media) .byline + .message-line .bubble { margin-left: auto; }
   .bubble { background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px;
-    font-size: 13.5px; line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
+    font-size: calc(13.5px * var(--chat-text, 1)); line-height: 1.5; color: var(--ink); letter-spacing: -.006em; }
   .own { flex-direction: row-reverse; }
   /* Mirror everyone else's corner: the square one points at your face, top right. */
   .own .bubble { border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; }
@@ -944,7 +944,7 @@
   .content.privateGif { width: min(240px, 70%); }
   .media .bubble { width: 100%; padding: 0; background: none; }
   .media .bubble::before { display: none; }
-  .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
+  .media .bubble time { display: block; margin: 2px 0 0; font-size: calc(11px * var(--chat-text, 1)); color: var(--dim); }
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
   .own .media .bubble :global(.media), .own .media .bubble :global(.invite), .own .media .bubble :global(:is(.post, .made)) { margin-left: auto; }
@@ -967,32 +967,32 @@
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
   /* Not pre-wrap: it showed the gap between the name and the text as an empty line. */
   .quote { white-space: normal; user-select: text; -webkit-user-select: text; }
-  .quote { display: block; text-align: left; max-width: 100%; border-left: 2px solid var(--accent); padding: 1px 0 1px 9px; color: var(--quiet); font-size: 12px; margin: 0 0 6px; }
-  time, .edited { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .quote { display: block; text-align: left; max-width: 100%; border-left: 2px solid var(--accent); padding: 1px 0 1px 9px; color: var(--quiet); font-size: calc(12px * var(--chat-text, 1)); margin: 0 0 6px; }
+  time, .edited { display: inline-block; font-size: calc(10.5px * var(--chat-text, 1)); color: var(--dim); white-space: nowrap; }
   .bubble time, .edited { margin-left: 9px; }
   .own time { color: var(--quiet); }
   @media (hover: none) {
     .direct .content, .direct.own .content { max-width: 84%; }
   }
   /* What a message was sent with: quiet, under its bubble, and a click plays it again. */
-  .sent-with { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
+  .sent-with { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 4px 3px 0; font-size: calc(10.5px * var(--chat-text, 1)); color: var(--dim); }
   .sent-with:hover { color: var(--ink); }
   .own .sent-with { margin-left: auto; }
   /* A message on its way looks sent at once, in place; only one that didn't go is faded. */
   .unsent .message-line { opacity: .5; }
-  .going { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
+  .going { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 4px 3px 0; font-size: calc(10.5px * var(--chat-text, 1)); color: var(--dim); }
   .own .going { margin-left: auto; }
   .unsent .going span { color: var(--danger, #ff6b6b); }
   .going button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .reactions { margin-top: 4px; gap: 4px; flex-wrap: wrap; }
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
-  .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
+  .reactions button { font-size: calc(11px * var(--chat-text, 1)); background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
   footer { --gutter: 20px; --composer-gutter: 20px; --composer-top: 14px; padding: 14px var(--gutter) 18px; position: relative; }
-  footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
+  footer p { color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); margin: 0 0 9px; text-align: center; }
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
   @media (max-width: 800px) {
-    .heading { padding: 0 8px; gap: 4px; }
+    .heading { padding: 4px 8px; gap: 4px; }
     footer { --gutter: 10px; --composer-gutter: 10px; --composer-top: 10px; padding: 10px; }
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }
@@ -1001,8 +1001,8 @@
   :global(.phone) .heading { padding: 0 6px 0 2px; gap: 2px; min-height: 56px; }
   :global(.phone) .heading .back { padding: 0; min-width: 40px; color: var(--ink); }
   :global(.phone) .who { gap: 10px; min-height: 44px; padding: 0 4px; }
-  :global(.phone) .who strong { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
-  :global(.phone) .who small { font-size: .8125rem; line-height: 1.3; }
+  :global(.phone) .who strong { font-size: calc(1.0625rem * var(--chat-text, 1)); font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  :global(.phone) .who small { font-size: calc(.8125rem * var(--chat-text, 1)); line-height: 1.3; }
   :global(.phone) .heading > .icon:last-child { color: var(--ink); }
   :global(.phone) .find { padding: 0 6px 0 16px; min-height: 48px; }
   :global(.phone) .transcript { padding: 0 16px 8px; }
@@ -1018,7 +1018,7 @@
   .reactions .super-mark { margin-right: 3px; vertical-align: -.1em; }
   .sheet { display: grid; margin: -8px -12px 0; }
   .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
-    border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
+    border: none; border-radius: 0; background: none; color: var(--ink); font-size: calc(15px * var(--chat-text, 1)); font-weight: 500; text-align: left; }
   .sheet .action + .action { border-top: 1px solid var(--divider); }
   .sheet .action :global(svg) { flex: none; color: var(--quiet); }
   .sheet em { margin-left: auto; font-style: normal; color: var(--dim); }
@@ -1042,15 +1042,15 @@
     transform-origin: left; transform: scaleX(calc(1 - var(--shout-done, 0))); transition: transform .5s linear; }
   .shouter { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
   .who-shouted { display: flex; align-items: center; gap: 9px; min-width: 0; text-align: left; }
-  .who-shouted b { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+  .who-shouted b { display: flex; align-items: center; min-width: 0; font-size: calc(13px * var(--chat-text, 1)); font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
   .who-shouted b > span { overflow-wrap: anywhere; }
-  .shout-mark { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--gold-ink); font-size: 11.5px; font-weight: 650; }
+  .shout-mark { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--gold-ink); font-size: calc(11.5px * var(--chat-text, 1)); font-weight: 650; }
   .shout-mark :global(svg) { filter: drop-shadow(0 0 var(--shout-glow, 4px) color-mix(in srgb, var(--gold) 75%, transparent));
     animation: shout-breathe 2.6s ease-in-out infinite alternate; }
-  .shout-left { margin-left: auto; flex: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gold-ink); }
+  .shout-left { margin-left: auto; flex: none; font-size: calc(12px * var(--chat-text, 1)); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gold-ink); }
   .shout-end { flex: none; width: 26px; height: 26px; min-height: 26px; margin: -3px -6px -3px 0; }
   .shout-body { display: flex; align-items: flex-start; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-left: 39px; }
-  .shout-body p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .shout-body p { flex: 1; min-width: 0; font-size: calc(13.5px * var(--chat-text, 1)); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
   .shout-thumb { position: sticky; top: 0; flex: none; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; background: var(--surface);
     box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 35%, transparent); }
   :global(.phone) .shout { padding: 13px 16px 11px; }
@@ -1059,7 +1059,7 @@
 
   /* The shouted message glows in the chat too: one smooth breath in and out. */
   @property --shout-glow { syntax: '<length>'; inherits: true; initial-value: 0px; }
-  .byline .shout-mark { font-size: 11px; gap: 3px; }
+  .byline .shout-mark { font-size: calc(11px * var(--chat-text, 1)); gap: 3px; }
   .shouted .message-line { animation: shout-breathe 2.6s ease-in-out infinite alternate; }
   .shouted .bubble { filter: drop-shadow(0 0 var(--shout-glow, 6px) color-mix(in srgb, var(--gold) 72%, transparent)); }
   .shouted .content:not(.media) .bubble:not(.bare) { outline: 1px solid color-mix(in srgb, var(--gold) 80%, transparent); outline-offset: 1px; }
@@ -1067,7 +1067,7 @@
   @media (prefers-reduced-motion: reduce) {
     .shouted .message-line, .shout-mark :global(svg) { animation: none; --shout-glow: 7px; }
   }
-  .confirm-words { color: var(--quiet); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  .confirm-words { color: var(--quiet); font-size: calc(13.5px * var(--chat-text, 1)); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
     max-height: 30vh; overflow-y: auto; border-left: 2px solid #ffbd50; padding-left: 10px; }
-  .confirm-issue { color: var(--danger, #ff7b72); font-size: 12.5px; }
+  .confirm-issue { color: var(--danger, #ff7b72); font-size: calc(12.5px * var(--chat-text, 1)); }
 </style>

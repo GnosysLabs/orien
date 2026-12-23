@@ -35,7 +35,7 @@
 <style>
   .made { width: min(100%, 520px, calc(560px * var(--ratio))); margin-top: 10px; }
   /* Whole here: a chat has no .line, .muted or .link of its own. */
-  .under { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; font-size: 12.5px; }
+  .under { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; font-size: calc(12.5px * var(--chat-text, 1)); }
   .under .muted { color: var(--quiet); }
   .remix { gap: 6px; border-radius: 99px; }
   .remix b { color: var(--dim); font-weight: 500; }

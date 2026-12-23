@@ -58,10 +58,10 @@
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tube-play { position: relative; display: grid; place-items: center; width: 54px; height: 54px; padding-left: 3px; border-radius: 50%; background: rgba(9, 8, 16, .72); color: white; transition: transform .15s; }
   button.video-card:hover .tube-play { transform: scale(1.08); }
-  .tube-screen small { position: absolute; right: 9px; bottom: 9px; padding: 3px 6px; border-radius: 5px; background: rgba(9, 8, 16, .78); color: white; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tube-screen small { position: absolute; right: 9px; bottom: 9px; padding: 3px 6px; border-radius: 5px; background: rgba(9, 8, 16, .78); color: white; font-size: calc(12px * var(--chat-text, 1)); font-variant-numeric: tabular-nums; }
   .tube-info { display: grid; gap: 4px; padding: 13px 15px 15px; }
-  .tube-info small { color: var(--dim); font-size: 12.5px; line-height: 1.4; }
-  strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 17px; font-weight: 600; line-height: 1.35; }
+  .tube-info small { color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.4; }
+  strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: calc(17px * var(--chat-text, 1)); font-weight: 600; line-height: 1.35; }
   .tube-gone .tube-screen { opacity: .5; }
   .tube-gone strong { color: var(--dim); }
   @media (prefers-reduced-motion: reduce) { .tube-play { transition: none; } }

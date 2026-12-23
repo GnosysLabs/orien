@@ -73,7 +73,7 @@
 {/if}
 
 <style>
-  small { display: block; color: var(--quiet); font-size: 11px; }
+  small { display: block; color: var(--quiet); font-size: calc(11px * var(--chat-text, 1)); }
   .drawn { position: relative; }
   .drawn :global(.made) { margin-top: 4px; }
   .drawn .open { position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
@@ -84,12 +84,12 @@
   .art { position: absolute; top: 0; left: 0; width: 75%; max-height: 150px; overflow: hidden; opacity: .5; z-index: -1; pointer-events: none;
     mask-image: linear-gradient(to bottom, #000, transparent), linear-gradient(to right, #000 40%, transparent); mask-composite: intersect; }
   .art :global(img) { display: block; width: 100%; height: 150px; object-fit: cover; }
-  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
+  .eyebrow { font-size: calc(11px * var(--chat-text, 1)); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
   .who { display: block; margin: 5px 0 4px; font-weight: 600; }
   .said { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* Over the button that opens the post. */
-  .translate { display: flex; position: relative; z-index: 1; align-items: center; gap: 5px; width: fit-content; height: 22px; padding: 0 9px; white-space: nowrap;
-    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; opacity: .75; font-size: 11.5px; }
+  .translate { display: flex; position: relative; z-index: 1; align-items: center; gap: 5px; width: fit-content; height: calc(22px * var(--chat-text, 1)); padding: 0 9px; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; opacity: .75; font-size: calc(11.5px * var(--chat-text, 1)); }
   .translate :global(svg) { flex: none; }
   .translate .dot { opacity: .6; }
   .translate:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }

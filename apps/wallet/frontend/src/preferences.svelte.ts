@@ -11,6 +11,10 @@ export const themes = {
   sakura: 'Sakura', riviera: 'Riviera', citrus: 'Citrus', drift: 'Drift',
 } as const;
 
+/** How large the words in chats are, as a multiple of their usual size. */
+export const chatSizes = [1, 1.2, 1.4, 1.7] as const;
+export type ChatSize = typeof chatSizes[number];
+
 export type Theme = keyof typeof themes;
 export interface Preferences {
   language: string;
@@ -18,15 +22,17 @@ export interface Preferences {
   hidden: boolean;
   filter: Filter;
   collapsed: boolean;
+  chatText: ChatSize;
 }
 
 export class Display {
-  settings: Preferences = $state({ language: 'en', theme: 'obsidian', hidden: false, filter: 'All', collapsed: false });
+  settings: Preferences = $state({ language: 'en', theme: 'obsidian', hidden: false, filter: 'All', collapsed: false, chatText: 1 });
   expanded = $state(false);
 
   constructor(initial: Partial<Omit<Preferences, 'theme'>> & { theme?: Theme | 'tokyo' }) {
     this.settings.hidden = initial.hidden === true;
     this.settings.collapsed = initial.collapsed === true;
+    if (initial.chatText && chatSizes.includes(initial.chatText)) this.settings.chatText = initial.chatText;
     if (initial.language) this.settings.language = initial.language;
     const theme = initial.theme === 'tokyo' ? 'san-francisco' : initial.theme;
     if (theme && Object.prototype.hasOwnProperty.call(themes, theme)) this.settings.theme = theme;

@@ -67,12 +67,12 @@
   .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: min(400px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
     background: linear-gradient(135deg, #17132a, #0d0c12); }
   .words { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 56px); }
-  .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
-  small { display: block; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
-  .done { display: flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12.5px; color: #8fe0b0; }
+  .words b { display: block; font-size: calc(15px * var(--chat-text, 1)); font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+  small { display: block; font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); overflow-wrap: anywhere; }
+  .done { display: flex; align-items: center; gap: 5px; margin-left: auto; font-size: calc(12.5px * var(--chat-text, 1)); color: #8fe0b0; }
   .done :global(svg) { flex: none; }
-  .accept { margin-left: auto; padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .accept { margin-left: auto; padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: calc(13px * var(--chat-text, 1)); white-space: nowrap; }
   .accept:disabled { opacity: .5; }
   .accept.taken { background: rgba(255, 255, 255, .08); color: var(--dim); cursor: default; }
-  .problem { flex-basis: 100%; margin: 0; font-size: 12px; color: #f3a0a0; }
+  .problem { flex-basis: 100%; margin: 0; font-size: calc(12px * var(--chat-text, 1)); color: #f3a0a0; }
 </style>

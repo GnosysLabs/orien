@@ -75,8 +75,8 @@
     mask-image: linear-gradient(90deg, transparent 10%, #000 95%), linear-gradient(#000 40%, transparent);
     mask-composite: intersect; }
   .inside { padding: 16px 18px 18px; display: flex; flex-direction: column; justify-content: end; align-items: start; gap: 4px; }
-  .story h2 { font-size: 19px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
-  p { font-size: 13px; max-width: 46ch; color: var(--dim); }
-  .line.name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .story h2 { font-size: calc(19px * var(--chat-text, 1)); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+  p { font-size: calc(13px * var(--chat-text, 1)); max-width: 46ch; color: var(--dim); }
+  .line.name { font-size: calc(13px * var(--chat-text, 1)); font-weight: 600; margin-bottom: 4px; }
   .action { margin-top: 7px; }
 </style>

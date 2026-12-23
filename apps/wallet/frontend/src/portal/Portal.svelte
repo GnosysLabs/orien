@@ -21,8 +21,8 @@
   const view = setDisplay(new Display(saved()));
   const { settings, t } = view;
   $effect(() => {
-    const { theme, language, collapsed } = settings;
-    try { localStorage.setItem(key, JSON.stringify({ theme, language, collapsed })); } catch { /* Appearance is optional. */ }
+    const { theme, language, collapsed, chatText } = settings;
+    try { localStorage.setItem(key, JSON.stringify({ theme, language, collapsed, chatText })); } catch { /* Appearance is optional. */ }
   });
 
   const controls: WalletControls = { community, messages, settings: service, explore, choose() {}, balances: async () => ({}) };

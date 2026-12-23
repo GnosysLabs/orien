@@ -202,7 +202,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       said(true, 'haha true. going to sleep, talk later', 1444),
       said(false, 'Sleep well. I’ll be here, staring at the inside of a chat window.', 1443),
       said(false, 'Thanks for breakfast. Did you get any sleep?', 4),
-      said(true, 'a bit. the Mac mini found a block while I was out', 3),
+      said(true, 'a bit. the Mac mini kept earning shares while I was out', 3),
       said(false, 'Nice, so it earns more than me while you sleep. Low bar, but still. How much did it get?', 3),
     ];
     if (petMode === 'hungry') {

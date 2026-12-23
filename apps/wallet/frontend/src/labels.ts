@@ -179,7 +179,7 @@ export const labels = [
   'Not an Orien address', '✓ Valid address', "That is this wallet's own address",
   "That is not this wallet's password.", 'Enter an amount, such as 12 or 0.25.',
   'Safe to share: an address can only receive ORN.',
-  'Pick a conversation to read it.', 'Translate messages', 'Translated', 'Show original', 'Show translation', 'New group', 'Group name',
+  'Pick a conversation to read it.', 'Chat text size', 'Translate messages', 'Translated', 'Show original', 'Show translation', 'New group', 'Group name',
   'Add people by name', 'Group members', 'Create group', 'Leave group', 'Remove admin', 'Make admin',
   'Admin', 'Mute the group chat', 'Unmute the group chat', 'Banned', 'Moderator', 'Here now',
   'React', 'Delete', 'Report', 'Send report', 'Unban', 'Ban', 'Block', 'Unblock', 'Delete conversation',

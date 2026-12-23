@@ -41,5 +41,5 @@
   .media button { display: block; width: 100%; min-width: 0; min-height: 0; overflow: hidden; cursor: zoom-in; }
   .media button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .tag { position: absolute; left: 10px; bottom: 10px; padding: 2px 6px; border-radius: 6px;
-    background: #0009; color: white; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    background: #0009; color: white; font-size: calc(11px * var(--chat-text, 1)); font-weight: 700; letter-spacing: .04em; }
 </style>

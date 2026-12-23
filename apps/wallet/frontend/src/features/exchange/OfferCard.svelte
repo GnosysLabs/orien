@@ -123,36 +123,36 @@
 <style>
   /* The same frame as a shared collectable or video, ruled inside like the Exchange. */
   .offer-card { box-sizing: border-box; width: 100%; min-width: min(290px, 100%); max-width: 420px; margin-top: 7px; border: 1px solid var(--stroke); border-radius: 15px; overflow: hidden;
-    color: var(--ink); background: var(--surface); font-size: 13px; line-height: 1.4; text-align: left; font-variant-numeric: tabular-nums; }
+    color: var(--ink); background: var(--surface); font-size: calc(13px * var(--chat-text, 1)); line-height: 1.4; text-align: left; font-variant-numeric: tabular-nums; }
   .kind, .fact, .deal { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; padding: 10px 15px; }
   .kind { justify-content: flex-start; align-items: center; gap: 7px; color: var(--dim); }
   .kind :global(svg) { flex: none; }
   .kind b { margin-inline-start: auto; font-weight: 560; color: var(--ink); }
   .deal, .fact, .none, .act { border-top: 1px solid var(--stroke); }
   .deal { padding-block: 13px; }
-  .deal strong { font-size: 21px; font-weight: 560; letter-spacing: -.03em; line-height: 1.25; }
-  .deal small { color: var(--dim); font-size: 13px; font-weight: 440; letter-spacing: 0; }
+  .deal strong { font-size: calc(21px * var(--chat-text, 1)); font-weight: 560; letter-spacing: -.03em; line-height: 1.25; }
+  .deal small { color: var(--dim); font-size: calc(13px * var(--chat-text, 1)); font-weight: 440; letter-spacing: 0; }
   .fact { color: var(--dim); }
   .fact span { min-width: 0; overflow-wrap: anywhere; }
   .fact b { font-weight: 520; color: var(--ink); }
   .act { padding: 12px 15px; }
   /* On a phone: where the button would be, and where to go instead. */
-  .desk { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; font-size: 14px; font-weight: 560; }
+  .desk { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; font-size: calc(14px * var(--chat-text, 1)); font-weight: 560; }
   .desk :global(svg) { flex: none; color: var(--dim); }
-  .act small, .none small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+  .act small, .none small { display: block; color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.45; }
   .none { display: grid; gap: 3px; padding: 14px 15px; }
-  .became { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 11px 15px; border-top: 1px solid var(--stroke); font-size: 14px; }
+  .became { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 11px 15px; border-top: 1px solid var(--stroke); font-size: calc(14px * var(--chat-text, 1)); }
   .became strong { font-weight: 560; }
-  .became span { margin-inline-start: auto; color: var(--dim); font-size: 12.5px; }
-  .became small { flex-basis: 100%; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+  .became span { margin-inline-start: auto; color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); }
+  .became small { flex-basis: 100%; color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.45; }
   .became :global(svg) { flex: none; }
   .became.filled { color: var(--good, #5fd3a1); background: color-mix(in srgb, var(--good, #5fd3a1) 9%, transparent); }
   .became.filled strong { font-weight: 600; }
   .over .deal strong, .over .fact b { color: var(--dim); }
-  .none strong { font-size: 14px; font-weight: 560; }
+  .none strong { font-size: calc(14px * var(--chat-text, 1)); font-weight: 560; }
   .over { color: var(--quiet); }
   /* The Exchange ticket's own Buy and Sell colours. */
-  .go { display: block; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  .go { display: block; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 9px; font: inherit; font-size: calc(14px * var(--chat-text, 1)); font-weight: 600; cursor: pointer;
     color: #2b0d0d; background: color-mix(in srgb, var(--danger, #e5675d) 65%, var(--dim)); }
   .go.buy { color: #0c2216; background: color-mix(in srgb, var(--good, #5fd3a1) 82%, var(--dim)); }
   .go:enabled:hover { filter: brightness(1.07); }

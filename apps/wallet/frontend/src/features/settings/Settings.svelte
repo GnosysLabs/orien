@@ -24,6 +24,7 @@
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChatText from '../../components/ChatText.svelte';
   import Check from '@lucide/svelte/icons/check';
   import { display, packs, themes, type Theme } from '../../preferences.svelte.ts';
   import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
@@ -372,6 +373,7 @@
             {/each}
           </div>
           <div class="group">
+            <div class="row sizes"><span class="txt"><b>{t('Chat text size')}</b></span><ChatText/></div>
             {@render toggle('Rays chime', t('A soft bell when you earn or give Rays'), chime, setChime)}
           </div>
 
