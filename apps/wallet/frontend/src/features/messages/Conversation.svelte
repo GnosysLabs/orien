@@ -34,6 +34,7 @@
   import { lookOf as known } from '../looks/known.svelte.ts';
   import Composer from './Composer.svelte';
   import { captionOf, sharedPiece } from '../collectables/share.ts';
+  import { isChart } from '../exchange/chartPicture.ts';
   import { sharedVideo } from '../orientube/share.ts';
   import { sharedOffer } from '../exchange/share.ts';
   import { linkedPost } from '../community/postLink.ts';
@@ -767,7 +768,7 @@
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
               {/if}
             {/snippet}
-            <div class="content" class:media class:sticker class:privateMedia class:privateGif={privateMedia && !!message.gif}>
+            <div class="content" class:media class:sticker class:privateMedia class:privateGif={privateMedia && !!message.gif} class:chart={media && isChart(message.pictures)}>
               {#if hasByline && !same}
                 <div class="byline">
                   <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
@@ -942,6 +943,10 @@
   /* Photos and GIFs are narrower in direct chats. A crew invite card isn't: it's as wide as in the group chat. */
   .content.privateMedia { width: min(300px, 74%); }
   .content.privateGif { width: min(240px, 70%); }
+  /* A shared price chart is larger than a photo, so its prices and times can be read. */
+  .content.media.chart { width: 480px; }
+  .direct .content.media.chart { max-width: calc(100% - 115px); }
+  .direct.own .content.media.chart { max-width: calc(100% - 179px); }
   .media .bubble { width: 100%; padding: 0; background: none; }
   .media .bubble::before { display: none; }
   .media .bubble time { display: block; margin: 2px 0 0; font-size: calc(11px * var(--chat-text, 1)); color: var(--dim); }
