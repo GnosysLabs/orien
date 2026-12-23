@@ -34,6 +34,7 @@
 //! records, as every state before the switch, has the root and the snapshot
 //! it always had.
 
+use crate::delegation::{self, Operator};
 use crate::genesis::Member;
 use crate::types::AccountId;
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -277,9 +278,151 @@ pub fn lift(weights: &mut [u64], lifted: &[bool], parts: u64) {
     }
 }
 
+/// How many more coins behind `operator` would still earn in full: until
+/// what others have behind it reaches `WEIGHT_CAP` times its own stake, or
+/// its weight reaches the most a staked validator may have, whichever comes
+/// first. Past that the validator earns no more, and what it does earn is
+/// shared among more coins.
+///
+/// This decides nothing in the network: it is for telling people. It works
+/// from what a client knows, by the rules of `close::next_validators`:
+/// `operators` with what stands behind them now, the epoch's `members`
+/// (one that weighs no more than `OUT_WEIGHT` is out of the vote) and the
+/// weight of the launch `seats`, which make room as stake arrives. A
+/// validator that is out of the vote is answered for as if it were back.
+pub fn room(operator: &Operator, operators: &[Operator], members: &[Member], seats: &[u64]) -> u64 {
+    let of = |account: &AccountId| operators.iter().find(|other| other.account == *account);
+    let own = delegation::weight(operator.own, operator.delegated);
+    // The other staked validators: what each weighs before any cut, which
+    // the seats make room for, and whether it is in the vote.
+    let others: Vec<(u64, bool)> = members
+        .iter()
+        .filter(|member| member.seat.is_none() && member.account != Some(operator.account))
+        .map(|member| {
+            let listed = member.account.as_ref().and_then(of);
+            let wanted = listed.map_or(member.stake, |other| delegation::weight(other.own, other.delegated));
+            (wanted, member.stake > OUT_WEIGHT)
+        })
+        .collect();
+    let seated: Vec<(u64, bool)> = members
+        .iter()
+        .filter_map(|member| Some((*seats.get(member.seat? as usize)?, member.stake > OUT_WEIGHT)))
+        .collect();
+    let seats_total: u128 = seats.iter().map(|seat| *seat as u128).sum();
+    let seats_in_vote = seated.iter().any(|(_, votes)| *votes);
+    let in_vote = 1 + others.iter().filter(|(_, votes)| *votes).count() as u64;
+    let parts = if seats_in_vote { MOST_SHARE } else { MOST_SHARE.min(in_vote) };
+
+    let earns_in_full = |more: u64| {
+        let wanted = own.saturating_add(more);
+        let real = others.iter().fold(wanted as u128, |sum, (weight, _)| sum + *weight as u128);
+        let left = seats_total.saturating_sub(real);
+        let mut weights = vec![wanted];
+        weights.extend(others.iter().map(|(weight, votes)| if *votes { *weight } else { OUT_WEIGHT }));
+        weights.extend(seated.iter().map(|(share, votes)| {
+            if *votes { ((left * *share as u128 / seats_total.max(1)) as u64).max(1) } else { OUT_WEIGHT }
+        }));
+        let mut staked = vec![true];
+        staked.extend(others.iter().map(|(_, votes)| *votes));
+        staked.resize(weights.len(), false);
+        let mut seat = vec![false; 1 + others.len()];
+        seat.extend(seated.iter().map(|(_, votes)| *votes));
+        lift(&mut weights, &seat, MOST_SHARE);
+        cap(&mut weights, &staked, parts);
+        weights[0] >= wanted
+    };
+    // Each coin more brings the validator closer to being cut, so the last
+    // amount that is not cut can be searched for.
+    let (mut fits, mut over) = (0, operator.room());
+    if earns_in_full(over) {
+        return over;
+    }
+    while fits + 1 < over {
+        let middle = fits + (over - fits) / 2;
+        if earns_in_full(middle) { fits = middle } else { over = middle }
+    }
+    fits
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use orien_crypto::Hash32;
+
+    const COIN: u64 = 1_000_000_000;
+
+    fn id(byte: u8) -> AccountId {
+        format!("{byte:02x}").repeat(32).parse().expect("an address")
+    }
+
+    fn operator(byte: u8, own: u64, delegated: u64) -> Operator {
+        Operator {
+            account: id(byte),
+            address: String::new(),
+            key: Hash32([0; 32]),
+            own: own * COIN,
+            delegated: delegated * COIN,
+            backers: 1,
+            commission: 200_000,
+            raise: None,
+        }
+    }
+
+    fn member(account: Option<u8>, seat: Option<u16>, stake: u64) -> Member {
+        Member { root: Hash32([0; 32]), height: 10, stake, address: String::new(), account: account.map(id), seat }
+    }
+
+    /// The live network in epoch 937: four launch seats of 750,000 ORN, two
+    /// validators with others behind them, one with none, and one that is
+    /// out of the vote.
+    fn live(hornets: u64) -> (Vec<Operator>, Vec<Member>, Vec<u64>) {
+        let operators =
+            vec![operator(1, 10_000, 118_718), operator(2, 20_000, hornets), operator(3, 90_000, 0), operator(4, 73_600, 0)];
+        let mut members: Vec<Member> = (0..4).map(|n| member(None, Some(n), 590_000 * COIN)).collect();
+        members.extend((1..=3).map(|n| member(Some(n), None, 100_000 * COIN)));
+        members.push(member(Some(4), None, OUT_WEIGHT));
+        (operators, members, vec![750_000 * COIN; 4])
+    }
+
+    #[test]
+    fn room_ends_at_twenty_times_the_own_stake_or_at_an_eighth_of_the_vote() {
+        let (operators, members, seats) = live(331_575);
+        let room = |n: usize| room(&operators[n], &operators, &members, &seats) / COIN;
+        // An eighth of the 2,926,400 ORN that vote is 365,800.
+        assert_eq!(room(0), 81_282, "20 times its own stake comes first");
+        assert_eq!(room(1), 14_225, "the eighth comes first: 20 times its own would leave 68,425");
+        assert_eq!(room(2), 275_800);
+        // Out of the vote now. Back in it, 3,000,000 ORN vote again.
+        assert_eq!(room(3), 301_400);
+    }
+
+    #[test]
+    fn a_validator_at_an_eighth_has_no_room() {
+        for behind in [345_800, 350_000, 400_000, 500_000] {
+            let (operators, members, seats) = live(behind);
+            assert_eq!(room(&operators[1], &operators, &members, &seats), 0, "{behind}");
+        }
+    }
+
+    #[test]
+    fn room_agrees_with_the_weights_the_network_sets() {
+        let (mut operators, mut members, seats) = live(331_575);
+        let left = room(&operators[1], &operators, &members, &seats);
+        for (more, cut) in [(left, false), (left + COIN, true)] {
+            operators[1].delegated = 331_575 * COIN + more;
+            let real: u64 = operators.iter().map(|o| delegation::weight(o.own, o.delegated)).sum();
+            for member in members.iter_mut() {
+                member.stake = match member.account {
+                    Some(account) => operators.iter().find(|o| o.account == account).map(|o| o.own + o.delegated).unwrap(),
+                    None => (3_000_000 * COIN - real) / 4,
+                };
+            }
+            let gone: Vec<bool> = members.iter().map(|member| member.account == Some(id(4))).collect();
+            let wanted = members[5].stake;
+            weigh(&mut members, &Attendance::default(), &gone, true);
+            assert_eq!(members[5].stake < wanted, cut, "{more}");
+        }
+    }
 
     fn share(weights: &[u64], i: usize) -> f64 {
         weights[i] as f64 / weights.iter().sum::<u64>() as f64

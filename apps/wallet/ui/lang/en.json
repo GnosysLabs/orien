@@ -1627,8 +1627,8 @@
       "Enter a commission from 0 to {0}."
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "Only {0} more behind that validator would still count. The rest would be locked without adding to what you earn."
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "The most you can stake here is {0} ORN. Past that this validator can't earn more, so everyone behind it gets less."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -2409,7 +2409,7 @@
   "Your stake": "Your stake",
   "Staked behind you": "Staked behind you",
   "Backers": "Backers",
-  "Room left": "Room left",
+  "Room at full pay": "Room at full pay",
   "Commission": "Commission",
   "The share you keep of what ORN staked behind you earn.": "The share you keep of what ORN staked behind you earn.",
   "Change": "Change",
@@ -2426,7 +2426,7 @@
   "It is new, or it has missed recent checkpoints.": "It is new, or it has missed recent checkpoints.",
   "It runs an old release.": "It runs an old release.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
-  "It is full: more ORN behind it would not count or earn.": "It is full: more ORN behind it would not count or earn.",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "It already earns the most it can. More ORN behind it only lowers what everyone there earns.",
   "Nobody has put a name to it.": "Nobody has put a name to it.",
   "Its commission is about to rise.": "Its commission is about to rise.",
   "Its operator hasn't set a commission yet.": "Its operator hasn't set a commission yet.",
@@ -2437,7 +2437,7 @@
   "It keeps up with the checkpoints.": "It keeps up with the checkpoints.",
   "It runs a current release.": "It runs a current release.",
   "It is one of this hour's validators.": "It is one of this hour's validators.",
-  "It has room for more ORN.": "It has room for more ORN.",
+  "More ORN behind it would earn in full.": "More ORN behind it would earn in full.",
   "It has a name.": "It has a name.",
   "No commission raise is on the way.": "No commission raise is on the way.",
   "This validator has stopped. Unstake to get your ORN back.": "This validator has stopped. Unstake to get your ORN back.",

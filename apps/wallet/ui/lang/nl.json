@@ -1467,8 +1467,8 @@
       "Voer een commissie in van 0 tot {0}."
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "Nog maar {0} achter die validator zou meetellen. De rest zou vastzitten zonder dat je er meer mee verdient."
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "Je kunt hier hoogstens {0} ORN staken. Daarboven kan deze validator niet meer verdienen, dus krijgt iedereen erachter minder."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Jouw stake",
   "Staked behind you": "Achter jou gestaket",
   "Backers": "Stakers",
-  "Room left": "Ruimte over",
+  "Room at full pay": "Ruimte met volle opbrengst",
   "Commission": "Commissie",
   "The share you keep of what ORN staked behind you earn.": "Het deel dat je houdt van wat de achter jou gestakete ORN verdienen.",
   "Change": "Wijzigen",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Hij is nieuw, of heeft recente checkpoints gemist.",
   "It runs an old release.": "Hij draait een oude versie.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Hij is geen validator van dit uur, dus ORN erachter zouden niets verdienen.",
-  "It is full: more ORN behind it would not count or earn.": "Hij zit vol: meer ORN erachter tellen niet mee en verdienen niets.",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Hij verdient al het maximale. Meer ORN erachter verlaagt alleen wat iedereen daar verdient.",
   "Nobody has put a name to it.": "Niemand heeft hem een naam gegeven.",
   "Its commission is about to rise.": "Zijn commissie gaat binnenkort omhoog.",
   "Its operator hasn't set a commission yet.": "Zijn beheerder heeft nog geen commissie ingesteld.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Hij houdt de checkpoints bij.",
   "It runs a current release.": "Hij draait een actuele versie.",
   "It is one of this hour's validators.": "Hij is een van de validators van dit uur.",
-  "It has room for more ORN.": "Hij heeft ruimte voor meer ORN.",
+  "More ORN behind it would earn in full.": "Meer ORN erachter zou volledig verdienen.",
   "It has a name.": "Hij heeft een naam.",
   "No commission raise is on the way.": "Er komt geen commissieverhoging aan.",
   "This validator has stopped. Unstake to get your ORN back.": "Deze validator is gestopt. Unstake om je ORN terug te krijgen.",

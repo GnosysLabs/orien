@@ -1467,8 +1467,8 @@
       "Gib eine Provision von 0 bis {0} ein."
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "Nur noch {0} hinter diesem Validator würden zählen. Der Rest wäre gesperrt, ohne deinen Ertrag zu erhöhen."
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "Hier kannst du höchstens {0} ORN staken. Darüber hinaus kann dieser Validator nicht mehr verdienen, also bekommen alle hinter ihm weniger."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Dein Stake",
   "Staked behind you": "Hinter dir gestaked",
   "Backers": "Unterstützer",
-  "Room left": "Freier Platz",
+  "Room at full pay": "Platz mit vollem Ertrag",
   "Commission": "Provision",
   "The share you keep of what ORN staked behind you earn.": "Der Anteil, den du von dem behältst, was hinter dir gestakte ORN verdienen.",
   "Change": "Ändern",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Er ist neu oder hat kürzlich Checkpoints verpasst.",
   "It runs an old release.": "Er läuft mit einer alten Version.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Er gehört nicht zu den Validatoren dieser Stunde, daher würden ORN hinter ihm nichts verdienen.",
-  "It is full: more ORN behind it would not count or earn.": "Er ist voll: weitere ORN hinter ihm würden weder zählen noch etwas verdienen.",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Er verdient schon so viel, wie er kann. Weitere ORN hinter ihm senken nur den Ertrag aller, die dort staken.",
   "Nobody has put a name to it.": "Niemand hat ihm einen Namen gegeben.",
   "Its commission is about to rise.": "Seine Provision steigt demnächst.",
   "Its operator hasn't set a commission yet.": "Sein Betreiber hat noch keine Provision festgelegt.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Er hält mit den Checkpoints Schritt.",
   "It runs a current release.": "Er läuft mit einer aktuellen Version.",
   "It is one of this hour's validators.": "Er gehört zu den Validatoren dieser Stunde.",
-  "It has room for more ORN.": "Er hat Platz für weitere ORN.",
+  "More ORN behind it would earn in full.": "Weitere ORN hinter ihm würden voll verdienen.",
   "It has a name.": "Er hat einen Namen.",
   "No commission raise is on the way.": "Keine Provisionserhöhung steht an.",
   "This validator has stopped. Unstake to get your ORN back.": "Dieser Validator hat aufgehört. Entstake, um deine ORN zurückzubekommen.",

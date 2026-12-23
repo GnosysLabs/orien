@@ -48,9 +48,9 @@ test('staking time and native warnings keep the values in each language', () => 
     const time = stakingTime(t, format);
     assert.equal(time.when(1), t('in about an hour'));
     assert.equal(time.long(48), format('About {0} days', 2));
-    const warning = 'Only 1.000000001 more behind that validator would still count. The rest would be locked without adding to what you earn.';
+    const warning = "The most you can stake here is 14,225 ORN. Past that this validator can't earn more, so everyone behind it gets less.";
     const rendered = stakingMessage(warning, t, format);
-    assert.ok(rendered.includes('1.000000001'));
+    assert.ok(rendered.includes('14,225'));
     if (code !== 'en') assert.notEqual(rendered, warning);
     const detail = stakingMessage('Agreed on only 13 of its last 24 checkpoints. It is often offline or behind.', t, format);
     assert.equal(detail, format('It agreed on {0} of the last {1} checkpoints. It is often offline or behind.', '13', '24'));

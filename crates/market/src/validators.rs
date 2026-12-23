@@ -168,7 +168,7 @@ pub struct Listed {
     pub own_stake: String,
     pub staked_behind: String,
     pub backers: u32,
-    /// How many more units behind it would still count.
+    /// How many more units behind it would still earn in full.
     pub room: String,
     pub commission_percent: String,
     /// None means temporarily unverified. Only an established absence is false.
@@ -267,6 +267,8 @@ fn newer<'a>(one: &'a str, other: &'a str) -> &'a str {
 /// Everything known about one validator when it is checked.
 pub struct Seen<'a> {
     pub operator: &'a Operator,
+    /// How many more coins behind it would still earn in full.
+    pub room: u64,
     /// Its place among this epoch's validators, if it has one.
     pub member: Option<&'a Member>,
     pub validators: usize,
@@ -287,6 +289,21 @@ pub struct Seen<'a> {
     /// Whether its operator has ever set its commission; None when no
     /// validator could say.
     pub priced: Option<bool>,
+}
+
+/// Whether more coins behind it would still earn in full.
+fn room_check(operator: &Operator, room: u64) -> Check {
+    let says = match room {
+        0 if operator.room() == 0 => format!(
+            "Full: coins behind it count up to {WEIGHT_CAP} times its own stake, and it is there. More would \
+             not count or earn."
+        ),
+        0 => "Full: a validator earns on at most an eighth of the vote, and it is there. More behind it won't earn \
+              more, and lowers what everyone behind it earns."
+            .into(),
+        room => format!("{} ORN more behind it would earn in full.", coins(room as i128)),
+    };
+    Check { id: "room", ok: room > 0, says }
 }
 
 /// The checks, in the order a wallet shows them.
@@ -383,17 +400,8 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
         ),
     }
 
-    match operator.room() {
-        0 => check(
-            "room",
-            false,
-            format!(
-                "Full: coins behind it count up to {WEIGHT_CAP} times its own stake, and it is there. More would \
-                 not count or earn."
-            ),
-        ),
-        room => check("room", true, format!("{} ORN more behind it would still count.", orn(room))),
-    }
+    let room = room_check(operator, seen.room);
+    check(room.id, room.ok, room.says);
 
     match seen.named {
         Some(name) => check("named", true, format!("Run by {name}.")),
@@ -484,12 +492,18 @@ impl Validators {
         };
         if let Some((mut found, base)) = base {
             let hour = Hour::read(payments.as_ref(), &payments.epoch_orders());
-            for (listed, operator) in found.validators.iter_mut().zip(&base) {
-                let now = hour.apply(operator);
+            let now: Vec<Operator> = base.iter().map(|operator| hour.apply(operator)).collect();
+            let rooms = payments.rooms(&now);
+            for ((listed, now), room) in found.validators.iter_mut().zip(&now).zip(rooms) {
                 listed.own_stake = now.own.to_string();
                 listed.staked_behind = now.delegated.to_string();
                 listed.backers = now.backers;
-                listed.room = now.room().to_string();
+                listed.room = room.to_string();
+                // A validator that filled up, or made room, this hour.
+                if let Some(check) = listed.checks.iter_mut().find(|check| check.id == "room") {
+                    *check = room_check(now, room);
+                }
+                listed.stakeable = found.open && listed.checks.iter().all(|check| check.ok);
             }
             if let Some(known) = self.known.lock().unwrap().as_mut() {
                 known.found = found.clone();
@@ -581,12 +595,14 @@ impl Validators {
         let pages: HashMap<String, crate::validator_pages::Page> =
             app.store().validator_pages(&addresses).unwrap_or_default().into_iter().collect();
         let open = listed.from <= listed.epoch;
+        let rooms = payments.rooms(&listed.operators);
         let validators = listed
             .operators
             .iter()
             .zip(&probes)
             .zip(&priced)
-            .map(|((operator, probe), priced)| {
+            .zip(&rooms)
+            .map(|(((operator, probe), priced), room)| {
                 let account: AccountId = operator.account;
                 let member = members.iter().find(|member| member.account == Some(account));
                 let (served, agreed) = agreement.get(&account).copied().unwrap_or((0, 0));
@@ -595,6 +611,7 @@ impl Validators {
                 let page = pages.get(&account.to_string()).filter(|_| profile.is_some());
                 let mut checks = checks(&Seen {
                     operator,
+                    room: *room,
                     member,
                     validators: members.len(),
                     min_stake: payments.min_stake(),
@@ -619,7 +636,7 @@ impl Validators {
                     own_stake: operator.own.to_string(),
                     staked_behind: operator.delegated.to_string(),
                     backers: operator.backers,
-                    room: operator.room().to_string(),
+                    room: room.to_string(),
                     commission_percent: percent(operator.commission),
                     commission_set: *priced,
                     raise: operator.raise.map(|(from_epoch, rate)| Raise { from_epoch, percent: percent(rate) }),
@@ -706,6 +723,7 @@ mod tests {
         let (operator, member, probe) = (operator(), member(), Probe { epoch: None, release: Some("1.11.0".into()) });
         let seen = Seen {
             operator: &operator,
+            room: 150_000 * COIN,
             member: Some(&member),
             validators: 5,
             min_stake: 10_000 * COIN,
@@ -722,7 +740,7 @@ mod tests {
         assert_eq!(failing(&found), Vec::<&str>::new(), "{found:?}");
         let ids: Vec<&str> = found.iter().map(|check| check.id).collect();
         assert_eq!(ids, ["reachable", "agreeing", "current", "chosen", "room", "named", "priced", "steady"]);
-        assert_eq!(found[4].says, "150000 ORN more behind it would still count.");
+        assert_eq!(found[4].says, "150000 ORN more behind it would earn in full.");
     }
 
     #[test]
@@ -730,6 +748,7 @@ mod tests {
         let (healthy, member, probe) = (operator(), member(), Probe { epoch: None, release: Some("1.11.0".into()) });
         let seen = |operator: &'static Operator| Seen {
             operator,
+            room: 150_000 * COIN,
             member: None,
             validators: 5,
             min_stake: 10_000 * COIN,
@@ -784,7 +803,11 @@ mod tests {
         assert!(found[0].says.starts_with("Miners in 700 of 900 reports could not reach"), "{}", found[0].says);
 
         let full: &'static Operator = Box::leak(Box::new(Operator { delegated: 200_000 * COIN, ..healthy.clone() }));
-        assert_eq!(with(&|seen| seen.operator = full), ["room"]);
+        assert_eq!(with(&|seen| (seen.operator, seen.room) = (full, 0)), ["room"]);
+        // At an eighth of the vote, with coins to spare under its own limit.
+        assert_eq!(with(&|seen| seen.room = 0), ["room"]);
+        assert!(room_check(&healthy, 0).says.contains("an eighth of the vote"));
+        assert!(room_check(full, 0).says.contains("20 times its own stake"));
         let raising: &'static Operator = Box::leak(Box::new(Operator { raise: Some((900, 200_000)), ..healthy.clone() }));
         let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), ..seen(raising) });
         assert_eq!(failing(&found), ["steady"]);

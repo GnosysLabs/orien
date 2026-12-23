@@ -1,5 +1,5 @@
 import { shortAddress } from '../../services/explorer.ts';
-import { directoryRateSet, toUnits, website, type Behind, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
+import { directoryRateSet, grouped, toUnits, website, type Behind, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
 import type { ActivityEntry } from '../../services/wallet.ts';
 
 export interface Who {
@@ -62,6 +62,24 @@ export class StakingSession {
   listed = (account: string): Listed | undefined => this.dir?.validators.find(v => v.account === account);
   net = (account: string): NetValidator | undefined => this.now?.validators.find(v => v.account === account);
   behind = (account: string): Behind | undefined => this.now?.behind.find(b => b.validator === account);
+
+  /**
+   * How much more ORN behind a validator would earn in full, in units. The
+   * network's own figure is of the last checkpoint and Orien Network's counts
+   * this hour's stakes, so the smaller of the two is the one to promise.
+   */
+  room(account: string): bigint | undefined {
+    const listed = this.listed(account)?.room, net = toUnits(this.net(account)?.room ?? '');
+    const known = [listed ? BigInt(listed) : null, net].filter(room => room !== null);
+    return known.length ? known.reduce((least, room) => room < least ? room : least) : undefined;
+  }
+
+  /** Why `amount` units more can't go behind a validator: it is full, or has less room than that. */
+  crowded(account: string, amount: bigint): { full: true } | { full: false; room: string } | null {
+    const room = this.room(account);
+    if (room === undefined || amount <= room) return null;
+    return room === 0n ? { full: true } : { full: false, room: grouped(room - room % 1_000_000_000n) };
+  }
 
   rateSet(account: string): boolean | null {
     const listed = directoryRateSet(this.listed(account));

@@ -13,6 +13,7 @@
   import type { Snapshot } from '../../services/wallet.ts';
   import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import { EarningsSession, ornOf } from './earnings.svelte.ts';
+  import { crowdedMessage } from './copy.ts';
   import Face from './Face.svelte';
   import type { StakingSession } from './session.svelte.ts';
 
@@ -46,6 +47,7 @@
   $effect(() => { chosen = validator; });
   const options = $derived(choices.map(value => ({ value, label: session.who(value).name + ' · ' + (session.rate(value) ?? '—') + '%' })));
   const guess = $derived(pool && validator ? estimate(pool, validator, amount) : null);
+  const crowded = $derived(guess && validator ? session.crowded(validator, toUnits(text) ?? 0n) : null);
   const held = $derived(validator ? session.behind(validator) : undefined);
 
   const rows = $derived(pool && figures.positions
@@ -102,8 +104,8 @@
         <p>{join(format("After the validator's {0}% commission.", session.rate(validator) ?? '—'),
           held && format('Added to the {0} ORN you already have there.', mask(brief(held.amount))))}</p>
       {/if}
-      {#if guess?.full}
-        <p class="note"><CircleAlert size={15}/><span>{t("That's more than this validator can earn on, so everyone behind it gets less per ORN.")}</span></p>
+      {#if crowded}
+        <p class="note"><CircleAlert size={15}/><span>{crowdedMessage(crowded, t, format)}</span></p>
       {/if}
     {:else}<p>{t('No validators to stake behind yet.')}</p>{/if}
   </div>

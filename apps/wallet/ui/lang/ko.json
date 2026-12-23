@@ -1467,8 +1467,8 @@
       "0에서 {0} 사이의 커미션을 입력하세요."
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "해당 검증인 뒤에서는 {0}만 더 반영됩니다. 나머지는 수익을 늘리지 못한 채 잠깁니다."
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "여기에는 최대 {0} ORN까지 스테이킹할 수 있습니다. 그 이상은 이 검증자가 더 벌 수 없어 뒤에 있는 모두가 더 적게 받습니다."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "내 스테이크",
   "Staked behind you": "내 뒤에 스테이킹됨",
   "Backers": "후원자",
-  "Room left": "남은 자리",
+  "Room at full pay": "전액 수익 가능 잔여량",
   "Commission": "커미션",
   "The share you keep of what ORN staked behind you earn.": "내 뒤에 스테이킹된 ORN의 수익 중 내가 갖는 몫입니다.",
   "Change": "변경",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "새 검증인이거나 최근 체크포인트를 놓쳤습니다.",
   "It runs an old release.": "오래된 릴리스를 실행 중입니다.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "이번 시간의 검증인이 아니어서 그 뒤의 ORN은 아무것도 벌지 못합니다.",
-  "It is full: more ORN behind it would not count or earn.": "가득 찼습니다. ORN을 더 맡겨도 반영되지 않고 수익도 없습니다.",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "이미 벌 수 있는 최대치를 벌고 있습니다. 뒤에 ORN을 더 스테이킹하면 그곳 모두의 수익만 줄어듭니다.",
   "Nobody has put a name to it.": "아직 이름이 없습니다.",
   "Its commission is about to rise.": "커미션이 곧 오릅니다.",
   "Its operator hasn't set a commission yet.": "운영자가 아직 커미션을 정하지 않았습니다.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "체크포인트를 잘 따라가고 있습니다.",
   "It runs a current release.": "최신 릴리스를 실행 중입니다.",
   "It is one of this hour's validators.": "이번 시간의 검증인 중 하나입니다.",
-  "It has room for more ORN.": "ORN을 더 받을 자리가 있습니다.",
+  "More ORN behind it would earn in full.": "뒤에 ORN을 더 스테이킹해도 전액 수익을 냅니다.",
   "It has a name.": "이름이 있습니다.",
   "No commission raise is on the way.": "예정된 커미션 인상이 없습니다.",
   "This validator has stopped. Unstake to get your ORN back.": "이 검증인은 멈췄습니다. 스테이킹을 해제해 ORN을 돌려받으세요.",

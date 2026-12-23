@@ -2602,7 +2602,7 @@
   "Per month": "1か月あたり",
   "After the validator's {0}% commission.": "バリデーターのコミッション {0}% を差し引いた額です。",
   "Added to the {0} ORN you already have there.": "すでにそこにある {0} ORN に追加する場合の額です。",
-  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "このバリデーターで収益を得られる上限を超えています。そのため、後ろにステークしている全員の ORN あたりの収益が減ります。",
+  "A validator can earn on at most an eighth of the vote, and this one is there.": "バリデーターが収益を得られるのは投票全体の 8 分の 1 までで、すでにその上限に達しています。",
   "Commission on {0} ORN staked behind you": "あなたの後ろにステークされた {0} ORN のコミッション",
   "{0} ORN of your own stake": "自己ステーク {0} ORN",
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "今日のレートでの計算です。ステークする人が増えると下がるため、約束するものではありません。",
