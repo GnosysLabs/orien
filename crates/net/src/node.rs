@@ -22,7 +22,8 @@ use crate::history::{History, Received};
 use crate::keys::ValidatorKey;
 use crate::store::{CertLog, Epochs, Journal, LeafCounter, OrderLog, sync_dir, write_replacing};
 use crate::wire::{
-    AccountView, FrameBudget, NodeInfo, Request, Response, read_frame, read_frame_held, sender_of, write_frame,
+    AccountView, CHECKPOINTS_PAGE, FrameBudget, NodeInfo, Request, Response, read_frame, read_frame_held, sender_of,
+    write_frame,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
@@ -222,6 +223,50 @@ impl Admission {
     }
 }
 
+/// How often in a day one address is sent the old checkpoints. Someone new
+/// to the network needs them once, and many can share an address. Wallets
+/// from before 2.0.11 read them all again at every look at a balance, and a
+/// few of those were most of what a validator sent.
+const HISTORY_READS: u64 = 16;
+/// Checkpoints newer than this many epochs are never held back: following
+/// the network takes only those.
+const RECENT_EPOCHS: u64 = 24;
+
+/// How many old checkpoints each address has asked for today.
+#[derive(Default)]
+pub struct HistoryReads {
+    day: u64,
+    asked: HashMap<IpAddr, u64>,
+}
+
+impl HistoryReads {
+    /// Whether `from` may have the checkpoints from epoch `first` on, up to
+    /// `max`, on `day` (days since 1970), the network being in `epoch`. If
+    /// so they count towards its day.
+    pub fn allow(&mut self, from: IpAddr, first: u64, max: u32, epoch: u64, day: u64) -> bool {
+        if first.saturating_add(RECENT_EPOCHS) >= epoch {
+            return true;
+        }
+        if day != self.day {
+            self.day = day;
+            self.asked.clear();
+        }
+        // One home or server has a whole range of IPv6 addresses.
+        let from = match from {
+            IpAddr::V6(address) if address.to_ipv4_mapped().is_none() => {
+                IpAddr::V6((u128::from(address) >> 64 << 64).into())
+            }
+            address => address,
+        };
+        let asked = self.asked.entry(from).or_default();
+        if *asked >= HISTORY_READS * epoch {
+            return false;
+        }
+        *asked += u64::from(max.min(CHECKPOINTS_PAGE));
+        true
+    }
+}
+
 impl NodeConfig {
     pub fn new(genesis: Genesis, key: ValidatorKey, data_dir: PathBuf) -> NodeConfig {
         NodeConfig {
@@ -402,6 +447,7 @@ struct Shared {
     /// validator.
     longest_log: u64,
     admission: Mutex<Admission>,
+    history_reads: Mutex<HistoryReads>,
     idle: Duration,
     next_connection: AtomicU64,
     /// The addresses the current validators' names stand for, looked up
@@ -2388,7 +2434,7 @@ impl Core {
                 Response::Snapshot(self.epochs.state_chunk(epoch, offset, max).ok().flatten())
             }
             Request::Checkpoints { from, max } => {
-                let until = self.committee.epoch().min(from.saturating_add(max.min(64) as u64));
+                let until = self.committee.epoch().min(from.saturating_add(max.min(CHECKPOINTS_PAGE) as u64));
                 Response::Checkpoints((from..until).map_while(|epoch| self.checkpoint(epoch)).collect())
             }
             Request::Locked { from, seq } => Response::Locked {
@@ -2581,6 +2627,15 @@ fn serve_requests(
             Ok(request) if held && !between_validators(&request) => {
                 shared.admission.lock().unwrap().stats.wallet_probe_refused += 1;
                 return Ok(());
+            }
+            Ok(Request::Checkpoints { from: first, max })
+                if !validator && {
+                    let day = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |now| now.as_secs() / 86_400);
+                    let epoch = shared.committee().epoch();
+                    !shared.history_reads.lock().unwrap().allow(from, first, max, epoch, day)
+                } =>
+            {
+                Response::Unavailable("this address has had the old checkpoints many times today".into())
             }
             Ok(request) => {
                 held = false;
@@ -2842,7 +2897,7 @@ fn fetch_jump(
         if Instant::now() > until || shared.stopping.load(Ordering::SeqCst) {
             return None;
         }
-        let request = Request::Checkpoints { from: from + chain.len() as u64, max: CHECKPOINTS_AT_ONCE as u32 };
+        let request = Request::Checkpoints { from: from + chain.len() as u64, max: CHECKPOINTS_PAGE };
         let Ok(Response::Checkpoints(page)) = rpc(address, &request, timeout) else { return None };
         if page.is_empty() || page.len() > CHECKPOINTS_AT_ONCE {
             return None;
@@ -3390,6 +3445,7 @@ impl Node {
             fee: config.genesis.fee,
             longest_log: config.genesis.epoch_payments.saturating_mul(4).max(LONG_LOG),
             admission: Mutex::new(Admission::new(config.limits)),
+            history_reads: Mutex::default(),
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
@@ -3855,6 +3911,34 @@ mod tests {
         let vote = Vote { validator: 1, batch_path: batch.path(0), signature: trees[1].sign_with_leaf(1, message.as_bytes()) };
         assert_eq!(genuine_votes(&next, &uses, &one, &[vote]).0.len(), 1);
         assert_eq!(uses.lock().unwrap().seen.len(), 1);
+    }
+
+    #[test]
+    fn old_checkpoints_are_sent_to_one_address_only_so_often_in_a_day() {
+        let mut reads = HistoryReads::default();
+        let (one, two): (IpAddr, IpAddr) = ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap());
+        let epoch = 10 * u64::from(CHECKPOINTS_PAGE);
+        let mut read = |from: IpAddr, day: u64| {
+            (0..epoch).step_by(CHECKPOINTS_PAGE as usize).all(|first| reads.allow(from, first, 64, epoch, day))
+        };
+        for _ in 0..HISTORY_READS {
+            assert!(read(one, 1));
+        }
+        // The recent ones did not count, so a little is left over.
+        read(one, 1);
+        read(one, 1);
+        read(one, 1);
+        assert!(!read(one, 1), "one address has had its share");
+        assert!(read(two, 1), "another has not");
+        assert!(read(one, 2), "and the next day it starts again");
+        // Following the network from close behind is never held back.
+        while reads.allow(one, 0, 64, epoch, 2) {}
+        assert!(reads.allow(one, epoch - RECENT_EPOCHS, 64, epoch, 2));
+        assert!(reads.allow(one, u64::MAX, 64, epoch, 2));
+        // All of one home's IPv6 addresses count as one.
+        while reads.allow("2001:db8::1".parse().unwrap(), 0, 64, epoch, 2) {}
+        assert!(!reads.allow("2001:db8::2".parse().unwrap(), 0, 64, epoch, 2));
+        assert!(reads.allow("2001:db8:0:1::1".parse().unwrap(), 0, 64, epoch, 2));
     }
 
     #[test]

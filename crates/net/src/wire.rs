@@ -44,6 +44,11 @@ const HELD_PER_ADDRESS: usize = 2 * MAX_FRAME;
 /// largest thing a validator sends, a proposal, is about 4 MB at most.
 const HELD_PER_VALIDATOR: usize = 4 * MAX_FRAME;
 
+/// The most checkpoints a validator sends at once, about 8 kB each. It was
+/// 64 until wallets on slow connections were found asking for the same page
+/// for ever: eight of them at once took longer than a validator waits for a reader.
+pub const CHECKPOINTS_PAGE: u32 = 32;
+
 // Signatures are over a kilobyte and travel inline; these values are short-lived.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
