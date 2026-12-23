@@ -10,7 +10,7 @@ export const metadata: Metadata = AI_AGENT_LIVE
   ? pageMeta({
       title: 'Connect Your AI Agent',
       description:
-        'Let Claude, ChatGPT, Codex or another AI agent look after your Exchange orders and use Community through Orien Wallet: how to set it up, what to ask for, and how you stay in charge.',
+        'Let an AI app on your computer look after your Exchange orders and use Community through Orien Wallet: how to set it up, what to ask for, and how you stay in charge.',
       path: '/advanced/ai/',
     })
   : {}
@@ -32,7 +32,7 @@ const STEPS: [string, string][] = [
   ],
   [
     'Restart the AI app and ask',
-    'Close the AI app fully and open it again so it finds Orien. Then ask it, “What are my open orders on Orien?”',
+    'Close the AI app fully and open it again so it finds Orien. Start a new chat, because one that was already open can’t see Orien. Then ask it, “What are my open orders on Orien?”',
   ],
   [
     'Say yes or no',
@@ -91,7 +91,7 @@ const SAFEGUARDS: [string, string][] = [
 const QUESTIONS: Question[] = [
   {
     q: 'My AI app says it can’t find Orien. What do I do?',
-    a: 'Check that Orien Wallet is open and unlocked on the same computer, then close the AI app fully and open it again. If it still can’t find Orien, press Connect again in Settings, Connect your AI.',
+    a: 'Check that Orien Wallet is open and unlocked on the same computer, then close the AI app fully, open it again and start a new chat. If it still can’t find Orien, press Connect again in Settings, Connect your AI.',
   },
   {
     q: 'Can I use ChatGPT or Claude in my browser, or on my phone?',
@@ -99,7 +99,7 @@ const QUESTIONS: Question[] = [
   },
   {
     q: 'Why didn’t my agent do what I asked?',
-    a: 'Most often Trade or Community is off, the request waited more than 10 minutes for your OK, or the order was no longer possible. The reason is under What it did in Orien Wallet.',
+    a: 'Some AI apps refuse to trade, and say so in the chat. Otherwise, most often Trade or Community is off, the request waited more than 10 minutes for your OK, or the order was no longer possible. That reason is under What it did in Orien Wallet.',
   },
   {
     q: 'Does it keep working while I’m away?',
@@ -186,7 +186,7 @@ export default function ConnectAiPage() {
           Connect Your AI Agent
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted">
-          Let Claude, ChatGPT or Codex look after your Exchange orders and use Community for you. Nothing is traded or
+          Let an AI app on your computer look after your Exchange orders and use Community for you. Nothing is traded or
           posted without your OK.
         </p>
       </header>
@@ -216,7 +216,9 @@ export default function ConnectAiPage() {
         height={1822}
       />
 
-      <Heading>Apps it works with</Heading>
+      <Heading intro="Not every AI app will trade. We have tried two so far: ChatGPT placed Exchange orders, and the Claude app refused to place any, even if you allow it in Orien Wallet. Claude did look up orders, and react and reply in Community. The others may differ.">
+        Apps it works with
+      </Heading>
       <dl className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {APPS.map(([app, how]) => (
           <div key={app} className="grid gap-x-6 gap-y-1 px-6 py-4 sm:grid-cols-2 sm:px-8">
@@ -251,7 +253,7 @@ export default function ConnectAiPage() {
       </Heading>
       <img
         src="/connect-ai/ask.webp"
-        alt="Orien Wallet asks: Claude wants to make 4 changes. A reply, a post, a repost and a buy of 100 ORN for at most $57.19, each with a tick, above Don’t allow and Allow all 4"
+        alt="Orien Wallet asks: Codex wants to make 4 changes. A reply, a post, a repost and a buy of 100 ORN for at most $57.19, each with a tick, above Don’t allow and Allow all 4"
         width={1120}
         height={1300}
         loading="lazy"
