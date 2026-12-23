@@ -1,0 +1,19 @@
+# /etc/systemd/system/orien-local-guard.service
+# Keeps the server's other apps away from Orien's local ports: see
+# orien-local-guard.nft. To take it off: systemctl disable --now orien-local-guard
+#
+#   systemctl enable --now orien-local-guard
+
+[Unit]
+Description=Orien local port guard
+Before=orien-market.service orien-discord.service
+After=ufw.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/orien-local-guard.nft
+ExecStop=/usr/sbin/nft delete table inet orien_local
+
+[Install]
+WantedBy=multi-user.target

@@ -7,4 +7,8 @@ After=orien-validator@%i.service
 
 [Service]
 Type=oneshot
+# The script starts as root, to restart the validator, and asks its question
+# as the user orien. A question that hangs doesn't hold up the next one.
+TimeoutStartSec=90
+NoNewPrivileges=true
 ExecStart=/usr/local/lib/orien/orien-watchdog.sh %i
