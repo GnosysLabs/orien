@@ -35,6 +35,17 @@
   const when = (time: number) => new Date(time * 1000).toLocaleString(settings.language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
   const tick = (time: number, kind: number) => tickText(time, kind, list, new Date().getTimezoneOffset(), settings.language, hour12);
 
+  // The figures in the header: as many as fit, never one cut off.
+  let read = $state<HTMLElement>();
+  let room = $state(0);
+  $effect(() => {
+    void shown; void room; void shownMoney; void session.rates; void settings.language;
+    for (let drop = 0; read && drop <= 4; drop++) {
+      read.dataset.drop = String(drop);
+      if (read.scrollWidth <= read.clientWidth) break;
+    }
+  });
+
   let fitting = false;
   // All the candles, with a little room before the first so its date shows.
   function fit() {
@@ -132,7 +143,7 @@
       {/each}
     </div>
     {#if shown}
-      <dl class="read" class:up class:down={!up}>
+      <dl class="read" class:up class:down={!up} bind:this={read} bind:clientWidth={room}>
         <div><dt>{t('O')}</dt><dd>{price(shown.o)}</dd></div>
         <div><dt>{t('H')}</dt><dd>{price(shown.h)}</dd></div>
         <div><dt>{t('L')}</dt><dd>{price(shown.l)}</dd></div>
@@ -150,21 +161,25 @@
 
 <style>
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; container-type: inline-size; }
-  @container (max-width: 560px) { .read .vol { display: none; } .read { gap: 0 10px; } header { gap: 4px 16px; } }
-  @container (max-width: 420px) { .read div:nth-child(2), .read div:nth-child(3) { display: none; } }
   header { display: flex; align-items: center; gap: 4px 22px; overflow: hidden; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .frames { flex: none; display: flex; gap: 16px; white-space: nowrap; }
   .frames button { position: relative; min-height: 42px; font-size: 12px; font-weight: 490; color: var(--dim); }
   .frames button:hover, .frames button[aria-pressed=true] { color: var(--ink); }
   .frames button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  .read { display: flex; gap: 0 14px; min-width: 0; overflow: hidden; margin: 0; font-size: 11.5px; white-space: nowrap; }
+  .read { flex: 1 1 0; display: flex; gap: 0 14px; min-width: 0; overflow: hidden; margin: 0; font-size: 11.5px; white-space: nowrap; }
   .read div { display: flex; gap: 5px; }
   .read dt { color: var(--dim); }
   .read dd { margin: 0; color: var(--quiet); }
   .read.up dd { color: color-mix(in srgb, var(--good) 70%, var(--quiet)); }
   .read.down dd { color: color-mix(in srgb, var(--danger, #e5675d) 70%, var(--quiet)); }
   .read .vol dd { color: var(--quiet); }
-  @container (max-width: 340px) { .read div:first-child { display: none; } header { gap: 4px 12px; } .frames { gap: 13px; } }
+  /* What doesn't fit goes whole: the volume, then the high and low, then the open, and the close last. */
+  .read:global(:not([data-drop='0'])) .vol { display: none; }
+  .read:global(:is([data-drop='2'], [data-drop='3'], [data-drop='4'])) div:is(:nth-child(2), :nth-child(3)) { display: none; }
+  .read:global(:is([data-drop='3'], [data-drop='4'])) div:first-child { display: none; }
+  .read:global([data-drop='4']) div { display: none; }
+  @container (max-width: 560px) { .read { gap: 0 10px; } header { gap: 4px 16px; } }
+  @container (max-width: 340px) { header { gap: 4px 12px; } .frames { gap: 13px; } }
   /* The chart library stacks its canvases with z-index; isolate keeps them under the wallet menu. */
   .body { flex: 1; min-height: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 4px 0 0 0; }
   .canvas { flex: 1; min-height: 0; position: relative; align-self: stretch; }
