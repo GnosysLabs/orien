@@ -18,15 +18,16 @@
     worth?: Snippet;
     swap?: () => void;
     canSend: boolean; canReceive?: boolean; pending: boolean;
-    asset: { unit: string; balance: string | null; loading?: boolean }; staked: string | null;
+    asset: { unit: string; balance: string | null; loading?: boolean; notice?: string }; staked: string | null;
     /** ORN locked in the wallet's sell orders: not in the balance, still the person's. */
     inOrders?: string;
     open: (page: Destination) => void; togglePrivacy: () => void;
   } = $props();
   const view = display();
   const { t, format, settings } = view;
-  // While the wallet is first read, a placeholder rather than a dash.
-  const reading = $derived(!settings.hidden && asset.balance === null && !!asset.loading);
+  // While the wallet is first read, a placeholder rather than a dash. With a
+  // notice the balance couldn't be read, and only the activity still is.
+  const reading = $derived(!settings.hidden && asset.balance === null && !!asset.loading && !asset.notice);
   const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
     formatAmount(asset.balance, view.expanded));
   const toggle = $derived(t(settings.hidden ? 'Show balance' : 'Hide balance'));

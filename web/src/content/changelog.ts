@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
+    products: ['wallet'],
+    title: 'Your SOL and USDC show right away',
+    changes: [
+      'Your SOL and USDC balances no longer wait for your recent Solana activity to load. When Solana’s own service was slow, that could take a minute or more.',
+      'Solana activity loads several times faster.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
     products: ['orien', 'validators', 'network', 'marketplace'],
     version: '1.13.0',
     title: 'ORN in a sell order is locked, steadier validators and a stricter Market',

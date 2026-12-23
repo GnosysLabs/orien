@@ -130,6 +130,18 @@ fn token_accounts(rpc: &Rpc, owner: &str, mint: &str) -> Result<(Vec<String>, bo
     Ok((listed, accounts.len() > MAX_TOKEN_ACCOUNTS))
 }
 
+/// `ask` of every item at the same time, the answers in the items' order.
+/// Solana's own service takes 2 to 10 seconds for each answer about
+/// history, so one after another they add up to a minute and more. There are
+/// never more than [`MAX_TOKEN_ACCOUNTS`] + 1 at once.
+fn at_once<I: Sync, T: Send>(items: &[I], ask: impl Fn(&I) -> T + Sync) -> Vec<T> {
+    let ask = &ask;
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = items.iter().map(|item| scope.spawn(move || ask(item))).collect();
+        asked.into_iter().map(|one| one.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
+    })
+}
+
 fn transaction_params(signature: &str) -> Value {
     json!([signature, {"encoding":"jsonParsed","commitment":"confirmed","maxSupportedTransactionVersion":1}])
 }
@@ -149,14 +161,15 @@ fn recent(
     if let Some(id) = before {
         options["before"] = json!(id);
     }
-    for address in addresses {
-        let page = rpc
-            .call(
-                "getSignaturesForAddress",
-                json!([address, options]),
-                Some(FRESH),
-            )
-            .and_then(|value| Ok(serde_json::from_value::<Vec<Signature>>(value)?));
+    let pages = at_once(addresses, |address| {
+        rpc.call(
+            "getSignaturesForAddress",
+            json!([address, options]),
+            Some(FRESH),
+        )
+        .and_then(|value| Ok(serde_json::from_value::<Vec<Signature>>(value)?))
+    });
+    for page in pages {
         match page {
             Ok(rows) => {
                 responded = true;
@@ -169,37 +182,38 @@ fn recent(
     // Preserve the RPC's newest-first ordering within each slot.
     signatures.sort_by_key(|entry| std::cmp::Reverse(entry.slot));
     let mut seen = HashSet::new();
-    let mut entries = Vec::new();
-    for sig in signatures
-        .into_iter()
-        .filter(|s| seen.insert(s.signature.clone()))
-        .take(RECENT)
-    {
-        let failed = sig.err.is_some();
-        let finalized = sig.confirmation_status.as_deref() == Some("finalized");
-        let mut movement = None;
-        if !failed {
-            let tx = rpc.call(
+    signatures.retain(|s| seen.insert(s.signature.clone()));
+    signatures.truncate(RECENT);
+    let finalized = |sig: &Signature| sig.confirmation_status.as_deref() == Some("finalized");
+    // None for a failed transaction: it moved nothing, so it isn't read.
+    let transactions = at_once(&signatures, |sig| {
+        sig.err.is_none().then(|| {
+            rpc.call(
                 "getTransaction",
                 transaction_params(&sig.signature),
-                Some(if finalized {
+                Some(if finalized(sig) {
                     Duration::from_secs(300)
                 } else {
                     FRESH
                 }),
-            );
-            match tx {
-                Ok(tx) if tx["meta"].is_object() => {
-                    movement = transfer(&tx, owner, mint, &addresses[1..])
-                }
-                _ => incomplete = true,
+            )
+        })
+    });
+    let mut entries = Vec::new();
+    for (sig, tx) in signatures.into_iter().zip(transactions) {
+        let movement = match &tx {
+            None => None,
+            Some(Ok(tx)) if tx["meta"].is_object() => transfer(tx, owner, mint, &addresses[1..]),
+            Some(_) => {
+                incomplete = true;
+                None
             }
-        }
+        };
         entries.push(HistoryEntry {
+            finalized: finalized(&sig),
             signature: sig.signature,
             time: sig.block_time,
-            failed,
-            finalized,
+            failed: tx.is_none(),
             movement,
         });
     }
@@ -400,6 +414,67 @@ fn swapped_sol(tx: &Value, owner: &str, token: i128) -> Option<i128> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pretend service that takes `slow` over every answer: eight payments
+    /// of 1 to 8 lamports to "alice", newest first, the third one failed.
+    fn slow_service(slow: Duration) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                std::thread::spawn(move || {
+                    let (mut request, mut chunk) = (Vec::new(), [0u8; 2048]);
+                    let asked: Value = loop {
+                        match stream.read(&mut chunk) {
+                            Ok(0) | Err(_) => return,
+                            Ok(read) => request.extend_from_slice(&chunk[..read]),
+                        }
+                        let text = String::from_utf8_lossy(&request);
+                        if let Some((_, body)) = text.split_once("\r\n\r\n")
+                            && let Ok(asked) = serde_json::from_str(body)
+                        {
+                            break asked;
+                        }
+                    };
+                    std::thread::sleep(slow);
+                    let result = if asked["method"] == "getSignaturesForAddress" {
+                        (1..=8_u64)
+                            .map(|n| json!({"signature": n.to_string(), "slot": 100 - n, "blockTime": 1_000 - n,
+                                "err": if n == 3 { json!("failed") } else { Value::Null }, "confirmationStatus": "finalized"}))
+                            .collect()
+                    } else {
+                        let lamports: u64 = asked["params"][0].as_str().unwrap().parse().unwrap();
+                        json!({"transaction":{"message":{"accountKeys":[{"pubkey":"bob"},{"pubkey":"alice"}],
+                            "instructions":[{"programId":text(&SYSTEM_PROGRAM),"parsed":{"type":"transfer",
+                            "info":{"source":"bob","destination":"alice","lamports":lamports}}}]}},
+                            "meta":{"fee":5000,"preBalances":[9,0],"postBalances":[0,9],"preTokenBalances":[],"postTokenBalances":[]}})
+                    };
+                    let body = json!({"jsonrpc":"2.0","id":1,"result":result}).to_string();
+                    let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                });
+            }
+        });
+        at
+    }
+
+    #[test]
+    fn a_slow_service_is_asked_for_every_transaction_at_once() {
+        let slow = Duration::from_millis(400);
+        let rpc = Rpc::at(&slow_service(slow));
+        let began = std::time::Instant::now();
+        let history = recent(&rpc, "alice", "mint", &["alice".into(), "tokens".into()], false, None).unwrap();
+        // Two answers' time (the lists, then the transactions), not nine.
+        assert!(began.elapsed() < slow * 5, "took {:?}", began.elapsed());
+        assert!(!history.incomplete);
+        assert_eq!(history.next.as_deref(), Some("8"));
+        let shown: Vec<_> = history.entries.iter()
+            .map(|e| (e.signature.as_str(), e.failed, match e.movement { Some(Movement::Sol { units, .. }) => units, _ => 0 }))
+            .collect();
+        assert_eq!(shown, [("1", false, 1), ("2", false, 2), ("3", true, 0), ("4", false, 4),
+            ("5", false, 5), ("6", false, 6), ("7", false, 7), ("8", false, 8)]);
+    }
 
     #[test]
     fn a_mainnet_swap_is_shown_as_one_and_a_usdc_payment_is_not() {
