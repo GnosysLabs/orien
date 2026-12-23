@@ -2575,5 +2575,14 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "这笔订单的价格已更改 {0} 次，达到单笔订单的上限。请取消它，再重新挂卖 ORN。",
   "That was asked a lot just now. Try again in a moment.": "刚刚请求得太频繁了。请稍后再试。",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "你已经接下这笔订单的 {0} 个部分，但尚未付款。请等它们完成后再接更多。",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 笔卖单仍在等待 ORN。请一小时后再试。"
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 笔卖单仍在等待 ORN。请一小时后再试。",
+  "Going on the order book": "正在加入订单簿",
+  "Usually under a minute": "通常不到 1 分钟",
+  "Taking longer than usual": "比平时久一些",
+  "Keep Orien Wallet open until the order is on the order book.": "在订单进入订单簿之前，请保持 Orien Wallet 打开。",
+  "{0} of {1} done": "已完成 {0}/{1}",
+  "{0} not done": "{0} 项未完成",
+  "Waiting": "等待中",
+  "Show details": "显示详情",
+  "Hide details": "隐藏详情"
 }

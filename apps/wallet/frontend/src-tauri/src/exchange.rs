@@ -633,7 +633,7 @@ fn not_placed(error: impl std::fmt::Display) -> String {
 }
 
 /// Held while an order is placed, so a second press waits for the first
-/// and then finds its order.
+/// and then finds its order, and no two orders are ever given one number.
 static PLACING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Whether `refund` can be paid SOL back.
@@ -692,8 +692,9 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         }
     }
 
-    // One order is made at a time: its number is taken and kept together.
-    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // One order is made at a time (`PLACING`): nothing else gives out a
+    // number, so the list isn't held while Solana is asked about it, and the
+    // orders under way go on meanwhile.
     let index = next_index(env, new.owner, &program, new.order_key)?;
     let derived = derive((new.order_key)(index));
     let hash = Secrets::from_secrets(&book_secrets(&derived.seed)).ok_or("could not make the order's secrets")?.root();
@@ -755,6 +756,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     };
     // The key is journaled first, then the order listed. Whatever happens
     // between the two, SOL sent to its address can be had back.
+    let _held = LIST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     write_journal(env.dir, &kept)?;
     let (mut all, unknown) = read_entries::<KeptOrder>(&file(env.dir))?;
     all.push(kept);
@@ -1509,7 +1511,6 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             let book = sol.book(&program, &order_pk);
             if let Ok(Some(acct)) = &book {
                 order.expiry = acct.terms.expiry;
-                sweep_one_time(order, sol);
                 order.stage = OrderStage::Registering;
                 return Ok(());
             }
@@ -1518,7 +1519,6 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 // The open itself is final: the order is on Solana, whatever
                 // a service that can't read its account (or is behind) says.
                 Ok(Some(status)) if status.error.is_none() && status.level == Landed::Finalized => {
-                    sweep_one_time(order, sol);
                     order.stage = OrderStage::Registering;
                 }
                 // Refused: it never opens. Opened again from Funding.
@@ -1548,7 +1548,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             Ok(())
         }
         (OrderRole::Buyer, OrderStage::Registering) => {
-            sweep_one_time(order, sol);
+            // Onto the order book first: what is left at its address can wait.
             let seed = order.secret.ok_or("missing order secret")?;
             let secrets: Vec<String> = book_secrets(&seed).iter().map(hex::encode).collect();
             let server_id = match env.market.register_book_order(&order.order_pubkey, &secrets) {
@@ -1558,11 +1558,19 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     let known = env.market.my_book_orders().ok().and_then(|mine| {
                         mine["orders"].as_array()?.iter().find(|o| o["order_pubkey"].as_str() == Some(order.order_pubkey.as_str()))?["id"].as_i64()
                     });
-                    known.ok_or(error)?
+                    let Some(known) = known else {
+                        sweep_one_time(order, sol);
+                        // The Market's Solana services can be a moment behind
+                        // this wallet's: nothing is wrong yet.
+                        let new = order.sent.as_ref().is_some_and(|(_, at)| (now() as i64) < at + MARKET_CATCHES_UP);
+                        return if new && error.starts_with(NOT_FINAL_YET) { Ok(()) } else { Err(error) };
+                    };
+                    known
                 }
             };
             order.server_id = Some(server_id);
             order.stage = OrderStage::Open;
+            sweep_one_time(order, sol);
             Ok(())
         }
         (OrderRole::Buyer, OrderStage::Open | OrderStage::Settling) => {
@@ -1943,7 +1951,13 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
         return Ok(());
     }
     let reserving = order.role == OrderRole::Seller && order.stage == OrderStage::Reserving;
-    let result = step_book(env, orien, order);
+    let listing = order.role == OrderRole::Buyer && matches!(order.stage, OrderStage::Funding | OrderStage::Opening);
+    let mut result = step_book(env, orien, order);
+    // Its open is final: nothing left to wait for, so it goes on the order
+    // book now, not at the next step.
+    if listing && result.is_ok() && order.stage == OrderStage::Registering {
+        result = step_book(env, orien, order);
+    }
     if !holds(&order.stage) {
         order.held.clear();
     }
@@ -1971,12 +1985,18 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
 /// so an order placed or cancelled meanwhile waits its turn rather than
 /// being written over.
 pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -> Result<Vec<KeptOrder>> {
+    step_some(env, orien, owner, wallet_file, |_| true)
+}
+
+/// `step_all` for the unfinished orders that `which` picks, asked again
+/// right before each step: another step may have moved it on meanwhile.
+fn step_some(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, which: impl Fn(&KeptOrder) -> bool) -> Result<Vec<KeptOrder>> {
     // A file that can't be read stops here and says so (never as if empty).
     let (known, _) = read_entries::<KeptOrder>(&file(env.dir))?;
-    let ids: Vec<String> = known.into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file)).map(|o| o.id).collect();
+    let ids: Vec<String> = known.into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file) && which(o)).map(|o| o.id).collect();
     for id in ids {
         change(env.dir, |all| {
-            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished()) else { return Ok(()) };
+            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished() && which(o)) else { return Ok(()) };
             // A failed payment from the wallet stays shown until paying works.
             let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
             order.problem = step_one(env, orien, order).err().or(unpaid);
@@ -1984,6 +2004,38 @@ pub fn step_all(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path) -
         })?;
     }
     Ok(load(env.dir))
+}
+
+/// How long after an open was sent it can't be final yet: Solana takes some
+/// 13 seconds, so it isn't asked before this.
+pub const FINAL_AFTER: std::time::Duration = std::time::Duration::from_secs(12);
+/// What the Market answers while its Solana services don't show an order's
+/// open as final, and how long after the open (by Solana's finalized time)
+/// that is only a matter of waiting.
+const NOT_FINAL_YET: &str = "That Solana order isn't finalized yet";
+const MARKET_CATCHES_UP: i64 = 120;
+
+/// Whether `order` is a buy order just placed, on its way onto the order book.
+pub fn being_placed(order: &KeptOrder) -> bool {
+    order.role == OrderRole::Buyer && order.book && matches!(order.stage, OrderStage::Funding | OrderStage::Opening | OrderStage::Registering)
+}
+
+/// Steps only this wallet's buy orders that are `being_placed`, exactly as
+/// `step_all` does, so a new one isn't held up by everything else there is
+/// to step. `opened` keeps since when each is known to be opening: until
+/// `FINAL_AFTER` it is left alone. Returns the list, and whether any is
+/// still on its way.
+pub fn step_placed(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, opened: &mut std::collections::HashMap<String, std::time::Instant>) -> Result<(Vec<KeptOrder>, bool)> {
+    let all = step_some(env, orien, owner, wallet_file, |o| {
+        being_placed(o) && (o.stage != OrderStage::Opening || opened.get(&o.id).is_some_and(|at| at.elapsed() >= FINAL_AFTER))
+    })?;
+    for order in all.iter().filter(|o| o.stage == OrderStage::Opening) {
+        opened.entry(order.id.clone()).or_insert_with(std::time::Instant::now);
+    }
+    // Sent back to be opened again: the count starts anew.
+    opened.retain(|id, _| all.iter().any(|o| o.id == *id && o.stage == OrderStage::Opening));
+    let going = all.iter().any(|o| being_placed(o) && o.belongs_to(owner, wallet_file) && o.cluster == env.cluster);
+    Ok((all, going))
 }
 
 // ---- Getting SOL back -------------------------------------------------------
@@ -2389,4 +2441,4 @@ pub mod news;
 pub mod offers;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

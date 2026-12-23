@@ -2575,5 +2575,14 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "Число изменений цены этого ордера: {0}. Больше для одного ордера нельзя. Отмените его и выставьте ORN снова.",
   "That was asked a lot just now. Try again in a moment.": "Это только что запрашивали слишком часто. Попробуйте ещё раз чуть позже.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "У вас уже есть неоплаченные части этого ордера: {0}. Дождитесь их завершения, прежде чем брать ещё.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Ваши последние ордера на продажу ({0}) всё ещё ждут свои ORN. Попробуйте снова через час."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Ваши последние ордера на продажу ({0}) всё ещё ждут свои ORN. Попробуйте снова через час.",
+  "Going on the order book": "Добавляется в книгу ордеров",
+  "Usually under a minute": "Обычно меньше минуты",
+  "Taking longer than usual": "Дольше, чем обычно",
+  "Keep Orien Wallet open until the order is on the order book.": "Не закрывайте Orien Wallet, пока ордер не появится в книге ордеров.",
+  "{0} of {1} done": "Готово: {0} из {1}",
+  "{0} not done": "Не выполнено: {0}",
+  "Waiting": "Ожидает",
+  "Show details": "Показать подробности",
+  "Hide details": "Скрыть подробности"
 }
