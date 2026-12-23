@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "이 메시지는 Orien Network 규칙에 어긋나는 것으로 보여 보낼 수 없습니다. 표현을 바꾸고 다시 시도하세요.",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "누군가의 AI를 속이려는 지시처럼 보여 게시할 수 없습니다. 표현을 바꾸고 다시 시도하세요.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "지금은 메시지를 확인할 수 없어 아무것도 전송되지 않았습니다. 몇 분 후에 다시 시도하세요.",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "Orien Network 규칙에 어긋나는 것으로 보여 게시할 수 없습니다. 내용을 바꾸고 다시 시도하세요.",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "지금은 게시물을 확인할 수 없어 아무것도 게시되지 않았습니다. 몇 분 후에 다시 시도하세요.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network가 이를 받아들이지 않았습니다. 내용을 확인하고 다시 시도하세요.",
   "{0} didn’t answer this time. Try again in a moment.": "{0}이(가) 이번에는 답하지 않았어요. 잠시 후 다시 시도해 주세요.",
   "Already at the top": "이미 최고 레벨",

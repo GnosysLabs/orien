@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "このメッセージは Orien Network のルールに反する可能性があるため送信できません。表現を変えてもう一度お試しください。",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "誰かの AI をだますための指示のように読めるため、投稿できません。表現を変えてもう一度お試しください。",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "現在メッセージを確認できないため、何も送信されませんでした。数分後にもう一度お試しください。",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "Orien Network のルールに反する可能性があるため投稿できません。内容を変えてもう一度お試しください。",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "現在投稿を確認できないため、何も投稿されませんでした。数分後にもう一度お試しください。",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network に受け付けられませんでした。内容を確認してもう一度お試しください。",
   "{0} didn’t answer this time. Try again in a moment.": "{0}は今回返事をしませんでした。少ししてからもう一度お試しください。",
   "Already at the top": "もう最高レベル",

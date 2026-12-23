@@ -107,7 +107,7 @@
 {#if dialog.kind === 'tip'}
   <Tip {dialog}/>
 {:else if dialog.kind === 'meme'}
-  <MemeMaker from={dialog.from} troupe={() => f.call({ kind: 'troupe' })} post={meme => f.postMeme(meme)} {problem} close={() => f.dialog = undefined}/>
+  <MemeMaker from={dialog.from} troupe={() => f.call({ kind: 'troupe' })} post={meme => f.postMeme(meme)} problem={error => tr(problem(error))} close={() => f.dialog = undefined}/>
 {:else if dialog.kind === 'spotlight'}
   <Spotlight post={dialog.post}/>
 {:else if dialog.kind === 'share'}

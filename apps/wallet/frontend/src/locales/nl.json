@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Dit bericht kan niet worden verstuurd omdat het de regels van Orien Network lijkt te overtreden. Pas de tekst aan en probeer het opnieuw.",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Dit kan niet worden geplaatst omdat het leest als instructies om iemands AI te misleiden. Pas de tekst aan en probeer het opnieuw.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Berichten kunnen nu niet worden gecontroleerd, dus er is niets verstuurd. Probeer het over een paar minuten opnieuw.",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "Dit kan niet worden geplaatst omdat het de regels van Orien Network lijkt te overtreden. Pas het aan en probeer het opnieuw.",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "Berichten kunnen nu niet worden gecontroleerd, dus er is niets geplaatst. Probeer het over een paar minuten opnieuw.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network heeft dit niet geaccepteerd. Controleer de gegevens en probeer het opnieuw.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} gaf deze keer geen antwoord. Probeer het zo nog eens.",
   "Already at the top": "Al aan de top",

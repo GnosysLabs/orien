@@ -209,7 +209,7 @@
                 </div>
               {/if}
               {#if v.issue}
-                <div class="notice" role="alert">{v.issue}<button class="action" onclick={() => f.load()}>{t('Try again')}</button></div>
+                <div class="notice" role="alert">{tr(v.issue)}<button class="action" onclick={() => f.load()}>{t('Try again')}</button></div>
               {/if}
               {#each f.spotlit as post (post.id)}
                 <Post {post} spotlit/>
@@ -228,7 +228,7 @@
               {/each}
               {#if v.more}
                 <div class="notice">
-                  {v.olderError ?? ''}
+                  {tr(v.olderError ?? '')}
                   <button class="action" disabled={f.busy || f.older} onclick={() => f.load(true)}>{t(f.older ? 'Loading…' : v.olderError ? 'Try again' : 'Show more')}</button>
                 </div>
               {/if}
