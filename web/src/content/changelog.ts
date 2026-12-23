@@ -32,6 +32,7 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'The Staking page has an earnings calculator, on a tab of its own on phones. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
       'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
+      'On the Exchange, the trade form always shows in full: the line between it and the recent trades no longer moves. The other lines still do.',
     ],
     unreleased: true,
   },
