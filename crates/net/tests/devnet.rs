@@ -1627,6 +1627,75 @@ fn impostor(address: &str, answer: impl Fn(Request) -> Response + Send + Sync + 
     });
 }
 
+/// Someone far behind takes the old checkpoints from one validator, not a
+/// copy from each, and gets there whatever the others do.
+#[test]
+fn a_newcomer_takes_each_old_checkpoint_from_one_validator() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let mut net = TestNet::with_epochs("newcomer", 1);
+    let early = net.client();
+    early.follow();
+    wait_up_to(120, "more than a page of checkpoints", || net.info(0).epoch >= 34);
+    let middle = net.client();
+    middle.follow();
+    let (early, middle) = (early.head(), middle.head());
+    assert!(middle.epoch >= 34, "a new wallet reaches the network's epoch: {}", middle.epoch);
+    wait_up_to(120, "a few more", || net.info(0).epoch >= 40);
+    // Real validators first: from nothing, from long ago, from a little ago.
+    for head in [orien_net::client::Head::genesis(&net.genesis), early, middle] {
+        let from = head.epoch;
+        let client = Client::resume(&net.genesis, head);
+        let moved = client.follow();
+        assert!(moved > 0 && client.epoch() == from + moved && client.epoch() >= 40, "{from} + {moved}");
+        assert!(client.account(&net.address("alice"), 0).spendable.is_some());
+    }
+    let mut chain = Vec::new();
+    loop {
+        let asked = Request::Checkpoints { from: chain.len() as u64, max: 64 };
+        let Response::Checkpoints(page) = net.ask(0, &asked) else { panic!("no checkpoints") };
+        if page.is_empty() {
+            break;
+        }
+        chain.extend(page);
+    }
+    let info = net.info(0);
+    let epoch = chain.len();
+    for v in 0..4 {
+        net.stop(v);
+    }
+
+    // In the validators' place, ones that count what they send. Validator 1
+    // says it is up to date and sends nothing.
+    let sent = Arc::new(AtomicUsize::new(0));
+    let shy = Arc::new(AtomicBool::new(false));
+    for v in 0..4 {
+        let (chain, sent, shy, mut info) = (chain.clone(), sent.clone(), shy.clone(), info.clone());
+        info.epoch = epoch as u64;
+        impostor(&net.direct[v], move |request| match request {
+            Request::Info if !shy.load(Ordering::SeqCst) => Response::Info(info.clone()),
+            Request::Checkpoints { from, max } if v != 1 => {
+                let from = (from as usize).min(chain.len());
+                let page = &chain[from..chain.len().min(from + max as usize)];
+                sent.fetch_add(page.len(), Ordering::SeqCst);
+                Response::Checkpoints(page.to_vec())
+            }
+            _ => Response::Unavailable("nothing here".into()),
+        });
+    }
+    for _ in 0..4 {
+        sent.store(0, Ordering::SeqCst);
+        let client = net.client();
+        assert_eq!(client.follow(), epoch as u64);
+        // Only the last few are asked of everyone.
+        assert!(sent.load(Ordering::SeqCst) <= epoch + 3 * 4, "{} sent for {epoch}", sent.load(Ordering::SeqCst));
+    }
+    // Where nobody says how far they are, everyone is asked, as before.
+    shy.store(true, Ordering::SeqCst);
+    sent.store(0, Ordering::SeqCst);
+    assert_eq!(net.client().follow(), epoch as u64);
+    assert_eq!(sent.load(Ordering::SeqCst), 3 * epoch);
+}
+
 #[test]
 fn a_validator_is_not_fooled_by_a_wrong_state_for_a_real_checkpoint() {
     let mut net = TestNet::with_epochs("wrong-state", 2);
