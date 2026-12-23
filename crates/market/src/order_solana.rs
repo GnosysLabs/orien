@@ -194,6 +194,8 @@ impl OrderSolana {
                     self.primary_answered();
                     return Ok((answer, false));
                 }
+                // Only this kind of request: it is still asked the others.
+                Err(error) if solana::not_offered(&error) => {}
                 Err(error) => self.primary_failed(&error),
             }
         }
@@ -229,7 +231,8 @@ impl OrderSolana {
             let (mut time, mut found) = (None, HashMap::new());
             let none: &[Pubkey] = &[];
             for some in if who.is_empty() { vec![none] } else { who.chunks(99).collect() } {
-                let (at, accounts) = one.look(some)?;
+                // One that refuses even this is no use at all.
+                let (at, accounts) = one.look(some).map_err(|error| if solana::not_offered(&error) { anyhow!("{error:#}") } else { error })?;
                 if at < here() - SPARE_ALONE_BEHIND {
                     bail!("it is {} s behind this server", here() - at);
                 }
@@ -285,6 +288,7 @@ impl OrderSolana {
                     return Ok(signature);
                 }
                 Err(error) if self.spare.is_empty() || !service_failed(&error) => return Err(error),
+                Err(error) if solana::not_offered(&error) => {}
                 Err(error) => self.primary_failed(&error),
             }
         }
@@ -439,7 +443,7 @@ fn first<T>(results: Vec<Result<T>>) -> Result<T> {
 /// request.
 fn service_failed(error: &anyhow::Error) -> bool {
     let text = format!("{error:#}");
-    error.chain().any(|cause| cause.is::<std::io::Error>()) || ["is busy", "cannot reach", "gave no JSON"].iter().any(|said| text.contains(said))
+    solana::not_offered(error) || error.chain().any(|cause| cause.is::<std::io::Error>()) || ["is busy", "cannot reach", "gave no JSON"].iter().any(|said| text.contains(said))
 }
 
 /// Whether a transaction that couldn't be sent cost nothing: Solana tried it

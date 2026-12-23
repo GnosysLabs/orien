@@ -566,6 +566,48 @@ fn a_working_paid_service_is_used_alone_but_its_missing_is_not_believed() {
 }
 
 #[test]
+fn a_new_order_is_seen_soon_after_it_is_there() {
+    let there = Arc::new(AtomicI64::new(0));
+    let shown = there.clone();
+    let one = service(move |method, _| match method {
+        "getAccountInfo" if shown.load(Ordering::SeqCst) == 0 => Ok(json!({ "context": { "slot": SLOT }, "value": null })),
+        _ => Ok(json!({ "context": { "slot": SLOT }, "value": account_json(&book_account(&book_order())) })),
+    });
+    let solana = OrderSolana::new(&[&one.url], &[]);
+    let read = || solana.read(&[0x35; 32], |account| BookAccount::read(account, &program())).unwrap();
+    assert_eq!(read(), None);
+    there.store(1, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(1_200));
+    assert_eq!(read(), Some(book_order()));
+}
+
+/// As a free plan answers: accounts and time, but no history.
+#[test]
+fn a_service_without_history_is_still_used_for_the_rest() {
+    let shown = [0x36u8; 32];
+    let own = service(move |method, _| match method {
+        "getSignatureStatuses" | "getSignaturesForAddress" | "sendTransaction" => Err((403, r#"{"jsonrpc":"2.0","error":{"code":-32002,"message":"Archive, Debug and Trace requests are not available on your current plan"},"id":1}"#.into())),
+        "getMultipleAccounts" => Ok(json!({ "context": { "slot": SLOT }, "value": [clock_json(SLOT, here() - 15), account_json(&book_account(&book_order()))] })),
+        _ => Err((400, "not pretended".into())),
+    });
+    let free = service(|method, _| match method {
+        "getSignatureStatuses" => Ok(json!({ "context": { "slot": SLOT }, "value": [{ "confirmationStatus": "finalized", "err": null }] })),
+        "getSignaturesForAddress" => Ok(json!([])),
+        "sendTransaction" => Ok(json!(solana::text(&[8; 64]))),
+        _ => Err((400, "not pretended".into())),
+    });
+    let solana = OrderSolana::new(&[&own.url], &[&free.url]);
+    for _ in 0..2 {
+        assert!(solana.transaction_status("x").unwrap().is_some(), "refused is not the same as not landed");
+        assert_eq!(solana.claimed(&program(), &[1; 32], &[2; 32]).unwrap(), None);
+        assert!(solana.send(&[1, 2, 3]).is_ok());
+        assert_eq!(solana.look(&[shown]).unwrap().1.len(), 1);
+    }
+    assert_eq!(own.asked("getMultipleAccounts"), 2, "it isn't passed over for the rest");
+    assert_eq!(free.asked("getMultipleAccounts"), 0);
+}
+
+#[test]
 fn a_paid_service_that_is_behind_is_passed_over() {
     let clock = Arc::new(AtomicI64::new(NOW));
     let at = [0x34u8; 32];

@@ -48,6 +48,8 @@ pub const SYSTEM_PROGRAM: Pubkey = [0; 32];
 /// How long a read is reused: a Solana slot is 400 ms, but nothing a wallet
 /// shows needs to be fresher than this.
 const FRESH: Duration = Duration::from_secs(10);
+/// That an account isn't there is reused only this long.
+const MISSING_FRESH: Duration = Duration::from_secs(1);
 /// Balances, though, are reused only briefly, so money that just arrived
 /// shows within seconds.
 const BALANCE_FRESH: Duration = Duration::from_secs(2);
@@ -89,6 +91,24 @@ impl std::error::Error for OneSaysMissing {}
 /// no other service could confirm.
 pub fn one_says_missing(error: &anyhow::Error) -> bool {
     error.chain().any(|cause| cause.is::<OneSaysMissing>())
+}
+
+/// The service answers, but not this kind of request (403): a free plan
+/// without Solana's history, say. It says nothing about what was asked for.
+#[derive(Debug)]
+pub struct NotOffered(String);
+
+impl std::fmt::Display for NotOffered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NotOffered {}
+
+/// Whether `error` is a [`NotOffered`].
+pub fn not_offered(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| cause.is::<NotOffered>())
 }
 
 /// A read where a wrong "missing" can do no harm: one service's word for it
@@ -238,6 +258,7 @@ impl Rpc {
                 rest_but_ask_after(&self.base, Duration::from_secs(length), BUSY_NEEDED);
                 bail!("{} is busy ({code}); asking the other services", self.shown)
             }
+            Err(ureq::Error::Status(403, _)) => return Err(anyhow::Error::new(NotOffered(format!("{} refuses {method} (403)", self.shown)))),
             // ureq's own text names the address, which can hold a key: told again without it. Failing on the way stays an
             // io::Error, so `unreachable` still knows it.
             Err(ureq::Error::Transport(failed)) => {
@@ -264,7 +285,13 @@ impl Rpc {
 
     /// `who`'s account, finalized, and the slot this is from.
     fn account(&self, who: &Pubkey) -> Result<(u64, Option<Account>)> {
-        let found = self.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(FRESH))?;
+        let ask = |fresh| self.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(fresh));
+        let mut found = ask(FRESH)?;
+        if found["value"].is_null() {
+            // One that isn't there yet may be any moment: a new order waits
+            // for this.
+            found = ask(MISSING_FRESH)?;
+        }
         Ok((slot_of(&found), self.account_in(&found["value"])?))
     }
 
