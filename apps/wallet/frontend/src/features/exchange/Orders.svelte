@@ -218,4 +218,10 @@
     .line > :global(:last-child) { grid-column: 6; grid-row: 1 / span 2; }
     .line.live .acts, .line.live > :global(:last-child) { grid-row: 1; }
   }
+  /* Narrower still, what an order waits for and its longer buttons share the line under the figures. */
+  @container (max-width: 640px) {
+    .line:not(.bal) { grid-template-columns: 66px 17% 12% 17% minmax(0, 1fr) 14px; column-gap: 10px; }
+    .line:not(.live) .status { grid-column-end: 4; }
+    .line:not(.live) .acts { grid-area: 2 / 4 / auto / 6; }
+  }
 </style>

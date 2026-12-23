@@ -147,7 +147,7 @@
   .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
   .cols span { white-space: nowrap; }
   .cols span:nth-child(n+2), .num { text-align: right; }
-  @container (max-width: 251px) { .cols, .row, header, .middle, .pressure { gap: 6px; padding-inline: 14px; font-size: 12px; } header { font-size: 13px; } }
+  @container (max-width: 251px) { .cols, .row, header, .middle, .pressure, .none { --gx: 14px; gap: 6px; font-size: 12px; } header { font-size: 13px; } }
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }

@@ -35,7 +35,7 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  section { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   header { flex: none; padding: 14px var(--gx) 10px; }
   strong { font-size: 13px; font-weight: 520; color: var(--ink); }
   .head, .row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .9fr); gap: 10px; padding-inline: var(--gx); }
@@ -52,5 +52,6 @@
   .when { color: var(--dim); }
   .when { font-size: 12px; }
   .more { display: flex; margin: 16px auto; }
+  @container (max-width: 300px) { header, .head, .row { --gx: 18px; } .head, .row { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.2fr); gap: 6px; } }
   .none { margin: 0; padding: 14px var(--gx); font-size: 12px; color: var(--dim); }
 </style>
