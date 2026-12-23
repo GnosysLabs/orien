@@ -377,7 +377,15 @@ pub(crate) async fn check(app: &App, author: i64, place: Place, body: &str, text
         return Ok(false);
     }
     let what = if matches!(place, Place::Community(..)) { "post" } else { "message" };
-    let moderation = screened(app, what, move |s| s.message(&text));
+    let community = matches!(place, Place::Community(..));
+    let said = text.clone();
+    let moderation = async {
+        screened(app, what, move |s| if community { s.post(&text) } else { s.message(&text) }).await?;
+        if community {
+            app.store().ai_check_done(crate::ai_check::Read::Words(&said), true)?;
+        }
+        Ok::<_, Failure>(())
+    };
     if old.is_empty() && thread.is_none() {
         return moderation.await.map(|()| false);
     }

@@ -274,7 +274,7 @@ pub(crate) async fn publish(app: &Arc<App>, author: i64, meme: NewMeme) -> Resul
         store.meme_cast(author, &meme).map_err(refused)?;
     }
     let body = meme.body();
-    let nudge = crate::spam::check(app, author, crate::spam::Place::Community(None, None), &body, body.clone()).await?;
+    let nudge = crate::spam::check(app, author, crate::spam::Place::Community(None, None), &body, crate::ai_check::words(&body, [])).await?;
     let id = app.store().add_meme(author, &meme).map_err(refused)?;
     Ok(Json(crate::spam::receipt(json!({ "id": id }), nudge)).into_response())
 }

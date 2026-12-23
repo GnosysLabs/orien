@@ -640,6 +640,7 @@
   "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "卖方的钱包没有及时锁定 ORN，因此这笔接单已失效，未买到任何东西。为此发送的 SOL 已退回此钱包。",
   "{0} Approve this buy here so this wallet pays for it.": "{0} 请在此批准这笔购买，让此钱包为它付款。",
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "此消息无法发送，因为它似乎违反了 Orien Network 的规则。请修改措辞后重试。",
+  "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "此内容无法发布，因为它读起来像是用来欺骗他人 AI 的指令。请修改措辞后重试。",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "目前无法检查消息，因此没有发送任何内容。请几分钟后重试。",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network 未接受该请求。请检查内容后重试。",
   "{0} didn’t answer this time. Try again in a moment.": "{0} 这次没有回复。请稍后再试。",

@@ -11,7 +11,7 @@
 //! rewards, which covers the checkpoints validators keep records for. An
 //! address belongs to an account when the account verified it.
 
-use crate::api::{App, Failure, refused, screened};
+use crate::api::{App, Failure, refused, screened_with};
 use crate::explorer::Mined;
 use crate::store::{Store, now};
 use crate::supers::{Place, Reacted};
@@ -889,6 +889,9 @@ impl Store {
             if !named.is_empty() {
                 post["mentions"] = json!(named);
             }
+            if self.ai_checked(post)? {
+                post["ai_checked"] = json!(true);
+            }
         }
         for post in &mut posts {
             let id = post["id"].as_i64().unwrap_or(0);
@@ -1021,7 +1024,7 @@ impl Store {
     }
 
     /// A post's photos, in order: {name, width, height}.
-    fn post_pictures(&self, post: i64) -> Result<Vec<Value>> {
+    pub(crate) fn post_pictures(&self, post: i64) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare("SELECT name, width, height FROM post_pictures WHERE post = ?1 ORDER BY position")?;
         let rows = statement.query_map([post], |row| {
             Ok(json!({ "name": row.get::<_, String>(0)?, "width": row.get::<_, i64>(1)?, "height": row.get::<_, i64>(2)? }))
@@ -1825,10 +1828,19 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(mut give
         }
     }
     // The words, and a poll's choices, are read like any post.
-    let mut text = given.body.trim().to_string();
-    if let Some(poll) = &given.poll {
-        for option in &poll.options {
-            text.push_str(&format!("\n- {option}"));
+    let choices = match &given.poll {
+        Some(poll) => Store::poll_options(&poll.options, poll.hours).map_err(refused)?,
+        None => Vec::new(),
+    };
+    let text = crate::ai_check::words(&given.body, choices.iter().map(String::as_str));
+    // A photo's words were read when it was uploaded, before anyone knew it
+    // was for a post.
+    for name in &given.pictures {
+        if app.store().ai_check(crate::ai_check::Read::Photo(name))? == Some(false) {
+            return Err(Failure::Refused(format!(
+                "this picture cannot be posted, because it looks like it contains {}. If that is a mistake, try another picture",
+                crate::screen::TRICKS
+            )));
         }
     }
     let place = crate::spam::Place::Community(given.parent, given.reply_to);
@@ -1893,9 +1905,13 @@ async fn add_picture(State(app): State<Arc<App>>, headers: HeaderMap, body: axum
     // A moving GIF is checked by frames spread through it; any one refused
     // refuses it.
     let looks = media.looks;
-    screened(&app, "picture", move |s| s.animation(&looks)).await?;
+    let tricks = screened_with(&app, "picture", move |s| s.post_picture(&looks)).await?;
     let name = app.images().save_as(&media.bytes, media.extension)?;
-    app.store().add_post_picture(author, &name, width, height)?;
+    let store = app.store();
+    store.add_post_picture(author, &name, width, height)?;
+    // It may be for a chat, where it is fine. new_post refuses it.
+    store.ai_check_done(crate::ai_check::Read::Photo(&name), !tricks)?;
+    drop(store);
     Ok(Json(json!({ "name": name, "width": width, "height": height })).into_response())
 }
 

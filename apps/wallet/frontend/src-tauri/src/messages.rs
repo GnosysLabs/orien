@@ -416,6 +416,8 @@ pub(super) fn decode(
                 .or_else(|| crew_refusal(reason))
             {
                 code
+            } else if reason.contains("meant to trick an AI") {
+                "ai-trick"
             } else if reason.contains("cannot be posted, because it looks like") {
                 "moderated"
             } else if reason.contains("not taking messages") {

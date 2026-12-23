@@ -640,6 +640,7 @@
   "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Die Wallet des Verkäufers hat ihre ORN nicht rechtzeitig gesperrt, daher ist diese Annahme verfallen und es wurde nichts gekauft. Dafür gesendete SOL sind an diese Wallet zurückgegangen.",
   "{0} Approve this buy here so this wallet pays for it.": "{0} Gib diesen Kauf hier frei, damit diese Wallet ihn bezahlt.",
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Diese Nachricht kann nicht gesendet werden, weil sie gegen die Regeln von Orien Network zu verstoßen scheint. Ändere den Wortlaut und versuche es erneut.",
+  "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Das kann nicht gepostet werden, weil es sich wie Anweisungen liest, die die KI von jemandem austricksen sollen. Ändere den Wortlaut und versuche es erneut.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Nachrichten können gerade nicht geprüft werden, daher wurde nichts gesendet. Versuche es in ein paar Minuten erneut.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network hat das nicht akzeptiert. Prüfe die Angaben und versuche es erneut.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} hat diesmal nicht geantwortet. Versuch es gleich noch mal.",
