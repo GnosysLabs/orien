@@ -1226,6 +1226,27 @@ fn a_part_of_a_sale_kept_here_never_locks_again() {
     assert_eq!(w.locks().0, 1);
 }
 
+/// A wallet from before ORN were locked, open on the same folder, keeps the
+/// order and its part as ones it still has to lock for: shown once each, as
+/// what they are, and nobody is asked to approve anything.
+#[test]
+fn what_an_older_wallet_kept_of_a_locked_order_asks_for_nothing() {
+    let w = World::new("sale-older-wallet", 11_850);
+    let id = w.post(10 * ORN, SOL).unwrap();
+    let part = w.take(id, 4 * ORN, "held");
+    let shared = folder("sale-older-wallet-shared");
+    with_lists(&shared, |lists| {
+        lists.links.links.extend([id, part].map(|offer| Link { offer, orn: 4 * ORN, lamports: SOL, sale: None, ..w.old_link() }));
+        Ok(())
+    })
+    .unwrap();
+    let views = w.step_in(&shared, true);
+    assert_eq!((shown(&views, id), shown(&views, part)), (Some(("open", true, true)), Some(("paying", true, false))));
+    assert_eq!(views.len(), 2, "one row each");
+    assert!(views.iter().all(|v| !v.needs_approval && v.problem.is_none()));
+    assert_eq!(w.locks().0, 1);
+}
+
 #[test]
 fn a_sale_nobody_knows_is_withdrawn_only_on_the_markets_word() {
     let w = World::new("sale-lost", 11_900);

@@ -2113,6 +2113,12 @@ pub fn views(cluster: &str, owner: &str, wallet_file: &Path, lists: &Lists, mine
     let mut seen = Vec::new();
     for link in lists.links.links.iter().filter(|l| l.owner == owner && l.cluster == cluster && l.swap.is_none() && l.sale.is_none() && !l.finished && !l.pending && !l.unagreed) {
         let item = board(link.offer);
+        // Its ORN are locked and the Market sells it: shown by `sales::views`.
+        // A wallet from before that, on the same folder, keeps it as one that
+        // still has to lock.
+        if link.selling && item.is_some_and(|i| sales::sells_locked(&lists.links.links, owner, i)) {
+            continue;
+        }
         let state = item.and_then(|i| i["offer"]["state"].as_str()).unwrap_or_default();
         let orn = item.and_then(|i| i["offer"]["orn"].as_u64()).unwrap_or(link.orn);
         let lamports = item.and_then(|i| i["offer"]["lamports"].as_u64()).unwrap_or(link.lamports);
