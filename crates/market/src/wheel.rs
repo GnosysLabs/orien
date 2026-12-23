@@ -586,7 +586,7 @@ pub(crate) fn connection(app: &App, headers: &HeaderMap) -> Result<Option<String
         .into_iter()
         .find(|a| !a.is_empty());
     Ok(match address {
-        Some(address) => Some(app.store().envelope_connection(&address)?),
+        Some(address) => Some(app.reading()?.envelope_connection(&address)?),
         None => None,
     })
 }

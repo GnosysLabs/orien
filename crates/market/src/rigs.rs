@@ -61,7 +61,7 @@ pub struct Rig {
 }
 
 /// What a machine says about itself.
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Clone)]
 pub struct Report {
     #[serde(default)]
     pub name: String,
@@ -148,8 +148,7 @@ impl Store {
     /// `fresh` replaces it, so rigs can no longer join with the old one.
     pub fn rig_code(&self, account: i64, fresh: bool) -> Result<String> {
         if !fresh
-            && let Some(code) =
-                self.db.query_row("SELECT code FROM rig_codes WHERE account = ?1", [account], |r| r.get(0)).optional()?
+            && let Some(code) = self.kept_rig_code(account)?
         {
             return Ok(code);
         }
@@ -160,6 +159,19 @@ impl Store {
             params![account, code, now()],
         )?;
         Ok(code)
+    }
+
+    fn kept_rig_code(&self, account: i64) -> Result<Option<String>> {
+        Ok(self.db.query_row("SELECT code FROM rig_codes WHERE account = ?1", [account], |r| r.get(0)).optional()?)
+    }
+
+    /// Whether this app's machine isn't noted yet, or is another now.
+    fn app_machine_differs(&self, account: i64, device: &str, machine: &str) -> Result<bool> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM rigs WHERE account = ?1 AND device = ?2 AND machine IS NOT ?3)",
+            params![account, device, machine],
+            |r| r.get(0),
+        )?)
     }
 
     fn rig_count(&self, account: i64) -> Result<i64> {
@@ -378,16 +390,21 @@ pub static LIVE: LazyLock<Live> = LazyLock::new(|| Live {
     tx: broadcast::channel(1024).0,
 });
 
+/// An Orien Wallet in `Live::apps`: its account and device.
+fn app_key(account: i64, device: &str) -> (i64, String) {
+    (account, device.trim().chars().take(64).collect())
+}
+
 impl Live {
     fn send(&self, account: i64, message: serde_json::Value) {
         let _ = self.tx.send((account, message.to_string()));
     }
 
-    /// A report for a machine already in memory: kept, pushed, and saved if
-    /// it's time or mining started or stopped.
-    fn take(&self, store: &Store, id: &str, cached: &mut Cached, report: &Report) -> Result<()> {
+    /// A report for a machine already in memory: kept and pushed. Whether to
+    /// save it too: when it's time, or mining started or stopped.
+    fn take(&self, cached: &mut Cached, report: &Report) -> bool {
         if cached.heard.elapsed().as_millis() < REPORT_GAP_MS && cached.rig.last_seen > 0 && cached.rig.mining == report.mining {
-            return Ok(());
+            return false;
         }
         cached.heard = std::time::Instant::now();
         let rig = &mut cached.rig;
@@ -410,13 +427,31 @@ impl Live {
         }
         rig.last_seen = now();
         rig.online = true;
-        if now().saturating_sub(cached.saved_at) >= SAVE_EVERY || rig.mining != cached.saved_mining {
-            store.write_report(id, report)?;
+        let save = now().saturating_sub(cached.saved_at) >= SAVE_EVERY || rig.mining != cached.saved_mining;
+        if save {
             cached.saved_at = now();
             cached.saved_mining = rig.mining;
         }
         self.send(cached.account, json!({ "rig": cached.rig }));
-        Ok(())
+        save
+    }
+
+    /// `rig_report` for a rig already in memory, without the database: whether
+    /// to save it. None when the database must be asked.
+    fn rig_remembered(&self, id: &str, secret: &str, report: &Report) -> Option<bool> {
+        let hashed = hash(secret);
+        let mut rigs = self.rigs.lock().unwrap();
+        let cached = rigs.get_mut(id).filter(|c| c.secret.as_deref() == Some(hashed.as_str()))?;
+        Some(self.take(cached, report))
+    }
+
+    /// The same for an Orien Wallet that has its name, with its id.
+    fn app_remembered(&self, account: i64, device: &str, report: &Report) -> Option<(String, bool)> {
+        let id = self.apps.lock().unwrap().get(&app_key(account, device)).cloned()?;
+        let mut rigs = self.rigs.lock().unwrap();
+        let cached = rigs.get_mut(&id).filter(|c| !c.rig.name.is_empty() && c.rig.name != UNNAMED)?;
+        let save = self.take(cached, report);
+        Some((id, save))
     }
 
     fn cache(&self, store: &Store, id: &str, secret: Option<String>) -> Result<Cached> {
@@ -428,33 +463,35 @@ impl Live {
     /// first time, then from memory.
     pub fn rig_report(&self, store: &Store, id: &str, secret: &str, report: &Report) -> Result<()> {
         let hashed = hash(secret);
-        let mut rigs = self.rigs.lock().unwrap();
-        if rigs.get(id).is_none_or(|c| c.secret.as_deref() != Some(hashed.as_str())) {
+        // Everyone's reports wait for the machines in memory, so nothing is
+        // saved while they are held.
+        let known = self.rigs.lock().unwrap().get(id).is_some_and(|c| c.secret.as_deref() == Some(hashed.as_str()));
+        if !known {
             let kept: Option<String> =
                 store.db.query_row("SELECT secret FROM rigs WHERE id = ?1 AND kind = 'rig'", [id], |r| r.get(0)).optional()?;
             match kept {
                 Some(kept) if kept == hashed => {
                     let cached = self.cache(store, id, Some(kept))?;
-                    rigs.insert(id.to_string(), cached);
+                    self.rigs.lock().unwrap().insert(id.to_string(), cached);
                 }
                 Some(_) => bail!("this rig was paired again elsewhere: pair it again"),
                 None => bail!("this rig was removed: pair it again"),
             }
         }
-        let cached = rigs.get_mut(id).expect("just cached");
-        self.take(store, id, cached, report)
+        let save = self.rigs.lock().unwrap().get_mut(id).is_some_and(|cached| self.take(cached, report));
+        if save { store.write_report(id, report) } else { Ok(()) }
     }
 
     /// An Orien Wallet's report, as its device; joins the list by itself.
     pub fn app_report(&self, store: &Store, account: i64, device: &str, report: &Report) -> Result<String> {
-        let key = (account, device.trim().chars().take(64).collect::<String>());
+        let key = app_key(account, device);
         let known = self.apps.lock().unwrap().get(&key).cloned();
-        let mut rigs = self.rigs.lock().unwrap();
-        let id = match known.filter(|id| rigs.contains_key(id)) {
-            Some(id) => {
-                let cached = rigs.get_mut(&id).expect("just checked");
-                if (cached.rig.name.is_empty() || cached.rig.name == UNNAMED)
+        let name = known.as_ref().and_then(|id| self.rigs.lock().unwrap().get(id).map(|cached| cached.rig.name.clone()));
+        let id = match known.zip(name) {
+            Some((id, name)) => {
+                if (name.is_empty() || name == UNNAMED)
                     && let Some(name) = store.name_app(&id, &report.name)?
+                    && let Some(cached) = self.rigs.lock().unwrap().get_mut(&id)
                 {
                     cached.rig.name = name;
                 }
@@ -463,13 +500,15 @@ impl Live {
             None => {
                 let id = store.app_report(account, &key.1, report)?;
                 let cached = self.cache(store, &id, None)?;
-                rigs.insert(id.clone(), cached);
+                self.rigs.lock().unwrap().insert(id.clone(), cached);
                 self.apps.lock().unwrap().insert(key, id.clone());
                 id
             }
         };
-        let cached = rigs.get_mut(&id).expect("just cached");
-        self.take(store, &id, cached, report)?;
+        let save = self.rigs.lock().unwrap().get_mut(&id).is_some_and(|cached| self.take(cached, report));
+        if save {
+            store.write_report(&id, report)?;
+        }
         Ok(id)
     }
 
@@ -533,12 +572,20 @@ struct ListQuery {
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(query): axum::extract::Query<ListQuery>) -> Answer {
     let account = app.signed_in(&headers)?;
-    let store = app.store();
+    // Both are saved once, and only read from then on.
     if let (Some(device), Some(machine)) = (query.device.as_deref().map(str::trim).filter(|d| !d.is_empty()), clean_machine(query.machine.as_deref())) {
-        LIVE.tag_app(&store, account, device, &machine).map_err(refused)?;
+        let differs = app.reading()?.app_machine_differs(account, device, &machine)?;
+        if differs {
+            LIVE.tag_app(&app.store(), account, device, &machine).map_err(refused)?;
+        }
     }
+    let code = app.reading()?.kept_rig_code(account)?;
+    let code = match code {
+        Some(code) => code,
+        None => app.store().rig_code(account, false).map_err(refused)?,
+    };
+    let store = app.reading()?;
     let rigs = LIVE.list(&store, account).map_err(refused)?;
-    let code = store.rig_code(account, false).map_err(refused)?;
     let this: Option<String> = match query.device.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         Some(device) => store
             .db
@@ -576,7 +623,11 @@ struct RigReport {
 }
 
 async fn report(State(app): State<Arc<App>>, Json(request): Json<RigReport>) -> Answer {
-    LIVE.rig_report(&app.store(), &request.rig, &request.secret, &request.report).map_err(refused)?;
+    match LIVE.rig_remembered(&request.rig, &request.secret, &request.report) {
+        Some(true) => app.save_later("cannot save a rig's report", move |store| store.write_report(&request.rig, &request.report)),
+        Some(false) => {}
+        None => LIVE.rig_report(&app.store(), &request.rig, &request.secret, &request.report).map_err(refused)?,
+    }
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
@@ -589,7 +640,16 @@ struct AppReport {
 
 async fn report_app(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<AppReport>) -> Answer {
     let account = app.signed_in(&headers)?;
-    let id = LIVE.app_report(&app.store(), account, &request.device, &request.report).map_err(refused)?;
+    let id = match LIVE.app_remembered(account, &request.device, &request.report) {
+        Some((id, save)) => {
+            if save {
+                let rig = id.clone();
+                app.save_later("cannot save a wallet's report", move |store| store.write_report(&rig, &request.report));
+            }
+            id
+        }
+        None => LIVE.app_report(&app.store(), account, &request.device, &request.report).map_err(refused)?,
+    };
     Ok(Json(json!({ "rig": id })).into_response())
 }
 

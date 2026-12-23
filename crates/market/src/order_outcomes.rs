@@ -117,6 +117,12 @@ impl Store {
         if refs.iter().any(|r| matches!(r, OrderRef::Sell(_))) {
             self.lapse_swaps()?;
         }
+        self.order_outcomes_as_is(refs)
+    }
+
+    /// `order_outcomes`, only read: whoever asks sees to the takes whose time
+    /// ran out.
+    pub(crate) fn order_outcomes_as_is(&self, refs: &[OrderRef]) -> Result<Vec<Value>> {
         let mut outcomes = Vec::new();
         for order in refs {
             outcomes.extend(match *order {

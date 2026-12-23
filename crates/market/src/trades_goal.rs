@@ -332,6 +332,15 @@ impl Store {
         Ok(())
     }
 
+    /// Whether `note_connection` would change nothing.
+    fn connection_noted(&self, account: i64, connection: &str, at: u64) -> Result<bool> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM trades_goal_connections WHERE account = ?1 AND connection = ?2 AND at > ?3 - ?4)",
+            params![account, connection, at, NOTE_AGAIN],
+            |row| row.get(0),
+        )?)
+    }
+
     /// Why a real trade doesn't count towards the goal, if it doesn't.
     fn trade_uncounted(&self, trade: &Trade, at: u64) -> Result<Option<&'static str>> {
         let (a, b) = trade.people;
@@ -692,6 +701,7 @@ pub fn watch(app: Arc<App>) {
 /// asked for.
 pub(crate) fn seen(app: &App, headers: &HeaderMap, account: i64) {
     if let Ok(Some(connection)) = crate::wheel::connection(app, headers)
+        && !app.reading().and_then(|store| store.connection_noted(account, &connection, now())).unwrap_or(false)
         && let Err(error) = app.store().note_connection(account, &connection, now())
     {
         eprintln!("trades goal: {error:#}");
@@ -715,7 +725,7 @@ pub(crate) async fn claim(State(app): State<Arc<App>>, headers: HeaderMap) -> An
 
 fn answer(app: &App, id: Option<i64>, headers: &HeaderMap) -> Answer {
     let connection = crate::wheel::connection(app, headers)?;
-    let status = app.store().trades_goal_status(id, connection.as_deref(), now()).context("the trades goal")?;
+    let status = app.reading()?.trades_goal_status(id, connection.as_deref(), now()).context("the trades goal")?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 

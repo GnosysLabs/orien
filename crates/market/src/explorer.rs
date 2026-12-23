@@ -802,7 +802,7 @@ pub async fn overview(State(app): State<Arc<App>>) -> Answer {
         let mut found = app.explorer().overview(app.payments().as_ref())?;
         // Named afresh each time: an operator may have just renamed theirs.
         let accounts: Vec<String> = found.validators.iter().filter_map(|v| v.account.clone()).collect();
-        let names = crate::validators::names(&app.store(), &accounts);
+        let names = crate::validators::names(&*app.reading()?, &accounts);
         for validator in &mut found.validators {
             validator.known_as = validator.account.as_ref().and_then(|account| names.get(account).cloned());
         }
@@ -852,7 +852,7 @@ pub async fn checkpoint(State(app): State<Arc<App>>, Path(epoch): Path<u64>) -> 
             None => app.payments().launch_seats(),
         };
         let accounts: Vec<String> = members.iter().filter_map(|m| m.account.map(|id| hex::encode(id.as_bytes()))).collect();
-        let names = crate::validators::names(&app.store(), &accounts);
+        let names = crate::validators::names(&*app.reading()?, &accounts);
         let validators: Vec<serde_json::Value> = members
             .iter()
             .enumerate()

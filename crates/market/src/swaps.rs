@@ -25,6 +25,9 @@ pub const ONLINE_SECONDS: u64 = 2 * 60;
 /// How long a taken offer waits for a seller whose wallet has gone quiet,
 /// before the hold lapses. An open wallet locks in about a minute.
 pub const QUIET_SECONDS: u64 = 5 * 60;
+/// An open Orien Wallet asks every few seconds: that it is there is saved
+/// only this often.
+pub(crate) const SEEN_AGAIN: u64 = 20;
 /// Offers one account may have on the board at once.
 pub const MAX_OFFERS: i64 = 20;
 /// Lapses in a week after which an account may not take offers for a week.
@@ -402,6 +405,27 @@ impl Store {
         Ok(())
     }
 
+    /// Whether `lapse_swaps` has anything to do now: the same questions,
+    /// only read.
+    pub(crate) fn swaps_to_lapse(&self) -> Result<bool> {
+        let at = now();
+        Ok(self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM swap_offers o WHERE o.state = 'swapping'
+                        AND (SELECT COUNT(*) FROM swap_finishes f WHERE f.offer = o.id) = 1
+                        AND (SELECT MIN(at) FROM swap_finishes f WHERE f.offer = o.id) < ?1)
+                 OR EXISTS (SELECT 1 FROM swap_offers
+                        WHERE state = 'held' AND sale IS NULL AND offer_code IS NULL AND due > ?2 AND due - ?3 <= ?2 - ?4
+                          AND NOT EXISTS (
+                              SELECT 1 FROM app_seen s
+                              WHERE s.account = CASE WHEN swap_offers.side = 'buy' THEN swap_offers.taker ELSE swap_offers.seller END
+                                AND s.at > ?2 - ?5))
+                 OR EXISTS (SELECT 1 FROM swap_offers
+                        WHERE state IN ('held', 'swapping') AND due < ?2 AND taker IS NOT NULL AND reply_code IS NULL)",
+            params![at.saturating_sub(3 * 24 * 3600), at, HOLD_SECONDS, QUIET_SECONDS, ONLINE_SECONDS],
+            |row| row.get(0),
+        )?)
+    }
+
     /// Lets holds whose next step did not come in time lapse: the offer
     /// opens again and the buyer is counted.
     pub fn lapse_swaps(&self) -> Result<()> {
@@ -490,6 +514,8 @@ impl Store {
                     .optional()?;
                 match parent {
                     Some((parent, state)) if state == "open" => {
+                        // At once: nobody sees the ORN in both, or saves one only.
+                        self.db.execute_batch("SAVEPOINT back_into_order")?;
                         self.db.execute(
                             "UPDATE swap_offers SET orn = orn + (SELECT orn FROM swap_offers WHERE id = ?1),
                                  sats = sats + (SELECT sats FROM swap_offers WHERE id = ?1), updated = ?3
@@ -497,6 +523,7 @@ impl Store {
                             params![id, parent, at],
                         )?;
                         self.db.execute("UPDATE swap_offers SET state = 'closed', due = NULL, updated = ?2 WHERE id = ?1", params![id, at])?;
+                        self.db.execute_batch("RELEASE back_into_order")?;
                     }
                     Some((_, state)) if state == "closed" => {
                         self.db.execute("UPDATE swap_offers SET state = 'closed', due = NULL, updated = ?2 WHERE id = ?1", params![id, at])?;
@@ -677,6 +704,12 @@ impl Store {
     /// cheapest per ORN first; buy offers are highest per ORN first.
     pub fn open_swaps_in_sides(&self, coins: &[&str], sides: &[&str]) -> Result<Vec<SwapOffer>> {
         self.lapse_swaps()?;
+        self.open_swaps_as_is(coins, sides)
+    }
+
+    /// `open_swaps_in_sides`, only read: whoever asks sees to the takes whose
+    /// time ran out.
+    pub(crate) fn open_swaps_as_is(&self, coins: &[&str], sides: &[&str]) -> Result<Vec<SwapOffer>> {
         let sql = format!(
             "{OFFER} WHERE o.state = 'open'
              ORDER BY o.side = 'buy', o.coin = 'btc',
@@ -1092,6 +1125,21 @@ impl Store {
         Ok(())
     }
 
+    /// When the account's Orien Wallet last asked about its swaps.
+    pub(crate) fn app_seen(&self, account: i64) -> Result<u64> {
+        Ok(self.db.query_row("SELECT at FROM app_seen WHERE account = ?1", [account], |row| row.get(0)).optional()?.unwrap_or(0))
+    }
+
+    /// Whether an order goes by this account's wallet being open: then every
+    /// time it asks is saved.
+    pub(crate) fn app_awaited(&self, account: i64) -> Result<bool> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM swap_offers WHERE (seller = ?1 OR taker = ?1) AND sale IS NULL AND state IN ('open', 'held'))",
+            [account],
+            |row| row.get(0),
+        )?)
+    }
+
     /// The seller's wallet has locked the ORN: its offer code, for the buyer.
     pub fn post_offer_code(&self, seller: i64, id: i64, code: &str) -> Result<MySwap> {
         self.post_offer_code_from(seller, id, code, None)
@@ -1333,6 +1381,12 @@ impl Store {
     /// polls to know what to do next.
     pub fn my_swaps(&self, account: i64) -> Result<Vec<MySwap>> {
         self.lapse_swaps()?;
+        self.my_swaps_as_is(account)
+    }
+
+    /// `my_swaps`, only read: whoever asks sees to the takes whose time ran
+    /// out.
+    pub(crate) fn my_swaps_as_is(&self, account: i64) -> Result<Vec<MySwap>> {
         let mut ids: Vec<i64> = {
             let mut statement = self.db.prepare(
                 // A part whose buyer never paid is shown with the order its
