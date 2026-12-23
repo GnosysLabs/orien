@@ -1,6 +1,6 @@
-import { errorText, findOrder, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
+import { errorText, findOrder, parseOffers, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type Sellable, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
-import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, tradesSince, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
+import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, tradesSince, unitsOf, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
@@ -29,6 +29,8 @@ export class ExchangeSession {
   offers = $state.raw<SellOffer[]>([]);
   /** Whether the engine has answered for the offers; until then the market's own listing stands in. */
   offersKnown = $state(false);
+  /** This wallet's ORN: free, in sell orders, and the most one more order can list. */
+  sellable = $state.raw<Sellable>();
   /** SOL's price in each currency the market knows. */
   rates = $state.raw<Rates>({});
   /** Finished trades, newest first. */
@@ -93,13 +95,20 @@ export class ExchangeSession {
   private follow: ReturnType<typeof setInterval> | undefined;
   private reading = false;
   private get moving() { return this.orders.some(o => !['done', 'cancelled', 'open'].includes(o.stage)); }
+  private locks: string | undefined;
+  /** A sell order's ORN were just locked, sold or given back: the book and what is locked are read at once. */
+  private locksMoved() {
+    const now = this.orders.filter(o => o.locked).map(o => `${o.id}:${o.stage}:${o.orn}`).join(' '), before = this.locks;
+    this.locks = now;
+    if (before !== undefined && now !== before) { void this.readOffers(); void this.readSellable(); }
+  }
   private async readMine() {
     if (this.reading) return;
     this.reading = true;
     try {
       const mine = await this.service.mine();
       this.mine = mine;
-      this.goalMoved();
+      this.goalMoved(); this.locksMoved();
       if (mine.recovered) this.recovered = mine.recovered;
     } catch { /* the full read says what failed */ } finally { this.reading = false; }
   }
@@ -120,6 +129,11 @@ export class ExchangeSession {
     this.seen = now;
     if (before && (now.done > before.done || now.signedIn !== before.signedIn)) void this.goal.refresh();
   }
+  private readOffers = () => this.service.offers().then(offers => { this.offers = parseOffers(offers); this.offersKnown = true; }, () => {});
+  /** What was known stays while the network can't say. */
+  readSellable = () => this.service.sellable().then(sellable => { this.sellable = sellable; }, () => {});
+  /** The ORN in this wallet's sell orders, when there are any. They have left its balance. */
+  get inOrders(): string | undefined { return this.sellable && unitsOf(this.sellable.locked) > 0 ? this.sellable.locked : undefined; }
   /** One read now, unless one is already running. */
   refresh() { return this.poller.tick(); }
 
@@ -131,14 +145,13 @@ export class ExchangeSession {
     try {
       await Promise.allSettled([
         this.service.mine().then(
-          mine => { this.mine = mine; this.goalMoved(); if (mine.recovered) this.recovered = mine.recovered; },
+          mine => { this.mine = mine; this.goalMoved(); this.locksMoved(); if (mine.recovered) this.recovered = mine.recovered; },
           reason => { failed ??= reason; }),
         this.service.book().then(
           book => { this.book = book; if (!this.marketKnown && book.solUsd) this.rates = parseRates(null, book.solUsd); if (this.mine) this.goalMoved(); },
           reason => { failed = reason; }),
-        this.service.offers().then(
-          offers => { this.offers = Array.isArray(offers) ? offers : []; this.offersKnown = true; },
-          () => {}),
+        this.readOffers(),
+        this.readSellable(),
         this.readMarket(),
         this.service.market('swaps/history?mine=1').then(
           page => { this.own = parseOwnTrades((page as HistoryPage | null)?.swaps); },

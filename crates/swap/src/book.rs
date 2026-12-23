@@ -288,6 +288,8 @@ mod tests {
         let tree = Secrets::from_secrets(&secrets).unwrap();
         for i in 0..SECRETS {
             assert_eq!(root_of(&tree.hash(i), i, &tree.proof(i)), tree.root());
+            // The Orien network checks a locked sell order's parts alike.
+            assert_eq!(orien_ledger::secrets_root(&tree.hash(i), i as u8, &tree.proof(i)), tree.root());
             assert_ne!(root_of(&tree.hash(i), (i + 1) % SECRETS, &tree.proof(i)), tree.root());
         }
         assert!(Secrets::from_secrets(&secrets[..63]).is_none());

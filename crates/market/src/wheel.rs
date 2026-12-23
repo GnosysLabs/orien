@@ -510,6 +510,14 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The first epoch any payment of `amount` to `wallet` was owed from.
+    fn wheel_since(&self, wallet: &str, amount: u64) -> Result<Option<u64>> {
+        Ok(self
+            .db
+            .query_row("SELECT MIN(epoch) FROM wheel_spins WHERE wallet = ?1 AND prize = ?2", params![wallet, amount as i64], |r| r.get::<_, Option<i64>>(0))?
+            .map(|e| e as u64))
+    }
+
     fn wheel_tried(&self, id: i64, outcome: &str) -> Result<()> {
         self.db.execute(
             "UPDATE wheel_spins SET tried = ?2, outcome = ?3 WHERE id = ?1",
@@ -636,74 +644,21 @@ pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
     }))
 }
 
-const RETRY_AFTER: u64 = 15 * 60;
-
-/// Pays the ORN prizes left from before the wheel paid Rays, the way the X
-/// promo payer does: a prize is first looked
-/// for on the network, a payment of exactly its amount from the wheel's
-/// wallet since the spin, and only sent when none is there. A "sent" one is
-/// never sent again; after a "failed" one the wallet first finishes what was
-/// left waiting (`orien resume`).
+/// Pays the ORN prizes left from before the wheel paid Rays, from the
+/// wheel's wallet, as `rays::pay_owed` does: a prize is first looked for on
+/// the network and only sent when none is there, and two spins of the same
+/// prize for the same wallet never share a payment.
 fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
-    let unpaid = app.store().wheel_unpaid()?;
-    if unpaid.is_empty() {
-        return Ok(());
-    }
-    let network = app.payments();
-    let mut used = app.store().wheel_sequences()?;
-    let mut resumed = false;
-    // Wallets paid in this round. The payment just sent shows on the network
-    // at once, so a second spin of the same prize for the same wallet would
-    // find it and take it as its own, leaving the first spin "sent" with no
-    // payment and never paid again. They wait for the next round, where the
-    // older spin claims that payment first.
-    let mut sent_to = std::collections::HashSet::new();
-    for spin in unpaid {
-        if sent_to.contains(&spin.wallet) {
-            continue;
-        }
-        let to = crate::referrals::address_id(&spin.wallet)?;
-        if let Some(sequence) =
-            crate::envelopes::paid(network.as_ref(), from, &to, spin.prize, spin.epoch)
-                .into_iter()
-                .find(|s| !used.contains(s))
-        {
-            app.store().wheel_paid(spin.id, sequence)?;
-            used.insert(sequence);
-            continue;
-        }
-        match spin.outcome.as_deref() {
-            Some("sent") => continue,
-            Some(_) if now().saturating_sub(spin.tried.unwrap_or(0)) < RETRY_AFTER => continue,
-            Some(_) if !resumed => {
-                payer.run(&["resume"])?;
-                resumed = true;
-                continue;
-            }
-            _ => {}
-        }
-        let spendable = network.spendable(from)?;
-        ensure!(
-            spendable >= spin.prize + network.payment_fee(spin.prize),
-            "the wheel's wallet is out of ORN"
-        );
-        // Marked before running, so a crash part-way counts as failed and
-        // goes through `resume`, never straight to a second payment.
-        app.store().wheel_tried(spin.id, "failed")?;
-        let amount = orn(spin.prize);
-        match payer.run(&["send", "--to", &spin.wallet, "--amount", &amount]) {
-            Ok(_) => {
-                app.store().wheel_tried(spin.id, "sent")?;
-                println!("wheel: sent {amount} ORN for spin {}", spin.id);
-                sent_to.insert(spin.wallet.clone());
-            }
-            Err(error) => {
-                eprintln!("wheel: paying spin {} failed: {error:#}", spin.id);
-                return Ok(());
-            }
-        }
-    }
-    Ok(())
+    let unpaid = app.store().wheel_unpaid()?.into_iter().map(|s| (s.id, s.wallet, s.prize, s.epoch, s.tried, s.outcome)).collect();
+    let book = crate::rays::Book {
+        what: "spin",
+        paid: Store::wheel_paid,
+        tried: Store::wheel_tried,
+        sequences: Store::wheel_sequences,
+        since: Store::wheel_since,
+        a_day: |_, _| Ok(Some(crate::earn::WHEEL_A_DAY)),
+    };
+    crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }
 
 /// Pays any ORN prize left from before the wheel paid Rays, every 30 seconds.

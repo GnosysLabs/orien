@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, cappedReason, ceilingOf, findOrder, planSummary, takeParts, isFinished, Placing, attemptLife, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, cappedReason, ceilingOf, findOrder, offerSale, orderSale, parseOffers, planSummary, takeParts, isFinished, Placing, attemptLife, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { costOf, metAsks, offerSales } from '../src/services/market.ts';
@@ -192,11 +192,31 @@ test('a buy plan sums its parts and a take runs them in turn', async () => {
 
 test('posting and withdrawing an offer shows in the list', async () => {
   const service = sampleExchange();
+  const own = async () => (await service.offers()).filter(o => o.mine);
+  const before = await own();
   await service.postOffer('100', '0.4', 'sample-me', null);
-  const mine = (await service.offers()).filter(o => o.mine);
-  assert.equal(mine.length, 2);
-  await service.cancelOffer(mine[1]!.id, null);
-  assert.equal((await service.offers()).filter(o => o.mine).length, 1);
+  const posted = (await own()).filter(o => !before.some(b => b.id === o.id));
+  assert.deepEqual(posted.map(o => [o.orn, o.sol]), [['100', '0.4']]);
+  await service.cancelOffer(posted[0]!.id, null);
+  assert.deepEqual((await own()).map(o => o.id), before.map(o => o.id));
+});
+
+test('a locked sell order says where its ORN stand, and sells with its wallet closed', () => {
+  const [locked, plain, away] = parseOffers([
+    { id: 1, mine: true, locked: true, stage: 'locking', offline: true }, { id: 2, mine: true, offline: false }, { id: 3, offline: true },
+  ]);
+  assert.deepEqual([locked!.offline, plain!.offline, away!.offline], [false, false, true]);
+  assert.deepEqual(parseOffers(null), []);
+  assert.deepEqual([offerSale(locked!), offerSale(plain!), offerSale({ ...plain!, locked: true })], ['locking', undefined, 'open']);
+  const sale = (more: Partial<Order>) => order({ id: 'offer-1', kind: 'offer', role: 'sell', offer: 1, locked: true, ...more });
+  for (const stage of ['locking', 'open', 'returning']) assert.equal(orderSale(sale({ stage }), []), stage);
+  // Its own word comes before the board's, which can be a moment behind.
+  assert.equal(orderSale(sale({ stage: 'open' }), [locked!]), 'open');
+  // What someone is paying for is a trade; a finished one, a buy and an unlocked one have no such stage.
+  assert.equal(orderSale(sale({ stage: 'paying' }), []), undefined);
+  assert.equal(orderSale(sale({ stage: 'open', finished: true }), []), undefined);
+  assert.equal(orderSale(sale({ stage: 'open', role: 'buy' }), []), undefined);
+  assert.equal(orderSale(sale({ stage: 'open', locked: false, offer: 2 }), [plain!]), undefined);
 });
 
 test('a trade page follows a taken offer from its board id to its swap id', () => {
@@ -250,6 +270,25 @@ test('a take whose answer was lost is never bought again elsewhere', async () =>
   assert.equal(againAsked, false);
   assert.equal(taken.length, 1);
   assert.ok(error, 'said, so the person knows');
+});
+
+test('each part is bought at the price shown for it, and a changed price is said, never bought around', async () => {
+  const told: string[][] = [];
+  const service = {
+    takeOffer: async (offer: number, orn: string, sol: string) => {
+      told.push([String(offer), orn, sol]);
+      if (offer === 2) throw 'The price just changed. Look at it again before you buy.';
+      if (offer === 3) throw 'Someone just bought part of this order, so less of it is left. Look at it again before you buy.';
+      return { id: 'offer-' + offer, payAddress: '', payLink: '', sol, payAmount: '', orn };
+    },
+  };
+  const parts = [{ offer: 1, orn: '10', sol: '0.1', seller: '' }, { offer: 2, orn: '20', sol: '0.23', seller: '' }, { offer: 3, orn: '5', sol: '0.06', seller: '' }];
+  let againAsked = false;
+  const { taken, error } = await takeParts(service as never, parts, '', null, async () => { againAsked = true; return []; });
+  assert.deepEqual(told, [['1', '10', '0.1'], ['2', '20', '0.23'], ['3', '5', '0.06']]);
+  assert.equal(taken.length, 1);
+  assert.equal(againAsked, false);
+  assert.match(String(error), /Look at it again/);
 });
 
 test('a market buy stops at once when the wallet needs its password', async () => {
@@ -311,6 +350,21 @@ test('a cancelled take says Cancelled and what happened to the SOL', async () =>
   const d = { t, format: (key: string, ...v: unknown[]) => key.replace(/\{(\d+)\}/g, (_, i) => String(v[Number(i)])), pack: { labels: {} }, language: 'en' } as never;
   const order = { id: 'offer-159', kind: 'offer', role: 'buy', stage: 'cancelled', orn: '28.69', sol: '0.057', stageText: 'Cancelled. No SOL was paid.' } as never;
   assert.equal(stageLine(order, d), 'Cancelled. No SOL was paid.');
+  const said = (fields: Partial<Order>) => stageLine({ ...(order as Order), ...fields }, d, true);
+  const changed = 'The price changed before anything was paid, so nothing was bought.';
+  assert.equal(said({ stageText: changed }), changed);
+});
+
+test('an old sell order off the Exchange says why, and one the Market took down is cancelled', async () => {
+  const { stageLine } = await import('../src/features/exchange/copy.ts');
+  const t = (key: string) => key;
+  const d = { t, format: (key: string) => key, pack: { labels: {} }, language: 'en' } as never;
+  const row = (stage: string, stageText: string, short = false) => stageLine({ id: 'offer-5', kind: 'offer', role: 'sell', stage, orn: '50', sol: '1', stageText } as never, d, short);
+  const off = "Off the Exchange, because this wallet's ORN are locked for a newer sell order. You can cancel this one.";
+  const down = 'Cancelled. It is off the Exchange, and none of its ORN were locked.';
+  assert.deepEqual([row('open', off), row('cancelled', down)], [off, down]);
+  assert.deepEqual([row('open', off, true), row('cancelled', down, true)], ['Not on the order book right now', down]);
+  assert.match(row('open', 'On the swap board. A buyer can take it while Orien Wallet is running.'), /while Orien Wallet is running/);
 });
 
 test('a buy order pressed twice is placed once, and nothing is tried again by itself', async () => {

@@ -1107,7 +1107,9 @@ Refund [lock, buyer]            at or after the deadline: buyer += everything`}<
           <li>
             <strong>Swaps need a wallet that is running.</strong> Each side’s wallet moves a swap along only while it is
             open, so Orien Wallet keeps running in the background. Once the seller takes the payment, the seller’s
-            wallet also claims the ORN for the buyer, so the buyer need not be online for that step. The proof of
+            wallet also claims the ORN for the buyer, so the buyer need not be online for that step. A sell order on the
+            Exchange can instead lock its ORN in a sale and leave the seller’s side to the Exchange’s server, which then
+            has to be trusted with those ORN until they are sold or taken back. The proof of
             waiting locked payments carries the whole list in one message, which outgrows it past about 130,000 of
             them; until it is split into pages, a buyer then relies on the lock’s certificate, which serves only
             within the epoch the lock was made in.

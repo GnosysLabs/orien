@@ -62,6 +62,11 @@ pub trait Payments: Send + Sync {
     fn has_held(&self, account: &AccountId) -> Result<bool>;
     /// The ORN `account` can spend now, in the smallest units.
     fn spendable(&self, account: &AccountId) -> Result<u64>;
+    /// `spendable`, only when validators holding enough of the stake agree on
+    /// it now: an error otherwise, never a guess.
+    fn free_balance(&self, account: &AccountId) -> Result<u64> {
+        self.spendable(account)
+    }
     /// Fee for a regular payment of this amount.
     fn payment_fee(&self, amount: u64) -> u64 {
         orien_ledger::Fees::default().on(&orien_ledger::Kind::Payment, amount)
@@ -180,6 +185,67 @@ pub trait Payments: Send + Sync {
     /// signing key. Pays only the lock's recorded payee (`to`).
     fn claim_lock(&self, _from: &AccountId, _seq: u64, _to: &AccountId, _amount: u64, _secret: [u8; 32]) -> Result<()> {
         anyhow::bail!("claiming Orien locks is not supported here")
+    }
+
+    // What selling locked ORN needs (see locked.rs).
+
+    /// The network's fee rule.
+    fn fees(&self) -> orien_ledger::Fees {
+        orien_ledger::Fees::default()
+    }
+    /// Which network this is: what its orders are signed for.
+    fn network(&self) -> orien_crypto::Hash32 {
+        orien_crypto::Hash32([0; 32])
+    }
+    /// Where the network's clock stands.
+    fn clock(&self) -> Result<Clock> {
+        anyhow::bail!("this network's clock can't be read here")
+    }
+    /// The ORN `seller` has locked for sale, as validators holding more than
+    /// two thirds of the stake agree. An error while they don't, which says
+    /// nothing about any sale.
+    fn sales(&self, _seller: &AccountId) -> Result<orien_net::client::Selling> {
+        anyhow::bail!("sales can't be read here")
+    }
+    /// Sees a signed order through until it is final. After an error it may
+    /// be final or not: send the same one again.
+    fn send_order(&self, _signed: &orien_ledger::SignedOrder) -> Result<()> {
+        anyhow::bail!("orders can't be sent here")
+    }
+    /// The number of `account`'s next order: every order before it is final.
+    fn next_order(&self, _account: &AccountId) -> Result<u64> {
+        anyhow::bail!("accounts can't be read here")
+    }
+    /// `next_order`, only when validators holding more than two thirds of the
+    /// stake say so: none of them is behind.
+    fn next_order_agreed(&self, account: &AccountId) -> Result<u64> {
+        self.next_order(account)
+    }
+    /// Whether the locked payment `from` made as order `seq` still waits to
+    /// be claimed; None while the validators don't agree.
+    fn lock_waiting(&self, _from: &AccountId, _seq: u64) -> Result<Option<bool>> {
+        Ok(None)
+    }
+}
+
+/// Where the network's clock stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clock {
+    /// The epoch the checkpoints reach, proven.
+    pub epoch: u64,
+    /// The latest epoch it can be by the time, whatever the checkpoints say.
+    pub latest: u64,
+    /// How far into that epoch it is, in seconds.
+    pub into: u64,
+    /// How long an epoch lasts, in seconds.
+    pub length: u64,
+}
+
+impl Clock {
+    /// How many seconds until epoch `epoch` begins, by the clock; 0 when it
+    /// has.
+    pub fn until(&self, epoch: u64) -> u64 {
+        epoch.saturating_sub(self.latest).saturating_mul(self.length).saturating_sub(self.into)
     }
 }
 
@@ -375,6 +441,12 @@ impl Payments for Network {
         Ok(u64::try_from(spendable.max(0)).unwrap_or(u64::MAX))
     }
 
+    fn free_balance(&self, account: &AccountId) -> Result<u64> {
+        let spendable = self.client.account(account, 0).spendable;
+        let spendable = spendable.ok_or_else(|| anyhow::anyhow!("the validators don't agree yet on what it holds"))?;
+        Ok(u64::try_from(spendable.max(0)).unwrap_or(u64::MAX))
+    }
+
     fn has_held(&self, account: &AccountId) -> Result<bool> {
         let status = self.client.account(account, 0);
         if status.views.iter().all(Option::is_none) {
@@ -398,6 +470,61 @@ impl Payments for Network {
 
     fn epoch_seconds(&self) -> Option<u64> {
         Some(self.epoch_seconds)
+    }
+
+    fn fees(&self) -> orien_ledger::Fees {
+        self.fees
+    }
+
+    fn network(&self) -> orien_crypto::Hash32 {
+        self.network
+    }
+
+    fn clock(&self) -> Result<Clock> {
+        self.client.follow();
+        let head = self.client.head();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let (passed, length) = (now.saturating_sub(head.time), self.epoch_seconds.max(1));
+        Ok(Clock { epoch: head.epoch, latest: head.epoch + passed / length, into: passed % length, length })
+    }
+
+    fn sales(&self, seller: &AccountId) -> Result<orien_net::client::Selling> {
+        self.client.sales(seller).map_err(|why| anyhow::anyhow!(why))
+    }
+
+    fn send_order(&self, signed: &orien_ledger::SignedOrder) -> Result<()> {
+        self.client.pay(signed, std::time::Duration::from_secs(60)).map(|_| ()).map_err(|e| anyhow::anyhow!("{e}"))
+    }
+
+    fn next_order(&self, account: &AccountId) -> Result<u64> {
+        let status = self.client.account(account, 0);
+        if status.views.iter().all(Option::is_none) {
+            anyhow::bail!("no validator answers");
+        }
+        Ok(status.seq)
+    }
+
+    fn next_order_agreed(&self, account: &AccountId) -> Result<u64> {
+        let status = self.client.account(account, 0);
+        // Given only when a quorum is at that order.
+        if status.spendable.is_none() {
+            anyhow::bail!("validators do not agree yet on an account's next order");
+        }
+        Ok(status.seq)
+    }
+
+    fn lock_waiting(&self, from: &AccountId, seq: u64) -> Result<Option<bool>> {
+        let now = self.client.locked(from, seq, &[0; 32]);
+        if now.answered == 0 {
+            anyhow::bail!("no validator answers");
+        }
+        Ok(if now.secret.is_some() {
+            Some(false)
+        } else if now.agreed {
+            Some(now.waiting.is_some())
+        } else {
+            None
+        })
     }
 
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {
@@ -700,8 +827,74 @@ pub struct Fake {
     pub orn_claims_fail: Mutex<bool>,
     /// While set, `claim_lock` claims but its answer is lost.
     pub orn_claim_answers_lost: Mutex<bool>,
+    /// Payments in the network's history: to whom, from whom, their order
+    /// number, amount and epoch. None: no history can be read.
+    pub history: Mutex<Option<Vec<(AccountId, AccountId, u64, u64, u64)>>>,
     /// While set, Orien's epoch can't be read.
     pub epoch_unreadable: Mutex<bool>,
+    /// The network's own ledger, for selling locked ORN by its real rules:
+    /// orders sent are checked and applied to it.
+    pub ledger: Mutex<Option<orien_ledger::State>>,
+    /// While set, orders sent never arrive.
+    pub orders_fail: Mutex<bool>,
+    /// Nobody says what is for sale.
+    pub sales_unreadable: Mutex<bool>,
+    /// While set, orders sent become final but their answer is lost.
+    pub order_answers_lost: Mutex<bool>,
+    /// Every order sent, in order, whether or not it arrived.
+    pub sent_orders: Mutex<Vec<orien_ledger::SignedOrder>>,
+    /// While set, no balance can be read.
+    pub balances_unreadable: Mutex<bool>,
+    /// How long each question about sales, and each order, takes.
+    pub latency: Mutex<std::time::Duration>,
+    /// How often sales, and the clock, were read.
+    pub sales_read: std::sync::atomic::AtomicUsize,
+    pub clock_read: std::sync::atomic::AtomicUsize,
+}
+
+/// Fresh randomness, for tests.
+fn rand_seed() -> [u8; 32] {
+    crate::store::random().expect("randomness")
+}
+
+impl Fake {
+    /// Takes as long as a question to the network does.
+    pub fn travel(&self) {
+        let latency = *self.latency.lock().unwrap();
+        if !latency.is_zero() {
+            std::thread::sleep(latency);
+        }
+    }
+
+    /// Closes `epochs` epochs of the ledger, as checkpoints do.
+    pub fn pass_epochs(&self, epochs: u64) {
+        for _ in 0..epochs {
+            let mut epoch = self.epoch.lock().unwrap();
+            if let Some(ledger) = self.ledger.lock().unwrap().as_mut() {
+                ledger.refund_expired(*epoch);
+                ledger.set_epoch(*epoch + 1);
+            }
+            *epoch += 1;
+        }
+    }
+
+    /// Checks `order`, signed by `signed`, as a validator does, and applies
+    /// it.
+    fn settle(&self, signed: &orien_ledger::SignedOrder) -> Result<()> {
+        let mut ledger = self.ledger.lock().unwrap();
+        let ledger = ledger.as_mut().ok_or_else(|| anyhow::anyhow!("no ledger"))?;
+        let digest = signed.order.digest(&self.network());
+        let by = signed.signed_by(&self.network()).ok_or_else(|| anyhow::anyhow!("a bad signature"))?;
+        if ledger.seq(&signed.order.from) > signed.order.seq {
+            return match ledger.lock(&signed.order.from, signed.order.seq) {
+                Some(voted) if *voted != digest => Err(anyhow::anyhow!("another order has that number")),
+                _ => Ok(()),
+            };
+        }
+        ledger.check_order(&signed.order, digest, &by).map_err(|e| anyhow::anyhow!("{e}"))?;
+        ledger.apply(&signed.order).map_err(|e| anyhow::anyhow!("{e}"))?;
+        Ok(())
+    }
 }
 
 impl Payments for Fake {
@@ -756,6 +949,20 @@ impl Payments for Fake {
         Ok(income)
     }
 
+    fn earnings(&self, account: &AccountId, from: u64) -> Option<orien_net::history::HistoryPage> {
+        let history = self.history.lock().unwrap().clone()?;
+        let entries = history.into_iter().filter(|(to, .., epoch)| to == account && *epoch >= from);
+        let entries = entries.map(|(_, sender, seq, amount, epoch)| orien_net::history::Received {
+            epoch,
+            time: None,
+            income: orien_ledger::Income::Payment,
+            amount,
+            counterparty: Some(sender),
+            order: Some((sender, seq)),
+        });
+        Some(orien_net::history::HistoryPage { epoch: *self.epoch.lock().unwrap(), entries: entries.collect(), ..Default::default() })
+    }
+
     fn operators(&self) -> Option<orien_net::client::Operators> {
         self.operators.lock().unwrap().clone()
     }
@@ -786,6 +993,9 @@ impl Payments for Fake {
     }
 
     fn spendable(&self, account: &AccountId) -> Result<u64> {
+        if *self.balances_unreadable.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
         Ok(self.spendable.lock().unwrap().iter().find(|(a, _)| a == account).map_or(u64::MAX, |(_, n)| *n))
     }
 
@@ -799,6 +1009,49 @@ impl Payments for Fake {
 
     fn epoch_seconds(&self) -> Option<u64> {
         Some(3600)
+    }
+
+    fn clock(&self) -> Result<Clock> {
+        self.clock_read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.travel();
+        let epoch = self.epoch()?;
+        Ok(Clock { epoch, latest: epoch, into: 0, length: 3600 })
+    }
+
+    fn sales(&self, seller: &AccountId) -> Result<orien_net::client::Selling> {
+        self.sales_read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.travel();
+        if *self.sales_unreadable.lock().unwrap() {
+            anyhow::bail!("validators do not agree yet");
+        }
+        let epoch = self.epoch()?;
+        let ledger = self.ledger.lock().unwrap();
+        let ledger = ledger.as_ref().ok_or_else(|| anyhow::anyhow!("no ledger"))?;
+        Ok(orien_net::client::Selling { epoch, from: ledger.sales_from(), sales: ledger.sales_of(seller) })
+    }
+
+    fn send_order(&self, signed: &orien_ledger::SignedOrder) -> Result<()> {
+        self.travel();
+        self.sent_orders.lock().unwrap().push(signed.clone());
+        if *self.orders_fail.lock().unwrap() {
+            anyhow::bail!("no validator answers");
+        }
+        self.settle(signed)?;
+        if *self.order_answers_lost.lock().unwrap() {
+            anyhow::bail!("the answer was lost");
+        }
+        Ok(())
+    }
+
+    fn next_order(&self, account: &AccountId) -> Result<u64> {
+        let ledger = self.ledger.lock().unwrap();
+        Ok(ledger.as_ref().ok_or_else(|| anyhow::anyhow!("no ledger"))?.seq(account))
+    }
+
+    fn lock_waiting(&self, from: &AccountId, seq: u64) -> Result<Option<bool>> {
+        self.travel();
+        let ledger = self.ledger.lock().unwrap();
+        Ok(ledger.as_ref().map(|ledger| ledger.escrow(from, seq).is_some()))
     }
 
     fn proven_lock(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
@@ -828,6 +1081,9 @@ impl Payments for Fake {
     }
 
     fn lock_claimed(&self, from: &AccountId, seq: u64, hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
+        if let Some(secret) = self.ledger.lock().unwrap().as_ref().and_then(|ledger| ledger.revealed(from, seq)) {
+            return Ok(Some(secret).filter(|s| orien_ledger::types::lock_hash(s) == *hash));
+        }
         let claimed = self.claimed_locks.lock().unwrap();
         Ok(claimed.iter().find(|(f, s, ..)| f == from && *s == seq).map(|c| c.4).filter(|s| orien_ledger::types::lock_hash(s) == *hash))
     }
@@ -835,6 +1091,19 @@ impl Payments for Fake {
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {
         if *self.orn_claims_fail.lock().unwrap() {
             anyhow::bail!("no validator answers");
+        }
+        if let Some(ledger) = self.ledger.lock().unwrap().as_mut() {
+            // As an order from an account that holds nothing.
+            let (key, next) = (orien_crypto::ots::SecretKey::from_seed(rand_seed()), orien_crypto::Hash32(rand_seed()));
+            let spare = orien_crypto::Hash32([0; 32]);
+            let kind = orien_ledger::Kind::Claim { from: *from, seq, secret };
+            let claimer = orien_ledger::address(&key.commitment(), &spare);
+            let order = orien_ledger::Order { max_fee: self.fees().on(&kind, amount), kind, from: claimer, seq: 0, to: *to, amount, next_key: next, spare };
+            let digest = order.digest(&self.network());
+            let by = orien_ledger::SignedBy::Key(key.commitment());
+            ledger.check_order(&order, digest, &by).map_err(|e| anyhow::anyhow!("{e}"))?;
+            ledger.apply(&order).map_err(|e| anyhow::anyhow!("{e}"))?;
+            return Ok(());
         }
         let escrow = self
             .locks

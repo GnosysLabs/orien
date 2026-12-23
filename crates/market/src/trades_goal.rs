@@ -120,6 +120,9 @@ struct Offer {
     finished: Option<u64>,
     offer_code: String,
     reply_code: String,
+    /// The wallet the ORN are sold from. A sale of locked ORN hands them out
+    /// from an account of its own, so the lock doesn't name it.
+    wallet: Option<String>,
     /// Whether its ORN lock was already seen, made as agreed. It is read as
     /// soon as the swap starts: once claimed, only the secret is left of it.
     locked: bool,
@@ -179,7 +182,7 @@ fn check(app: &App, offer: &Offer) -> Result<Checked> {
         Ok(Some(secret)) if secret == claimed.secret => {}
         _ => return waiting,
     }
-    Ok(Checked::Moved { hash: hex::encode(terms.hash), own: terms.lock.from == terms.buyer || terms.payout == reply.refund })
+    Ok(Checked::Moved { hash: hex::encode(terms.hash), own: terms.lock.from == terms.buyer || offer.wallet.as_deref() == Some(terms.buyer.to_string().as_str()) || terms.payout == reply.refund })
 }
 
 impl Store {
@@ -445,7 +448,7 @@ impl Store {
     fn offers_to_check(&self, at: u64) -> Result<Vec<Offer>> {
         let mut query = self.db.prepare(
             "SELECT s.id, s.seller, s.taker, s.orn, s.sats, s.state = 'done', s.updated, s.finished, s.offer_code, s.reply_code,
-                    COALESCE(t.locked, 0)
+                    COALESCE(t.locked, 0), s.wallet
              FROM swap_offers s LEFT JOIN trades_goal_tries t ON t.offer = s.id
              WHERE s.coin = 'sol' AND s.taker IS NOT NULL AND s.offer_code IS NOT NULL AND s.reply_code IS NOT NULL
                AND (s.state = 'done' OR (s.state = 'swapping' AND s.updated >= ?2))
@@ -468,6 +471,7 @@ impl Store {
                 offer_code: r.get(8)?,
                 reply_code: r.get(9)?,
                 locked: r.get(10)?,
+                wallet: r.get(11)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

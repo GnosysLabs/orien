@@ -17,6 +17,7 @@
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import { engineTranslations } from '../features/exchange/engine.ts';
   import { ordersPath } from '../services/newOrders.ts';
+  import type { Sellable } from '../services/exchange.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
@@ -200,7 +201,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_sellable' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request' | 'ai_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -278,6 +279,7 @@
     }
   }
 
+  const sellable = () => network<Sellable>('exchange_sellable', { owner: profile?.overview.address });
   const controls: WalletControls = {
     portfolio: {
       profiles: term => payment('payment_profiles', { term }),
@@ -296,6 +298,7 @@
     settings: {
       request: request => network('settings_request', { request }),
     },
+    sellable,
     // No Exchange and no mini apps on the iPhone, as in 1.x.
     exchanges: phone ? undefined : {
       list: () => network('list_exchanges', {}),
@@ -308,8 +311,9 @@
         cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
         offers: () => network('exchange_offers', { owner: profile?.overview.address }),
+        sellable,
         postOffer: (orn, sol, payout, password) => network('exchange_post_offer', { owner: profile?.overview.address, orn, sol, payout, password }),
-        takeOffer: (offer, orn, refund, password, batch) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password, batch: batch ?? null }),
+        takeOffer: (offer, orn, sol, refund, password, batch) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, sol, refund, password, batch: batch ?? null }),
         cancelOffer: (offer, password) => network('exchange_cancel_offer', { owner: profile?.overview.address, offer, password }),
         finishOffer: (id, password) => network('exchange_finish_offer', { owner: profile?.overview.address, id, password }),
         planBuy: (by, amount, limit, offer) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit, offer: offer ?? null }),

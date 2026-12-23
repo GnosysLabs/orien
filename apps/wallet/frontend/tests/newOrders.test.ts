@@ -34,6 +34,16 @@ test('a bought part, and an order put back, are not new', () => {
   assert.equal(anyNew(read(sell(1), sell(2)), gone), false);
 });
 
+test('an order with a new price has a new number, and is not new', () => {
+  const locked = { locked: true, created: 1_700_000_000 };
+  const before = seen(sell(20, locked));
+  assert.equal(anyNew(read(sell(33, locked)), before), false);
+  assert.equal(anyNew(read(sell(33, { ...locked, created: 1_700_000_060 })), before), true);
+  assert.equal(anyNew(read(sell(33, { ...locked, seller: 9 })), before), true);
+  // Seen before this app knew about it: by its number, as it was then.
+  assert.equal(anyNew(read(sell(20, locked)), new Set(['sell20'])), false);
+});
+
 test('seen orders stay few, keeping those still open', () => {
   let kept = seen(sell(1));
   for (let i = 2; i < 1500; i++) kept = remember(kept, read(sell(1), sell(i)));

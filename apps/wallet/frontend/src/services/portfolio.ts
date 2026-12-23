@@ -93,6 +93,8 @@ export interface PortfolioClient {
 
 export interface Holding {
   chain: number; name: string; unit: string; balance: string | null; address?: string | null; existing?: Unit;
+  /** More of it that is still the person's, locked in sell orders. It counts in what the wallet is worth. */
+  inOrders?: string;
 }
 
 // Only the open network retries. The portfolio overview already queries every
@@ -151,7 +153,8 @@ export function quantity(balance: string | null) {
 export function valuation(rows: Holding[], prices: Record<string, number | null>) {
   let sum = 0, partial = false, known = false;
   for (const row of rows) {
-    const amount = quantity(row.balance);
+    const free = quantity(row.balance);
+    const amount = free === null ? null : free + (quantity(row.inOrders ?? null) ?? 0);
     const price = prices[row.unit];
     if (amount === null || (amount !== 0 && !price)) { partial = true; continue; }
     if (price) { sum += amount * price; known = true; }

@@ -3255,17 +3255,18 @@ async fn board_post_sol(app: AppHandle, orn: String, sol: String, payout: String
 
 /// Takes `orn` ORN of SOL offer `offer` (all of it, or part) for this
 /// wallet; the buyer pays from `refund`, their own SOL wallet, where
-/// anything left over goes back. Returns the swap's offer id: a part taken
-/// is an offer of its own.
+/// anything left over goes back. `lamports` is the price they were shown for
+/// it: nothing dearer is taken. Returns the swap's offer id: a part taken is
+/// an offer of its own.
 #[tauri::command]
-async fn board_take_sol(app: AppHandle, offer: i64, refund: String, orn: String, password: Option<String>) -> Result<i64, String> {
+async fn board_take_sol(app: AppHandle, offer: i64, refund: String, orn: String, lamports: u64, password: Option<String>) -> Result<i64, String> {
     let orn = money::read(&orn)?;
     let dir = folder(&app)?;
     let wallet = wallet_file(&dir).ok_or("no wallet yet")?;
     let address = Wallet::peek(&wallet).map_err(|error| error.to_string())?.0.to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let password = approve_take(&wallet, password)?;
-        let (offer, orn) = board::take_sol(&dir, &wallet, offer, orn, &address, &refund)?;
+        let (offer, orn) = board::take_sol(&dir, &wallet, offer, orn, lamports, &address, &refund)?;
         approval::approve(&dir, offer, orn, &wallet, password.as_deref());
         Ok(offer)
     })

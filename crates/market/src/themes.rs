@@ -49,13 +49,9 @@ fn now() -> u64 {
 
 /// A shared theme's picture, kept whole up to FULL_SIDE, and its thumbnail.
 fn pictures(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
-    let image = images::decode(bytes)?;
-    let full = if image.width() > FULL_SIDE || image.height() > FULL_SIDE {
-        image.resize(FULL_SIDE, FULL_SIDE, image::imageops::FilterType::Lanczos3)
-    } else {
-        image
-    };
-    let thumb = full.resize(THUMB_WIDTH, u32::MAX, image::imageops::FilterType::Lanczos3);
+    let _slot = images::slot()?;
+    let full = images::fit(images::decode(bytes)?, FULL_SIDE);
+    let thumb = full.resize(THUMB_WIDTH, FULL_SIDE, image::imageops::FilterType::Lanczos3);
     Ok((images::jpeg(&full), images::jpeg(&thumb)))
 }
 

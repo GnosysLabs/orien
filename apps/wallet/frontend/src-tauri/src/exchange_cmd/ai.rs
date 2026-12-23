@@ -20,6 +20,7 @@ const PARTS: usize = 5;
 /// Lines of each side of the market, and trades, in one answer.
 const LINES: usize = 15;
 /// How long a cancelled buy order's SOL is waited for, to place the new one.
+/// The same for ORN of a cancelled sell order.
 const CLOSING: Duration = Duration::from_secs(5 * 60);
 /// From where a price is far from recent trades: half as much again to buy,
 /// half to sell. The person is warned then.
@@ -44,7 +45,7 @@ pub(crate) fn tools() -> Vec<Tool> {
     let trade = |name, title, about, input| Tool { name, title, about, input, needs: Need::Trade, undoes: name == "cancel_order" };
     vec![
         look("wallet_status", "Read the wallet",
-            "Reads the open wallet: its name, its ORN and SOL, what a SOL is worth in dollars, and whether trading and Community are on for you.",
+            "Reads the open wallet: its name, the ORN free to use, the ORN locked in its sell orders (not part of the free ones), its SOL, what a SOL is worth in dollars, and whether trading and Community are on for you.",
             object(json!({}), &[])),
         look("market", "Read the market",
             "Reads the Exchange: the open sell orders (cheapest first) and buy orders (highest first), with yours marked, the latest trades, and the price on Xendris, another exchange, when it is known. Prices are SOL for one ORN.",
@@ -56,7 +57,7 @@ pub(crate) fn tools() -> Vec<Tool> {
             "Reads what the person bought and sold lately, newest first, with how many minutes ago each trade or its order began. Use it to say what sold overnight.",
             object(json!({}), &[])),
         trade("place_order", "Place an order",
-            "Puts a buy or sell order on the Exchange at a price, to wait there until someone takes it or part of it. A buy order locks its SOL (plus a deposit and fees, most of which come back) until it is filled or cancelled. SOL still on its way back from an order just cancelled counts, and the wallet waits for it. A sell order waits while Orien Wallet is open. The smallest order is 0.01 SOL. To trade at once with the orders already there, use trade_now.",
+            "Puts a buy or sell order on the Exchange at a price, to wait there until someone takes it or part of it. A buy order locks its SOL (plus a deposit and fees, most of which come back) until it is filled or cancelled. SOL still on its way back from an order just cancelled counts, and the wallet waits for it. A sell order locks its ORN until they sell or it is cancelled, and it sells with Orien Wallet closed too. The smallest order is 0.01 SOL. To trade at once with the orders already there, use trade_now.",
             object(json!({
                 "side": side(),
                 "orn": text("How much ORN, such as \"250\"."),
@@ -71,13 +72,13 @@ pub(crate) fn tools() -> Vec<Tool> {
                 "worst_price": text("SOL for one ORN: the most to pay when buying, or the least to get when selling."),
             }), &["side", "worst_price"])),
         trade("reprice_order", "Change an order's price",
-            "Moves what is left of an open order to a new price: cancels it and places it again. A buy order's SOL has to come back first: the wallet waits for that, which takes a minute or two, and then places the new one by itself. The order gets a new id. If the new order can't be placed, the old one stays cancelled and the answer says so.",
+            "Moves what is left of an open order to a new price. The order gets a new id with it, which is in the answer: use that one from then on. A sell order's ORN stay locked all along. A buy order is cancelled and placed again: its SOL has to come back first, which the wallet waits for (a minute or two). If the new order can't be placed, the old one stays cancelled and the answer says so.",
             object(json!({
                 "id": id(),
                 "price": text("The new price: SOL for one ORN."),
             }), &["id", "price"])),
         trade("cancel_order", "Cancel an order",
-            "Takes an open order off the Exchange. A buy order's SOL comes back to the wallet by itself, usually within a minute or two.",
+            "Takes an open order off the Exchange. A buy order's SOL comes back to the wallet by itself, usually within a minute or two. A sell order's ORN come back by themselves too, usually within a minute, and within the hour at the latest.",
             object(json!({"id": id()}), &["id"])),
     ]
 }
@@ -152,6 +153,9 @@ impl Going for Call {
 pub(crate) struct Ahead {
     lamports: i128,
     orn: i128,
+    /// ORN no order offers any more that never left the balance: of sell
+    /// orders from before they were locked.
+    unoffered: i128,
     /// New buy orders, each with its own deposit and fees.
     buys: u64,
 }
@@ -159,7 +163,8 @@ pub(crate) struct Ahead {
 impl Ahead {
     pub(crate) fn after(&mut self, plan: &Plan) {
         self.lamports += plan.frees.lamports as i128 - plan.takes.lamports as i128;
-        self.orn += plan.frees.orn as i128 - plan.takes.orn as i128;
+        self.orn -= plan.takes.orn as i128;
+        *if plan.act.locked { &mut self.orn } else { &mut self.unoffered } += plan.frees.orn as i128;
         self.buys += u64::from(plan.takes.lamports > 0 && plan.frees.lamports == 0);
     }
 }
@@ -230,14 +235,19 @@ impl Trader<'_> {
         let _writer = self.writer()?;
         let wallet = self.wallet()?;
         let generation = self.going.still()?;
-        Ok(offers::offer_id(post_offer_with(ctx, self.owner, generation, &wallet, self.used(), orn, lamports)?))
+        Ok(offers::offer_id(post_offer_with(ctx, self.owner, generation, wallet, self.used(), orn, lamports)?))
     }
 
     /// The order `id`, if it is open and can be changed.
     pub(super) fn open_order(&self, id: &str) -> Result<Open> {
         if let Some(offer) = offers::offer_of(id) {
-            let own = own_offers(&*self.ctx.market, self.owner)?.into_iter().find(|own| own.id == offer);
-            return own.map(|own| Open { selling: true, orn: own.orn, lamports: own.lamports }).ok_or_else(|| NO_ORDER.into());
+            let own = own_offers(&*self.ctx.market, self.owner)?;
+            if let Some(own) = own.iter().find(|own| own.id == offer) {
+                return Ok(Open { selling: true, orn: own.orn, lamports: own.lamports, locked: own.locked });
+            }
+            // It got a new price since, and a new number with it.
+            let now = self.number_now(offer);
+            return Err(if now != offer && own.iter().any(|own| own.id == now) { format!("That order's price was changed. Its id is now {}.", offers::offer_id(now)) } else { NO_ORDER.into() });
         }
         let order = exchange::load(&self.ctx.profile.root)
             .into_iter()
@@ -247,7 +257,19 @@ impl Trader<'_> {
             return Err(NOT_NOW.into());
         }
         let left = order.orn_left.unwrap_or(order.orn);
-        Ok(Open { selling: false, orn: left, lamports: part(order.lamports, left, order.orn) })
+        Ok(Open { selling: false, orn: left, lamports: part(order.lamports, left, order.orn), locked: false })
+    }
+
+    /// The number that sell order `offer` has now: as this wallet followed
+    /// it, or as the Market says for one repriced on another computer.
+    fn number_now(&self, offer: i64) -> i64 {
+        let now = offers::now_of(&self.ctx.profile.root, self.owner, offer);
+        if now != offer {
+            return now;
+        }
+        let mine = self.ctx.market.board_get("swaps/mine").unwrap_or_default();
+        let items = mine["swaps"].as_array().into_iter().flatten();
+        items.map(|item| &item["offer"]).find(|item| item["id"].as_i64() == Some(offer)).and_then(|item| item["replaced_by"].as_i64()).unwrap_or(offer)
     }
 
     /// Takes an open order off the Exchange: what was left of it. A buy
@@ -282,16 +304,41 @@ impl Trader<'_> {
         Err(NOT_TOLD.into())
     }
 
-    /// Moves what is left of an order to `price`. Returns the new order's id
-    /// and what it is for.
+    /// Gives a sell order whose ORN are locked a new price, as it stands: its
+    /// new id, and what it is for.
+    fn reprice_locked(&self, id: &str, price: u64) -> Result<(String, u64, u64)> {
+        let offer = offers::offer_of(id).ok_or(NO_ORDER)?;
+        let look = || self.open_order(id).map_err(|why| if why == NO_ORDER { GONE.into() } else { why });
+        let mut open = look()?;
+        loop {
+            self.going.still()?;
+            let lamports = worth(open.orn, price, true)?;
+            let why = match reprice_with(&self.ctx, self.owner, offer, lamports, open.orn) {
+                Ok(now) => return Ok((offers::offer_id(now), open.orn, lamports)),
+                Err(why) => why,
+            };
+            // Part of it was bought meanwhile: the same price for the rest.
+            let now = look()?;
+            if now.orn == open.orn {
+                return Err(why);
+            }
+            open = now;
+        }
+    }
+
+    /// Moves what is left of an order to `price`. Returns the order's id, a
+    /// new one, and what it is for.
     pub(super) fn reprice(&self, id: &str, price: u64) -> Result<(String, u64, u64)> {
+        // Only an order read as one whose ORN aren't locked is ever cancelled
+        // for it. When the Market can't be read, nothing is changed.
+        if offers::offer_of(id).is_some() && self.open_order(id).map_err(|why| if why == NO_ORDER { GONE.into() } else { why })?.locked {
+            return self.reprice_locked(id, price);
+        }
         let open = self.cancel(id)?;
         let again = || -> Result<(String, u64, u64)> {
             let orn = if open.selling { open.orn } else { self.closed(id)? };
             let lamports = worth(orn, price, open.selling)?;
-            if !open.selling {
-                self.wait_for_sol(lamports)?;
-            }
+            self.wait_for(open.selling, orn, lamports)?;
             Ok((self.place(open.selling, orn, lamports)?, orn, lamports))
         };
         again().map_err(|why| format!("The old order was cancelled, but the new one was not placed. {why}"))
@@ -326,13 +373,29 @@ impl Trader<'_> {
             .fold(0, u64::saturating_add)
     }
 
-    /// Waits for SOL that is on its way back: as long as an order takes to
-    /// close, and then a little for it to show in the balance.
+    /// ORN on their way back from sell orders that were cancelled.
+    pub(super) fn orn_coming(&self) -> u64 {
+        let client = self.ctx.profile.client();
+        client.follow();
+        client.sales(&self.ctx.profile.address).map_or(0, |network| offers::orn_coming(&self.ctx.profile.root, self.owner, &network, &self.ctx.profile.genesis.fee))
+    }
+
     pub(super) fn wait_for_sol(&self, lamports: u64) -> Result<()> {
+        self.wait_for(false, 0, lamports)
+    }
+
+    /// Waits for coins that are on their way back, SOL for a buy order or ORN
+    /// for a sell order: as long as an order takes to close, and then a little
+    /// for them to show in the balance.
+    pub(super) fn wait_for(&self, selling: bool, orn: u64, lamports: u64) -> Result<()> {
         let started = std::time::Instant::now();
         let mut closed = started;
-        while let Err(why) = self.can_buy(lamports, 0) {
-            if self.coming() > 0 && started.elapsed() < CLOSING {
+        while let Err(why) = if selling { self.can_list(orn, 0) } else { self.can_buy(lamports, 0) } {
+            let coming = if selling { self.orn_coming() } else { self.coming() };
+            if coming > 0 && selling && started.elapsed() >= CLOSING {
+                return Err(format!("{} ORN are still on their way back. Place the order again once they are here.", show_orn(coming)));
+            }
+            if coming > 0 && started.elapsed() < CLOSING {
                 closed = std::time::Instant::now();
             }
             if closed.elapsed() > Duration::from_secs(60) {
@@ -374,11 +437,32 @@ impl Trader<'_> {
         ))
     }
 
-    /// Whether the wallet holds `orn` more than its other sell orders offer.
-    pub(super) fn can_sell(&self, orn: u64, replacing: u64) -> Result<()> {
+    /// The wallet's ORN, and how much of it no sell order offers. ORN locked
+    /// for sale have left the balance: only orders placed before that offer
+    /// what is still in it.
+    fn unoffered(&self) -> Result<(u64, u64)> {
         let held = spendable(&self.ctx).ok_or(BALANCE)?;
-        let offered: u64 = own_offers(&*self.ctx.market, self.owner)?.iter().map(|offer| offer.orn).sum();
-        let free = with(held.saturating_sub(offered.saturating_sub(replacing)), self.ahead.orn);
+        let offered: u64 = own_offers(&*self.ctx.market, self.owner)?.iter().filter(|offer| !offer.locked).map(|offer| offer.orn).sum();
+        Ok((held, held.saturating_sub(offered)))
+    }
+
+    /// Whether a sell order of `orn` can lock it, and the network's fees, once
+    /// `back` has come back from the orders cancelled before it. As on the
+    /// Exchange page, ORN that only an order from before locking offers are
+    /// free: the Market takes that one down when they are locked for another.
+    pub(super) fn can_list(&self, orn: u64, back: u64) -> Result<()> {
+        let client = self.ctx.profile.client();
+        client.follow();
+        sales::open_now(&Ledger::new(&client, &self.ctx.profile, None))?;
+        let held = spendable(&self.ctx).ok_or(BALANCE)?;
+        let free = with(held.saturating_add(back), self.ahead.orn);
+        sales::too_much(&self.ctx.profile.genesis.fee, free, orn).map_or(Ok(()), Err)
+    }
+
+    /// Whether the wallet holds `orn` more than its other sell orders offer.
+    pub(super) fn can_sell(&self, orn: u64) -> Result<()> {
+        let (held, free) = self.unoffered()?;
+        let free = with(free, self.ahead.orn + self.ahead.unoffered);
         if free >= orn {
             return Ok(());
         }
@@ -396,6 +480,9 @@ impl Trader<'_> {
         }
         let batch = self.going.request();
         let mut done = Traded::default();
+        // Each part's price is rounded to a lamport: by one more, it is still
+        // what the person saw.
+        let most = most.saturating_add(planned.parts.len() as u64);
         for one in &planned.parts {
             let (orn, sol) = (money::read(&one.orn)?, exchange::read_sol(&one.sol)?);
             if done.sol.saturating_add(sol) > most {
@@ -405,7 +492,7 @@ impl Trader<'_> {
                 let _writer = self.writer()?;
                 let wallet = self.wallet()?;
                 let generation = self.going.still()?;
-                take_offer_with(&self.ctx, self.owner, generation, &wallet, self.used(), one.offer, orn, Some(&batch))
+                take_offer_with(&self.ctx, self.owner, generation, &wallet, self.used(), one.offer, offers::Agreed::shown(orn, sol), Some(&batch))
             })();
             match taken {
                 Ok(taken) => done.add(taken.id, money::read(&taken.orn)?, exchange::read_sol(&taken.sol)?),
@@ -474,6 +561,8 @@ pub(super) struct Open {
     pub(super) selling: bool,
     pub(super) orn: u64,
     pub(super) lamports: u64,
+    /// A sell order whose ORN are locked on the network.
+    pub(super) locked: bool,
 }
 
 impl Open {
@@ -487,6 +576,7 @@ impl Open {
             sol: Some(exchange::show_sol(self.lamports)),
             price: Some(per_orn(self.lamports, self.orn)),
             side: Some(self.side()),
+            locked: self.locked,
             ..Default::default()
         }
     }
@@ -508,6 +598,8 @@ struct Own {
     id: i64,
     orn: u64,
     lamports: u64,
+    /// Its ORN left the balance when it was listed.
+    locked: bool,
 }
 
 fn own_offers(market: &dyn Board, owner: &str) -> Result<Vec<Own>> {
@@ -517,9 +609,9 @@ fn own_offers(market: &dyn Board, owner: &str) -> Result<Vec<Own>> {
         .into_iter()
         .flatten()
         .filter(|item| item["selling"].as_bool() == Some(true) && item["wallet"].as_str() == Some(owner))
-        .map(|item| &item["offer"])
-        .filter(|offer| offer["coin"] == "sol" && offer["state"] == "open")
-        .filter_map(|offer| Some(Own { id: offer["id"].as_i64()?, orn: offer["orn"].as_u64()?, lamports: offer["lamports"].as_u64()? }))
+        .map(|item| (&item["offer"], sales::is_locked(item)))
+        .filter(|(offer, _)| offer["coin"] == "sol" && offer["state"] == "open")
+        .filter_map(|(offer, locked)| Some(Own { id: offer["id"].as_i64()?, orn: offer["orn"].as_u64()?, lamports: offer["lamports"].as_u64()?, locked }))
         .collect())
 }
 
@@ -704,10 +796,18 @@ fn status(call: &Call, ctx: &Context) -> Result<Value> {
     let profile = &ctx.profile;
     let own = profile.address.to_string();
     let sol = profile.solana_address().and_then(|address| solana::address(&address).ok()).and_then(|key| ctx.sol.balance(&key).ok());
+    let client = profile.client();
+    client.follow();
+    let locked = match client.sales(&profile.address) {
+        Ok(network) => Some(network.locked()),
+        // The network takes no sales yet, so none can hold any.
+        Err(_) => (!client.committee().selling()).then_some(0),
+    };
     let usd = ctx.market.board_get("swaps?coins=sol&sides=buy").ok().and_then(|list| list["solana"]["usd"].as_f64());
     Ok(json!({
         "wallet": profile.wallets.iter().find(|wallet| wallet.address == own).map(|wallet| wallet.name.clone()),
         "orn": spendable(ctx).map(show_orn),
+        "orn_locked": locked.map(show_orn),
         "sol": sol.map(exchange::show_sol),
         "sol_in_usd": usd,
         "signed_in": ctx.market.signed_in(),
@@ -774,12 +874,16 @@ fn order(view: &View) -> Value {
     let bought = view.orn_bought.as_deref().and_then(|text| money::read(text).ok()).unwrap_or(0);
     let state = match view.stage {
         "open" => "open",
-        "cancelling" => "closing",
+        "cancelling" | "returning" => "closing",
+        "locking" => "being placed",
         "pay" | "opening" | "registering" if view.kind == "book" => "being placed",
         _ => "trading now",
     };
+    // A locked sell order's row keeps its first number, whatever its price: an
+    // AI gets the one it has on the Market now.
+    let id = view.offer.filter(|_| view.locked).map_or_else(|| view.id.clone(), offers::offer_id);
     let mut told = json!({
-        "id": view.id,
+        "id": id,
         "side": view.role,
         "price": per_orn(lamports, orn),
         "orn_left": show_orn(orn.saturating_sub(bought)),
@@ -874,7 +978,7 @@ fn placed(id: &str, side: &str, orn: u64, lamports: u64) -> Value {
         "orn": show_orn(orn),
         "price": per_orn(lamports, orn),
         "sol": exchange::show_sol(lamports),
-        "note": if side == "buy" { "Placed. Its SOL is on its way into the order, and it is on the Exchange within a minute or two." } else { "Placed. It can be taken while Orien Wallet is open." },
+        "note": if side == "buy" { "Placed. Its SOL is on its way into the order, and it is on the Exchange within a minute or two." } else { "Placed. Its ORN are locked until they sell or the order is cancelled. It is on the Exchange within a minute, and sells with Orien Wallet closed too." },
     })
 }
 
@@ -883,20 +987,19 @@ pub(super) fn prepare_place(trader: &Trader, args: &Value) -> std::result::Resul
     let lamports = worth(orn, price, selling)?;
     check_size(selling, lamports)?;
     let kind = if selling { "sell_order" } else { "buy_order" };
-    let act = Act { side: None, price: Some(exchange::show_sol(price)), ..Open { selling, orn, lamports }.act(kind) };
+    let act = Act { side: None, price: Some(exchange::show_sol(price)), ..Open { selling, orn, lamports, locked: selling }.act(kind) };
     let market = &*trader.ctx.market;
     let act = warn(market, price, selling, act);
     worse_than_taking(price, selling, best(market, trader.owner, selling)?)?;
-    if selling { trader.can_sell(orn, 0)? } else { trader.can_buy(lamports, trader.coming())? }
+    if selling { trader.can_list(orn, trader.orn_coming())? } else { trader.can_buy(lamports, trader.coming())? }
+    let fees = trader.ctx.profile.genesis.fee;
     Ok(Plan {
         act,
-        takes: if selling { Coins { lamports: 0, orn } } else { Coins { lamports, orn: 0 } },
+        takes: if selling { Coins { lamports: 0, orn: orn.saturating_add(fees.reserve(orn)).saturating_add(fees.min) } } else { Coins { lamports, orn: 0 } },
         frees: Coins::default(),
         run: Box::new(move |call, _| {
             let trader = self::trader(call)?;
-            if !selling {
-                trader.wait_for_sol(lamports)?;
-            }
+            trader.wait_for(selling, orn, lamports)?;
             let id = trader.place(selling, orn, lamports)?;
             Ok(placed(&id, if selling { "sell" } else { "buy" }, orn, lamports))
         }),
@@ -916,8 +1019,12 @@ pub(super) fn prepare_reprice(trader: &Trader, args: &Value) -> std::result::Res
     let market = &*trader.ctx.market;
     let act = warn(market, price, open.selling, act);
     worse_than_taking(price, open.selling, best(market, trader.owner, open.selling)?)?;
-    let (takes, frees) = if open.selling {
-        trader.can_sell(open.orn, open.orn)?;
+    let (takes, frees) = if open.locked {
+        // The same ORN, locked all along.
+        (Coins::default(), Coins::default())
+    } else if open.selling {
+        // Placed before sell orders locked their ORN: the new one does.
+        trader.can_list(open.orn, 0)?;
         (Coins { lamports: 0, orn: open.orn }, Coins { lamports: 0, orn: open.orn })
     } else {
         trader.can_buy(lamports, open.lamports)?;
@@ -932,7 +1039,12 @@ pub(super) fn prepare_reprice(trader: &Trader, args: &Value) -> std::result::Res
             act.orn = Some(show_orn(orn));
             act.sol = Some(exchange::show_sol(lamports));
             let mut told = placed(&new, if open.selling { "sell" } else { "buy" }, orn, lamports);
-            told["old_id"] = id.into();
+            if open.locked {
+                told["note"] = "It has the new price, and this id from now on. Its ORN stay locked.".into();
+            }
+            if new != id {
+                told["old_id"] = id.into();
+            }
             Ok(told)
         }),
     })
@@ -951,7 +1063,7 @@ pub(super) fn prepare_cancel(trader: &Trader, args: &Value) -> std::result::Resu
             Ok(json!({
                 "id": id,
                 "orn_left": show_orn(open.orn),
-                "note": if open.selling { "Cancelled. It is off the Exchange." } else { "Cancelled. Its SOL comes back to the wallet by itself, usually within a minute or two." },
+                "note": if open.locked { "Cancelled. It is off the Exchange. Its ORN come back to the wallet by themselves, usually within a minute, and within the hour at the latest." } else if open.selling { "Cancelled. It is off the Exchange." } else { "Cancelled. Its SOL comes back to the wallet by itself, usually within a minute or two." },
             }))
         }),
     })
@@ -989,10 +1101,10 @@ pub(super) fn prepare_now(trader: &Trader, args: &Value) -> std::result::Result<
         (money::read(&planned.orn)?, exchange::read_sol(&planned.sol)?)
     };
     let kind = if selling { "sell_now" } else { "buy_now" };
-    let act = Act { side: None, price: Some(exchange::show_sol(worst)), ..Open { selling, orn, lamports }.act(kind) };
+    let act = Act { side: None, price: Some(exchange::show_sol(worst)), ..Open { selling, orn, lamports, locked: false }.act(kind) };
     let act = warn(market, worst, selling, act);
     if selling {
-        trader.can_sell(orn, 0)?;
+        trader.can_sell(orn)?;
     }
     Ok(Plan {
         act,

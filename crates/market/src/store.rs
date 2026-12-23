@@ -33,6 +33,17 @@ pub const MAX_OPEN_LISTINGS: i64 = 50;
 pub const CODE_SECONDS: u64 = 15 * 60;
 pub const CODE_TRIES: u32 = 5;
 pub const CODE_GAP: u64 = 60;
+/// How many codes one visitor has sent to an email in a day, and how many
+/// wrong tries they have at it, over all its codes: a new code doesn't start
+/// them again. Counted per visitor, so that a stranger who uses them up locks
+/// out only themselves.
+pub const CODES_A_DAY: u32 = 20;
+pub const WRONG_CODES_A_DAY: u32 = 30;
+/// The same for one email from everyone together. A try guesses one code in a
+/// million, so 200 a day find an email's code with odds of 0.02% a day
+/// (0.04% in any 24 hours, over two days' counts).
+pub const CODES_A_DAY_ALL: u32 = 60;
+pub const WRONG_CODES_A_DAY_ALL: u32 = 200;
 
 pub const CATEGORIES: &[&str] = &["design", "software", "teaching", "goods", "other"];
 
@@ -204,6 +215,8 @@ impl Draft {
 
 pub struct Store {
     pub(crate) db: Connection,
+    /// What the secrets of the sales are sealed with.
+    pub(crate) sale_key: Option<crate::locked::SaleKey>,
 }
 
 impl Store {
@@ -241,6 +254,20 @@ impl Store {
                  code TEXT NOT NULL,
                  sent INTEGER NOT NULL,
                  tries INTEGER NOT NULL
+             );
+             -- Codes sent to each email and wrong tries at them, today.
+             CREATE TABLE IF NOT EXISTS code_days (
+                 email TEXT PRIMARY KEY,
+                 day INTEGER NOT NULL,
+                 sent INTEGER NOT NULL DEFAULT 0,
+                 wrong INTEGER NOT NULL DEFAULT 0
+             );
+             -- The same for each visitor at each email, by a hash of the two.
+             CREATE TABLE IF NOT EXISTS code_visitors (
+                 who TEXT PRIMARY KEY,
+                 day INTEGER NOT NULL,
+                 sent INTEGER NOT NULL DEFAULT 0,
+                 wrong INTEGER NOT NULL DEFAULT 0
              );
              -- Passkey sign-in was never used and is gone.
              DROP TABLE IF EXISTS passkeys;
@@ -330,7 +357,7 @@ impl Store {
                  PRIMARY KEY (blocker, blocked)
              );",
         )?;
-        let store = Store { db };
+        let store = Store { db, sale_key: None };
         store.add_payout()?;
         store.create_swap_tables()?;
         store.create_funded_order_tables()?;
@@ -354,6 +381,7 @@ impl Store {
         store.create_pet_tables()?;
         store.create_battle_tables()?;
         store.create_trades_goal_tables()?;
+        store.number_offers()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
         store.create_ai_check_tables()?;
@@ -579,14 +607,56 @@ impl Store {
         Ok(self.db.query_row("SELECT id FROM accounts WHERE email = ?1", [email], |row| row.get(0)).optional()?)
     }
 
-    /// A new sign-in code for `email`, to send there; none when one was sent
-    /// in the last minute, which still works.
-    pub fn issue_code(&self, email: &str) -> Result<Option<String>> {
+    /// Whether `visitor` has used up today's codes sent to `email` and today's
+    /// wrong tries at it, on their own or with everyone else.
+    fn code_day_over(&self, email: &str, visitor: &str) -> Result<(bool, bool)> {
+        let day = now() / 86_400;
+        let used = |sql: &str, who: &str| -> Result<(u32, u32)> {
+            let row = self.db.query_row(sql, params![who, day], |row| Ok((row.get(0)?, row.get(1)?)));
+            Ok(row.optional()?.unwrap_or((0, 0)))
+        };
+        let all = used("SELECT sent, wrong FROM code_days WHERE email = ?1 AND day = ?2", email)?;
+        let own = used("SELECT sent, wrong FROM code_visitors WHERE who = ?1 AND day = ?2", &code_visitor(email, visitor))?;
+        Ok((
+            own.0 >= CODES_A_DAY || all.0 >= CODES_A_DAY_ALL,
+            own.1 >= WRONG_CODES_A_DAY || all.1 >= WRONG_CODES_A_DAY_ALL,
+        ))
+    }
+
+    /// Counts codes sent to `email` for `visitor` and their wrong tries
+    /// today, forgetting every earlier day.
+    fn count_code(&self, email: &str, visitor: &str, sent: u32, wrong: u32) -> Result<()> {
+        let day = now() / 86_400;
+        self.db.execute("DELETE FROM code_days WHERE day <> ?1", [day])?;
+        self.db.execute("DELETE FROM code_visitors WHERE day <> ?1", [day])?;
+        self.db.execute(
+            "INSERT INTO code_visitors (who, day, sent, wrong) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (who) DO UPDATE SET sent = sent + excluded.sent, wrong = wrong + excluded.wrong",
+            params![code_visitor(email, visitor), day, sent, wrong],
+        )?;
+        self.db.execute(
+            "INSERT INTO code_days (email, day, sent, wrong) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (email) DO UPDATE SET sent = sent + excluded.sent, wrong = wrong + excluded.wrong",
+            params![email, day, sent, wrong],
+        )?;
+        Ok(())
+    }
+
+    /// A new sign-in code for `email`, asked for by `visitor`, to send there;
+    /// none when one was sent in the last minute, which still works.
+    pub fn issue_code(&self, email: &str, visitor: &str) -> Result<Option<String>> {
         let at = now();
         let last: Option<u64> =
             self.db.query_row("SELECT sent FROM codes WHERE email = ?1", [email], |row| row.get(0)).optional()?;
         if last.is_some_and(|sent| at < sent + CODE_GAP) {
             return Ok(None);
+        }
+        let (sent, wrong) = self.code_day_over(email, visitor)?;
+        if wrong {
+            bail!("too many wrong codes for this email today; try again tomorrow");
+        }
+        if sent {
+            bail!("too many codes were sent to this email today; try again tomorrow");
         }
         let number = u32::from_le_bytes(random::<4>()?) % 1_000_000;
         let code = format!("{number:06}");
@@ -594,12 +664,13 @@ impl Store {
             "INSERT OR REPLACE INTO codes (email, code, sent, tries) VALUES (?1, ?2, ?3, 0)",
             params![email, code_hash(email, &code), at],
         )?;
+        self.count_code(email, visitor, 1, 0)?;
         Ok(Some(code))
     }
 
-    /// Checks a sign-in code. Each code allows a few tries and lasts a few
+    /// Checks a sign-in code `visitor` typed. Each code allows a few tries and lasts a few
     /// minutes. A right code is used up when `consume` is set.
-    pub fn check_code(&self, email: &str, code: &str, consume: bool) -> Result<()> {
+    pub fn check_code(&self, email: &str, visitor: &str, code: &str, consume: bool) -> Result<()> {
         let found: Option<(String, u64, u32)> = self
             .db
             .query_row("SELECT code, sent, tries FROM codes WHERE email = ?1", [email], |row| {
@@ -607,12 +678,16 @@ impl Store {
             })
             .optional()?;
         let Some((kept, sent, tries)) = found else { bail!("ask for a code first") };
+        if self.code_day_over(email, visitor)?.1 {
+            bail!("too many wrong codes for this email today; try again tomorrow");
+        }
         if now() > sent + CODE_SECONDS || tries >= CODE_TRIES {
             self.db.execute("DELETE FROM codes WHERE email = ?1", [email])?;
             bail!("that code has run out; ask for a new one");
         }
         if kept != code_hash(email, code.trim()) {
             self.db.execute("UPDATE codes SET tries = tries + 1 WHERE email = ?1", [email])?;
+            self.count_code(email, visitor, 0, 1)?;
             bail!("that code is not right; check it and try again");
         }
         if consume {
@@ -734,15 +809,17 @@ impl Store {
         }
     }
 
-    /// Forgets a code that could not be sent.
-    pub fn forget_code(&self, email: &str) -> Result<()> {
+    /// Forgets a code that could not be sent, which doesn't count as one.
+    pub fn forget_code(&self, email: &str, visitor: &str) -> Result<()> {
         self.db.execute("DELETE FROM codes WHERE email = ?1", [email])?;
+        self.db.execute("UPDATE code_days SET sent = MAX(sent - 1, 0) WHERE email = ?1", [email])?;
+        self.db.execute("UPDATE code_visitors SET sent = MAX(sent - 1, 0) WHERE who = ?1", [code_visitor(email, visitor)])?;
         Ok(())
     }
 
     #[doc(hidden)]
     pub fn forget_codes_for_tests(&self) {
-        self.db.execute("DELETE FROM codes", []).unwrap();
+        self.db.execute_batch("DELETE FROM codes; DELETE FROM code_days; DELETE FROM code_visitors;").unwrap();
     }
 
     pub fn account(&self, id: i64) -> Result<Option<Account>> {
@@ -995,6 +1072,11 @@ pub(crate) fn random<const N: usize>() -> Result<[u8; N]> {
     Ok(bytes)
 }
 
+/// `visitor` at `email` as `code_visitors` keeps them, with neither readable.
+fn code_visitor(email: &str, visitor: &str) -> String {
+    blake3::hash(format!("visitor\n{email}\n{visitor}").as_bytes()).to_hex().to_string()
+}
+
 fn code_hash(email: &str, code: &str) -> String {
     blake3::hash(format!("{email}\n{code}").as_bytes()).to_hex().to_string()
 }
@@ -1216,26 +1298,92 @@ mod tests {
         let maya = email(" Maya@Example.com ").unwrap();
         assert_eq!(maya, "maya@example.com");
         assert!(email("not an email").is_err() && email("a@b").is_err() && email("a b@c.com").is_err());
-        assert!(store.check_code(&maya, "123456", true).is_err(), "no code asked for");
-        let code = store.issue_code(&maya).unwrap().unwrap();
+        assert!(store.check_code(&maya, "v", "123456", true).is_err(), "no code asked for");
+        let code = store.issue_code(&maya, "v").unwrap().unwrap();
         assert_eq!(code.len(), 6);
-        assert_eq!(store.issue_code(&maya).unwrap(), None, "one code a minute");
+        assert_eq!(store.issue_code(&maya, "v").unwrap(), None, "one code a minute");
         let wrong = if code == "000000" { "111111" } else { "000000" };
-        assert!(store.check_code(&maya, wrong, true).is_err());
-        store.check_code(&maya, &code, false).unwrap();
-        store.check_code(&maya, &code, true).unwrap();
-        assert!(store.check_code(&maya, &code, true).is_err(), "a code works once");
+        assert!(store.check_code(&maya, "v", wrong, true).is_err());
+        store.check_code(&maya, "v", &code, false).unwrap();
+        store.check_code(&maya, "v", &code, true).unwrap();
+        assert!(store.check_code(&maya, "v", &code, true).is_err(), "a code works once");
 
         store.db.execute("DELETE FROM codes", []).unwrap();
-        let code = store.issue_code(&maya).unwrap().unwrap();
+        let code = store.issue_code(&maya, "v").unwrap().unwrap();
         for _ in 0..CODE_TRIES {
-            let _ = store.check_code(&maya, wrong, true);
+            let _ = store.check_code(&maya, "v", wrong, true);
         }
-        assert!(store.check_code(&maya, &code, true).is_err(), "too many wrong tries use the code up");
+        assert!(store.check_code(&maya, "v", &code, true).is_err(), "too many wrong tries use the code up");
 
         let account = store.create_account_with_email("Maya", &maya).unwrap();
         assert_eq!(store.account_by_email(&maya).unwrap(), Some(account.id));
         assert!(store.create_account_with_email("Other", &maya).is_err(), "one account per email");
+    }
+
+    #[test]
+    fn an_email_has_so_many_codes_and_wrong_tries_a_day() {
+        let store = Store::in_memory().unwrap();
+        // As if the minute between codes had passed.
+        let another = |email: &str| {
+            store.db.execute("UPDATE codes SET sent = sent - 61 WHERE email = ?1", [email]).unwrap();
+            store.issue_code(email, "v")
+        };
+        for _ in 0..CODES_A_DAY {
+            another("maya@example.com").unwrap().unwrap();
+        }
+        assert_eq!(store.issue_code("maya@example.com", "v").unwrap(), None, "the last one still works");
+        assert!(another("maya@example.com").unwrap_err().to_string().contains("tomorrow"));
+        // One that could not be sent isn't counted.
+        store.forget_code("maya@example.com", "v").unwrap();
+        let code = another("maya@example.com").unwrap().unwrap();
+        store.check_code("maya@example.com", "v", &code, true).unwrap();
+
+        let mut wrong = 0;
+        let mut code = String::new();
+        while wrong < WRONG_CODES_A_DAY {
+            code = another("sam@example.com").unwrap().unwrap();
+            let bad = if code == "000000" { "111111" } else { "000000" };
+            for _ in 0..CODE_TRIES - 1 {
+                if wrong < WRONG_CODES_A_DAY {
+                    assert!(store.check_code("sam@example.com", "v", bad, true).is_err());
+                    wrong += 1;
+                }
+            }
+        }
+        let refused = store.check_code("sam@example.com", "v", &code, true).unwrap_err().to_string();
+        assert!(refused.contains("tomorrow"), "{refused}");
+        assert!(another("sam@example.com").unwrap_err().to_string().contains("tomorrow"));
+        // Only that visitor is shut out: Sam still signs in, and asks for codes.
+        store.check_code("sam@example.com", "home", &code, true).unwrap();
+        let code = store.issue_code("sam@example.com", "home").unwrap().unwrap();
+        // The next day starts afresh.
+        store.db.execute_batch("UPDATE code_days SET day = day - 1; UPDATE code_visitors SET day = day - 1").unwrap();
+        store.check_code("sam@example.com", "v", &code, true).unwrap();
+    }
+
+    #[test]
+    fn everyone_together_has_so_many_codes_and_tries_at_an_email() {
+        let store = Store::in_memory().unwrap();
+        let another = |visitor: &str| {
+            store.db.execute("UPDATE codes SET sent = sent - 61", []).unwrap();
+            store.issue_code("sam@example.com", visitor)
+        };
+        let code = another("home").unwrap().unwrap();
+        let bad = if code == "000000" { "111111" } else { "000000" };
+        for n in 0..WRONG_CODES_A_DAY_ALL {
+            store.db.execute("UPDATE codes SET tries = 0", []).unwrap();
+            let refused = store.check_code("sam@example.com", &format!("v{}", n / WRONG_CODES_A_DAY), bad, true).unwrap_err();
+            assert!(refused.to_string().contains("not right"), "{n}: {refused}");
+        }
+        assert!(store.check_code("sam@example.com", "home", &code, true).unwrap_err().to_string().contains("tomorrow"));
+        // At most 0.1% a day, even over two days' counts in 24 hours.
+        assert!(2 * WRONG_CODES_A_DAY_ALL <= 1_000);
+
+        store.forget_codes_for_tests();
+        for n in 0..CODES_A_DAY_ALL {
+            another(&format!("v{}", n / CODES_A_DAY)).unwrap().unwrap();
+        }
+        assert!(another("home").unwrap_err().to_string().contains("tomorrow"));
     }
 
     #[test]

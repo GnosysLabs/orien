@@ -183,10 +183,12 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
         }
         ensure!(safe_path(&name), "the package has a file name that isn't allowed: {name}");
         ensure!(!entry.is_symlink(), "the package has a link, which isn't allowed: {name}");
-        total += entry.size();
+        // Counted as it unzips: the size a zip gives for a file can be wrong.
+        let left = MOST_UNZIPPED - total;
+        let mut bytes = Vec::with_capacity(entry.size().min(left).min(1 << 20) as usize);
+        (&mut entry).take(left + 1).read_to_end(&mut bytes)?;
+        total += bytes.len() as u64;
         ensure!(total <= MOST_UNZIPPED, "the package is over 150 MB unzipped");
-        let mut bytes = Vec::with_capacity(entry.size().min(MOST_UNZIPPED) as usize);
-        (&mut entry).take(MOST_UNZIPPED + 1).read_to_end(&mut bytes)?;
         files.push((name, bytes));
     }
     let manifest_bytes = files.iter().find(|(n, _)| n == "orien-app.json").map(|(_, b)| b).context("the package has no orien-app.json at its top")?;
@@ -216,16 +218,17 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     // The icon: there, an image, square, big enough.
     let icon = files.iter().find(|(n, _)| *n == manifest.icon).map(|(_, b)| b).context("the icon named in orien-app.json isn't in the package")?;
     ensure!(icon.len() as u64 <= MOST_ICON, "the icon is over 1 MB");
-    let picture = image::load_from_memory(icon).context("the icon must be a PNG, JPEG or WebP picture")?;
-    ensure!(picture.width() == picture.height(), "the icon must be square");
-    ensure!(picture.width() >= ICON_SIDE, "the icon must be at least {ICON_SIDE}×{ICON_SIDE} pixels");
+    let _slot = crate::images::slot()?;
+    let (width, height) = crate::images::size(icon).context("the icon must be a PNG, JPEG or WebP picture")?;
+    ensure!(width == height, "the icon must be square");
+    ensure!(width >= ICON_SIDE, "the icon must be at least {ICON_SIDE}×{ICON_SIDE} pixels");
     ensure!(
         (1..=MOST_SCREENSHOTS).contains(&manifest.screenshots.len()),
         "add 1 to {MOST_SCREENSHOTS} screenshots, so people can see the app before adding it"
     );
     for shot in &manifest.screenshots {
         let bytes = files.iter().find(|(n, _)| n == shot).map(|(_, b)| b).with_context(|| format!("the screenshot {shot} isn't in the package"))?;
-        image::load_from_memory(bytes).with_context(|| format!("the screenshot {shot} isn't a picture"))?;
+        crate::images::size(bytes).with_context(|| format!("the screenshot {shot} isn't a picture"))?;
     }
     Ok((manifest, files))
 }
@@ -344,7 +347,11 @@ pub fn folder(data: &FsPath) -> PathBuf {
 /// Checks a package and publishes it: the version is kept as it is, and
 /// becomes the one Discover offers.
 pub fn publish(store: &Store, data: &FsPath, zipped: &[u8]) -> Result<Manifest> {
-    let (manifest, files) = check(zipped)?;
+    keep(store, data, zipped, check(zipped)?)
+}
+
+/// Publishes a package that `check` has passed, giving what it found.
+pub(crate) fn keep(store: &Store, data: &FsPath, zipped: &[u8], (manifest, files): (Manifest, Vec<(String, Vec<u8>)>)) -> Result<Manifest> {
     let dir = folder(data).join(&manifest.id).join(&manifest.version);
     if dir.exists() {
         let kept = std::fs::read(dir.join("package.zip")).unwrap_or_default();
@@ -543,5 +550,22 @@ mod tests {
         let climbing = check(&base(("../evil.js", vec![1]), icon(512, 512))).unwrap_err().to_string();
         assert!(climbing.contains("isn't allowed"), "{climbing}");
         assert!(check(&base(("a.txt", vec![1]), icon(512, 512))).is_ok());
+    }
+
+    #[test]
+    fn a_package_is_measured_by_what_it_unzips_to_not_what_it_says() {
+        let big = vec![0u8; MOST_UNZIPPED as usize + 10];
+        let mut zipped = package(&[("orien-app.json", manifest("icon.png")), ("index.html", b"x".to_vec()), ("big.bin", big)]);
+        // The size `big.bin` says it has, in the zip's directory and before
+        // the file, made small.
+        let claimed = (MOST_UNZIPPED as u32 + 10).to_le_bytes();
+        let places: Vec<usize> = (0..zipped.len() - 4).filter(|&i| zipped[i..i + 4] == claimed).collect();
+        assert!(!places.is_empty());
+        for place in places {
+            zipped[place..place + 4].copy_from_slice(&5u32.to_le_bytes());
+        }
+        assert_eq!(zip::ZipArchive::new(std::io::Cursor::new(&zipped)).unwrap().by_name("big.bin").unwrap().size(), 5);
+        let error = check(&zipped).unwrap_err().to_string();
+        assert!(error.contains("150 MB unzipped"), "{error}");
     }
 }

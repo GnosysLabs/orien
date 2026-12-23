@@ -7,12 +7,42 @@ use orien_crypto::merkle;
 use orien_ledger::close::{Decided, Message, Share};
 use crate::history::HistoryPage;
 use orien_ledger::{
-    Account, AccountId, Certificate, Confirmation, Delegations, Escrow, LocksProof, Operator, Reject, SignedOrder, Signer,
+    Account, AccountId, Certificate, Confirmation, Delegations, Escrow, LocksProof, Operator, Reject, Sale, SignedOrder, Signer,
     Vote,
 };
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
+use std::net::{IpAddr, Ipv6Addr};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub const MAX_FRAME: usize = 16 << 20;
+
+/// How long a frame may take to arrive from its first byte on: this long
+/// whatever its size, and then as long as it has kept up `FRAME_PACE` on
+/// average. A wait for the first byte is not counted: that is an idle
+/// connection, which the socket's own timeout ends.
+const FRAME_GRACE: Duration = Duration::from_secs(60);
+/// Bytes a second, far below any link a validator or a wallet works over:
+/// the largest frame there is may take some eighteen minutes.
+const FRAME_PACE: usize = 16 << 10;
+
+/// The part of every frame that counts against nobody's allowance. The
+/// largest request a wallet, a miner or the Market sends is a certificate
+/// with the votes of all 33 validators, well below this, so frames held
+/// open by others can never keep an ordinary request out.
+pub const FREE_FRAME: usize = 128 << 10;
+
+/// The most bytes past `FREE_FRAME` that connections from addresses that are
+/// not a validator's may have here at once, all together. Only validators
+/// send frames that large to each other.
+const HELD_IN_ALL: usize = 256 << 20;
+/// And from one of those addresses: two frames of the largest size.
+const HELD_PER_ADDRESS: usize = 2 * MAX_FRAME;
+/// And from one address of a validator, which has this to itself: four frames
+/// of the largest size, one from each of four validators on one server. The
+/// largest thing a validator sends, a proposal, is about 4 MB at most.
+const HELD_PER_VALIDATOR: usize = 4 * MAX_FRAME;
 
 // Signatures are over a kilobyte and travel inline; these values are short-lived.
 #[allow(clippy::large_enum_variant)]
@@ -88,6 +118,10 @@ pub enum Request {
     Operators,
     /// Which release of this software the validator runs.
     Release,
+    /// The coins an account has locked for sale, as this validator holds
+    /// them now. Validators answer this from the release that brought sales
+    /// on.
+    Sales(AccountId),
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -184,6 +218,11 @@ pub enum Response {
     Operators { epoch: u64, from: u64, operators: Vec<Operator> },
     /// The validator's release, such as "1.11.0".
     Release(String),
+    /// An account's sales in `epoch`: the number of the order that made each,
+    /// the sale, and the coins in its parts in progress. `from` is the first
+    /// epoch in which this network takes sales. Nothing proves the list:
+    /// compare several validators'.
+    Sales { epoch: u64, from: u64, sales: Vec<(u64, Sale, u64)> },
 }
 
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {
@@ -197,19 +236,299 @@ pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {
     writer.flush()
 }
 
+/// Whose allowance a connection from `address` counts against. Whoever has
+/// one IPv6 address usually has the whole /64 around it, so that is one
+/// sender.
+pub fn sender_of(address: IpAddr) -> IpAddr {
+    match address.to_canonical() {
+        IpAddr::V6(address) => {
+            let mut octets = address.octets();
+            octets[8..].fill(0);
+            IpAddr::V6(Ipv6Addr::from(octets))
+        }
+        address => address,
+    }
+}
+
+/// Counts the bytes of large frames received and not yet dealt with.
+pub struct FrameBudget {
+    in_all: usize,
+    per_address: usize,
+    held: Mutex<(usize, HashMap<IpAddr, usize>)>,
+}
+
+impl Default for FrameBudget {
+    fn default() -> FrameBudget {
+        FrameBudget::new(HELD_IN_ALL, HELD_PER_ADDRESS)
+    }
+}
+
+impl FrameBudget {
+    /// For the validators' addresses. Each is held to its own limit only: a
+    /// limit on them all would let some of them use up the others' room.
+    pub fn for_validators() -> FrameBudget {
+        FrameBudget::new(usize::MAX, HELD_PER_VALIDATOR)
+    }
+
+    pub fn new(in_all: usize, per_address: usize) -> FrameBudget {
+        FrameBudget { in_all, per_address, held: Mutex::new((0, HashMap::new())) }
+    }
+
+    /// The bytes one frame from `from` holds: none yet.
+    pub fn hold(self: &Arc<FrameBudget>, from: IpAddr) -> FrameHold {
+        FrameHold { budget: self.clone(), from: sender_of(from), bytes: 0 }
+    }
+}
+
+/// What one frame holds of a `FrameBudget`, given back when dropped.
+pub struct FrameHold {
+    budget: Arc<FrameBudget>,
+    from: IpAddr,
+    bytes: usize,
+}
+
+impl FrameHold {
+    /// Holds enough for a frame of which `received` bytes are here. False if
+    /// the budget has no room for it.
+    fn grow_to(&mut self, received: usize) -> bool {
+        let more = received.saturating_sub(FREE_FRAME).saturating_sub(self.bytes);
+        if more == 0 {
+            return true;
+        }
+        let mut held = self.budget.held.lock().unwrap();
+        let mine = held.1.get(&self.from).copied().unwrap_or(0);
+        if held.0 + more > self.budget.in_all || mine + more > self.budget.per_address {
+            return false;
+        }
+        held.0 += more;
+        held.1.insert(self.from, mine + more);
+        self.bytes += more;
+        true
+    }
+}
+
+impl Drop for FrameHold {
+    fn drop(&mut self) {
+        if self.bytes == 0 {
+            return;
+        }
+        let mut held = self.budget.held.lock().unwrap();
+        held.0 -= self.bytes;
+        if let Some(mine) = held.1.get_mut(&self.from) {
+            *mine -= self.bytes;
+            if *mine == 0 {
+                held.1.remove(&self.from);
+            }
+        }
+    }
+}
+
 /// Reads one frame. Returns `None` if the peer closed the connection cleanly.
 pub fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<Vec<u8>>> {
+    read_paced(reader, None, FRAME_GRACE, FRAME_PACE)
+}
+
+/// Reads one frame, holding what it takes of a budget. An error if there is
+/// no room for it.
+pub fn read_frame_held<R: Read>(reader: &mut R, hold: &mut FrameHold) -> io::Result<Option<Vec<u8>>> {
+    read_paced(reader, Some(hold), FRAME_GRACE, FRAME_PACE)
+}
+
+/// Reads one frame, taking up memory only as its bytes arrive, whatever
+/// length it says it has. Each single read is bounded by the socket's
+/// timeout; `grace` and `pace` bound them all together, so that a byte now
+/// and then cannot hold a frame open.
+fn read_paced<R: Read>(
+    reader: &mut R,
+    mut hold: Option<&mut FrameHold>,
+    grace: Duration,
+    pace: usize,
+) -> io::Result<Option<Vec<u8>>> {
+    let mut started: Option<Instant> = None;
+    let mut read = |into: &mut [u8], received: usize| -> io::Result<usize> {
+        loop {
+            match reader.read(into) {
+                Ok(count) => {
+                    let started = *started.get_or_insert_with(Instant::now);
+                    let allowed = grace + Duration::from_secs_f64((received + count) as f64 / pace as f64);
+                    if started.elapsed() > allowed {
+                        return Err(io::Error::new(io::ErrorKind::TimedOut, "frame took too long to arrive"));
+                    }
+                    return Ok(count);
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+    };
     let mut length = [0u8; 4];
-    match reader.read_exact(&mut length) {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(error) => return Err(error),
+    let mut have = 0;
+    while have < length.len() {
+        match read(&mut length[have..], have)? {
+            0 => return Ok(None),
+            count => have += count,
+        }
     }
     let length = u32::from_le_bytes(length) as usize;
     if length > MAX_FRAME {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));
     }
-    let mut payload = vec![0u8; length];
-    reader.read_exact(&mut payload)?;
+    let mut payload = Vec::new();
+    let mut piece = [0u8; 16 << 10];
+    while payload.len() < length {
+        let left = length - payload.len();
+        let count = read(&mut piece[..left.min(16 << 10)], payload.len())?;
+        if count == 0 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "connection closed within a frame"));
+        }
+        if let Some(hold) = hold.as_mut()
+            && !hold.grow_to(payload.len() + count)
+        {
+            return Err(io::Error::other("too many large frames at once"));
+        }
+        if payload.capacity() - payload.len() < count {
+            // At most double what is here, and never past the frame's end.
+            payload.reserve_exact(payload.len().max(count).min(left));
+        }
+        payload.extend_from_slice(&piece[..count]);
+    }
     Ok(Some(payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orien_crypto::keytree::{MAX_HEIGHT, TreeSignature};
+    use orien_crypto::ots;
+    use orien_ledger::{Kind, Order, Signature, Validator};
+
+    /// Gives one byte at a time, each after a pause.
+    struct Trickle {
+        bytes: Vec<u8>,
+        at: usize,
+        pause: Duration,
+    }
+
+    impl Read for Trickle {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            std::thread::sleep(self.pause);
+            into[0] = self.bytes[self.at];
+            self.at += 1;
+            Ok(1)
+        }
+    }
+
+    fn framed(payload: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, payload).unwrap();
+        bytes
+    }
+
+    #[test]
+    fn frames_read_back_as_written() {
+        for size in [0, 1, 5, 16 << 10, (16 << 10) + 1, 1_000_000, MAX_FRAME] {
+            let payload: Vec<u8> = (0..size).map(|i| i as u8).collect();
+            let mut bytes = framed(&payload);
+            bytes.extend(framed(b"next"));
+            let mut reader = &bytes[..];
+            let read = read_frame(&mut reader).unwrap().unwrap();
+            assert!(read == payload && read.capacity() <= size);
+            assert_eq!(read_frame(&mut reader).unwrap().unwrap(), b"next");
+            assert!(read_frame(&mut reader).unwrap().is_none());
+        }
+        assert!(read_frame(&mut &((MAX_FRAME as u32) + 1).to_le_bytes()[..]).is_err());
+        assert!(read_frame(&mut &framed(b"cut short")[..8]).is_err());
+    }
+
+    #[test]
+    fn a_trickled_frame_is_given_up_and_a_slow_steady_one_is_not() {
+        let (pause, grace) = (Duration::from_millis(5), Duration::from_millis(60));
+        let mut trickle = Trickle { bytes: framed(&[7; 4096]), at: 0, pause };
+        let error = read_paced(&mut trickle, None, grace, 1 << 20).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(trickle.at < 60, "given up soon after the grace, not at the end");
+        // The length alone, trickled, is no way round it.
+        let mut trickle = Trickle { bytes: framed(&[7; 4096]), at: 0, pause: Duration::from_millis(40) };
+        assert!(read_paced(&mut trickle, None, grace, 1 << 20).is_err());
+        assert!(trickle.at <= 4);
+        // Past the grace, but at the pace asked for.
+        let mut steady = Trickle { bytes: framed(&[7; 40]), at: 0, pause };
+        assert_eq!(read_paced(&mut steady, None, grace, 50).unwrap().unwrap(), [7; 40]);
+    }
+
+    #[test]
+    fn large_frames_from_strangers_are_bounded_and_ordinary_ones_always_fit() {
+        let (one, two, three): (IpAddr, IpAddr, IpAddr) =
+            ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap(), "10.0.0.3".parse().unwrap());
+        let large = framed(&vec![1; FREE_FRAME + 1000]);
+        let ordinary = framed(&vec![1; FREE_FRAME]);
+        let budget = Arc::new(FrameBudget::new(3000, 2000));
+        let read = |from: IpAddr, bytes: &[u8]| {
+            let mut hold = budget.hold(from);
+            read_frame_held(&mut &bytes[..], &mut hold).map(|_| hold)
+        };
+        let first = read(one, &large).unwrap();
+        let _second = read(one, &large).unwrap();
+        assert!(read(one, &large).is_err(), "one address has its share");
+        let _third = read(two, &large).unwrap();
+        assert!(read(three, &large).is_err(), "everyone together has theirs");
+        for from in [one, two, three] {
+            assert!(read(from, &ordinary).is_ok(), "an ordinary request is never kept out");
+        }
+        drop(first);
+        assert!(read(three, &large).is_ok(), "room comes back once a frame is dealt with");
+        drop((_second, _third));
+        let held = budget.held.lock().unwrap();
+        assert!(held.0 == 0 && held.1.is_empty());
+    }
+
+    #[test]
+    fn a_validators_address_has_room_of_its_own_and_no_more() {
+        let budget = Arc::new(FrameBudget::for_validators());
+        let (one, two): (IpAddr, IpAddr) = ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap());
+        let largest = |from: IpAddr| {
+            let mut hold = budget.hold(from);
+            hold.grow_to(MAX_FRAME).then_some(hold)
+        };
+        let held: Vec<_> = (0..4).map(|_| largest(one).expect("four of the largest fit")).collect();
+        assert!(largest(one).is_none(), "a fifth does not");
+        assert!(largest(two).is_some(), "another validator is not affected");
+        drop(held);
+        assert!(largest(one).is_some());
+    }
+
+    #[test]
+    fn neighbours_in_one_ipv6_network_are_one_sender() {
+        let of = |text: &str| sender_of(text.parse().unwrap());
+        assert_eq!(of("2001:db8:1:2:3::4"), of("2001:db8:1:2:9::9"));
+        assert_ne!(of("2001:db8:1:2::4"), of("2001:db8:1:3::4"));
+        assert_eq!(of("::ffff:10.0.0.1"), of("10.0.0.1"));
+        assert_ne!(of("10.0.0.1"), of("10.0.0.2"));
+    }
+
+    /// Every field as large as the rules allow.
+    #[test]
+    fn the_largest_request_an_ordinary_client_sends_is_free() {
+        let ots = ots::Signature { pub_seed: [1; ots::N], chains: [[1; ots::N]; ots::CHAINS] };
+        let signature = |height: u8| TreeSignature { leaf: 0, ots: ots.clone(), path: vec![Hash32([1; 32]); height as usize] };
+        let path = merkle::Path { index: 0, siblings: vec![Hash32([1; 32]); merkle::MAX_DEPTH] };
+        let votes = (0..33)
+            .map(|validator| Vote { validator, batch_path: path.clone(), signature: signature(MAX_HEIGHT) })
+            .collect();
+        let validator = Validator { root: Hash32([1; 32]), height: MAX_HEIGHT, address: "x".repeat(255) };
+        let order = Order {
+            from: Hash32([1; 32]),
+            seq: u64::MAX,
+            to: Hash32([1; 32]),
+            amount: u64::MAX,
+            max_fee: u64::MAX,
+            kind: Kind::Stake { validator, proof: signature(MAX_HEIGHT) },
+            next_key: Hash32([1; 32]),
+            spare: Hash32([1; 32]),
+        };
+        let certificate = Certificate { epoch: 1, order, signature: Signature::Spare(signature(MAX_HEIGHT)), votes };
+        let size = borsh::to_vec(&Request::Confirm(certificate)).unwrap().len();
+        println!("the largest certificate is {size} bytes");
+        assert!(size <= FREE_FRAME);
+    }
 }

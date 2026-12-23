@@ -1,0 +1,16 @@
+[package]
+name = "verify-release"
+description = "Checks that a release's SHA256SUMS is signed with the Orien release key"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Its own workspace: a tool for deploy/docker.sh, not part of what is released.
+[workspace]
+
+[dependencies]
+borsh = "1.5"
+hex = "0.4"
+orien-crypto = { path = "../../crates/crypto" }
+orien-ledger = { path = "../../crates/ledger", default-features = false }

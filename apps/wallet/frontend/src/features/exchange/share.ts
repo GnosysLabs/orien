@@ -36,7 +36,7 @@ export function sharedOffer(body?: string | null): SharedOffer | undefined {
 export type BoardOffer = OfferRef & {
   orn: number; sol: number; /** SOL for one ORN. */ price: number;
   /** The maker's account number and name. */ maker: number; name: string | null;
-  /** A sell offer can only be taken while its seller's wallet is open. */ online: boolean;
+  /** A sell offer that locked no ORN can only be taken while its seller's wallet is open. */ online: boolean;
   /** How much of a buy order is filled, in ORN, and all it asked for. */ filled: number; total: number;
 };
 export type Board = { offers: BoardOffer[]; /** SOL's price in each currency, as services/market.ts reads it. */ solana: unknown };
@@ -62,12 +62,14 @@ export function parseBoard(page: unknown): Board | undefined {
 
 /** The Market's list holds this many sell offers: one missing from a full list may still be open. */
 export const listed = 200;
-export const findOffer = (board: Board, { side, offer }: OfferRef) => board.offers.find(o => o.side === side && o.offer === offer);
+/** The offer a card is about, by the number it has now: a new price gives an order a new one. */
+export const findOffer = (board: Board, { side, offer }: OfferRef, outcome?: Outcome | null) =>
+  board.offers.find(o => o.side === side && o.offer === (outcome?.now ?? offer));
 
 /** This wallet's own sell offer, as its card shows it. */
 export const sellCard = (o: SellOffer): BoardOffer => {
   const orn = unitsOf(o.orn), sol = unitsOf(o.sol);
-  return { side: 'sell', offer: o.id, orn, sol, price: orn ? sol / orn : 0, maker: 0, name: o.seller || null, online: !o.offline, filled: 0, total: orn };
+  return { side: 'sell', offer: o.id, orn, sol, price: orn ? sol / orn : 0, maker: 0, name: o.seller || null, online: !!o.locked || !o.offline, filled: 0, total: orn };
 };
 const buyCard = (o: Offer): BoardOffer => {
   const orn = unitsOf(o.orn), total = unitsOf(o.ornTotal) || orn;
@@ -80,7 +82,7 @@ export const rowCard = (row: Row, side: Side): BoardOffer => row.offer ? buyCard
 export function cardOf(order: Order, offers: readonly SellOffer[], buys: readonly Offer[]): BoardOffer | undefined {
   if (order.stage !== 'open') return;
   if (order.kind === 'offer') {
-    const found = order.role === 'sell' ? offers.find(o => o.mine && o.id === order.offer) : undefined;
+    const found = order.role === 'sell' ? offers.find(o => o.mine && o.id === order.offer && (o.stage ?? 'open') === 'open') : undefined;
     return found && sellCard(found);
   }
   const found = order.role === 'buy' && order.serverId ? buys.find(o => o.mine && o.id === order.serverId) : undefined;
@@ -97,7 +99,8 @@ export type Outcome = OfferRef & { state: OutcomeState;
   /** All the order was for. */ orn: number; sol: number;
   /** How much of it really traded, finished trades only. */ filled: number; filledSol: number;
   /** What those trades were worth in dollars then, when known. */ usd: number | null;
-  /** When the last of them finished, in seconds. */ at: number | null };
+  /** When the last of them finished, in seconds. */ at: number | null;
+  /** The number it has now, once its price was changed. */ now?: number };
 const states: readonly string[] = ['open', 'trading', 'filled', 'withdrawn', 'expired', 'refunded', 'joined'] satisfies OutcomeState[];
 /** Whether an order can still change: one that ended never does. */
 export const ended = (outcome?: Outcome | null) => !!outcome && outcome.state !== 'open' && outcome.state !== 'trading';
@@ -114,7 +117,8 @@ export function parseOutcomes(page: unknown): Outcome[] | undefined {
   return (orders as Record<string, unknown>[]).flatMap(o => {
     if (!o || (o.side !== 'sell' && o.side !== 'buy') || typeof o.id !== 'number' || !states.includes(o.state as string) || !number(o.orn) || !number(o.lamports)) return [];
     return [{ side: o.side, offer: o.id, state: o.state as OutcomeState, orn: number(o.orn) / 1e9, sol: number(o.lamports) / 1e9,
-      filled: number(o.filled) / 1e9, filledSol: number(o.filled_lamports) / 1e9, usd: number(o.usd) || null, at: number(o.at) || null }];
+      filled: number(o.filled) / 1e9, filledSol: number(o.filled_lamports) / 1e9, usd: number(o.usd) || null, at: number(o.at) || null,
+      ...(Number.isSafeInteger(o.replaced_by) ? { now: o.replaced_by as number } : {}) }];
   });
 }
 

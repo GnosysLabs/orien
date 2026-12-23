@@ -21,11 +21,11 @@ pub mod work;
 pub use delegation::{Delegations, Operator};
 pub use genesis::{Allocation, BitcoinBlock, Committee, Fees, Genesis, RandomXFrom, SeatAddresses, Work, Member, ValidatorInfo, VerifyError};
 pub use state::{
-    Accepted, Account, Applied, CancelError, Checked, Credit, Escrow, Escrows, FEES, FORFEITED, Income, LocksProof, MINT, REWARDS, Proofs, Reject, Revealed, Signer,
+    Accepted, Account, Applied, CancelError, Checked, Credit, Escrow, Escrows, FEES, FORFEITED, Income, LocksProof, MINT, REWARDS, Proofs, Reject, Revealed, Sale, Sales, Signer,
     State, account_root, delegations_root,
     authorized,
 };
 pub use types::{
     AccountId, Certificate, Confirmation, Kind, Order, Receipt, COIN, SPARE_HEIGHT, Signature, SignedBy,
-    SignedOrder, STAKE_PROOF_LEAF, Validator, Vote, address, coins, lock_hash, LOCK_EPOCHS, confirmation_item, parse_coins, sign_stake_proof, stake_proof_item,
+    SignedOrder, STAKE_PROOF_LEAF, Validator, Vote, address, coins, lock_hash, LOCK_EPOCHS, SALE_DEPTH, SALE_EPOCHS, SALE_SECRETS, secrets_root, confirmation_item, parse_coins, sign_stake_proof, stake_proof_item,
 };

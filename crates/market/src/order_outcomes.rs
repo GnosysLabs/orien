@@ -10,6 +10,7 @@ use crate::store::{Store, now};
 use anyhow::Result;
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// How many orders one question may be about.
 pub const MAX_ORDERS: usize = 40;
@@ -94,6 +95,7 @@ impl Traded {
 
 /// A sell offer's row, or that of a part split from it.
 struct Piece {
+    id: i64,
     state: String,
     orn: u64,
     lamports: u64,
@@ -103,6 +105,9 @@ struct Piece {
     joined: bool,
     /// A part whose ORN went back into what it was split from.
     returned: bool,
+    /// The number it went on under, when it got a new price: its ORN are
+    /// there.
+    replaced_by: Option<i64>,
 }
 
 impl Store {
@@ -125,6 +130,10 @@ impl Store {
     /// Sell offer `id`: open, trading, filled, refunded (a trade fell
     /// through, and both sides got their coins back), withdrawn, or joined
     /// (merged into another order). A part's own number is no order's.
+    ///
+    /// A new price gives an offer a new number. What the old one's says is
+    /// then of the whole order, with `replaced_by`, the number it has now, so
+    /// that a card shared before can go on to it.
     fn sell_outcome(&self, id: i64) -> Result<Option<Value>> {
         // A part taken is a row of its own and the offer's row has the rest.
         // A part whose take ended goes back into an offer still open, and
@@ -136,31 +145,42 @@ impl Store {
         // again, so parts have parts.
         let mut query = self.db.prepare_cached(
             "WITH RECURSIVE pieces(id) AS (
-                 SELECT id FROM swap_offers WHERE id = ?1 AND side = 'sell' AND coin = 'sol' AND parent IS NULL
+                 SELECT id FROM swap_offers WHERE id = ?1 AND side = 'sell' AND coin = 'sol'
+                    AND (parent IS NULL OR EXISTS (SELECT 1 FROM swap_offers r WHERE r.replaced_by = ?1))
                  UNION
                  SELECT c.id FROM pieces JOIN swap_offers c ON c.parent = pieces.id
+                 UNION
+                 SELECT r.replaced_by FROM pieces JOIN swap_offers r ON r.id = pieces.id WHERE r.replaced_by IS NOT NULL
              )
-             SELECT o.state, o.orn, o.sats, o.usd, COALESCE(o.finished, o.updated), o.joined IS NOT NULL,
-                    p.id IS NOT NULL AND o.state = 'closed' AND o.due IS NULL AND o.taker_address IS NOT NULL AND o.updated <= p.updated
+             SELECT o.id, o.replaced_by, o.state, o.orn, o.sats, o.usd, COALESCE(o.finished, o.updated), o.joined IS NOT NULL,
+                    CASE WHEN o.sale IS NOT NULL THEN o.returned IS NOT NULL
+                         ELSE p.id IS NOT NULL AND o.state = 'closed' AND o.due IS NULL AND o.taker_address IS NOT NULL AND o.updated <= p.updated END
              FROM pieces JOIN swap_offers o ON o.id = pieces.id LEFT JOIN swap_offers p ON p.id = o.parent
-             ORDER BY o.parent IS NOT NULL",
+             ORDER BY o.id = ?1 DESC",
         )?;
         let pieces: Vec<Piece> = query
             .query_map([id], |r| {
                 Ok(Piece {
-                    state: r.get(0)?,
-                    orn: r.get::<_, i64>(1)? as u64,
-                    lamports: r.get::<_, i64>(2)? as u64,
-                    usd: r.get(3)?,
-                    at: r.get::<_, i64>(4)? as u64,
-                    joined: r.get(5)?,
-                    returned: r.get(6)?,
+                    id: r.get(0)?,
+                    replaced_by: r.get(1)?,
+                    state: r.get(2)?,
+                    orn: r.get::<_, i64>(3)? as u64,
+                    lamports: r.get::<_, i64>(4)? as u64,
+                    usd: r.get(5)?,
+                    at: r.get::<_, i64>(6)? as u64,
+                    joined: r.get(7)?,
+                    returned: r.get(8)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        let Some(offer) = pieces.first() else { return Ok(None) };
+        let Some(mut offer) = pieces.first() else { return Ok(None) };
+        // The order as it stands now, under its last number.
+        let by_id: HashMap<i64, &Piece> = pieces.iter().map(|p| (p.id, p)).collect();
+        while let Some(next) = offer.replaced_by.and_then(|next| by_id.get(&next)) {
+            offer = next;
+        }
         let (mut orn, mut lamports, mut traded) = (0, 0, Traded::default());
-        for piece in pieces.iter().filter(|p| !p.returned) {
+        for piece in pieces.iter().filter(|p| !p.returned && p.replaced_by.is_none()) {
             orn += piece.orn;
             lamports += piece.lamports;
             if piece.state == "done" {
@@ -168,14 +188,14 @@ impl Store {
             }
         }
         let any = |states: &[&str]| pieces.iter().any(|p| states.contains(&p.state.as_str()));
-        let state = if offer.state == "open" {
+        let state = if matches!(offer.state.as_str(), "open" | "locking") {
             "open"
         } else if any(&["held", "swapping"]) {
             "trading"
         } else if any(&["open"]) {
             // A part of it is for sale by itself.
             "open"
-        } else if offer.state == "closed" {
+        } else if matches!(offer.state.as_str(), "closed" | "returning") {
             if offer.joined { "joined" } else { "withdrawn" }
         } else if traded.orn == orn {
             "filled"
@@ -185,7 +205,11 @@ impl Store {
             // The rest sold, but a part was withdrawn.
             "withdrawn"
         };
-        Ok(Some(traded.outcome("sell", id, state, orn, lamports)))
+        let mut outcome = traded.outcome("sell", id, state, orn, lamports);
+        if offer.id != id {
+            outcome["replaced_by"] = json!(offer.id);
+        }
+        Ok(Some(outcome))
     }
 
     /// Buy order `id`: open, trading, filled, withdrawn or expired.

@@ -317,6 +317,59 @@ impl SolSwap {
         })
     }
 
+    /// Seller: a new swap whose ORN are locked already, for `buyer` behind
+    /// `secret`, until epoch `until`: the Market's, selling a part of a sale
+    /// (docs/locked-sell-orders.md). It waits for the buyer's reply. The fee
+    /// key pays the claim and nothing more: the SOL go to `payout`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sell_locked(cluster: &str, buyer: Hash32, orn: u64, lamports: u64, payout: &str, fee_secret: &[u8; 32], lock: LockRef, secret: [u8; 32], until: u64) -> Result<SolSwap> {
+        solana::address(payout).map_err(|_| anyhow!("{payout} is not a Solana address"))?;
+        if lamports < MIN_LAMPORTS {
+            bail!("a SOL swap is at least {} SOL", MIN_LAMPORTS as f64 / solana::LAMPORTS_PER_SOL as f64);
+        }
+        Ok(SolSwap {
+            role: Role::Seller,
+            stage: SolStage::WaitingForReply,
+            cluster: cluster.into(),
+            orn,
+            lamports,
+            hash: orien_ledger::types::lock_hash(&secret),
+            secret: Some(secret),
+            lock: Some(lock),
+            lock_from: lock.seq,
+            until,
+            buyer,
+            payout: payout.into(),
+            fee: hex::encode(fee_secret),
+            sol_lock: None,
+            sol_lock_key: None,
+            one_time: None,
+            refund: String::new(),
+            to_pay: 0,
+            deadline: None,
+            sent: None,
+            orn_claimed: false,
+            orn_delivered: false,
+            paid_at: None,
+            swept: false,
+        })
+    }
+
+    /// Seller: whether the SOL were taken with this swap's secret though it
+    /// is still waiting for them: a claim sent just before a crash, and never
+    /// saved. Then the swap is done.
+    pub fn found_claimed(&mut self, sol: &dyn Sol) -> Result<bool> {
+        if self.role != Role::Seller || self.stage != SolStage::WaitingForSol {
+            return Ok(false);
+        }
+        if sol.secret(&self.sol_lock_address()?, &self.hash)?.is_none() {
+            return Ok(false);
+        }
+        self.paid_at = Some(sol.time()?);
+        self.stage = SolStage::Done;
+        Ok(true)
+    }
+
     /// Seller: the offer, once the ORN are locked.
     pub fn offer(&self, network: String) -> Result<SolOffer> {
         Ok(SolOffer {
