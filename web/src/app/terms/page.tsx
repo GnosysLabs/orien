@@ -107,8 +107,11 @@ export default function TermsPage() {
           back. Agree the details in messages first, and only pay people you are willing to trust.
         </p>
         <p>
-          Swaps are carried out by the two wallets themselves, and either both sides are paid or both get their coins
-          back. Fees charged by other networks, such as Bitcoin or Solana, are yours to pay.
+          When you place an order on the Exchange, its coins are locked on their own network: ORN on Orien, SOL on
+          Solana. Our server releases them to the other side to complete a trade, so you rely on it to do that
+          correctly. Trades are built so that either both sides are paid or both get their coins back, but that depends
+          on our server working as it should. Fees charged by other networks, such as Bitcoin or Solana, are yours to
+          pay.
         </p>
       </Section>
 
