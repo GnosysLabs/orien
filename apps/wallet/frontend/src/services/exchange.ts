@@ -82,7 +82,7 @@ export interface OrienExchange {
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string, offer?: number): Promise<BuyPlan>;
   /** Installs the newest Orien Wallet; the app reopens by itself. */
   update(): Promise<void>;
-  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `swaps/goal`, `books/mine`. */
+  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history` (with `mine=1`, only one's own), `swaps/mine`, `swaps/goal`, `books/mine`. */
   market(path: string): Promise<unknown>;
   /** Claims this account's Rays for today's trades goal; answers as `swaps/goal` does (services/goal.ts). */
   claimGoal(): Promise<unknown>;

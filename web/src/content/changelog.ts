@@ -39,6 +39,7 @@ export const CHANGELOG: Entry[] = [
       'Your AI never sees your keys or recovery words. It can’t send your coins, read your messages or use Community. Everything it did is listed, and one button stops it.',
       'A part of a sell order that someone bought just before you cancelled the order now finishes by itself, instead of waiting for your approval.',
       'The Exchange shows its 24-hour volume in the currency you chose, instead of always in SOL.',
+      'Your own trades are marked in the Exchange’s Recent trades, like your orders in the order book. Only you see the marks.',
     ],
     unreleased: true,
   },

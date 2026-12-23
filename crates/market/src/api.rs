@@ -2403,13 +2403,27 @@ async fn abandon_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
 #[derive(Deserialize)]
 struct HistoryPage {
     before: Option<u64>,
+    /// `mine=1`: only the signed-in account's own trades.
+    mine: Option<u8>,
 }
+
+/// How many of an account's own trades it is told of: every one, in practice.
+const OWN_TRADES: u32 = 1_000;
 
 /// What ORN actually traded for: finished swaps and funded buy orders,
 /// newest first, 30 a page, with no names or addresses. `last` is the latest.
-async fn swap_history(State(app): State<Arc<App>>, Query(page): Query<HistoryPage>) -> Answer {
+///
+/// With `mine=1`, only the signed-in account's own of those, each saying
+/// which side it was on (`mine`: "buy" or "sell"): how the wallet marks them
+/// in the public list, which says nothing of who traded.
+async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Query<HistoryPage>) -> Answer {
+    let own = if page.mine == Some(1) { Some(app.signed_in(&headers)?) } else { None };
     price_finished_swaps(&app).await;
     price_finished_orders(&app).await;
+    if let Some(account) = own {
+        let swaps = app.store.lock().unwrap().own_trades(account, OWN_TRADES)?;
+        return Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "swaps": swaps }))).into_response());
+    }
     let store = app.store.lock().unwrap();
     let mut combined = store.swap_history(page.before, 31)?;
     combined.extend(store.funded_order_history(page.before, 31)?);

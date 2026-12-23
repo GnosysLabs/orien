@@ -153,6 +153,8 @@ export function sampleExchange(open = true): OrienExchange {
       if (page === 'swaps' && /sides=sell,buy/.test(query)) return { offers: board(), bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
       if (page === 'swaps') return { offers: sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
       if (page === 'swaps/history') {
+        // The sample viewer's own: a few of everyone's.
+        if (/mine=1/.test(query)) return { swaps: history.flatMap((x, i) => i % 7 === 1 || i % 7 === 2 ? [{ ...x, mine: i % 7 === 1 ? 'buy' : 'sell' }] : []) };
         const before = Number(/before=(\d+)/.exec(query)?.[1] ?? Infinity);
         const older = history.filter(x => x.at < before);
         return { last: history[0], swaps: older.slice(0, 30), more: older.length > 30 };
