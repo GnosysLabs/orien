@@ -87,6 +87,7 @@
   "Amount (ORN)": "Cantidad (ORN)",
   "An address, a name or a checkpoint number": "Una dirección, un nombre o un número de punto de control",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Un pago anterior desde esta billetera debía completarse primero, así que aún no se envió nada para vincular. Toca de nuevo para enviarlo.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "Puede que el primer pago ya se haya realizado, así que ahora no se envió nada. Revisa la actividad e inténtalo de nuevo más tarde.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Un pago anterior desde esta billetera debía completarse primero, así que este aún no se envió. Toca Pagar de nuevo.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Un pago anterior desde esta billetera debía completarse primero, así que esta propina aún no se envió. Toca Propina de nuevo.",
   "Another amount": "Otra cantidad",

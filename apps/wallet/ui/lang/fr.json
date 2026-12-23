@@ -683,6 +683,7 @@
   "Add another wallet": "Ajouter un autre portefeuille",
   "Among members with a linked wallet, by ORN mined.": "Parmi les membres disposant d'un portefeuille lié, par ORN minés.",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Un paiement précédent de ce portefeuille devait d'abord se terminer, rien n'a donc encore été envoyé pour la liaison. Appuyez de nouveau pour l'envoyer.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "Le premier paiement est peut-être déjà passé, donc rien n'a été envoyé cette fois. Vérifiez l'activité, puis réessayez plus tard.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Un paiement précédent de ce portefeuille devait d'abord se terminer, celui-ci n'a donc pas encore été envoyé. Appuyez de nouveau sur Payer.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Un paiement précédent de ce portefeuille devait d'abord se terminer, ce pourboire n'a donc pas encore été envoyé. Appuyez de nouveau sur Pourboire.",
   "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.": "Les réponses proviennent d'une IA et peuvent être inexactes. Elle n'a jamais besoin de vos mots de récupération, mots de passe ou clés : ne les partagez jamais avec personne.",

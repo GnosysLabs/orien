@@ -1205,15 +1205,18 @@ impl Write {
 /// emails the other side if they should be told.
 async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
     let mark = Mark::new(sender, &format!("c{conversation}"), &request.client_id);
-    let again = |mark: &Mark| {
-        let store = app.store();
-        let Some(id) = store.sent_before(mark)? else { return Ok(None) };
-        // As the chat shows it now; one removed since keeps its id.
-        let message = store.peek(conversation, sender).ok().and_then(|(_, all)| all.into_iter().find(|m| m.id == id));
-        let message = message.map_or_else(|| json!({ "id": id }), |m| json!(m));
-        Ok(Some(Json(json!({ "conversation": conversation, "message": message })).into_response()))
-    };
+    let again = |mark: &Mark| sent_again(app, conversation, sender, mark);
     app.sends.once(mark.clone(), again, deliver_once(app, conversation, sender, request, mark.as_ref())).await
+}
+
+/// The answer for a message of this conversation saved before with this id.
+fn sent_again(app: &App, conversation: i64, sender: i64, mark: &Mark) -> Result<Option<Response>, Failure> {
+    let store = app.store();
+    let Some(id) = store.sent_before(mark)? else { return Ok(None) };
+    // As the chat shows it now; one removed since keeps its id.
+    let message = store.peek(conversation, sender).ok().and_then(|(_, all)| all.into_iter().find(|m| m.id == id));
+    let message = message.map_or_else(|| json!({ "id": id }), |m| json!(m));
+    Ok(Some(Json(json!({ "conversation": conversation, "message": message })).into_response()))
 }
 
 async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write, mark: Option<&Mark>) -> Answer {
@@ -1300,12 +1303,19 @@ async fn request_payment(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
 #[derive(Deserialize)]
 struct Paid {
     request: i64,
+    /// The app's own id for this note, as for a message.
+    #[serde(default)]
+    client_id: Option<String>,
 }
 
 async fn mark_paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Paid>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    let (message, notice) = app.store().mark_paid(id, buyer, request.request).map_err(refused)?;
-    Ok(sent(&app, id, message, notice))
+    let mark = Mark::new(buyer, &format!("c{id}"), &request.client_id);
+    let note = async {
+        let (message, notice) = app.store().send_marked(mark.as_ref(), |s| s.mark_paid(id, buyer, request.request), |sent| sent.0.id).map_err(refused)?;
+        Ok(sent(&app, id, message, notice))
+    };
+    app.sends.once(mark.clone(), |mark| sent_again(&app, id, buyer, mark), note).await
 }
 
 /// The first message to a listing's seller, or the next one.

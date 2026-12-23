@@ -683,6 +683,7 @@
   "Add another wallet": "別のウォレットを追加",
   "Among members with a linked wallet, by ORN mined.": "連携済みウォレットを持つメンバーの ORN マイニング量順。",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "このウォレットの前の送金が先に完了する必要があったため、連携用の送金はまだ行われていません。もう一度タップして送信してください。",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "最初の支払いがすでに完了している可能性があるため、今回は何も送信していません。アクティビティを確認し、しばらくしてからもう一度お試しください。",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "このウォレットの前の送金が先に完了する必要があったため、この送金はまだ送信されていません。もう一度「支払う」をタップしてください。",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "このウォレットの前の送金が先に完了する必要があったため、このチップはまだ送信されていません。もう一度「チップ」をタップしてください。",
   "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.": "回答は AI によるもので、誤っている場合があります。リカバリーワード、パスワード、秘密鍵が必要になることは決してありません。誰にも共有しないでください。",

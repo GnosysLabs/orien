@@ -21760,6 +21760,7 @@
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
     if (changed) paintChat(force);
+    void payTell();
     sfxScan(asked);
     typingSoon(chat.typing);
     // Reading it clears its unread mark.
@@ -21843,7 +21844,7 @@
       const sticker = stickerOf(m);
       const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url)) && !sticker;
       if (m.kind === "request") {
-        const paid = paidAmounts.some((p) => p.id > m.id && p.amount === m.amount);
+        const paid = paidAmounts.some((p) => p.id > m.id && p.amount === m.amount) || !!payNote(m.id)?.sent;
         let action = "";
         if (paid) action = '<span class="chip-paid">Paid</span>';
         else if (mine) action = `<div class="sub">Waiting for ${other} to pay.</div>`;
@@ -22209,6 +22210,82 @@
     const open = emo.was && emo.was.closest(".dm-msg");
     for (const r of document.querySelectorAll(".dm-msg.picking")) if (r !== open && !r.querySelector(".cm-picker")) r.classList.remove("picking");
   }, 0), true);
+  // A payment request is paid once. Which wallet pays it, and under which of
+  // its order numbers, is written down before anything is sent: a payment that
+  // went through is only marked as paid after that, and one nobody is sure of
+  // is tried under the same number, which Orien takes once.
+  const PAY_NOTES = "request-payments", PAY_KEEP = 90 * 86400e3, PAY_SETTLED = 2 * 3600e3;
+  function payNotes() {
+    let all;
+    try { all = JSON.parse(localStorage.getItem(PAY_NOTES)); } catch {}
+    return all && typeof all === "object" ? all : {};
+  }
+  const payNote = (request) => payNotes()[`${board.me?.id}/${request}`];
+  // Throws when it can't be written: then nothing may be sent.
+  function payKeep(request, note) {
+    const all = payNotes(), old = Date.now() - PAY_KEEP;
+    for (const [key, n] of Object.entries(all)) if (!(n?.at > old)) delete all[key];
+    if (note) all[`${board.me?.id}/${request}`] = note; else delete all[`${board.me?.id}/${request}`];
+    localStorage.setItem(PAY_NOTES, JSON.stringify(all));
+  }
+  // Whether the order a note names is its payment: null while nobody can say.
+  async function payWent(note) {
+    const seen = await invoke("explorer", { path: `/address/${note.from}` });
+    const order = (seen.activity || []).find((e) => e.kind === "sent" && e.seq === note.seq);
+    if (order) return note.to.includes(order.counterparty) && String(order.amount) === String(note.amount);
+    // Another kind of order took the number (staking isn't listed), once its hour is surely on record.
+    return seen.payments_made > note.seq && !seen.more && Date.now() - note.at > PAY_SETTLED ? false : null;
+  }
+  // Refused before anything was signed.
+  const PAY_UNSIGNED = /^password|^wrong password|^not enough funds|^no validator could be reached/i;
+  // Pays a request, or finds it was. True once it's paid, false when another
+  // payment went first and this one has to be asked for again.
+  async function payRequest(request, to, password) {
+    const before = payNote(request.id), viewer = board.me?.id;
+    if (before?.sent) return true;
+    const fresh = await invoke("overview_now");
+    if (!fresh.quorum || fresh.address !== view?.address) throw "Could not verify the current wallet. Refresh and try again.";
+    if (before && (before.from !== fresh.address || fresh.payments > before.seq)) {
+      const went = await payWent(before);
+      if (went === null) throw "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.";
+      payKeep(request.id, went ? { ...before, sent: true } : null);
+      return went;
+    }
+    if (!password && view.biometric) await invoke("biometric_unlock");
+    if (view?.address !== fresh.address || board.me?.id !== viewer) throw "The wallet changed.";
+    // The seller's address can change between tries: the order names one of them.
+    const note = { from: fresh.address, seq: fresh.payments, to: [...new Set([...(before?.to ?? []), to])], amount: request.amount, at: before?.at ?? Date.now() };
+    payKeep(request.id, note);
+    let sent;
+    try { sent = await invoke("send_payment_at", { to, amount: plainOrn(request.amount), at: note.seq, password }); }
+    catch (e) {
+      if (!before && PAY_UNSIGNED.test(String(e))) payKeep(request.id, null);
+      throw e;
+    }
+    // An earlier payment finished in its place can be this one, from a try before.
+    const paid = sent?.seq === note.seq && note.to.includes(sent.to) && String(sent.amount) === String(note.amount);
+    payKeep(request.id, paid ? { ...note, sent: true } : null);
+    return paid;
+  }
+  // Tells the seller of the payments made in this conversation that they
+  // haven't heard of yet, until Orien Network has it.
+  let payTelling = false;
+  async function payTell() {
+    const id = chat.id, viewer = board.me?.id;
+    if (payTelling || !chat.conv?.buying) return;
+    payTelling = true;
+    try {
+      for (const m of chat.messages.filter((m) => m.kind === "request")) {
+        const note = payNote(m.id);
+        if (!note?.sent || note.told) continue;
+        try { await mk("POST", `/conversations/${id}/paid`, { request: m.id, client_id: `paid-${m.id}-${note.seq}` }); }
+        catch (e) { if (SEND_AGAIN.test(String(e)) || String(e).startsWith("signin:")) return; }
+        if (board.me?.id !== viewer) return;
+        payKeep(m.id, { ...note, told: true });
+        if (chat.id === id) await refreshChat(true);
+      }
+    } finally { payTelling = false; }
+  }
   // Buyer: pay a request from this wallet, then mark it paid, in one go.
   $("ch-log").onclick = async (e) => {
     if (chat.room) return roomClick(e);
@@ -22233,14 +22310,14 @@
     try {
       const pwBox = document.getElementById("ch-pay-pw");
       const password = pwBox ? pwBox.value : null;
-      if (!password && view && view.biometric) await invoke("biometric_unlock");
-      const sent = await invoke("send_payment", { to: chat.conv.pay_to, amount: plainOrn(request.amount), password });
-      if (sent && sent.earlier) { problem("ch-problem", "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again."); chat.paying = null; paintChat(); return; }
-      await mk("POST", `/conversations/${chat.id}/paid`, { request: request.id });
+      const id = chat.id, paid = await payRequest(request, chat.conv.pay_to, password);
+      if (chat.id !== id) return;
       chat.paying = null;
+      if (!paid) { problem("ch-problem", "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again."); paintChat(); return; }
       feel("success");
+      paintChat();
       refresh();
-      await refreshChat(true);
+      void payTell();
     } catch (err) {
       problem("ch-problem", mkProblem(err));
       now.disabled = false;
