@@ -29,6 +29,19 @@ const FIGURES: [string, React.ReactNode][] = [
   ],
 ]
 
+/** The server to get. The sizes are suggestions, with room over what the
+ * four launch validators were measured to use on 23 December 2026. */
+const SERVER: [string, string][] = [
+  ['Processor', '4 cores. Ours use 1 to 2 on average, and nearly 3 at moments.'],
+  ['Memory', '4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.'],
+  ['Disk', 'A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.'],
+  ['Connection', '100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.'],
+  [
+    'Monthly traffic',
+    '10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less, but on their busiest days each sent nearly 300 GB.',
+  ],
+]
+
 /** Each check Orien Wallet runs before it offers a validator, and what to
  * do about one that fails. */
 const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
@@ -147,6 +160,25 @@ export default function ValidatorsPage() {
           ))}
         </dl>
       </Section>
+
+      <section id="server" className="scroll-mt-24">
+        <Section title="The server to get">
+          <p>
+            These are the sizes we suggest, with room to spare over what our own four validators used in December 2026.
+          </p>
+          <dl className="divide-y divide-line rounded-xl border border-line">
+            {SERVER.map(([name, size]) => (
+              <div key={name} className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
+                <dt className="text-sm font-semibold text-ink">{name}</dt>
+                <dd className="text-sm leading-relaxed text-muted">{size}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            A busier network needs more, so check your server’s load and traffic now and then.
+          </p>
+        </Section>
+      </section>
 
       <Section title="Set it up">
         <ol className="space-y-7">
