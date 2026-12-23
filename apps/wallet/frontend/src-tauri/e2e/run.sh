@@ -68,8 +68,9 @@ shasum -a 256 "$PROGRAMS"/orien_*.so
 
 echo "== building orien and orien-market"
 (cd "$REPO" && cargo build -q -p orien-cli -p orien-market)
-ORIEN="$REPO/target/debug/orien"
-MARKET="$REPO/target/debug/orien-market"
+BUILT="${CARGO_TARGET_DIR:-$REPO/target}/debug"
+ORIEN="$BUILT/orien"
+MARKET="$BUILT/orien-market"
 
 # --- Solana ------------------------------------------------------------------
 echo "== starting solana-test-validator"
@@ -109,7 +110,7 @@ solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" 
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14}"
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18}"
 rm -f "$DIR"/market*.db* "$DIR"/market*.pid "$DIR"/market*.log
 # A Market per case, so no case's buyer plans across another's offers, all
 # on the one Solana and Orien network. Each is started by a script of its
@@ -148,8 +149,13 @@ for pid in "${STARTS[@]}"; do wait "$pid"; done
 echo "== running the cases (the wallet engine, as the app runs it)"
 export E2E_DIR="$DIR" E2E_SOLANA="$SOL" E2E_GENESIS="$GENESIS" \
   E2E_MARKET_PORT="$MARKET_PORT" E2E_ALICE="$DIR/orien/wallets/alice.wallet" E2E_CASES="$CASES"
+# Built as the packaged app is, since a dev build never takes the wallet's
+# writer (`payments::available`), with an empty page for its window.
+mkdir -p "$DIR/page"
+echo "<!doctype html>" >"$DIR/page/index.html"
+export TAURI_CONFIG="{\"build\":{\"frontendDist\":\"$DIR/page\"}}"
 set +e
-(cd "$TAURI" && cargo test -q --lib exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
+(cd "$TAURI" && cargo test -q --lib --features tauri/custom-protocol exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
 STATUS=${PIPESTATUS[0]}
 set -e
 echo

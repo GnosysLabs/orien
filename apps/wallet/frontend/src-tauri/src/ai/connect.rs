@@ -39,7 +39,8 @@ pub struct Found {
     /// It is on this computer.
     pub found: bool,
     /// Our entry is in every settings file it has here.
-    pub added: bool,
+    #[cfg(test)]
+    added: bool,
 }
 
 /// Every AI app we can add ourselves to: id, name and note. Each one's file
@@ -205,8 +206,16 @@ impl Places {
     fn apps(&self) -> Vec<Found> {
         let found = |(id, name, note)| {
             let files = self.files(id);
+            #[cfg(test)]
             let ours = |(file, shape): &(PathBuf, Shape)| read(file).is_some_and(|text| has(&text, *shape));
-            Found { id, name, note, found: !files.is_empty(), added: !files.is_empty() && files.iter().all(ours) }
+            Found {
+                id,
+                name,
+                note,
+                found: !files.is_empty(),
+                #[cfg(test)]
+                added: !files.is_empty() && files.iter().all(ours),
+            }
         };
         APPS.into_iter().map(found).collect()
     }

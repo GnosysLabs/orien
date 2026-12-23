@@ -28,6 +28,13 @@ const TOO_HIGH: (u64, u64) = (3, 2);
 const TOO_LOW: (u64, u64) = (1, 2);
 
 const FAR: &str = "The price was too far from recent trades.";
+const NO_ORDER: &str = "There is no open order with that id. Look at my_orders: an order's id changes when its price does, and one that is filled or cancelled is gone.";
+const NOT_NOW: &str = "That order can't be changed or cancelled now: it is being filled, is already closing, or is over. Look at my_orders.";
+// Found only while an order is being changed: the person reads these in the
+// log.
+const GONE: &str = "That order was filled or cancelled first.";
+const FILLED: &str = "It was filled first, so nothing was left to place again.";
+const NOT_TOLD: &str = "The old order was cancelled, but the Market didn't say how much of it was left.";
 const BALANCE: &str = "Couldn't read this wallet's balance just now. Try again in a moment.";
 
 pub(crate) fn tools() -> Vec<Tool> {
@@ -150,11 +157,11 @@ impl Going for Call {
 }
 
 /// The wallet a call trades with.
-struct Trader<'a> {
-    ctx: Context,
-    owner: &'a str,
-    password: Option<Zeroizing<String>>,
-    going: &'a dyn Going,
+pub(super) struct Trader<'a> {
+    pub(super) ctx: Context,
+    pub(super) owner: &'a str,
+    pub(super) password: Option<Zeroizing<String>>,
+    pub(super) going: &'a dyn Going,
 }
 
 fn looker(call: &Call) -> Result<Context> {
@@ -185,7 +192,7 @@ impl Trader<'_> {
         payments::writer(&self.ctx.profile)
     }
 
-    fn place(&self, selling: bool, orn: u64, lamports: u64) -> Result<String> {
+    pub(super) fn place(&self, selling: bool, orn: u64, lamports: u64) -> Result<String> {
         if selling { self.place_sell(orn, lamports) } else { self.place_buy(orn, lamports) }
     }
 
@@ -216,18 +223,17 @@ impl Trader<'_> {
     }
 
     /// The order `id`, if it is open and can be changed.
-    fn open_order(&self, id: &str) -> Result<Open> {
-        const NONE: &str = "There is no open order with that id. Look at my_orders: an order's id changes when its price does, and one that is filled or cancelled is gone.";
+    pub(super) fn open_order(&self, id: &str) -> Result<Open> {
         if let Some(offer) = offers::offer_of(id) {
             let own = own_offers(&*self.ctx.market, self.owner)?.into_iter().find(|own| own.id == offer);
-            return own.map(|own| Open { selling: true, orn: own.orn, lamports: own.lamports }).ok_or_else(|| NONE.into());
+            return own.map(|own| Open { selling: true, orn: own.orn, lamports: own.lamports }).ok_or_else(|| NO_ORDER.into());
         }
         let order = exchange::load(&self.ctx.profile.root)
             .into_iter()
             .find(|order| order.id == id && order.book && order.role == OrderRole::Buyer && order.belongs_to(self.owner, &self.ctx.profile.file))
-            .ok_or(NONE)?;
+            .ok_or(NO_ORDER)?;
         if !exchange::view(&order).can_cancel {
-            return Err("That order can't be changed or cancelled now: it is being filled, is already closing, or is over. Look at my_orders.".into());
+            return Err(NOT_NOW.into());
         }
         let left = order.orn_left.unwrap_or(order.orn);
         Ok(Open { selling: false, orn: left, lamports: part(order.lamports, left, order.orn) })
@@ -235,20 +241,40 @@ impl Trader<'_> {
 
     /// Takes an open order off the Exchange. What was left of a sell order
     /// stops counting at once; a buy order counts until its SOL is back.
-    fn cancel(&self, id: &str) -> Result<Open> {
+    pub(super) fn cancel(&self, id: &str) -> Result<Open> {
+        let offer = offers::offer_of(id);
+        // The parts bought of a sell order, read before what is left of it:
+        // one bought from here on isn't left any more, however long the
+        // cancel waits for a step of the wallet's.
+        let before = offer.map_or(Ok(Vec::new()), |offer| bought_of(&*self.ctx.market, offer))?;
         // Read again: part of it may have gone since it was looked at.
-        let open = self.open_order(id)?;
+        let mut open = self.open_order(id).map_err(|why| if why == NO_ORDER || why == NOT_NOW { GONE.into() } else { why })?;
         self.going.still()?;
         cancel_with(&self.ctx, self.owner, id)?;
-        if open.selling {
-            self.going.uncount(id, Spend { lamports: 0, orn: open.orn });
+        if let Some(offer) = offer {
+            let since = self.bought_since(offer, &before)?;
+            let left = open.orn.saturating_sub(since);
+            open = Open { orn: left, lamports: part(open.lamports, left, open.orn), ..open };
+            self.going.uncount(id, Spend { lamports: 0, orn: left });
         }
         Ok(open)
     }
 
+    /// How much of sell order `offer`, now cancelled, was bought since
+    /// `before`: without it, more could be placed again than was left.
+    fn bought_since(&self, offer: i64, before: &[(i64, u64)]) -> Result<u64> {
+        for wait in [1, 2, 4, 0] {
+            if let Ok(now) = bought_of(&*self.ctx.market, offer) {
+                return Ok(now.iter().filter(|(id, _)| !before.iter().any(|(old, _)| old == id)).map(|(_, orn)| orn).sum());
+            }
+            std::thread::sleep(Duration::from_secs(wait));
+        }
+        Err(NOT_TOLD.into())
+    }
+
     /// Moves what is left of an order to `price`. Returns the new order's id
     /// and what it is for.
-    fn reprice(&self, id: &str, price: u64) -> Result<(String, u64, u64)> {
+    pub(super) fn reprice(&self, id: &str, price: u64) -> Result<(String, u64, u64)> {
         let open = self.cancel(id)?;
         let again = || -> Result<(String, u64, u64)> {
             let orn = if open.selling { open.orn } else { self.closed(id)? };
@@ -262,15 +288,15 @@ impl Trader<'_> {
     }
 
     /// Waits until a cancelled buy order is closed: how much of it was left.
-    fn closed(&self, id: &str) -> Result<u64> {
+    pub(super) fn closed(&self, id: &str) -> Result<u64> {
         let started = std::time::Instant::now();
         loop {
             let order = exchange::load(&self.ctx.profile.root).into_iter().find(|order| order.id == id).ok_or("Could not find that buy order.")?;
             match order.stage {
                 OrderStage::Cancelled { .. } => {
-                    return Some(order.orn_left.unwrap_or(order.orn)).filter(|left| *left > 0).ok_or_else(|| "It was filled first, so nothing was left to place again.".into());
+                    return Some(order.orn_left.unwrap_or(order.orn)).filter(|left| *left > 0).ok_or_else(|| FILLED.into());
                 }
-                OrderStage::Done => return Err("It was filled first, so nothing was left to place again.".into()),
+                OrderStage::Done => return Err(FILLED.into()),
                 _ => {}
             }
             self.going.still()?;
@@ -282,7 +308,7 @@ impl Trader<'_> {
     }
 
     /// Waits a little for SOL that is on its way back.
-    fn wait_for_sol(&self, lamports: u64) -> Result<()> {
+    pub(super) fn wait_for_sol(&self, lamports: u64) -> Result<()> {
         let started = std::time::Instant::now();
         loop {
             match self.can_buy(lamports, 0) {
@@ -296,7 +322,7 @@ impl Trader<'_> {
 
     /// Whether the wallet's SOL covers a buy order of `lamports`, once
     /// `back` has come back from the order it replaces.
-    fn can_buy(&self, lamports: u64, back: u64) -> Result<()> {
+    pub(super) fn can_buy(&self, lamports: u64, back: u64) -> Result<()> {
         let sol = &self.ctx.sol;
         let own = match self.ctx.profile.solana_address() {
             Some(address) => address,
@@ -318,7 +344,7 @@ impl Trader<'_> {
     }
 
     /// Whether the wallet holds `orn` more than its other sell orders offer.
-    fn can_sell(&self, orn: u64, replacing: u64) -> Result<()> {
+    pub(super) fn can_sell(&self, orn: u64, replacing: u64) -> Result<()> {
         let held = spendable(&self.ctx).ok_or(BALANCE)?;
         let offered: u64 = own_offers(&*self.ctx.market, self.owner)?.iter().map(|offer| offer.orn).sum();
         let free = held.saturating_sub(offered.saturating_sub(replacing));
@@ -330,18 +356,21 @@ impl Trader<'_> {
 
     /// Buys at once from the cheapest sell orders. Returns the ORN bought,
     /// the SOL it cost, and why it stopped early, if it did.
-    fn buy_now(&self, by: &str, amount: &str, worst: u64, most: u64) -> Result<(u64, u64, Option<String>)> {
+    pub(super) fn buy_now(&self, by: &str, amount: &str, worst: u64, most: u64) -> Result<(u64, u64, Option<String>)> {
         // Planned again: the market may have moved while the person was asked.
-        let planned = plan_buy_with(&self.ctx, self.owner, by, amount, Some(exchange::show_sol(worst)), None, extras().0)?;
+        // The deposits are read from the network it trades on.
+        let each = offers::take_extras(&self.ctx.sol).ok();
+        let planned = plan_buy_with(&self.ctx, self.owner, by, amount, Some(exchange::show_sol(worst)), None, each)?;
         if planned.parts.is_empty() {
-            return Err("The sell orders at that price are gone. Look at the market again.".into());
+            return Err("The sell orders at that price were gone.".into());
         }
         let batch = self.going.request();
         let (mut bought, mut cost) = (0u64, 0u64);
         for one in &planned.parts {
             let (orn, sol) = (money::read(&one.orn)?, exchange::read_sol(&one.sol)?);
             if cost.saturating_add(sol) > most {
-                return Ok((bought, cost, Some("The rest costs more than when this was allowed.".into())));
+                let why = "The rest costs more than when this was allowed.".to_string();
+                return if bought > 0 { Ok((bought, cost, Some(why))) } else { Err("The price went up before it could be bought.".into()) };
             }
             let taken = (|| {
                 let _writer = self.writer()?;
@@ -358,8 +387,9 @@ impl Trader<'_> {
                 }
                 Err(why) => {
                     // Its answer was lost: it may be under way after all, so
-                    // it counts until that is known.
-                    if offers::waiting_take(&self.ctx.profile.root, self.owner, one.offer) {
+                    // it counts until that is known. An earlier one that is
+                    // still waited for counts already.
+                    if why != offers::TAKE_WAITING && offers::waiting_take(&self.ctx.profile.root, self.owner, one.offer) {
                         self.going.count(&offers::offer_id(one.offer), Spend { lamports: sol, orn: 0 }, true);
                     }
                     return if bought > 0 { Ok((bought, cost, Some(why))) } else { Err(why) };
@@ -370,10 +400,10 @@ impl Trader<'_> {
     }
 
     /// Sells at once into the highest buy orders, as `buy_now`.
-    fn sell_now(&self, orn: u64, worst: u64) -> Result<(u64, u64, Option<String>)> {
+    pub(super) fn sell_now(&self, orn: u64, worst: u64) -> Result<(u64, u64, Option<String>)> {
         let parts = plan_sale(&bids(&*self.ctx.market, self.owner)?, orn, worst);
         if parts.is_empty() {
-            return Err("The buy orders at that price are gone. Look at the market again.".into());
+            return Err("The buy orders at that price were gone.".into());
         }
         let batch = self.going.request();
         let (mut sold, mut got) = (0u64, 0u64);
@@ -408,10 +438,10 @@ impl Trader<'_> {
 
 /// An open order: what is left of it, and its price for that.
 #[derive(Clone, Copy, Debug)]
-struct Open {
-    selling: bool,
-    orn: u64,
-    lamports: u64,
+pub(super) struct Open {
+    pub(super) selling: bool,
+    pub(super) orn: u64,
+    pub(super) lamports: u64,
 }
 
 impl Open {
@@ -461,16 +491,23 @@ fn own_offers(market: &dyn Board, owner: &str) -> Result<Vec<Own>> {
         .collect())
 }
 
+/// The parts bought of a sell order, done or under way: their ids and ORN.
+fn bought_of(market: &dyn Board, offer: i64) -> Result<Vec<(i64, u64)>> {
+    let mine = market.board_get("swaps/mine")?;
+    let parts = mine["swaps"].as_array().into_iter().flatten().map(|item| &item["offer"]).filter(|part| part["parent"].as_i64() == Some(offer));
+    Ok(parts.filter_map(|part| Some((part["id"].as_i64()?, part["orn"].as_u64()?))).collect())
+}
+
 /// An open buy order, as a sale into it sees it.
 #[derive(Clone, Debug)]
-struct Bid {
-    id: i64,
-    orn: u64,
-    lamports: u64,
+pub(super) struct Bid {
+    pub(super) id: i64,
+    pub(super) orn: u64,
+    pub(super) lamports: u64,
     /// The whole order's, whose price each part is paid at.
     orn_total: u64,
     lamports_total: u64,
-    mine: bool,
+    pub(super) mine: bool,
 }
 
 impl Bid {
@@ -488,7 +525,7 @@ impl Bid {
     }
 }
 
-fn bids(market: &dyn Board, owner: &str) -> Result<Vec<Bid>> {
+pub(super) fn bids(market: &dyn Board, owner: &str) -> Result<Vec<Bid>> {
     let list = market.board_get("swaps?coins=sol&sides=buy")?;
     Ok(list["offers"]
         .as_array()
@@ -547,7 +584,7 @@ fn plan_sale(bids: &[Bid], orn: u64, worst: u64) -> Vec<(i64, u64, u64)> {
 
 /// What ORN trades at, in lamports for one: the lowest and highest of what
 /// is known. None when nothing traded lately.
-fn trades_at(market: &dyn Board) -> Result<Option<(u64, u64)>> {
+pub(super) fn trades_at(market: &dyn Board) -> Result<Option<(u64, u64)>> {
     let history = market.board_get("swaps/history")?;
     let ours = middle(&recent(&history, exchange::now()));
     let there = xendris(market);
@@ -579,7 +616,7 @@ fn middle(prices: &[u64]) -> Option<u64> {
 fn xendris(market: &dyn Board) -> Option<u64> {
     let dollars = market.board_get("nexus?markets=true").ok()?["xendris"]["data"]["last"].as_f64()?;
     let sol = market.board_get("swaps?coins=sol&sides=buy").ok()?["solana"]["usd"].as_f64().filter(|usd| *usd > 0.)?;
-    Some((dollars / sol * COIN as f64) as u64)
+    Some((dollars / sol * COIN as f64).round() as u64)
 }
 
 /// Whether an AI may trade at `price`, going by `known` trades.
@@ -611,7 +648,7 @@ fn worse_than_taking(price: u64, selling: bool, best: Option<u64>) -> Result<()>
     }
 }
 
-fn best(market: &dyn Board, owner: &str, selling: bool) -> Result<Option<u64>> {
+pub(super) fn best(market: &dyn Board, owner: &str, selling: bool) -> Result<Option<u64>> {
     Ok(if selling {
         bids(market, owner)?.iter().filter(|bid| !bid.mine).map(|bid| price(bid.lamports, bid.orn)).max()
     } else {
@@ -622,12 +659,11 @@ fn best(market: &dyn Board, owner: &str, selling: bool) -> Result<Option<u64>> {
 // ---- Looking --------------------------------------------------------------------------------------------
 
 /// Answers a tool that only reads.
-pub(crate) fn read(call: &Call, tool: &str, args: &Value) -> Result<Value> {
-    let _ = args;
+pub(crate) fn read(call: &Call, tool: &str) -> Result<Value> {
     let ctx = looker(call)?;
     match tool {
         "wallet_status" => status(call, &ctx),
-        "market" => market(&ctx, &call.owner),
+        "market" => market(&*ctx.market, &call.owner),
         "my_orders" => Ok(json!({ "orders": listed(call)?.iter().filter(|view| !view.finished).map(order).collect::<Vec<_>>() })),
         _ => Ok(json!({ "trades": listed(call)?.iter().filter_map(trade).take(50).collect::<Vec<_>>() })),
     }
@@ -648,8 +684,7 @@ fn status(call: &Call, ctx: &Context) -> Result<Value> {
     }))
 }
 
-fn market(ctx: &Context, owner: &str) -> Result<Value> {
-    let market = &*ctx.market;
+fn market(market: &dyn Board, owner: &str) -> Result<Value> {
     let line = |orn: u64, lamports: u64, mine: bool| {
         let mut line = json!({ "price": per_orn(lamports, orn), "orn": show_orn(orn), "sol": exchange::show_sol(lamports) });
         if mine {
@@ -903,7 +938,7 @@ fn prepare_now(trader: &Trader, args: &Value) -> std::result::Result<Plan, Refus
         }
         parts.iter().fold((0u64, 0u64), |(orn, sol), part| (orn + part.1, sol + part.2))
     } else {
-        let planned = plan_buy_with(&trader.ctx, trader.owner, by, &amount, Some(exchange::show_sol(worst)), None, extras().0)?;
+        let planned = plan_buy_with(&trader.ctx, trader.owner, by, &amount, Some(exchange::show_sol(worst)), None, offers::take_extras(&trader.ctx.sol).ok())?;
         if planned.parts.is_empty() {
             return Err(nothing(best(market, trader.owner, false)?));
         }
@@ -961,8 +996,8 @@ pub(crate) struct Ledgers {
     swaps: Vec<offers::Kept>,
     /// Offers taken that came to nothing before a swap was made.
     lapsed: Vec<i64>,
-    /// Sell orders seen open just now.
-    open: Vec<i64>,
+    /// Sell orders seen open just now; None before the board was read.
+    open: Option<Vec<i64>>,
 }
 
 impl Ledgers {
@@ -972,7 +1007,7 @@ impl Ledgers {
             orders: exchange::load(&root),
             swaps: offers::load_kept(&root),
             lapsed: offers::lapsed_takes(&root, owner),
-            open: latest(owner).map_or_else(Vec::new, |mine| mine.orders.iter().filter(|view| view.role == "sell" && view.stage == "open").filter_map(|view| view.offer).collect()),
+            open: latest(owner).filter(|mine| mine.signed_in).map(|mine| mine.orders.iter().filter(|view| view.role == "sell" && view.stage == "open").filter_map(|view| view.offer).collect()),
         }
     }
 
@@ -993,7 +1028,7 @@ impl Ledgers {
         };
         if one.spend.orn > 0 {
             // A sell order counts whole until it is cancelled or gone a day.
-            return if self.open.contains(&offer) { Became::Open } else { Became::Unknown };
+            return if self.open.as_ref().is_none_or(|open| open.contains(&offer)) { Became::Open } else { Became::Unknown };
         }
         // Sell orders taken: paid, or the SOL came back.
         if let Some(swap) = self.swaps.iter().find(|swap| swap.board == Some(offer)) {
@@ -1006,3 +1041,6 @@ impl Ledgers {
         if self.lapsed.contains(&offer) { nothing } else { Became::Unknown }
     }
 }
+
+#[cfg(test)]
+mod tests;

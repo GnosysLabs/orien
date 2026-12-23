@@ -415,3 +415,38 @@ fn sign_in(app: &AppHandle) -> Result<String, String> {
     let answer = crate::messages::decode(network.request("POST", "oidc/pass").send_json(json!({})), true).map_err(|reason| if reason == "signed-out" { FIRST.to_string() } else { reason.to_string() })?;
     answer["pass"].as_str().filter(|p| p.starts_with("ornp_")).map(str::to_string).ok_or_else(|| "Orien Network gave no sign-in pass.".into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    fn asked(request: &str) -> Option<Asked> {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.write_all(request.as_bytes()).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+        read(&mut listener.accept().unwrap().0)
+    }
+
+    /// An AI app shows its name and key, and never comes from a web page. The
+    /// extension's own header opens nothing for it, nor its key the rest.
+    #[test]
+    fn only_the_extension_and_ai_apps_are_answered() {
+        let ai = asked("POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nx-orien-ai-key: ab12\r\nContent-Length: 2\r\n\r\n{}").unwrap();
+        assert_eq!((ai.ai, ai.body), (Some(("claude".into(), "ab12".into())), b"{}".to_vec()));
+        for refused in [
+            "POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\n\r\n",
+            "POST /ai HTTP/1.1\r\nX-Orien-Extension: 1\r\n\r\n",
+            "POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\nOrigin: https://example.com\r\n\r\n",
+            &format!("POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\nOrigin: {}\r\n\r\n", CHROME[0]),
+            "GET /wallet HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\n\r\n",
+            "GET /wallet HTTP/1.1\r\nX-Orien-Extension: 1\r\nOrigin: https://example.com\r\n\r\n",
+            "GET /wallet HTTP/1.1\r\n\r\n",
+        ] {
+            assert!(asked(refused).is_none(), "{refused}");
+        }
+        let extension = asked("GET /wallet HTTP/1.1\r\nX-Orien-Extension: 1\r\n\r\n").unwrap();
+        assert_eq!((extension.path.as_str(), extension.ai), ("GET /wallet", None));
+    }
+}

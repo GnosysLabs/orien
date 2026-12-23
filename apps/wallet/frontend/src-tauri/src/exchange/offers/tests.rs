@@ -695,6 +695,30 @@ fn a_take_that_lapsed_says_so_instead_of_vanishing() {
 }
 
 #[test]
+fn a_part_bought_just_before_its_offer_is_taken_down_keeps_an_approval() {
+    let dir = folder("part-at-cancel");
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let wallet_file = dir.join("test.wallet");
+    let part = |id: i64, parent: i64, state: &str| json!({ "selling": true, "offer": { "id": id, "parent": parent, "coin": "sol", "state": state, "orn": 4, "lamports": 5, "created": 100 } });
+    // Offer 9 of 10: part 10 was bought and no step has seen it, 11 is over,
+    // and 21 is of another offer.
+    let board = Board { mine: Mutex::new(json!([part(10, 9, "held"), part(11, 9, "done"), part(21, 20, "held")])) };
+    approval::approve(&dir, 9, 10, &wallet_file, Some("secret")).unwrap();
+    let chain = Chain::new();
+    let sol = chain.connect();
+    cancel_offer(&Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board }, &owner, &wallet_file, 9).unwrap();
+    assert_eq!(approval::approved(&dir, 10, 4, &wallet_file), Some(Some("secret".into())));
+    for id in [9, 11, 21] {
+        assert_eq!(approval::approved(&dir, id, 1, &wallet_file), None, "{id}");
+    }
+    // One that was never approved approves none of its parts.
+    let board = Board { mine: Mutex::new(json!([part(31, 30, "held")])) };
+    cancel_offer(&Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board }, &owner, &wallet_file, 30).unwrap();
+    assert_eq!(approval::approved(&dir, 31, 4, &wallet_file), None);
+}
+
+#[test]
 fn a_buyers_take_with_a_kept_swap_is_not_cancellable() {
     let dir = folder("take-kept");
     let w = wallet(&dir);

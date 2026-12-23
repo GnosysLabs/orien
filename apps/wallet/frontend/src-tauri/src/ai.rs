@@ -696,7 +696,7 @@ fn answered(app: &AppHandle, by: &str, key: &str, body: &Value) -> Result<Value>
             outcome(by, id, PATIENCE)
         }
         (_, Need::Look) => {
-            let answer = exchange_cmd::ai::read(&call, tool.name, args).map_err(told)?;
+            let answer = exchange_cmd::ai::read(&call, tool.name).map_err(told)?;
             // Locked or stopped while it was read: no longer the AI's to see.
             call.still().map_err(told)?;
             Ok(answer)
@@ -1095,3 +1095,6 @@ pub fn start(app: &AppHandle) {
         std::thread::spawn(move || connect::refresh(&connected));
     }
 }
+
+#[cfg(test)]
+mod tests;
