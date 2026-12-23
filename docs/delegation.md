@@ -60,8 +60,16 @@ account may have at most 64 amounts on their way back at once
 A validator's weight in the vote is its operator's own stake plus what
 others have behind it, the latter counted only up to **20 times the
 operator's own stake** (`WEIGHT_CAP`). Coins past that are still locked and
-still at risk, but add no weight and so earn less each: the wallet should
-steer people away from a full validator.
+still at risk, but add no weight and so earn less each. The same goes for
+coins past an eighth of the vote, which is the most a staked validator
+weighs (see `resilience.md`). The network takes both; Orien Wallet does not
+send them.
+
+How much more a validator has **room** for is the smaller of the two:
+what is left under 20 times its operator's own stake, and what can still
+join before its weight is cut to an eighth (`attendance::room`). As stake
+arrives the launch seats make room for it, so while they do, the whole vote
+stays about the same size and so does the eighth.
 
 The operator's own stake alone must reach the minimum (10,000 ORN). Coins
 behind a validator that is not among the validators of an epoch count for
@@ -273,7 +281,7 @@ Market server runs the checks and serves the result at
 | `agreeing` | It holds at least 11 in 12 of the latest checkpoints it was a validator for (22 of 24), and has been one for at least 3. |
 | `current` | It runs the newest release any listed validator runs, or that release has been out for less than a day. A validator from before the `Release` request fails. |
 | `chosen` | It is one of this epoch's validators, which takes 10,000 ORN of its operator's own. |
-| `room` | Coins behind it are under 20 times its operator's own stake. |
+| `room` | More coins behind it would still earn in full: they are under 20 times its operator's own stake, and it is under an eighth of the vote. |
 | `named` | Its operator has verified the validator's wallet with an Orien Network account. It then goes by the page they wrote for it, or by their profile. |
 | `priced` | Its operator has set its commission at least once. Until then it counts as the most allowed, which the app shows as "Not set" and never as a rate. |
 | `steady` | No commission raise is on its way. |
@@ -343,8 +351,11 @@ Every order is asked of the network before it is signed
 (`staking::check`, which calls `Client::before_delegating`): an order the
 validators refuse would use up the account's one-time key and hold the
 wallet up. Where the answer is a caution and not a refusal (the validator
-is nearly full, or not among this epoch's validators), the app shows it and
-the button, pressed again, goes ahead.
+is not among this epoch's validators), the app shows it and the button,
+pressed again, goes ahead. More than a validator has room for is the
+exception: the network would take it, but the app refuses it and names the
+most that fits, and at a full validator the Stake button is off. Unstaking
+always works.
 
 The app asks for at least 10 ORN a stake. That floor is the app's own, to
 keep people from staking amounts whose earnings round to nothing; the

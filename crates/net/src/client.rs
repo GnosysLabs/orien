@@ -62,6 +62,43 @@ impl Selling {
     }
 }
 
+/// Something worth telling the owner of an order the validators would take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Caution {
+    /// Coins behind that validator earn nothing while it is not among the
+    /// epoch's validators.
+    NotChosen,
+    /// Only `room` more behind that validator would earn in full: past that
+    /// it earns no more, and everyone behind it gets less.
+    Crowded { room: u64 },
+}
+
+impl std::fmt::Display for Caution {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Caution::NotChosen => write!(
+                f,
+                "that validator is not among this epoch's validators: coins behind it earn nothing until it is"
+            ),
+            Caution::Crowded { room: 0 } => write!(
+                f,
+                "that validator already earns the most it can. More ORN behind it only lowers what everyone there \
+                 earns."
+            ),
+            Caution::Crowded { room } => write!(
+                f,
+                "only {} ORN more would earn in full behind that validator. Past that it can't earn more, so \
+                 everyone behind it gets less.",
+                orien_ledger::coins(*room as i128)
+            ),
+        }
+    }
+}
+
+/// The least worth calling room behind a validator: 10 ORN, the least Orien
+/// Wallet stakes at a time.
+const LEAST_ROOM: u64 = 10 * orien_ledger::COIN;
+
 /// The validators people can stake behind, as the validators report them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Operators {
@@ -792,6 +829,25 @@ impl Client {
         Some(Operators { epoch, from, operators, agreed: committee.has_quorum(stake) })
     }
 
+    /// How many more coins behind each of `operators` would still earn in
+    /// full, in their order (see `attendance::room`). Less than people stake
+    /// at a time is no room. The list is the whole one, as `operators` gives
+    /// it: what one has room for depends on the others.
+    pub fn rooms(&self, operators: &[Operator]) -> Vec<u64> {
+        let committee = self.committee();
+        operators
+            .iter()
+            .map(|operator| {
+                let room = if committee.resilient() {
+                    orien_ledger::attendance::room(operator, operators, committee.members(), committee.seats())
+                } else {
+                    operator.room()
+                };
+                if room < LEAST_ROOM { 0 } else { room }
+            })
+            .collect()
+    }
+
     /// The coins `account` has locked for sale, as validators holding more
     /// than two thirds of the stake agree they are now. An error when they
     /// don't agree yet, as in the moment a sale is changing, or too few
@@ -827,7 +883,7 @@ impl Client {
         kind: &Kind,
         to: &AccountId,
         amount: u64,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<Caution>, String> {
         use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, MAX_WAITING};
         self.follow();
         let listed = self.operators();
@@ -850,26 +906,19 @@ impl Client {
                 if to == from {
                     return Err("an account stakes behind its own validator with a stake order".into());
                 }
-                let operator = listed.and_then(|listed| listed.operators.into_iter().find(|o| o.account == *to));
-                let Some(operator) = operator else {
+                let operators = listed.map(|listed| listed.operators).unwrap_or_default();
+                let Some(place) = operators.iter().position(|operator| operator.account == *to) else {
                     return Err("that account ran no validator at the last checkpoint".into());
                 };
                 if record.behind(to) == 0 && record.behind.len() >= MAX_BACKED {
                     return Err(format!("an account can have coins behind at most {MAX_BACKED} validators at a time"));
                 }
                 if !self.committee().members().iter().any(|member| member.account == Some(*to)) {
-                    return Ok(Some(
-                        "that validator is not among this epoch's validators: coins behind it earn nothing \
-                         until it is"
-                            .into(),
-                    ));
+                    return Ok(Some(Caution::NotChosen));
                 }
-                if operator.room() < amount {
-                    return Ok(Some(format!(
-                        "only {} more behind that validator would still count. The rest would be locked \
-                         without adding to what you earn.",
-                        coins(operator.room())
-                    )));
+                let room = self.rooms(&operators)[place];
+                if room < amount {
+                    return Ok(Some(Caution::Crowded { room }));
                 }
             }
             Kind::Undelegate => {

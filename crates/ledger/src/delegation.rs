@@ -297,7 +297,8 @@ impl Operator {
         if self.own >= min_stake.max(1) { weight(self.own, self.delegated) } else { 0 }
     }
 
-    /// How many more coins behind it would still count.
+    /// How many more coins behind it would still count towards its weight.
+    /// They may not all earn in full: see `attendance::room`.
     pub fn room(&self) -> u64 {
         self.own.saturating_mul(WEIGHT_CAP).saturating_sub(self.delegated)
     }

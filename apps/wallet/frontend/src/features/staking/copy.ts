@@ -26,8 +26,8 @@ export function stakingTime(t: Display['t'], format: Display['format']) {
 // Native checks and Orien Network's validator diagnostics arrive as sentences.
 // Only substitute captured data, keeping exact values and unknown messages.
 const diagnostics: [RegExp, Template][] = [
-  [/^Only ([0-9.,]+) more behind that validator would still count\. The rest would be locked without adding to what you earn\.$/,
-    'Only {0} more behind that validator would still count. The rest would be locked without adding to what you earn.'],
+  [/^The most you can stake here is ([0-9.,]+) ORN\. Past that this validator can't earn more, so everyone behind it gets less\.$/,
+    "The most you can stake here is {0} ORN. Past that this validator can't earn more, so everyone behind it gets less."],
   [/^The last checkpoint shows ([0-9.,]+) behind that validator\. Coins staked since then can be released after the next one\.$/,
     'The last checkpoint shows {0} behind that validator. Coins staked since then can be released after the next one.'],
   [/^That is more than this wallet holds once the fee of ([0-9.,]+) is added\. It holds ([0-9.,]+)\.$/,
@@ -56,6 +56,12 @@ const diagnostics: [RegExp, Template][] = [
     'The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.'],
 ];
 
+/** Says that a validator can't pay in full on what is about to go behind it. */
+export function crowdedMessage(crowded: { full: true } | { full: false; room: string }, t: Display['t'], format: Display['format']) {
+  return crowded.full ? t('It already earns the most it can. More ORN behind it only lowers what everyone there earns.')
+    : format("The most you can stake here is {0} ORN. Past that this validator can't earn more, so everyone behind it gets less.", crowded.room);
+}
+
 export function stakingMessage(text: string, t: Display['t'], format: Display['format']) {
   switch (text) {
     case 'It runs a release from before staking behind validators. Update it with `orien update`.':
@@ -64,6 +70,8 @@ export function stakingMessage(text: string, t: Display['t'], format: Display['f
       return t("It isn't one of this hour's validators, so ORN behind it would earn nothing.");
     case "Nobody has put a name to it. Its operator verifies the validator's wallet in Orien Wallet, and their profile shows here.":
       return t('Link this wallet to your profile first. That shows the validator is yours.');
+    case "Full: a validator earns on at most an eighth of the vote, and it is there. More behind it won't earn more, and lowers what everyone behind it earns.":
+      return t('A validator can earn on at most an eighth of the vote, and this one is there.');
     case 'Whether its operator has set a commission could not be read just now.':
       return t('The commission status is temporarily unavailable.');
   }

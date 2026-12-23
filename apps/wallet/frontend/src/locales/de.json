@@ -2602,7 +2602,7 @@
   "Per month": "Pro Monat",
   "After the validator's {0}% commission.": "Nach {0} % Provision des Validators.",
   "Added to the {0} ORN you already have there.": "Zusätzlich zu den {0} ORN, die du dort schon hast.",
-  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "Das ist mehr, als bei diesem Validator Erträge bringt. Alle, die hinter ihm staken, bekommen dadurch weniger pro ORN.",
+  "A validator can earn on at most an eighth of the vote, and this one is there.": "Ein Validator kann auf höchstens ein Achtel der Stimmen verdienen, und dieser hat es erreicht.",
   "Commission on {0} ORN staked behind you": "Provision auf {0} ORN, die hinter dir gestaked sind",
   "{0} ORN of your own stake": "{0} ORN eigener Stake",
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "Zum heutigen Satz. Er sinkt, wenn mehr Leute staken, und ist deshalb kein Versprechen.",

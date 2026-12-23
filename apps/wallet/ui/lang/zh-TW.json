@@ -1467,8 +1467,8 @@
       "請輸入 0 到 {0} 之間的佣金。"
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "該驗證節點後面只有再多 {0} 仍會被計入。其餘部分會被鎖定，但不會增加你的收益。"
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "此處最多可質押 {0} ORN。超過後該驗證者無法賺得更多，因此後面的所有人都會少得。"
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "你的質押",
   "Staked behind you": "質押在你後面",
   "Backers": "支持者",
-  "Room left": "剩餘空間",
+  "Room at full pay": "可獲全額收益的空間",
   "Commission": "佣金",
   "The share you keep of what ORN staked behind you earn.": "質押在你後面的 ORN 所得收益中，你留下的份額。",
   "Change": "變更",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "它是新節點，或錯過了最近的檢查點。",
   "It runs an old release.": "它運行的是舊版本。",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "它不是本小時的驗證節點，所以它後面的 ORN 不會有任何收益。",
-  "It is full: more ORN behind it would not count or earn.": "它已滿：再質押更多 ORN 不會被計入，也沒有收益。",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "它的收益已達上限。再質押更多 ORN 只會降低那裡所有人的收益。",
   "Nobody has put a name to it.": "還沒有人為它命名。",
   "Its commission is about to rise.": "它的佣金即將調升。",
   "Its operator hasn't set a commission yet.": "它的營運者尚未設定佣金。",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "它能跟上檢查點。",
   "It runs a current release.": "它運行的是目前版本。",
   "It is one of this hour's validators.": "它是本小時的驗證節點之一。",
-  "It has room for more ORN.": "它還有空間容納更多 ORN。",
+  "More ORN behind it would earn in full.": "再質押更多 ORN 仍可獲得全額收益。",
   "It has a name.": "它有名稱。",
   "No commission raise is on the way.": "沒有即將生效的佣金調升。",
   "This validator has stopped. Unstake to get your ORN back.": "這個驗證節點已停止。請取消質押以取回你的 ORN。",

@@ -1687,18 +1687,20 @@ fn validators(json: bool, genesis: &Path) -> Result<()> {
         committee.members().iter().find(|member| member.account == Some(operator.account)).map(|member| member.stake)
     };
     let open = listed.from <= listed.epoch;
+    let rooms = client.rooms(&listed.operators);
     if json {
         let operators: Vec<_> = listed
             .operators
             .iter()
-            .map(|operator| {
+            .zip(&rooms)
+            .map(|(operator, room)| {
                 serde_json::json!({
                     "account": operator.account.to_string(),
                     "address": operator.address,
                     "own_stake": operator.own.to_string(),
                     "staked_behind": operator.delegated.to_string(),
                     "backers": operator.backers,
-                    "room": operator.room().to_string(),
+                    "room": room.to_string(),
                     "commission_percent": percent(operator.commission),
                     "raise": operator.raise.map(|(from, rate)| serde_json::json!({ "from_epoch": from, "percent": percent(rate) })),
                     "weight_in_the_vote": voting(operator).map(|weight| weight.to_string()),
@@ -1728,15 +1730,15 @@ fn validators(json: bool, genesis: &Path) -> Result<()> {
         return Ok(());
     }
     println!("validators as the last checkpoint left them (epoch {}):", listed.epoch);
-    for operator in &listed.operators {
+    for (operator, room) in listed.operators.iter().zip(&rooms) {
         println!("  {}", operator.account);
         println!("    reached at     {}", operator.address);
         println!("    own stake      {} ORN", coins(operator.own as i128));
         println!(
-            "    staked behind  {} ORN from {} account(s); {} ORN more would still count",
+            "    staked behind  {} ORN from {} account(s); {} ORN more would still earn in full",
             coins(operator.delegated as i128),
             operator.backers,
-            coins(operator.room() as i128)
+            coins(*room as i128)
         );
         match operator.raise {
             Some((from, rate)) => println!(

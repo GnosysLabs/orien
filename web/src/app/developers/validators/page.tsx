@@ -67,8 +67,14 @@ const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
   ],
   [
     'It has room',
-    <>What others have behind it is under 20 times your own stake.</>,
-    <>Stake more of your own to make room.</>,
+    <>
+      More ORN behind it would still earn in full: what others have behind it is under 20 times your own stake, and it
+      has less than an eighth of the vote.
+    </>,
+    <>
+      Under the first limit, stake more of your own to make room. At an eighth of the vote a validator earns the most
+      it can, so nobody can add to it from Orien Wallet until its share falls.
+    </>,
   ],
   [
     'It has a name',
@@ -365,7 +371,9 @@ export default function ValidatorsPage() {
           <p>
             Once it opens, anyone can stake ORN behind your validator, from Orien Wallet or with the orien command.
             Their coins stay theirs: you can never spend them. They add to your validator’s weight in the vote, up to
-            20 times your own stake, so 10,000 ORN of your own makes room for 200,000 more.
+            20 times your own stake, so 10,000 ORN of your own makes room for 200,000 more, as long as your validator stays
+            under an eighth of the vote. Orien Wallet doesn’t let anyone stake past either limit, because it would only
+            lower what everyone behind you earns.
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>

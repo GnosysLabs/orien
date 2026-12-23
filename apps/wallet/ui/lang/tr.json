@@ -1467,8 +1467,8 @@
       "0 ile {0} arasında bir komisyon girin."
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "O doğrulayıcının arkasında yalnızca {0} daha sayılır. Geri kalanı, kazancınızı artırmadan kilitli kalır."
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "Burada en fazla {0} ORN stake edebilirsiniz. Bunun ötesinde bu doğrulayıcı daha fazla kazanamaz, bu yüzden arkasındaki herkes daha az alır."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Stake'iniz",
   "Staked behind you": "Arkanızda stake edilen",
   "Backers": "Destekçiler",
-  "Room left": "Kalan yer",
+  "Room at full pay": "Tam kazançlı yer",
   "Commission": "Komisyon",
   "The share you keep of what ORN staked behind you earn.": "Arkanızda stake edilen ORN'lerin kazancından sizde kalan pay.",
   "Change": "Değiştir",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Yeni ya da son kontrol noktalarını kaçırmış.",
   "It runs an old release.": "Eski bir sürüm çalıştırıyor.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Bu saatin doğrulayıcılarından biri değil, bu yüzden arkasındaki ORN hiçbir şey kazanmaz.",
-  "It is full: more ORN behind it would not count or earn.": "Dolu: arkasına konan daha fazla ORN sayılmaz ve kazanmaz.",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Zaten kazanabileceğinin en fazlasını kazanıyor. Arkasına eklenen ORN yalnızca oradaki herkesin kazancını düşürür.",
   "Nobody has put a name to it.": "Kimse ona bir ad vermemiş.",
   "Its commission is about to rise.": "Komisyonu yükselmek üzere.",
   "Its operator hasn't set a commission yet.": "Operatörü henüz bir komisyon belirlemedi.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Kontrol noktalarına ayak uyduruyor.",
   "It runs a current release.": "Güncel bir sürüm çalıştırıyor.",
   "It is one of this hour's validators.": "Bu saatin doğrulayıcılarından biri.",
-  "It has room for more ORN.": "Daha fazla ORN için yeri var.",
+  "More ORN behind it would earn in full.": "Arkasına eklenen ORN tam kazanır.",
   "It has a name.": "Bir adı var.",
   "No commission raise is on the way.": "Yolda bir komisyon artışı yok.",
   "This validator has stopped. Unstake to get your ORN back.": "Bu doğrulayıcı durdu. ORN'lerinizi geri almak için stake'i çözün.",

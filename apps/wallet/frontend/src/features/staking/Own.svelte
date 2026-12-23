@@ -108,7 +108,7 @@
   <div><span>{t('Your stake')}</span><b>{live ? units(live.own_stake) : brief(own.own)}</b></div>
   <div><span>{t('Staked behind you')}</span><b>{live ? units(live.staked_behind) : brief(own.delegated)}</b></div>
   <div><span>{t('Backers')}</span><b>{live ? live.backers : own.backers}</b></div>
-  <div><span>{t('Room left')}</span><b>{live ? units(live.room) : brief(own.room)}</b></div>
+  <div><span>{t('Room at full pay')}</span><b>{units(String(session.room(own.account) ?? 0n))}</b></div>
   <div><span>{t('Earned')}</span><b>{brief(grouped(session.earned(own.account)))}</b></div>
 </div>
 

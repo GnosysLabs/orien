@@ -1467,8 +1467,8 @@
       "0 से {0} तक का कमीशन दर्ज करें।"
     ],
     [
-      "^Only ([0-9.,]+) more behind that validator would still count\\. The rest would be locked without adding to what you earn\\.$",
-      "उस वैलिडेटर के पीछे केवल {0} और गिने जाएँगे। बाकी लॉक रहेंगे और आपकी कमाई नहीं बढ़ाएँगे।"
+      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
+      "यहाँ आप ज़्यादा से ज़्यादा {0} ORN स्टेक कर सकते हैं। उसके बाद यह वैलिडेटर ज़्यादा नहीं कमा सकता, इसलिए इसके पीछे सभी को कम मिलता है।"
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "आपका स्टेक",
   "Staked behind you": "आपके पीछे स्टेक",
   "Backers": "समर्थक",
-  "Room left": "बची जगह",
+  "Room at full pay": "पूरी कमाई वाली जगह",
   "Commission": "कमीशन",
   "The share you keep of what ORN staked behind you earn.": "आपके पीछे स्टेक किए गए ORN की कमाई में से जो हिस्सा आप रखते हैं।",
   "Change": "बदलें",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "यह नया है, या हाल के चेकपॉइंट चूक गया है।",
   "It runs an old release.": "यह पुराना रिलीज़ चला रहा है।",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "यह इस घंटे के वैलिडेटर्स में नहीं है, इसलिए इसके पीछे के ORN कुछ नहीं कमाएँगे।",
-  "It is full: more ORN behind it would not count or earn.": "यह भर चुका है: इसके पीछे और ORN न गिने जाएँगे, न कमाएँगे।",
+  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "यह पहले से ही अपनी अधिकतम कमाई कर रहा है। इसके पीछे और ORN रखने से वहाँ सबकी कमाई सिर्फ़ घटेगी।",
   "Nobody has put a name to it.": "किसी ने इसे नाम नहीं दिया है।",
   "Its commission is about to rise.": "इसका कमीशन बढ़ने वाला है।",
   "Its operator hasn't set a commission yet.": "इसके ऑपरेटर ने अभी तक कमीशन तय नहीं किया है।",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "यह चेकपॉइंट के साथ चल रहा है।",
   "It runs a current release.": "यह मौजूदा रिलीज़ चला रहा है।",
   "It is one of this hour's validators.": "यह इस घंटे के वैलिडेटर्स में से एक है।",
-  "It has room for more ORN.": "इसमें और ORN के लिए जगह है।",
+  "More ORN behind it would earn in full.": "इसके पीछे और ORN पूरी कमाई करेंगे।",
   "It has a name.": "इसका एक नाम है।",
   "No commission raise is on the way.": "कोई कमीशन बढ़ोतरी आने वाली नहीं है।",
   "This validator has stopped. Unstake to get your ORN back.": "यह वैलिडेटर रुक गया है। अपने ORN वापस पाने के लिए अनस्टेक करें।",

@@ -2602,7 +2602,7 @@
   "Per month": "每月",
   "After the validator's {0}% commission.": "已扣除验证者 {0}% 的佣金。",
   "Added to the {0} ORN you already have there.": "在你已质押于此的 {0} ORN 之外新增。",
-  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "这超出了该验证者能产生收益的数量，因此质押在它后面的所有人每个 ORN 的收益都会减少。",
+  "A validator can earn on at most an eighth of the vote, and this one is there.": "验证者最多只能按八分之一的投票权获得收益，而它已达到上限。",
   "Commission on {0} ORN staked behind you": "质押在你后面的 {0} ORN 的佣金",
   "{0} ORN of your own stake": "你自己质押的 {0} ORN",
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "按今天的收益率计算。质押的人越多，收益率越低，因此这不是承诺。",

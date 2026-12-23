@@ -12,7 +12,7 @@ export function sampleStakes(operator = false): Stakes {
   const all = ['reachable', 'agreeing', 'current', 'chosen', 'room', 'named', 'priced', 'steady'];
   const make = (n: number, name: string, bio: string, stake: bigint, broken?: string): Listed => ({
     account: id(n), address: '', own_stake: String(stake * unit), staked_behind: String(stake * 4n * unit), backers: n * 7,
-    room: String(1000n * unit), commission_percent: String(3 + n), commission_set: true, raise: null,
+    room: String(broken === 'room' ? 0n : 1000n * unit), commission_percent: String(3 + n), commission_set: true, raise: null,
     profile: { name, bio }, own_page: true, operator: { name: 'Operator ' + n },
     checks: all.map(c => check(c !== broken, c)), stakeable: !broken,
   });
@@ -20,6 +20,7 @@ export function sampleStakes(operator = false): Stakes {
     make(1, 'Northstar Node', 'Runs in Helsinki on dedicated hardware, watched day and night.', 20_000n),
     make(2, 'Harbor Stake', 'A small team that has run validators since the first week.', 9_000n),
     make(3, 'Lowland', '', 2_000n, 'reachable'),
+    make(5, 'Beacon', 'Earns the most a validator can.', 60_000n, 'room'),
   ];
   if (operator) listed.push({ ...make(4, 'Riverbend', 'Two servers, one river.', 12_000n), account: mining });
   const dir: Directory = { epoch: 812, open: true, validators: listed };
