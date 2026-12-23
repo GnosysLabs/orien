@@ -69,7 +69,8 @@ import {
   type Item,
 } from '../features/looks/looks';
 import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } from '../features/looks/skins';
-import { track } from '../features/looks/fit';
+import { refit, track } from '../features/looks/fit';
+export { refit };
 import type { Look, Person, Slot } from '../services/community';
 
 let wc: V1WalletConnect | undefined;

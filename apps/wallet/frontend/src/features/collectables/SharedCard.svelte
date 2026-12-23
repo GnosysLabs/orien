@@ -64,9 +64,9 @@
   .piece-card { box-sizing: border-box; width: 100%; max-width: 420px; margin-top: 7px; border: 1px solid var(--stroke); border-radius: 15px; overflow: hidden; color: var(--ink); background: var(--surface); text-align: left; overflow-wrap: anywhere; }
   .artwork { display: block; width: 100%; padding: 0; border: 0; background: transparent; }
   .info { display: grid; gap: 4px; padding: 13px 15px 15px; }
-  .title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 17px; line-height: 1.35; }
-  .title b { font-size: 15px; white-space: nowrap; }
-  small { color: var(--dim); font-size: 12.5px; line-height: 1.4; }
-  .purchase { border: none; width: 100%; margin-top: 8px; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--background); background: var(--ink); }
+  .title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: calc(17px * var(--chat-text, 1)); line-height: 1.35; }
+  .title b { font-size: calc(15px * var(--chat-text, 1)); white-space: nowrap; }
+  small { color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.4; }
+  .purchase { border: none; width: 100%; margin-top: 8px; padding: 10px; border-radius: 10px; font-size: calc(14px * var(--chat-text, 1)); font-weight: 600; color: var(--background); background: var(--ink); }
   .purchase:disabled { opacity: .75; -webkit-text-fill-color: currentColor; }
 </style>

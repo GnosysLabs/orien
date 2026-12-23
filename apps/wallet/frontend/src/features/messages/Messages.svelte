@@ -2,6 +2,7 @@
   import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import TextSize from '@lucide/svelte/icons/a-large-small';
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -21,6 +22,9 @@
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import Loading from '../../components/Loading.svelte';
+  import ChatText from '../../components/ChatText.svelte';
+  import { popup } from '../../components/popup.ts';
+  import { refit } from '../looks/fit.ts';
   import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import { typed } from '../memes/reader.ts';
@@ -90,6 +94,10 @@
   let panel = $state.raw<Panel>();
   let width = $state(window.innerWidth);
   let translating = $state(false);
+  let sizing = $state(false);
+  let sizer = $state<HTMLButtonElement>();
+  // Names shrink to fit, so they measure again at the new size.
+  $effect(() => { void settings.chatText; refit(); });
   let botWait = $state<number>();
   let botExpiry: ReturnType<typeof setTimeout>;
   let warm = false;
@@ -820,13 +828,21 @@
 </script>
 
 <svelte:window bind:innerWidth={width}/>
-<div class="messages">
+<div class="messages" style:--chat-text={settings.chatText}>
   <!-- iPhone: inside a conversation its own bar is the navigation bar. -->
   <header data-tauri-drag-region hidden={phone && narrow && !!selected}>
     {@render menu()}
     <h1><MessageCircle size={17}/>{t('Messages')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {#if inbox}
+      <button class="icon" bind:this={sizer} title={t('Chat text size')} aria-label={t('Chat text size')}
+        aria-expanded={sizing} onclick={() => sizing = !sizing}><TextSize size={18}/></button>
+      {#if sizing && sizer}
+        <div class="dropdown sizes" role="group" aria-label={t('Chat text size')} use:popup={{ trigger: sizer, close: () => sizing = false, align: 'end' }}>
+          <span>{t('Chat text size')}</span>
+          <ChatText/>
+        </div>
+      {/if}
       <button class="icon" title={t('Translate messages')} aria-label={t('Translate messages')}
         aria-pressed={translating} onclick={toggleTranslation}><Languages size={16}/></button>
     {/if}
@@ -891,13 +907,16 @@
   header, h1, .warning { display: flex; align-items: center; gap: 10px; }
   header[hidden] { display: none; }
   header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
+  .sizes { width: 240px; padding: 10px; font-size: 13px; }
+  .sizes > span { display: block; padding: 0 4px 8px; color: var(--dim); }
   .drag { flex: 1; align-self: stretch; }
   h1 { font-size: 13px; font-weight: 540; }
   .warning { color: var(--dim); font-size: 12px; padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
   .messages > :is(.warning, main, .empty) { margin-left: var(--inset, 0px); }
   .toast { width: fit-content; border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
   :global(.phone) .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 16px; right: 16px; margin: 0 auto; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 40; }
-  main { display: grid; grid-template-columns: clamp(260px, 24vw, 350px) minmax(0, 1fr); flex: 1; min-height: 0; }
+  /* Larger words get a wider list, up to about a third more. */
+  main { display: grid; grid-template-columns: min(42vw, clamp(260px, 24vw, 350px) * (.6 + .4 * var(--chat-text, 1))) minmax(0, 1fr); flex: 1; min-height: 0; }
   @media (max-width: 700px) {
     main { grid-template-columns: minmax(0, 1fr); }
     header { padding: 0 10px; gap: 5px; }

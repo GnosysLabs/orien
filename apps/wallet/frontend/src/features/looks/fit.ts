@@ -169,7 +169,10 @@ function unwatch(node: HTMLElement) {
   watching.delete(node);
 }
 
+/** Fit every name again: the words around them changed size. */
+export function refit() { for (const node of tracked) track(node); }
+
 // A name font arriving changes how wide every name is.
 if (typeof document !== 'undefined' && document.fonts) {
-  document.fonts.addEventListener?.('loadingdone', () => { for (const node of tracked) track(node); });
+  document.fonts.addEventListener?.('loadingdone', refit);
 }

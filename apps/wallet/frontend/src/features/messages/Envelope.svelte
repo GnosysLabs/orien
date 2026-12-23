@@ -131,15 +131,15 @@
   .seal::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 1px solid var(--env-seal-line, #b5672470); }
   .words { position: relative; z-index: 2; display: grid; justify-items: center; gap: 4px; min-width: 0; max-width: 100%; }
   .value {
-    display: block; font-size: 30px; line-height: 1.05; font-weight: 720; letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+    display: block; font-size: calc(30px * var(--chat-text, 1)); line-height: 1.05; font-weight: 720; letter-spacing: -.035em; font-variant-numeric: tabular-nums;
     background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 1.5px 2px var(--env-ink-shade, #4a000a99));
   }
-  .value.long { font-size: 21px; }
+  .value.long { font-size: calc(21px * var(--chat-text, 1)); }
   .value small { margin-left: .2em; font-size: .42em; font-weight: 660; letter-spacing: .06em; color: var(--env-soft, #ffd98a); -webkit-text-fill-color: var(--env-soft, #ffd98a); }
-  .title { font-size: 16px; font-weight: 640; color: var(--env-ink, #fff1d6); }
+  .title { font-size: calc(16px * var(--chat-text, 1)); font-weight: 640; color: var(--env-ink, #fff1d6); }
   .sender { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
-  .caption { font-size: 11.5px; line-height: 1.4; font-weight: 540; text-wrap: balance; color: var(--env-soft, #ffe3a6); }
+  .caption { font-size: calc(11.5px * var(--chat-text, 1)); line-height: 1.4; font-weight: 540; text-wrap: balance; color: var(--env-soft, #ffe3a6); }
   /* A skin's paper can be light: its small words keep a soft edge. */
   .paper.env-skin :is(.caption, .title) { text-shadow: 0 1px 1px var(--env-ink-shade); }
   .dot { margin: 0 1px; color: var(--env-soft, #ffdc93); }

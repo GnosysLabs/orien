@@ -154,21 +154,21 @@
 
 <style>
   .body { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-  .e1 { font-size: 52px; line-height: 1.15; letter-spacing: .04em; }
-  .e2 { font-size: 42px; line-height: 1.15; letter-spacing: .04em; }
-  .e3 { font-size: 34px; line-height: 1.15; letter-spacing: .04em; }
+  .e1 { font-size: calc(52px * min(var(--chat-text, 1), 1.4)); line-height: 1.15; letter-spacing: .04em; }
+  .e2 { font-size: calc(42px * min(var(--chat-text, 1), 1.4)); line-height: 1.15; letter-spacing: .04em; }
+  .e3 { font-size: calc(34px * min(var(--chat-text, 1), 1.4)); line-height: 1.15; letter-spacing: .04em; }
   .link { color: var(--accent); text-align: left; }
   .link:hover { opacity: .75; }
   .link:focus-visible { background: var(--selected); border-radius: 4px; }
-  .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: 22px; margin-top: 6px; padding: 0 9px; white-space: nowrap;
-    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: calc(22px * var(--chat-text, 1)); margin-top: 6px; padding: 0 9px; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: calc(11.5px * var(--chat-text, 1)); cursor: pointer; }
   .translate :global(svg) { flex: none; }
   .translate .dot { opacity: .6; }
   .translate:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
   .winners { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 4px; }
   strong, small { display: block; }
   strong { font-weight: 560; }
-  small { color: var(--quiet); font-size: 11px; }
+  small { color: var(--quiet); font-size: calc(11px * var(--chat-text, 1)); }
   .card { display: grid; gap: 5px; text-align: left; padding: 11px; margin: 5px 0; background: var(--panel); border-radius: 8px; }
   /* A link card: one width, like a shared post, however long its words. */
   .site { width: 420px; max-width: 100%; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -189,13 +189,13 @@
     background: linear-gradient(135deg, #1a1530, #0e0d14); color: var(--ink); font: inherit; text-align: left; }
   button.crew-card { cursor: pointer; }
   button.crew-card:hover { border-color: #8f7ad6; }
-  .crew-card b { display: block; font-size: 14px; font-weight: 650; }
-  .crew-card small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+  .crew-card b { display: block; font-size: calc(14px * var(--chat-text, 1)); font-weight: 650; }
+  .crew-card small { display: block; margin-top: 2px; font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); }
   .crew-card .miners { color: #c9b8ff; }
   .wheel-card .mini { display: grid; place-items: center; width: 30px; height: 30px; font-size: 26px; line-height: 1; flex: none; }
   .wheel-card .mini svg { width: 30px; height: 30px; display: block; }
-  .wheel-card b { display: block; font-size: 14px; font-weight: 650; }
-  .wheel-card small { display: block; margin-top: 2px; font-size: 12px; color: inherit; opacity: .8; }
+  .wheel-card b { display: block; font-size: calc(14px * var(--chat-text, 1)); font-weight: 650; }
+  .wheel-card small { display: block; margin-top: 2px; font-size: calc(12px * var(--chat-text, 1)); color: inherit; opacity: .8; }
   .wheel-card:hover { filter: brightness(1.06); outline: none; }
   .gift { display: block; width: 240px; max-width: 100%; border-radius: 12px; }
 </style>

@@ -213,6 +213,7 @@
   });
   $effect(() => {
     const text = draft.body;
+    void settings.chatText; // Larger words need a taller box.
     if (compose) {
       compose.style.height = 'auto';
       if (text) compose.style.height = compose.scrollHeight + 'px';
@@ -472,7 +473,7 @@
 
 <style>
   .composer { position: relative; }
-  p { color: var(--quiet); font-size: 12px; margin-bottom: 8px; }
+  p { color: var(--quiet); font-size: calc(12px * var(--chat-text, 1)); margin-bottom: 8px; }
   .editor, .quote, .attachments, .mentions button { display: flex; align-items: center; gap: 7px; }
   .attachments { flex-wrap: wrap; padding-bottom: 9px; }
   /* + turns into × while its menu (desktop) or tray (iPhone) is open, as in v1. */
@@ -496,24 +497,24 @@
     border-radius: 50%; background: #e8404a; }
   .glyph { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--dim); }
   .glyph svg { width: 18px; height: 18px; }
-  .gif-mark { font-size: 9.5px; font-weight: 800; letter-spacing: .02em; }
+  .gif-mark { font-size: calc(9.5px * var(--chat-text, 1)); font-weight: 800; letter-spacing: .02em; }
   .attachments button { position: relative; width: 68px; height: 60px; border-radius: 8px; overflow: hidden; }
   img { width: 100%; height: 100%; object-fit: cover; }
   .attachments :global(svg) { position: absolute; top: 2px; right: 2px; color: white; background: #161718bb; border-radius: 50%; }
   .mentions { position: absolute; bottom: 100%; z-index: 1; overflow: auto; max-height: 215px; background: var(--panel); padding: 6px; border: 1px solid var(--stroke); border-radius: 10px; }
-  .mentions button { width: 100%; padding: 7px 12px; font-size: 12px; border-radius: 6px; }
+  .mentions button { width: 100%; padding: 7px 12px; font-size: calc(12px * var(--chat-text, 1)); border-radius: 6px; }
   /* A glowing name (neon and the like) takes room around whatever holds it, with
      padding and a negative margin (looks.css). This span holds it, so the row's
      own padding and width stay, and every face lines up. */
   .who { min-width: 0; }
   .mentions button:hover, .highlight { background: var(--selected); }
-  .quote { padding: 4px 6px 4px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--dim); font-size: 12.5px; }
+  .quote { padding: 4px 6px 4px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); }
   .quote b { color: var(--ink); font-weight: 600; }
   .quote span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .editor { align-items: end; padding: 8px 9px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 13px; }
   .editor:focus-within { border-color: var(--accent); }
-  textarea { flex: 1; background: transparent; outline: none; border: none; font: inherit; font-size: 13.5px; line-height: 20px;
-    color: var(--ink); min-width: 0; padding: 5px 0; margin: 0; max-height: 130px; resize: none; }
+  textarea { flex: 1; background: transparent; outline: none; border: none; font: inherit; font-size: calc(13.5px * var(--chat-text, 1)); line-height: calc(20px * var(--chat-text, 1));
+    color: var(--ink); min-width: 0; padding: 5px 0; margin: 0; max-height: calc(130px * var(--chat-text, 1)); resize: none; }
   textarea::placeholder { color: var(--dim); }
   .send { display: grid; place-items: center; height: 30px; width: 30px; border-radius: 50%; color: var(--background); background: var(--ink); }
   .send:disabled { color: var(--dim); background: var(--selected); opacity: 1; }
@@ -531,12 +532,12 @@
   /* The tray: one row of tiles with their names, edge to edge above the box. */
   .tray { display: grid; grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr)); padding: 4px 0 14px; }
   .tray button { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 4px 2px;
-    font-size: .75rem; font-weight: 500; color: var(--quiet); position: relative; }
+    font-size: calc(.75rem * var(--chat-text, 1)); font-weight: 500; color: var(--quiet); position: relative; }
   .tray button:active { opacity: .6; }
   .tile { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 17px; background: var(--surface);
     border: 1px solid var(--stroke); color: var(--ink); }
   .tile svg { width: 34px; height: 34px; }
-  .gif { font-size: .9375rem; font-weight: 750; letter-spacing: .02em; }
+  .gif { font-size: calc(.9375rem * var(--chat-text, 1)); font-weight: 750; letter-spacing: .02em; }
   .packet { width: 26px; height: 32px; border-radius: 4px; box-shadow: 0 2px 6px #0005;
     background: radial-gradient(circle at 50% 42%, #ffdb87 4px, #c9952f 4.5px, transparent 5px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
   .packet.small { width: 14px; height: 18px; border-radius: 2.5px; box-shadow: 0 1px 2px #0004;
@@ -550,7 +551,7 @@
     animation: effects-in .16s ease-out; }
   @keyframes effects-in { from { opacity: 0; transform: translateY(4px); } }
   @media (prefers-reduced-motion: reduce) { .effects { animation: none; } }
-  .effects-head { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 12px; color: var(--dim);
+  .effects-head { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: calc(12px * var(--chat-text, 1)); color: var(--dim);
     padding: 0 max(4px, calc(var(--composer-gutter, 0px) - 8px)) 0 var(--composer-gutter, 0px); border-bottom: 1px solid var(--divider); }
   .effects-head > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .effects-head b { color: var(--ink); font-weight: 560; }
@@ -569,8 +570,8 @@
     background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 18%, #0b1512), #050a08); }
   .what { flex: 1; display: grid; min-width: 0; }
   .what b, .what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .what b { font-size: 13px; font-weight: 560; color: var(--ink); }
-  .what small { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .what b { font-size: calc(13px * var(--chat-text, 1)); font-weight: 560; color: var(--ink); }
+  .what small { font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); font-variant-numeric: tabular-nums; }
   .effect[aria-pressed=true] small { color: var(--accent); }
   .none { grid-column: 1 / -1; margin: 0; padding: 12px var(--composer-gutter, 12px); }
   /* Armed: a chip above the send button. */
@@ -592,12 +593,12 @@
     --gold-ink: #864d06;
   }
   .attach .shout-item > span:first-child { display: inline-flex; align-items: baseline; gap: 8px; }
-  .attach small, .tray small { color: var(--dim); font-size: 11.5px; font-weight: 450; }
-  .tray small { margin-top: -5px; font-size: .6875rem; }
+  .attach small, .tray small { color: var(--dim); font-size: calc(11.5px * var(--chat-text, 1)); font-weight: 450; }
+  .tray small { margin-top: -5px; font-size: calc(.6875rem * var(--chat-text, 1)); }
   .shout-glyph, .shout-tile { color: var(--gold-ink); }
   /* A hairline strip edge to edge above the box, its words never cut short. */
   .shouting { display: flex; align-items: center; gap: 9px; margin: -4px calc(var(--gutter, 0px) * -1) 10px; padding: 7px var(--gutter, 0px);
-    border-block: 1px solid color-mix(in oklab, var(--gold) 34%, var(--stroke)); font-size: 12.5px; line-height: 1.45; color: var(--quiet);
+    border-block: 1px solid color-mix(in oklab, var(--gold) 34%, var(--stroke)); font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.45; color: var(--quiet);
     background: linear-gradient(100deg, color-mix(in oklab, var(--gold) 11%, transparent), transparent 70%); }
   .shouting .mark { display: grid; flex: none; color: var(--gold-ink); }
   .shouting .words { flex: 1; min-width: 0; overflow-wrap: anywhere; }

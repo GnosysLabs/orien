@@ -291,25 +291,25 @@
 <style>
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .heading, .who, .byline, .tools { display: flex; align-items: center; }
-  .heading { gap: 10px; padding: 0 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
+  .heading { gap: 10px; padding: 4px 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
   .who { gap: 10px; flex: 1; min-width: 0; }
   .who > span { min-width: 0; }
   .who strong, .who small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
-  .who small { font-size: 11.5px; color: var(--dim); }
+  .who strong { font-size: calc(14px * var(--chat-text, 1)); letter-spacing: -.018em; font-weight: 550; }
+  .who small { font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); }
   /* Posts run edge to edge between hairlines; their words keep the gutter. */
   .log { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; --gutter: clamp(18px, 2.2vw, 46px); padding: 0 var(--gutter); }
-  .day { margin-inline: calc(var(--gutter) * -1); padding: 18px var(--gutter) 4px; font-size: 12px; font-weight: 550; color: var(--dim); }
+  .day { margin-inline: calc(var(--gutter) * -1); padding: 18px var(--gutter) 4px; font-size: calc(12px * var(--chat-text, 1)); font-weight: 550; color: var(--dim); }
   article { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; margin-inline: calc(var(--gutter) * -1);
     padding: 14px var(--gutter) 18px; border-bottom: 1px solid var(--divider); }
   article:last-child { border-bottom: 0; }
   .posts:has(> .empty) { display: grid; }
   .post { min-width: 0; }
-  .byline { gap: 8px; min-height: 22px; font-size: 12px; }
-  .byline b { color: var(--ink); font-size: 13px; font-weight: 560; letter-spacing: -.01em; }
-  time, .edited { font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .byline { gap: 8px; min-height: 22px; font-size: calc(12px * var(--chat-text, 1)); }
+  .byline b { color: var(--ink); font-size: calc(13px * var(--chat-text, 1)); font-weight: 560; letter-spacing: -.01em; }
+  time, .edited { font-size: calc(11px * var(--chat-text, 1)); color: var(--dim); white-space: nowrap; }
   .edited::before { content: '·'; margin-right: 8px; }
-  .content { max-width: 680px; margin-top: 4px; font-size: 13.5px; line-height: 1.55; color: var(--ink); letter-spacing: -.006em; }
+  .content { max-width: 680px; margin-top: 4px; font-size: calc(13.5px * var(--chat-text, 1)); line-height: 1.55; color: var(--ink); letter-spacing: -.006em; }
   .content :global(.media) { max-width: 460px; margin-top: 10px; }
   .tools { gap: 2px; margin-left: auto; opacity: 0; }
   article:is(:hover, :focus-within) .tools { opacity: 1; }
@@ -319,21 +319,21 @@
   @media (hover: none) { .tools { opacity: 1; } }
   .earlier { display: block; margin: 14px auto; }
   .posts { display: flow-root; min-height: 100%; }
-  .empty { display: grid; place-items: center; min-height: 100%; color: var(--dim); font-size: 12.5px; }
+  .empty { display: grid; place-items: center; min-height: 100%; color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); }
   footer { padding: 14px 20px 18px; }
-  footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
+  footer p { color: var(--dim); font-size: calc(12.5px * var(--chat-text, 1)); margin: 0 0 9px; text-align: center; }
   /* Readers get a quiet line where the composer would be. */
   footer.quiet { padding: 0; border-top: 1px solid var(--stroke); }
   footer.quiet p { margin: 0; padding: 16px 20px; }
   @media (max-width: 800px) {
-    .heading { padding: 0 8px; gap: 4px; }
+    .heading { padding: 4px 8px; gap: 4px; }
     footer:not(.quiet) { padding: 10px; }
   }
   /* iPhone: a navigation bar and 16 pt side margins. */
   :global(.phone) .heading { padding: 0 6px 0 2px; gap: 2px; min-height: 56px; }
   :global(.phone) .heading .back { padding: 0; min-width: 40px; color: var(--ink); }
-  :global(.phone) .who strong { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
-  :global(.phone) .who small { font-size: .8125rem; line-height: 1.3; }
+  :global(.phone) .who strong { font-size: calc(1.0625rem * var(--chat-text, 1)); font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  :global(.phone) .who small { font-size: calc(.8125rem * var(--chat-text, 1)); line-height: 1.3; }
   :global(.phone) .log { --gutter: 16px; }
   :global(.phone) footer:not(.quiet) { padding: 8px 16px 10px; }
 </style>

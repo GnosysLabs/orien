@@ -81,18 +81,18 @@
   .mini, .mini :global(svg) { display: block; width: 34px; height: 34px; }
   .ico .mini { filter: drop-shadow(0 2px 6px rgba(242,201,76,.35)); }
   .ico.skinned .mini { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--glow) 45%, transparent)); }
-  .head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .head { display: flex; align-items: baseline; gap: 8px; font-size: calc(13px * var(--chat-text, 1)); }
   .head b { color: var(--ink); font-weight: 600; }
-  .head time, .head span { color: var(--dim); font-size: 12px; }
+  .head time, .head span { color: var(--dim); font-size: calc(12px * var(--chat-text, 1)); }
   .wins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .win { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px 0 3px; border: 0; border-radius: 14px; cursor: pointer;
-    background: rgba(242,201,76,.14); color: var(--ink); font: inherit; font-size: 12.5px; }
+  .win { display: inline-flex; align-items: center; gap: 6px; height: calc(28px * var(--chat-text, 1)); max-width: 100%; padding: 0 10px 0 3px; border: 0; border-radius: calc(14px * var(--chat-text, 1)); cursor: pointer;
+    background: rgba(242,201,76,.14); color: var(--ink); font: inherit; font-size: calc(12.5px * var(--chat-text, 1)); }
   /* A bought look (font, glow, bigger name) stays on the name, and the name
      never outgrows its chip: the chip grows with the name up to the card's
      width, and past that the name shrinks to fit (looks/fit.ts) instead of
      cropping. The holder's own padding (looks.css) leaves room for the glow. */
-  .nm { box-sizing: content-box; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 28px; }
-  .nm > :global(span) { line-height: 28px; }
+  .nm { box-sizing: content-box; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: calc(28px * var(--chat-text, 1)); }
+  .nm > :global(span) { line-height: calc(28px * var(--chat-text, 1)); }
   .win b, .win em, .pips { flex: none; }
   .win:disabled { cursor: default; }
   .win:enabled:hover { background: rgba(242,201,76,.24); }
@@ -106,13 +106,13 @@
   .win.jackpot b { color: #ffd75e; }
   .win.multi { padding-right: 11px; }
   .pips { display: inline-flex; gap: 2px; }
-  .pips i { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 10.5px; font-weight: 650; background: rgba(242,201,76,.16); color: #f2c94c; }
+  .pips i { min-width: calc(18px * var(--chat-text, 1)); height: calc(18px * var(--chat-text, 1)); padding: 0 4px; border-radius: 99px; display: grid; place-items: center; font-style: normal; font-size: calc(10.5px * var(--chat-text, 1)); font-weight: 650; background: rgba(242,201,76,.16); color: #f2c94c; }
   .pips i.jackpot { background: #f2c94c; color: #1b1407; }
-  .win em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--dim); }
+  .win em { font-style: normal; font-size: calc(11px * var(--chat-text, 1)); font-weight: 600; color: var(--dim); }
   .win.multi b::before { content: '= '; color: var(--dim); font-weight: 500; }
-  .more { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--selected); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
-  .spin { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 4px; border: 0; border-radius: 14px; cursor: pointer;
-    background: linear-gradient(180deg, #ffe27a, #f2c94c 50%, #d4932a); color: #3a2604; font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
+  .more { height: calc(28px * var(--chat-text, 1)); padding: 0 10px; border: 0; border-radius: calc(14px * var(--chat-text, 1)); background: var(--selected); color: var(--dim); font: inherit; font-size: calc(12.5px * var(--chat-text, 1)); cursor: pointer; }
+  .spin { display: inline-flex; align-items: center; gap: 6px; height: calc(28px * var(--chat-text, 1)); padding: 0 12px 0 4px; border: 0; border-radius: calc(14px * var(--chat-text, 1)); cursor: pointer;
+    background: linear-gradient(180deg, #ffe27a, #f2c94c 50%, #d4932a); color: #3a2604; font: inherit; font-size: calc(12.5px * var(--chat-text, 1)); font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
   .spin .mini, .spin .mini :global(svg) { width: 20px; height: 20px; }
   .spin:hover { filter: brightness(1.06); }
   /* iPhone: "Lucky wheel" and the time on one line, the tally under them,

@@ -131,12 +131,12 @@
   :global(.kb-up) .pet-host { padding-bottom: 0; }
   .pet-host :global(section.pet) { flex: 1; }
   .pet-host :global(.pet > .heading) { padding: 0 6px; gap: 4px; min-height: 56px; }
-  .pet-host :global(.pet > .heading strong) { font-size: 16px; }
+  .pet-host :global(.pet > .heading strong) { font-size: calc(16px * min(var(--chat-text, 1), 1.35)); }
   .pet-host :global(.pet .chat footer) { padding: 8px 14px 10px; }
   .pet-host :global(.pet .editor) { padding: 5px 5px 5px 14px; align-items: center; border-radius: 24px; }
   .pet-host :global(.pet .send) { width: 36px; height: 36px; }
   .pet-host :global(.pet .action.primary) { background: var(--ink); color: var(--background); }
-  .pet-host :global(.pet .bubble) { font-size: 15px; }
+  .pet-host :global(.pet .bubble) { font-size: calc(15px * var(--chat-text, 1)); }
   .pet-host :global(.dress:not(.wide) .fitting) { max-height: 48vh; }
   .v1-shop :global(.frame > header) { margin: 0; height: auto; padding: 20px 20px 6px; }
   /* The title row is the standard one for 2.0 pages on a phone (v1-addons.css). */
