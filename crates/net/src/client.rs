@@ -333,6 +333,8 @@ pub struct Client {
     /// The accounts as the genesis file sets them up.
     genesis_state: State,
     head: RwLock<Head>,
+    /// How long an epoch lasts, to tell when the head is far behind.
+    epoch_seconds: u64,
     /// Opt-in checkpoint progress only. Account state always comes from live requests.
     checkpoint_file: Option<PathBuf>,
     /// Set when a validator answers that an epoch is closing or has closed.
@@ -468,6 +470,7 @@ impl Client {
             origin: Committee::new(genesis),
             genesis_state: State::from_genesis(genesis),
             head: RwLock::new(head),
+            epoch_seconds: genesis.epoch_seconds,
             checkpoint_file: None,
             changing: AtomicBool::new(false),
             endpoints: RwLock::new(endpoints),
@@ -522,6 +525,7 @@ impl Client {
     pub fn follow(&self) -> u64 {
         let mut moved = 0;
         loop {
+            moved += self.follow_one();
             let head = self.head();
             let request = Request::Checkpoints { from: head.epoch, max: 64 };
             let mut answers = self.ask_all(&request);
@@ -551,13 +555,7 @@ impl Client {
             let mut best = head.clone();
             for answer in answers {
                 let Ok(Response::Checkpoints(checkpoints)) = answer else { continue };
-                let mut reached = head.clone();
-                for decided in &checkpoints {
-                    let members = reached.members(reached.epoch).expect("a head lists its own epoch").clone();
-                    if !reached.advance(&self.origin.with(reached.epoch, members), decided) {
-                        break;
-                    }
-                }
+                let reached = self.advanced(&head, &checkpoints);
                 if reached.epoch > best.epoch {
                     best = reached;
                 }
@@ -565,15 +563,99 @@ impl Client {
             if best.epoch == head.epoch {
                 return moved;
             }
-            // Only advance() above can get us here. Persist each verified
-            // page even if the next one times out or the app is closed.
-            if let Some(path) = &self.checkpoint_file {
-                let _ = best.save_if_newer(path);
-            }
             moved += best.epoch - head.epoch;
-            *self.endpoints.write().unwrap() = addresses(&best);
-            *self.head.write().unwrap() = best;
+            self.move_to(best);
         }
+    }
+
+    /// `head` moved on through as many of `checkpoints` as check out.
+    fn advanced(&self, head: &Head, checkpoints: &[Decided]) -> Head {
+        let mut reached = head.clone();
+        for decided in checkpoints {
+            let members = reached.members(reached.epoch).expect("a head lists its own epoch").clone();
+            if !reached.advance(&self.origin.with(reached.epoch, members), decided) {
+                break;
+            }
+        }
+        reached
+    }
+
+    /// Takes on a head that `advanced` gave. Each page checked is saved, even
+    /// if the next one times out or the app is closed.
+    fn move_to(&self, head: Head) {
+        if let Some(path) = &self.checkpoint_file {
+            let _ = head.save_if_newer(path);
+        }
+        let mut current = self.head.write().unwrap();
+        // Another thread following too can have got further meanwhile.
+        if head.epoch > current.epoch {
+            *self.endpoints.write().unwrap() = addresses(&head);
+            *current = head;
+        }
+    }
+
+    /// Far behind, takes the checkpoints from one validator at a time: they
+    /// prove themselves, so a copy from each of the others would only be
+    /// thrown away. Whether there are newer ones, and what to do when nobody
+    /// here helps, is for `follow`, which asks everyone. Returns how many
+    /// epochs it moved forward.
+    fn follow_one(&self) -> u64 {
+        /// Behind by no more than this, everyone is simply asked.
+        const NEAR: u64 = 3;
+        /// Checkpoints at a time, about 8 kB each: few enough for a slow
+        /// connection to take in before the validator gives up on it.
+        const PAGE: u64 = 32;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let far = |head: &Head| now.as_secs().saturating_sub(head.time) / self.epoch_seconds.max(1) > NEAR;
+        let mut moved = 0;
+        loop {
+            let start = self.epoch();
+            if !far(&self.head()) {
+                return moved;
+            }
+            // Who is there: some addresses from long ago no longer answer,
+            // and waiting for each in turn would take a while.
+            let asked = self.endpoints();
+            let mut ahead: Vec<usize> = self
+                .info()
+                .iter()
+                .enumerate()
+                .filter(|(_, info)| info.as_ref().is_ok_and(|info| info.network == self.network() && info.epoch > start))
+                .map(|(index, _)| index)
+                .collect();
+            // Not everyone the same one first.
+            if !ahead.is_empty() {
+                let turn = now.subsec_micros() as usize % ahead.len();
+                ahead.rotate_left(turn);
+            }
+            while let Some(index) = ahead.last().copied() {
+                let head = self.head();
+                // The list changed: look again who is there.
+                if !far(&head) || self.endpoints() != asked {
+                    break;
+                }
+                let request = Request::Checkpoints { from: head.epoch, max: PAGE as u32 };
+                let reached = match self.call(index, &request) {
+                    Ok(Response::Checkpoints(checkpoints)) => self.advanced(&head, &checkpoints),
+                    _ => head.clone(),
+                };
+                // Less than was asked for: it has no more, or holds back.
+                if reached.epoch < head.epoch + PAGE {
+                    ahead.pop();
+                }
+                if reached.epoch > head.epoch {
+                    moved += reached.epoch - head.epoch;
+                    self.move_to(reached);
+                }
+            }
+            if self.epoch() == start || ahead.is_empty() {
+                return moved;
+            }
+        }
+    }
+
+    fn network(&self) -> Hash32 {
+        self.head.read().unwrap().network
     }
 
     /// The account as the latest checkpoint left it, with proof. In the

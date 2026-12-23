@@ -105,10 +105,9 @@ export default function HomePage() {
       {/* Trade */}
       <section className="pt-28 sm:pt-40">
         <div className="grid gap-x-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
-          <h2 className={H2}>A full exchange, with nobody in the middle.</h2>
+          <h2 className={H2}>Trade ORN for SOL, right inside your wallet.</h2>
           <p className={BODY}>
-            Live charts, an order book, and trades straight between two wallets. Either both of you get paid, or both
-            get your coins back.
+            Live charts, an order book and your own prices. Your coins are never deposited with us. Cancel anytime.
           </p>
         </div>
         <Shot name="exchange" crop={[224, 48, 1136, 580]} small={[224, 48, 545, 580]} className="mt-10 rounded-xl ring-1 ring-white/15 sm:mt-14 xl:-mx-16"
