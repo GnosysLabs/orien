@@ -2,7 +2,10 @@
   import { onMount } from 'svelte';
   import { CandlestickSeries, createChart, CrosshairMode, HistogramSeries, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
   import { display } from '../../preferences.svelte.ts';
-  import { candles, chartRange, ornText, effective, localTime, priceIn, type Frame } from '../../services/market.ts';
+  import { candles, chartRange, dayStats, ornText, effective, localTime, namedPrice, priceIn, type Frame } from '../../services/market.ts';
+  import { alpha, candleColors, palette, tickText } from './chartLook.ts';
+  import ShareChart from './ShareChart.svelte';
+  import { snapshot } from './snapshot.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   // Drawn by TradingView's Lightweight Charts (Apache 2.0), in the theme's
@@ -28,34 +31,9 @@
   const frameNames: Frame[] = ['1h', '4h', '1d'];
   const label = (frame: Frame) => frame.toUpperCase();
 
-  const colors = () => {
-    const css = getComputedStyle(canvas!);
-    const read = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-    return { good: read('--good', '#5fd3a1'), bad: read('--danger', '#e5675d'), dim: read('--dim', '#96a1ba'), line: read('--divider', '#2e3852'), tag: read('--selected', '#1d1d20'), ink: read('--ink', '#f3f3f5') };
-  };
-  const mix = (a: string, b: string, share: number) => {
-    const pa = /^#([0-9a-f]{6})$/i.exec(a), pb = /^#([0-9a-f]{6})$/i.exec(b);
-    if (!pa || !pb) return a;
-    const x = parseInt(pa[1]!, 16), y = parseInt(pb[1]!, 16);
-    const ch = (shift: number) => Math.round(((x >> shift) & 255) * (1 - share) + ((y >> shift) & 255) * share);
-    return '#' + [16, 8, 0].map(sh => ch(sh).toString(16).padStart(2, '0')).join('');
-  };
-  const alpha = (color: string, a: number) => {
-    const m = /^#([0-9a-f]{6})$/i.exec(color);
-    if (!m) return color;
-    const n = parseInt(m[1]!, 16);
-    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-  };
+  const colors = () => palette(canvas!);
   const when = (time: number) => new Date(time * 1000).toLocaleString(settings.language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-  // A label over the first candles would be cut by the edge, so it is left out.
-  const tick = (time: number, kind: number) => {
-    if (list[2] && time <= localTime(list[2].t, new Date().getTimezoneOffset())) return "";
-    const at = new Date(time * 1000);
-    if (kind === 2) return at.toLocaleDateString(settings.language, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    if (kind !== 3) return null;
-    if (!hour12) return at.toLocaleTimeString(settings.language, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
-    return at.toLocaleTimeString(settings.language, at.getUTCMinutes() ? { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' } : { hour: 'numeric', timeZone: 'UTC' });
-  };
+  const tick = (time: number, kind: number) => tickText(time, kind, list, new Date().getTimezoneOffset(), settings.language, hour12);
 
   let fitting = false;
   // All the candles, with a little room before the first so its date shows.
@@ -108,7 +86,7 @@
       },
     });
     candleSeries.applyOptions({
-      upColor: mix(col.good, col.dim, 0.18), downColor: mix(col.bad, col.dim, 0.35), wickUpColor: mix(col.good, col.dim, 0.18), wickDownColor: mix(col.bad, col.dim, 0.35),
+      ...candleColors(col),
       priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : price(p)) },
     });
     const end = list[list.length - 1];
@@ -120,6 +98,19 @@
     candleSeries.setData(list.map(c => ({ time: localTime(c.t, offset) as UTCTimestamp, open: c.o, high: c.h, low: c.l, close: c.c })));
     volumeSeries.setData(list.map(c => ({ time: localTime(c.t, offset) as UTCTimestamp, value: c.v, color: alpha(col.dim, 0.3) })));
     if (fresh) { fitting = true; fit(); }
+  }
+
+  /** A picture of the candles in view now, to share. */
+  async function take() {
+    const latest = session.trades[0];
+    if (!chart || !canvas || !latest) throw 'unavailable';
+    const scale = chart.priceScale('right'), at = new Date(), money = shownMoney, rates = session.rates;
+    return snapshot({
+      list, view: chart.timeScale().getVisibleLogicalRange(), prices: scale.options().autoScale ? null : scale.getVisibleRange(),
+      frame: label(session.frame), price: namedPrice(latest.price, money, rates, settings.language), change: dayStats(session.trades, at.getTime() / 1000).change,
+      scale: sol => priceIn(sol, money, rates, settings.language),
+      colors: colors(), font: getComputedStyle(canvas).fontFamily, language: settings.language, hour12, at,
+    });
   }
 
   onMount(() => {
@@ -148,6 +139,7 @@
         <div><dt>{t('C')}</dt><dd>{price(shown.c)}</dd></div>
         <div class="vol"><dt>{t('Vol')}</dt><dd>{ornText(shown.v, settings.language, 0)}</dd></div>
       </dl>
+      <ShareChart {take}/>
     {/if}
   </header>
   <div class="body">
@@ -160,12 +152,13 @@
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; container-type: inline-size; }
   @container (max-width: 560px) { .read .vol { display: none; } .read { gap: 0 10px; } header { gap: 4px 16px; } }
   @container (max-width: 420px) { .read div:nth-child(2), .read div:nth-child(3) { display: none; } }
+  @container (max-width: 340px) { .read div:first-child { display: none; } }
   header { display: flex; align-items: center; gap: 4px 22px; overflow: hidden; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .frames { display: flex; gap: 16px; }
   .frames button { position: relative; min-height: 42px; font-size: 12px; font-weight: 490; color: var(--dim); }
   .frames button:hover, .frames button[aria-pressed=true] { color: var(--ink); }
   .frames button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  .read { display: flex; gap: 0 14px; margin: 0; font-size: 11.5px; white-space: nowrap; }
+  .read { display: flex; gap: 0 14px; min-width: 0; overflow: hidden; margin: 0; font-size: 11.5px; white-space: nowrap; }
   .read div { display: flex; gap: 5px; }
   .read dt { color: var(--dim); }
   .read dd { margin: 0; color: var(--quiet); }

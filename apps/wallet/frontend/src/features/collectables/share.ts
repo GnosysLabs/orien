@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { CollectableRow, CommunityClient } from '../../services/community.ts';
-import type { Person } from '../../services/messages.ts';
+import type { Chat, Messenger, Person } from '../../services/messages.ts';
 import type { MessageTarget } from '../messages/mailbox.svelte.ts';
 import type { BoardOffer, ReadBoard } from '../exchange/share.ts';
 import { clipUrl } from './collections.ts';
@@ -23,13 +23,35 @@ export type Sharing = {
   /** Opens the Exchange with this offer filled in, to look over before anything is bought or sold.
    *  Absent where there is no Exchange, as on phones. */
   trade?: (offer: BoardOffer) => void;
-  send?: (destination: Destination, body: string, clientId: string) => Promise<unknown>;
+  /** `picture` is a JPEG data URL to send with the words. */
+  send?: (destination: Destination, body: string, clientId: string, picture?: string) => Promise<unknown>;
   /** Who can be sent a direct message: with no name, the people last written with. */
   people?: (name: string) => Promise<Person[]>;
 };
 const key = Symbol('collectable sharing');
 export const setSharing = (scope: Sharing) => setContext(key, scope);
 export const sharing = () => getContext<Sharing | undefined>(key);
+
+export const chatOf = (destination: 'room' | Person): Chat =>
+  destination === 'room' ? { kind: 'room' } : { kind: 'person', id: destination.id, name: destination.name };
+
+/** Sends a picture with its words, if any. The group chat and Community keep the two together;
+ *  a direct message takes the words first, then the picture, as Messages sends them. Trying
+ *  again with the same `clientId` never sends either part to a chat twice. */
+export async function sendPicture(community: CommunityClient, messenger: Messenger | undefined, viewer: number,
+  destination: Destination, body: string, clientId: string, picture: string) {
+  if (destination === 'community') {
+    const { name } = await community.request(viewer, { kind: 'upload', data: picture });
+    if (!name) throw 'unconfirmed';
+    return community.request(viewer, { kind: 'publish', post: { body, pictures: [name] } });
+  }
+  if (!messenger) throw 'unavailable';
+  const chat = chatOf(destination), room = destination === 'room';
+  const { name } = await messenger.action(viewer, { kind: 'upload', data: picture });
+  if (!name) throw 'unconfirmed';
+  if (!room && body) await messenger.send({ viewer, chat, body, clientId: clientId + '-words' });
+  return messenger.send({ viewer, chat, body: room ? body : '', pictures: [name], clientId });
+}
 
 // Older clients see a playable public link. Only an exact official URL on the
 // last line identifies a piece. Never take a seller, price or address from text.

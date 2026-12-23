@@ -38,6 +38,7 @@ export const CHANGELOG: Entry[] = [
       'After you allow what your AI app asked for, the wallet shows how far it is on every page: what is done, what is being placed, what waits, and why something wasn’t done.',
       'An open order that isn’t on the public order book yet says so, and what it is waiting for.',
       'New buy orders reach the order book sooner, and the book no longer waits for your own orders to load.',
+      'A share button over the price chart on the Exchange sends a picture of it to the group chat, Community or a direct message.',
     ],
     unreleased: true,
   },

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captionOf } from '../src/features/collectables/share.ts';
+import { captionOf, sendPicture, type Destination } from '../src/features/collectables/share.ts';
+import type { CommunityClient } from '../src/services/community.ts';
+import type { Messenger } from '../src/services/messages.ts';
 import { ended, findOffer, offerLine, offerLink, outcomesPath, parseBoard, parseOutcomes, rowCard, sharedOffer, watchBoard, type Outcome } from '../src/features/exchange/share.ts';
 import type { Offer } from '../src/services/exchange.ts';
 import { bookRows } from '../src/services/market.ts';
@@ -140,4 +142,19 @@ test('many orders are asked about in paths the app lets through', async t => {
   assert.equal(asked.flatMap(path => path.split('=')[1]!.split(',')).length, 30);
   assert.ok(asked.every(path => path.length <= 300));
   for (const stop of stops) stop();
+});
+
+test('a chart picture goes with its words where they fit together, and after them in a direct message', async () => {
+  const calls: unknown[] = [];
+  const community = { request: async (_: number, r: { kind: string }) => { calls.push(r); return r.kind === 'upload' ? { name: 'c.jpg' } : { id: 1 }; } } as unknown as CommunityClient;
+  const chat = { action: async (_: number, r: unknown) => { calls.push(r); return { name: 'm.jpg' }; },
+    send: async (r: unknown) => { calls.push(r); return { id: 2 }; } } as unknown as Messenger;
+  const go = async (to: Destination, body: string) => { calls.length = 0; await sendPicture(community, chat, 7, to, body, 'abcdefgh', 'data:x'); return [...calls]; };
+  const up = { kind: 'upload', data: 'data:x' };
+  assert.deepEqual(await go('community', 'Up!'), [up, { kind: 'publish', post: { body: 'Up!', pictures: ['c.jpg'] } }]);
+  assert.deepEqual(await go('room', 'Up!'), [up, { viewer: 7, chat: { kind: 'room' }, body: 'Up!', pictures: ['m.jpg'], clientId: 'abcdefgh' }]);
+  const person = { kind: 'person', id: 3, name: 'mira' };
+  const picture = { viewer: 7, chat: person, body: '', pictures: ['m.jpg'], clientId: 'abcdefgh' };
+  assert.deepEqual(await go({ id: 3, name: 'mira' }, 'Up!'), [up, { viewer: 7, chat: person, body: 'Up!', clientId: 'abcdefgh-words' }, picture]);
+  assert.deepEqual(await go({ id: 3, name: 'mira' }, ''), [up, picture]);
 });

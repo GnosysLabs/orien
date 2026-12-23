@@ -56,7 +56,7 @@
   import Worth from './Worth.svelte';
   import Inspector from './Inspector.svelte';
   import PieceViewer from '../collectables/Viewer.svelte';
-  import { setSharing, type Piece } from '../collectables/share.ts';
+  import { chatOf, sendPicture, setSharing, type Piece } from '../collectables/share.ts';
   import type { CollectableRow } from '../../services/community.ts';
   import EmojiZoom from '../../components/EmojiZoom.svelte';
   import Mark from '../../components/Mark.svelte';
@@ -98,11 +98,12 @@
     creator: visitCreator,
     get offers() { const market = controls?.exchanges?.orien; return market && ((path: string) => market.market(path)); },
     get trade() { return exchangeSession && !phone ? tradeOffer : undefined; },
-    async send(destination, body, clientId) {
+    async send(destination, body, clientId, picture) {
       if (!network || !viewer) throw 'signed-out';
+      if (picture) return sendPicture(network, chat, viewer, destination, body, clientId, picture);
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
       if (!chat) throw 'unavailable';
-      return chat.send({ viewer, chat: destination === 'room' ? { kind: 'room' } : { kind: 'person', id: destination.id, name: destination.name }, body, clientId });
+      return chat.send({ viewer, chat: chatOf(destination), body, clientId });
     },
     async people(name) {
       if (!viewer) throw 'signed-out';
