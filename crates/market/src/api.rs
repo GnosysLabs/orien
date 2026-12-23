@@ -6,6 +6,7 @@
 
 use crate::images::{self, Folder};
 use crate::mail::Mailer;
+use crate::once::Mark;
 use crate::screen::{Screener, Verdict};
 use crate::store::{self, COOKIE_SECONDS, Draft, Store};
 use crate::wallets::Payments;
@@ -1203,15 +1204,23 @@ impl Write {
 /// Sends a message once it may be sent and the model has read it, and
 /// emails the other side if they should be told.
 async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
-    let id = crate::once::client_id(&request.client_id);
-    app.sends.once(sender, id, &format!("c{conversation}"), deliver_once(app, conversation, sender, request)).await
+    let mark = Mark::new(sender, &format!("c{conversation}"), &request.client_id);
+    let again = |mark: &Mark| {
+        let store = app.store();
+        let Some(id) = store.sent_before(mark)? else { return Ok(None) };
+        // As the chat shows it now; one removed since keeps its id.
+        let message = store.peek(conversation, sender).ok().and_then(|(_, all)| all.into_iter().find(|m| m.id == id));
+        let message = message.map_or_else(|| json!({ "id": id }), |m| json!(m));
+        Ok(Some(Json(json!({ "conversation": conversation, "message": message })).into_response()))
+    };
+    app.sends.once(mark.clone(), again, deliver_once(app, conversation, sender, request, mark.as_ref())).await
 }
 
-async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write, mark: Option<&Mark>) -> Answer {
     // A sticker's words are always the same: nothing to screen or preview.
     if let Some(mood) = &request.sticker {
         crate::stickers::alone(&request.body, &request.pictures, request.gif.is_some()).map_err(refused)?;
-        let (message, notice) = app.store().send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
+        let (message, notice) = app.store().send_marked(mark, |s| s.send_sticker(conversation, sender, mood, request.reply_to), |sent| sent.0.id).map_err(refused)?;
         app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
         return Ok(sent(app, conversation, message, notice));
     }
@@ -1219,7 +1228,7 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     if !request.pictures.is_empty() {
         let (message, notice) = app
             .store()
-            .send_photos(conversation, sender, &request.pictures, request.reply_to, request.effect.as_deref())
+            .send_marked(mark, |s| s.send_photos(conversation, sender, &request.pictures, request.reply_to, request.effect.as_deref()), |sent| sent.0.id)
             .map_err(refused)?;
         app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
         return Ok(sent(app, conversation, message, notice));
@@ -1227,7 +1236,7 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     // A GIF comes from KLIPY's own filtered search: nothing to read.
     if let Some(gif) = &request.gif {
         let (message, notice) =
-            app.store().send_gif(conversation, sender, gif, request.reply_to, request.effect.as_deref()).map_err(refused)?;
+            app.store().send_marked(mark, |s| s.send_gif(conversation, sender, gif, request.reply_to, request.effect.as_deref()), |sent| sent.0.id).map_err(refused)?;
         return Ok(sent(app, conversation, message, notice));
     }
     let body = request.body.as_str();
@@ -1241,7 +1250,7 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
     let (message, notice) =
-        app.store().send_text(conversation, sender, &body, request.reply_to, request.effect.as_deref()).map_err(refused)?;
+        app.store().send_marked(mark, |s| s.send_text(conversation, sender, &body, request.reply_to, request.effect.as_deref()), |sent| sent.0.id).map_err(refused)?;
     app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
     // The first link's preview, as for a post.
     if let Some(link) = crate::links::first_link(&body)

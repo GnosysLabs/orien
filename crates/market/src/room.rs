@@ -13,6 +13,7 @@
 
 use crate::api::{App, Failure, refused};
 use crate::community::{Gif, MAX_PICTURES, REACTIONS, is_reaction};
+use crate::once::Mark;
 use crate::stickers::{Spot, Sticker};
 use crate::store::{Store, now};
 use crate::supers::{Place, Reacted};
@@ -516,7 +517,8 @@ impl Store {
         let effect = self.send_effect(author, effect)?;
         let named = self.room_named(author, &body)?;
         let at = now() as i64;
-        self.db.execute("BEGIN IMMEDIATE", [])?;
+        // Within the send's own transaction when there is one (once.rs).
+        self.db.execute_batch("SAVEPOINT room_post")?;
         let done = (|| -> Result<Sent> {
             self.db.execute(
                 "INSERT INTO room_messages (author, body, reply_to, created, effect) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -585,14 +587,14 @@ impl Store {
         })();
         match done {
             Ok(sent) => {
-                self.db.execute("COMMIT", [])?;
+                self.db.execute_batch("RELEASE room_post")?;
                 if let Some(target) = reply_to {
                     crate::rays::quietly("chat answer", self.rays_after_chat(target, author, true));
                 }
                 Ok(sent)
             }
             Err(error) => {
-                self.db.execute("ROLLBACK", [])?;
+                self.db.execute_batch("ROLLBACK TO room_post; RELEASE room_post")?;
                 Err(error)
             }
         }
@@ -1402,11 +1404,37 @@ pub struct NewMessage {
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
-    let once = crate::once::client_id(&given.client_id);
-    app.sends.once(author, once, "room", send_once(app.clone(), author, given)).await
+    let mark = Mark::new(author, "room", &given.client_id);
+    let shout = given.shout;
+    let again = |mark: &Mark| {
+        let store = app.store();
+        let Some(id) = store.sent_before(mark)? else { return Ok(None) };
+        let mut answer = json!({ "id": id, "bot": false });
+        if shout {
+            start_shout(&store, author, id, &mut answer)?;
+        }
+        Ok(Some(Json(answer).into_response()))
+    };
+    app.sends.once(mark.clone(), again, send_once(app.clone(), author, given, mark)).await
 }
 
-async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
+/// Makes a message just sent the shout it was sent as, and says so in `answer`.
+/// One that is a shout already isn't paid for again.
+fn start_shout(store: &Store, author: i64, message: i64, answer: &mut Value) -> Result<(), Failure> {
+    let at = now();
+    let started = if store.was_shouted(message)? { Ok(()) } else { store.shout_start(author, message, at).map(|_| ()) };
+    match started {
+        Ok(()) => answer["shout"] = store.shout_view(Some(author), at)?,
+        // Someone else's started in the moment between: a normal message.
+        Err(error) => {
+            answer["shout"] = Value::Null;
+            answer["shout_error"] = json!(error.to_string());
+        }
+    }
+    Ok(())
+}
+
+async fn send_once(app: Arc<App>, author: i64, given: NewMessage, mark: Option<Mark>) -> Result<Response, Failure> {
     let _writer = app.writers.lock(author).await;
     // A shout that can't start sends nothing, so the writer can choose.
     if given.shout
@@ -1415,31 +1443,20 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
         return Err(Failure::Refused(not.reason));
     }
     let shout = given.shout;
-    let answer = send_message(app.clone(), author, given).await?;
-    if !shout {
-        return Ok(Json(answer).into_response());
-    }
-    let mut answer = answer;
-    let id = answer["id"].as_i64().unwrap_or_default();
-    let store = app.store();
-    let at = now();
-    match store.shout_start(author, id, at) {
-        Ok(_) => answer["shout"] = store.shout_view(Some(author), at)?,
-        // Someone else's started in the moment between: a normal message.
-        Err(error) => {
-            answer["shout"] = Value::Null;
-            answer["shout_error"] = json!(error.to_string());
-        }
+    let mut answer = send_message(app.clone(), author, given, mark.as_ref()).await?;
+    if shout {
+        let id = answer["id"].as_i64().unwrap_or_default();
+        start_shout(&app.store(), author, id, &mut answer)?;
     }
     Ok(Json(answer).into_response())
 }
 
-async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<Value, Failure> {
+async fn send_message(app: Arc<App>, author: i64, given: NewMessage, mark: Option<&Mark>) -> Result<Value, Failure> {
     // A sticker's words are always the same: nothing to screen or preview,
     // and nobody named in them.
     if let Some(mood) = &given.sticker {
         crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some() || given.post.is_some()).map_err(refused)?;
-        let sent = app.store().room_send_sticker(author, mood, given.reply_to).map_err(refused)?;
+        let sent = app.store().send_marked(mark, |s| s.room_send_sticker(author, mood, given.reply_to), |sent| sent.id).map_err(refused)?;
         app.typing.mark(crate::typing::Place::Room, author, false);
         return Ok(json!({ "id": sent.id, "bot": false }));
     }
@@ -1449,7 +1466,7 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
             app.store().room_check(author, &text, &[], None, None).map_err(refused)?;
         }
         let nudge = crate::spam::check(&app, author, crate::spam::Place::Room(None), &text, text.clone()).await?;
-        let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
+        let id = app.store().send_marked(mark, |s| s.room_share_post(author, &text, post), |id| *id).map_err(refused)?;
         return Ok(crate::spam::receipt(json!({ "id": id, "bot": false }), nudge));
     }
     let text = {
@@ -1461,7 +1478,9 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
     let nudge = crate::spam::check(&app, author, crate::spam::Place::Room(given.reply_to), &text, text.clone()).await?;
     let sent = app
         .store()
-        .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to, given.effect.as_deref())
+        .send_marked(mark, |s| {
+            s.room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to, given.effect.as_deref())
+        }, |sent| sent.id)
         .map_err(refused)?;
     let id = sent.id;
     app.typing.mark(crate::typing::Place::Room, author, false);

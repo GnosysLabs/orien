@@ -401,6 +401,7 @@ impl Store {
         store.create_shout_tables()?;
         store.create_announcement_tables()?;
         store.create_group_tables()?;
+        store.create_sent_table()?;
         store.create_super_tables()?;
         store.create_sticker_tables()?;
         store.create_meme_tables()?;

@@ -20603,12 +20603,15 @@
   // or the wait runs out. Refusals are not tried again.
   const SEND_AGAIN = /can'?t be reached|cannot be checked|couldn'?t do that just now|could not be sent|not answering|try again in a (few )?minutes?$/i;
   const sendId = () => Date.now().toString(36) + "-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-  async function mkSend(path, msg) {
+  // `viewer`: who wrote it. It never goes out from another account, however
+  // long it waited.
+  async function mkSend(path, msg, viewer = board.me?.id) {
     msg.client_id = msg.client_id || sendId();
     const note = $("ch-problem"), until = Date.now() + 10 * 60 * 1000;
     let wait = 2000;
     try {
       for (;;) {
+        if (viewer && board.me?.id !== viewer) throw "signin:";
         try { return await mk("POST", path, msg); }
         catch (e) {
           if (!SEND_AGAIN.test(String(e)) || Date.now() > until) throw e;
@@ -20656,9 +20659,10 @@
     if (p.id != null) return;
     // An effect the server turned down comes off, so trying again sends it without.
     if (sfxRefused(e) && p.msg) delete p.msg.effect;
-    const why = mkProblem(e), here = pendHere(p.scope);
-    if (here) problem("ch-problem", p.word ? p.word(why) : why);
-    if ((SEND_REWORD.test(why) || p.reword?.test(why)) && pendBack(p)) { p.undo?.(); return pendDrop(p); }
+    // Written from another account than the one here now: it waits for that one, unseen.
+    const why = mkProblem(e), mine = !board.me || p.viewer === board.me.id;
+    if (mine && pendHere(p.scope)) problem("ch-problem", p.word ? p.word(why) : why);
+    if (mine && (SEND_REWORD.test(why) || p.reword?.test(why)) && pendBack(p)) { p.undo?.(); return pendDrop(p); }
     p.failed = true;
     pendShow(p.scope);
   }
@@ -22269,12 +22273,12 @@
     return [scope, dmLines.get(scope)];
   }
   // One message in a direct conversation. The first one starts it.
-  async function dmPost(msg, t) {
+  async function dmPost(msg, t, viewer) {
     let sent;
-    if (t.id) sent = await mkSend(`/conversations/${t.id}/messages`, msg);
+    if (t.id) sent = await mkSend(`/conversations/${t.id}/messages`, msg, viewer);
     else {
       const from = `n:${t.draft}:${t.direct}`;
-      sent = await mkSend(t.draft ? `/listings/${t.draft}/messages` : `/users/${encodeURIComponent(t.direct)}/messages`, msg);
+      sent = await mkSend(t.draft ? `/listings/${t.draft}/messages` : `/users/${encodeURIComponent(t.direct)}/messages`, msg, viewer);
       // Still writing there: the chat is that conversation now.
       if (!chat.id && !chat.room && !chat.grp && chat.draft === t.draft && chat.direct === t.direct) { chat.draft = null; chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`; }
       t.id = sent.conversation; t.draft = t.direct = null;
@@ -22288,7 +22292,7 @@
   // conversation looked at again to bring the server's copy.
   const dmPoster = (t) => async (p) => {
     if (p.photos) p.msg.pictures = await pendPictures(p.photos);
-    const sent = await dmPost(p.msg, t);
+    const sent = await dmPost(p.msg, t, p.viewer);
     p.id = (sent && sent.message && sent.message.id) ?? sent?.id ?? null;
     pendShow(p.scope);
     if (chat.id === t.id && !chat.room && !chat.grp) p.after = refreshChat(false);
@@ -25197,7 +25201,7 @@
     const msg = p.msg;
     if (p.photos) msg.pictures = await pendPictures(p.photos);
     const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
-    const sent = await mkSend("/room/messages", msg);
+    const sent = await mkSend("/room/messages", msg, p.viewer);
     p.id = sent?.id ?? null;
     pendShow("room");
     p.after = roomSent(sent, msg, before);
@@ -25571,7 +25575,7 @@
   const grpLine = (id) => grpLines.get(id) || grpLines.set(id, {}).get(id);
   const grpPoster = (id) => async (p) => {
     if (p.photos) p.msg.pictures = await pendPictures(p.photos);
-    const sent = await mkSend(`/groups/${id}/messages`, p.msg);
+    const sent = await mkSend(`/groups/${id}/messages`, p.msg, p.viewer);
     p.id = sent?.id ?? null;
     if (p.msg.effect) sfxSent(`g${id}`, p.msg.effect, sent && sent.id);
     pendShow(p.scope);

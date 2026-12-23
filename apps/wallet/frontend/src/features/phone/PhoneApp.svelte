@@ -162,6 +162,7 @@
   onDestroy(setupRobots());
 
   const mailbox = new Mailbox();
+  onDestroy(() => mailbox.stop());
   let messages = $state<Messages>();
   let community = $state<Community>();
   let explorer = $state<Explorer>();
