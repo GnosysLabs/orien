@@ -28,9 +28,9 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
     products: ['wallet', 'marketplace'],
-    title: 'The Exchange’s price chart starts on December 19',
+    title: 'The Exchange’s price chart starts on December 21',
     changes: [
-      'Trades from before December 19 were tests of the Exchange and said nothing about what ORN is worth, so the price chart and Recent trades leave them out.',
+      'Trades from before December 21 were tests of the Exchange and said nothing about what ORN is worth, so the price chart and Recent trades leave them out.',
     ],
     unreleased: true,
   },

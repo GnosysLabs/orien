@@ -35,10 +35,10 @@ pub const PART_SWAP_VERSION: u32 = 5;
 /// Sell offers one buyer may have taken and under way at once.
 pub const MAX_TAKES: i64 = 5;
 const WEEK: u64 = 7 * 24 * 3600;
-/// The first moment whose trades count as ORN's price: 19 December 2026,
+/// The first moment whose trades count as ORN's price: 21 December 2026,
 /// midnight Pacific. Those before it were tests of the Exchange. They stay in
 /// the database and among their own traders' trades, and out of the public history.
-pub const TRADES_SINCE: u64 = 1_797_667_200;
+pub const TRADES_SINCE: u64 = 1_797_840_000;
 /// The smallest swap, as the wallet allows on a quiet Bitcoin day. On a
 /// busy one the wallet asks for more before anyone pays.
 pub const MIN_SATS: u64 = orien_swap::swap::MIN_SATS;
