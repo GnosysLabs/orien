@@ -1101,7 +1101,7 @@ mod tests {
 
     #[test]
     fn a_key_in_a_service_address_never_reaches_a_message() {
-        assert_eq!(hidden("https://mainnet.helius-rpc.com/?api-key=0a1b-2c3d_4e"), "https://mainnet.helius-rpc.com/?api-key=…");
+        assert_eq!(hidden("https://solana.example/?api-key=0a1b-2c3d_4e"), "https://solana.example/?api-key=…");
         assert_eq!(hidden("https://x.io/?api-key=abc&cluster=main: Connection Failed"), "https://x.io/?api-key=…&cluster=main: Connection Failed");
         assert_eq!(hidden("a: https://a/?api-key=k1 then https://b/?api-key=k2."), "a: https://a/?api-key=… then https://b/?api-key=….");
         assert_eq!(hidden("https://api.mainnet-beta.solana.com"), "https://api.mainnet-beta.solana.com");
