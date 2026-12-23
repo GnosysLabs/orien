@@ -1,5 +1,6 @@
 import { CandlestickSeries, createChart, HistogramSeries, type UTCTimestamp } from 'lightweight-charts';
 import { chartRange, type Candle } from '../../services/market.ts';
+import { chartPicture } from './chartPicture.ts';
 import { alpha, candleColors, tickText, type Palette } from './chartLook.ts';
 
 // The picture of the price chart people share: the candles they were looking at, redrawn at
@@ -8,8 +9,9 @@ import { alpha, candleColors, tickText, type Palette } from './chartLook.ts';
 // balance. Its times are UTC, since people everywhere read it, and so it doesn't tell where
 // the person is.
 
-export const WIDTH = 1600, HEIGHT = 900;
-const EDGE = 60, TOP = 236, BOTTOM = 14;
+// Its words are large because a chat shows it at less than a third of its size.
+const { width: WIDTH, height: HEIGHT } = chartPicture;
+const EDGE = 56, TOP = 236, BOTTOM = 12;
 
 export type Shot = {
   list: readonly Candle[];
@@ -63,7 +65,7 @@ export async function snapshot(shot: Shot): Promise<string> {
   document.body.append(stage);
   const chart = createChart(stage, {
     width: WIDTH, height: HEIGHT - TOP - BOTTOM,
-    layout: { background: { color: 'transparent' }, textColor: colors.dim, fontSize: 25, fontFamily: shot.font, attributionLogo: false },
+    layout: { background: { color: 'transparent' }, textColor: colors.dim, fontSize: 34, fontFamily: shot.font, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: alpha(colors.line, 0.55) } },
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.22 } },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, minBarSpacing: 1,
@@ -104,21 +106,21 @@ export async function snapshot(shot: Shot): Promise<string> {
       return g.measureText(words).width;
     };
     g.textBaseline = 'alphabetic';
-    let x = EDGE + text('ORN/SOL', EDGE, 88, 40, 600, colors.ink, -0.8) + 20;
-    text(shot.frame, x, 88, 32, 500, colors.dim);
-    x = EDGE + text(shot.price, EDGE, 178, 76, 600, colors.ink, -2.4) + 28;
+    let x = EDGE + text('ORN/SOL', EDGE, 84, 46, 600, colors.ink, -0.9) + 20;
+    text(shot.frame, x, 84, 38, 500, colors.dim);
+    x = EDGE + text(shot.price, EDGE, 180, 84, 600, colors.ink, -2.6) + 28;
     if (shot.change !== null) {
       const color = shot.change > 0 ? colors.good : shot.change < 0 ? colors.bad : colors.dim;
-      x += text((shot.change > 0 ? '+' : '') + shot.change.toFixed(2) + '%', x, 178, 40, 560, color, -0.8) + 14;
-      text('24h', x, 178, 32, 480, colors.dim);
+      x += text((shot.change > 0 ? '+' : '') + shot.change.toFixed(2) + '%', x, 180, 46, 560, color, -0.8) + 14;
+      text('24h', x, 180, 38, 480, colors.dim);
     }
     // Where it is from, and when.
     g.textAlign = 'right';
-    const from = text('Orien Exchange', WIDTH - EDGE, 88, 36, 600, colors.ink, -0.6);
+    const from = text('Orien Exchange', WIDTH - EDGE, 84, 42, 600, colors.ink, -0.7);
     text(shot.at.toLocaleString(shot.language, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-      hour12: shot.hour12, timeZone: 'UTC' }) + ' UTC', WIDTH - EDGE, 136, 27, 450, colors.dim);
+      hour12: shot.hour12, timeZone: 'UTC' }) + ' UTC', WIDTH - EDGE, 138, 34, 450, colors.dim);
     g.fillStyle = colors.ink;
-    mark(g, WIDTH - EDGE - from - 60, 54, 42);
+    mark(g, WIDTH - EDGE - from - 66, 46, 48);
     return canvas.toDataURL('image/jpeg', 0.94);
   } finally {
     chart.remove();

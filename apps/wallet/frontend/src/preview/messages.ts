@@ -688,7 +688,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (effect) sent.effect = effect;
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }
       if (pictures?.length) {
-        sent.pictures = pictures.map(name => ({ name, width: 320, height: 240 }));
+        // With their real sizes, as the Market sends them.
+        sent.pictures = await Promise.all(pictures.map(async name => {
+          if (typeof Image === 'undefined') return { name, width: 320, height: 240 };
+          const image = new Image();
+          image.src = images.get(name) ?? '';
+          await image.decode().catch(() => {});
+          return { name, width: image.naturalWidth || 320, height: image.naturalHeight || 240 };
+        }));
         if (chat.kind !== 'room') sent.kind = 'photo';
       }
       // A group names only its own members.
