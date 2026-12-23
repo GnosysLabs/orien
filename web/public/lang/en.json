@@ -4184,5 +4184,16 @@
   "Sales, refunds and leftovers land in the same Solana balance, so there are no addresses to copy or paste.": "Sales, refunds and leftovers land in the same Solana balance, so there are no addresses to copy or paste.",
   "Swap SOL and USDC inside the wallet.": "Swap SOL and USDC inside the wallet.",
   "Find people by name when sending SOL. Contacts show the Solana address linked with each wallet, and linking a wallet to your profile links both addresses.": "Find people by name when sending SOL. Contacts show the Solana address linked with each wallet, and linking a wallet to your profile links both addresses.",
-  "See SOL and USDC balances in your own currency, with each coin’s mark beside the balance.": "See SOL and USDC balances in your own currency, with each coin’s mark beside the balance."
+  "See SOL and USDC balances in your own currency, with each coin’s mark beside the balance.": "See SOL and USDC balances in your own currency, with each coin’s mark beside the balance.",
+  "The server to get": "The server to get",
+  "These are the sizes we suggest, with room to spare over what our own four validators used in December 2026.": "These are the sizes we suggest, with room to spare over what our own four validators used in December 2026.",
+  "Disk": "Disk",
+  "Connection": "Connection",
+  "Monthly traffic": "Monthly traffic",
+  "4 cores. Ours use 1 to 2 on average, and over 3 at moments.": "4 cores. Ours use 1 to 2 on average, and over 3 at moments.",
+  "4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.": "4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.",
+  "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.": "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.",
+  "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.": "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.",
+  "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.": "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.",
+  "A busier network needs more, so check your server’s load and traffic now and then.": "A busier network needs more, so check your server’s load and traffic now and then."
 }
