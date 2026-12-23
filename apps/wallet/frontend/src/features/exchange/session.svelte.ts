@@ -1,6 +1,6 @@
 import { errorText, findOrder, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
-import { DAY, isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
+import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
@@ -31,6 +31,8 @@ export class ExchangeSession {
   rates = $state.raw<Rates>({});
   /** Finished trades, newest first. */
   trades = $state.raw<Trade[]>([]);
+  /** The person's own finished trades, to mark them among everyone's. */
+  own = $state.raw<OwnTrade[]>([]);
   /** Whether older trades can still be asked for. */
   more = $state(false);
   /** Whether the market has answered at all. */
@@ -145,6 +147,10 @@ export class ExchangeSession {
             this.marketKnown = true;
           }, () => {}),
         this.latestTrades().catch(() => {}),
+        this.service.market('swaps/history?mine=1').then(
+          page => { this.own = parseOwnTrades((page as HistoryPage | null)?.swaps); },
+          // Signed out, nobody's trades are the person's; otherwise those known stay marked.
+          reason => { if (errorText(reason) === 'signed-out') this.own = []; }),
       ]);
       if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
       // The orders and the book matter most: say what failed of them.

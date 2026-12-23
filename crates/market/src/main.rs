@@ -612,6 +612,7 @@ async fn main() -> Result<()> {
     };
     if openrouter.is_some() {
         orien_market::api::watch_screening(app.clone());
+        orien_market::ai_check::watch(app.clone());
     }
     orien_market::alerts::watch(app.clone(), openrouter);
     if let (Some(path), Some(workflow)) = (&args.didit_key, &args.didit_workflow) {

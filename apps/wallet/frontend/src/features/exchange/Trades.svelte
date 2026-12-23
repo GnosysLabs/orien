@@ -1,6 +1,6 @@
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
-  import { effective, ornText, priceIn } from '../../services/market.ts';
+  import { effective, ornText, ownSides, priceIn } from '../../services/market.ts';
   import { ago } from './clock.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
@@ -8,6 +8,7 @@
   const d = display();
   const { t, settings } = d;
   const shownMoney = $derived(effective(session.money, session.rates));
+  const sides = $derived(ownSides(session.trades, session.own));
   let busy = $state(false);
   async function older() { busy = true; try { await session.olderTrades(); } finally { busy = false; } }
 </script>
@@ -19,7 +20,8 @@
     <div class="list">
       {#each session.trades as trade, i (trade.at + ':' + trade.orn + ':' + trade.sol)}
         {@const before = session.trades[i + 1]}
-        <div class="row">
+        {@const side = sides[i]}
+        <div class="row" class:mine={side} title={side && t(side === 'buy' ? 'You bought' : 'You sold')}>
           <span class="price" class:up={before && trade.price > before.price} class:down={before && trade.price < before.price}>{priceIn(trade.price, shownMoney, session.rates, settings.language)}</span>
           <span class="r">{ornText(trade.orn, settings.language)}</span>
           <span class="when">{ago(trade.at, d)}</span>
@@ -40,7 +42,10 @@
   .head { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
   .head span:nth-child(n+2), .r, .when { text-align: right; }
   .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .row { align-items: center; min-height: 29px; border-bottom: 1px solid var(--divider); color: var(--quiet); }
+  .row { position: relative; align-items: center; min-height: 29px; border-bottom: 1px solid var(--divider); color: var(--quiet); }
+  /* The person's own trades carry a bar at the edge, as their orders do in the order book. */
+  .row.mine { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .row.mine::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--accent); }
   .price { font-weight: 480; color: var(--ink); }
   .price.up { color: color-mix(in srgb, var(--good) 78%, var(--dim)); }
   .price.down { color: color-mix(in srgb, var(--danger, #e5675d) 72%, var(--dim)); }

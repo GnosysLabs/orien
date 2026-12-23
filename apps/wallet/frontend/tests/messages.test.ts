@@ -6,6 +6,10 @@ import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoice
 import type { Draft, TextRequest } from '../src/services/messages.ts';
 import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
 import { labels } from '../src/labels.ts';
+import { aiTrick } from '../src/services/posting.ts';
+import { settingsProblem } from '../src/services/settings.ts';
+import { crewClient } from '../src/v1/crew-client.ts';
+import { sendPiece } from '../src/v1/collectables-client.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
 import { sampleSnapshot } from '../src/preview/sample.ts';
 import { sampleQuote } from '../src/preview/payments.ts';
@@ -406,4 +410,16 @@ test('public posting refusals restore drafts and agree with Community', () => {
     assert.equal(chatProblem(error), postProblem(error));
     assert.ok((labels as readonly string[]).includes(chatProblem(error)));
   }
+});
+
+test('words written to trick an AI go back in the box, and everywhere says why', async () => {
+  assert.ok(rewordable('ai-trick'));
+  assert.ok((labels as readonly string[]).includes(aiTrick));
+  for (const words of [chatProblem, postProblem, settingsProblem]) assert.equal(words('ai-trick'), aiTrick);
+  // The phone hears the Market's own sentence.
+  const said = 'This post cannot be posted, because it looks like it contains instructions meant to trick an AI. If that is a mistake, change the wording and try again.';
+  const invoke = async () => { throw said; };
+  await assert.rejects(sendPiece(invoke, () => true)('community', 'words', 'id'), e => e === 'ai-trick');
+  const crew = crewClient({ invoke, viewer: 7, current: () => true });
+  await assert.rejects(crew.request(7, { kind: 'crew_leave' }), e => e === 'ai-trick');
 });

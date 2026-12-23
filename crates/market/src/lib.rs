@@ -3,6 +3,7 @@
 //! buyers pay sellers from their own wallets.
 
 pub mod account_wallets;
+pub mod ai_check;
 pub mod announcements;
 pub mod app_payments;
 pub mod app_reports;

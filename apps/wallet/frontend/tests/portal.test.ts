@@ -39,6 +39,11 @@ test('answers without words of their own', () => {
   assert.equal(refusal(503, 'Your message cannot be checked right now', 'unconfirmed'), 'checks-down');
   assert.equal(refusal(400, 'Public posting paused for repeated messages. Try again in 5 minutes.', ''), 'posting-five');
   assert.equal(refusal(400, 'something new', ''), 'refused');
+  const looks = (what: string) => `this post cannot be posted, because it looks like it contains ${what}. If that is a mistake, change the wording and try again`;
+  assert.equal(refusal(400, looks('a scam'), ''), 'moderated');
+  assert.equal(refusal(400, looks('instructions meant to trick an AI'), ''), 'ai-trick');
+  // `decode` looks for it before the general answer too.
+  assert.match(rust, /"meant to trick an AI"\) \{\s*"ai-trick"\s*\} else if reason\.contains\("cannot be posted, because it looks like"\)/);
 });
 
 test('ORN amounts beyond a JavaScript number stay exact, and only them', () => {

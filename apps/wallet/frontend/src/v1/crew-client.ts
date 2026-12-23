@@ -29,6 +29,7 @@ function refusal(error: unknown, write: boolean): string {
   if (reason.includes('comes at level')) return 'crew-level';
   if (/^not found\b/.test(reason)) return 'not-found';
   if (reason.includes('too many requests')) return 'slow-down';
+  if (reason.includes('meant to trick an ai')) return 'ai-trick';
   if (reason.includes('cannot be posted, because it looks like')) return 'moderated';
   if (reason.includes('recovery')) return 'recovery';
   if (reason.includes('blocked')) return 'blocked';

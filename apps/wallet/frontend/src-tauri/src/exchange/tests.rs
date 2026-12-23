@@ -843,6 +843,7 @@ fn an_order_list_from_1x_still_loads() {
     fs::write(file(&dir), old.to_string()).unwrap();
     let all = load(&dir);
     assert_eq!(all.len(), 1);
+    assert!(all[0].held.is_empty() && view(&all[0]).parts.is_empty());
     assert!(all[0].belongs_to("someone", Path::new("/w/main.wallet")));
     assert!(!all[0].belongs_to("someone", Path::new("/w/other.wallet")));
     assert!(all[0].belongs_to("me", Path::new("/w/other.wallet")), "a buyer's own address also claims it");
@@ -927,6 +928,12 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     assert_eq!(held.stage, OrderStage::LockingOrn);
     assert_eq!(held.problem.as_deref(), Some(APPROVAL));
     assert!(view(&held).needs_approval);
+    // The sale says by when its ORN must go, and until when the SOL waits.
+    let deadline = 1_800_000_000 + 4 * 3600;
+    let told = view(&held).parts;
+    assert_eq!(told.len(), 1);
+    assert_eq!((told[0].state.as_deref(), told[0].send_by, told[0].back_at), (Some("waiting"), deadline - 12_600, deadline));
+    assert_eq!((told[0].orn.as_str(), told[0].sol.as_str()), ("2.5", "0.05"));
     assert!(approving.locks.lock().unwrap().is_empty());
 
     // Approved, but Orien's epoch is about to close: not signed now (it
@@ -942,6 +949,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().len(), 1);
     assert_eq!(only(&dir).lock_until, 13);
+    assert_eq!(view(&only(&dir)).parts[0].state.as_deref(), Some("sent"));
     // The report went through but its answer was lost: the Market has it
     // already and refuses it again. Not stuck: what the Market says counts.
     *market.report_error.lock().unwrap() = Some("That part is no longer waiting for your ORN.".into());
@@ -1003,6 +1011,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     *live.gone.lock().unwrap() = true;
     step_all(&env, &live, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::Done, "done once the validators agree the ORN were claimed");
+    assert!(only(&dir).held.is_empty());
     change(&dir, |all| {
         all[0].sent = sent.clone();
         Ok(())
@@ -1859,6 +1868,87 @@ fn a_sale_drops_only_when_two_reads_30_s_apart_say_its_order_is_gone() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
     assert!(matches!(only(&dir).stage, OrderStage::Cancelled { .. }));
+}
+
+/// A buy order of this wallet's, live on the book as the Market's number 5.
+fn live_order(dir: &Path, owner: &str) -> KeptOrder {
+    let mine = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "b5", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": program(), "order_pubkey": b58(&[61u8; 32]),
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true,
+        "owner": owner, "server_id": 5 })).unwrap();
+    change(dir, |all| {
+        all.push(mine.clone());
+        Ok(())
+    })
+    .unwrap();
+    mine
+}
+
+#[test]
+fn a_buy_order_tells_what_each_held_part_waits_for_until_it_is_gone() {
+    let dir = folder("held");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let owner = wallet(&dir).address().to_string();
+    let mine = live_order(&dir, &owner);
+    let t = chain.0.lock().unwrap().time;
+    let deadline = t + 4 * 3600;
+    let says = |answer: Value| *market.mine.lock().unwrap() = answer;
+    let filling = |states: &[(u8, &str)]| {
+        // Another order's part under the same number is not this one's.
+        let mut parts = vec![serde_json::json!({ "id": 8, "order": 6, "index": 2, "state": "filled", "created": 1 })];
+        parts.extend(states.iter().map(|(index, state)| serde_json::json!({ "id": 9, "order": 5, "index": index, "state": state, "created": t - 40 })));
+        serde_json::json!({ "orders": [], "parts": [], "filling": parts })
+    };
+    let step = || {
+        let sol = chain.connect();
+        step_all(&Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market }, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        let order = only(&dir);
+        (order.stage.clone(), view(&order))
+    };
+    let on_chain = |left: u64, parts: &[(u8, u8, [u8; 32], [u8; 32], u64, u64, i64)]| chain.set_book(&[61; 32], book_bytes(&mine, left, parts));
+    let part = |index: u8, deadline: i64| (0, index, [0x33; 32], [7; 32], ORN / 4, 25_000_000, deadline);
+    let states = |view: &View| view.parts.iter().map(|p| p.state.clone()).collect::<Vec<_>>();
+
+    on_chain(ORN, &[]);
+    assert!(step().1.parts.is_empty());
+
+    // Taken. An older Market says nothing of it: told without a guess.
+    on_chain(ORN * 3 / 4, &[part(2, deadline)]);
+    says(serde_json::json!({ "orders": [], "parts": [] }));
+    let (stage, seen) = step();
+    assert_eq!(stage, OrderStage::Settling);
+    assert!(!seen.can_cancel);
+    let expected = PartView { orn: "1.25".into(), sol: "0.025".into(), since: t, send_by: deadline - 3 * 3600 - 1800, back_at: deadline, state: None };
+    assert_eq!(seen.parts, [expected]);
+    let json = serde_json::to_value(&seen).unwrap();
+    assert_eq!((json["parts"][0]["sendBy"].as_i64(), json["parts"][0]["backAt"].as_i64()), (Some(deadline - 12_600), Some(deadline)));
+
+    // The Market's word, step by step; what it said stays while it is silent.
+    says(filling(&[(2, "reserved")]));
+    let (_, seen) = step();
+    assert_eq!((states(&seen), seen.parts[0].since), (vec![Some("waiting".into())], t - 40));
+    says(filling(&[(2, "filled")]));
+    assert_eq!(states(&step().1), [Some("sent".into())]);
+    says(Value::Null);
+    chain.0.lock().unwrap().time += 60;
+    let (_, seen) = step();
+    assert_eq!((states(&seen), seen.parts[0].since), (vec![Some("sent".into())], t - 40));
+
+    // A second seller gives up: its SOL is held all the same.
+    on_chain(ORN / 2, &[part(2, deadline), part(3, deadline + 60)]);
+    says(filling(&[(2, "orn_claimed"), (3, "released")]));
+    assert_eq!(states(&step().1), [Some("arrived".into()), Some("dropped".into())]);
+    // The first is paid out and gone.
+    on_chain(ORN / 2, &[part(3, deadline + 60)]);
+    assert_eq!(states(&step().1), [Some("dropped".into())]);
+    // Past its time nothing is held, though Solana still lists it.
+    chain.0.lock().unwrap().time = deadline + 60;
+    let (stage, seen) = step();
+    assert_eq!(stage, OrderStage::Open);
+    assert!(seen.can_cancel && seen.parts.is_empty());
+    let kept: Vec<Value> = serde_json::from_slice(&fs::read(file(&dir)).unwrap()).unwrap();
+    assert!(kept[0].get("held").is_none(), "nothing kept for older builds to carry along");
 }
 
 #[test]

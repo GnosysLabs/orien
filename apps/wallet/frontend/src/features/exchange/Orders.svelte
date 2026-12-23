@@ -6,6 +6,8 @@
   import { bookUnit, effective, ornText, priceIn } from '../../services/market.ts';
   import { exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
+  import { clock, freeAt, heldStatus, isHeld, isSelling } from './held.ts';
+  import Held from './Held.svelte';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import { openLines, orderLine, reveal, solText, type OrderLine } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
@@ -120,18 +122,23 @@
       {#if order}
         {@const said = cancelStatus(cancelling, order.id, order.stage)}
         {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
-        <div class="line {line.side}" class:live={!!line.row && !said} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
+        {@const held = !said && isHeld(order)}
+        {@const free = held ? freeAt(order, Date.now() / 1000) : null}
+        <div class="line {line.side}" class:live={!!line.row && !said && !held} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
           onclick={() => show(order.id)} {...point(line)}>
           <button class="title" aria-label={orderTitle(order, d)} onclick={e => { e.stopPropagation(); show(order.id); }}>{t(line.side === 'buy' ? 'Buy' : 'Sell')}</button>
           {@render figures(line)}
-          <span class="status">{said ? t(said) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
+          <span class="status">{said ? t(said) : held ? t(heldStatus(order, Date.now() / 1000)) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
           <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
             {#if line.card && !said}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
             {#if button}
               <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
                 {t(button.label)}</button>
+            {:else if free}
+              <button class="action" disabled>{free.likely ? d.format('Cancel from {0}', clock(free.at, settings.language)) : t('Cancel')}</button>
             {/if}
           </span>
+          {#if held || (!said && isSelling(order))}<div class="about"><Held {order}/></div>{/if}
           <ChevronRight size={14}/>
         </div>
       {:else if offer}
@@ -182,6 +189,8 @@
   .line :global(svg) { color: var(--dim); }
   .acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: default; }
   .acts :global(.action) { min-height: 28px; }
+  .acts :global(.action) { white-space: nowrap; }
+  .about { grid-column: 2 / 7; grid-row: 2; padding-bottom: 8px; }
   .line.mine { cursor: default; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 0 var(--gx); border-bottom: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }
@@ -193,6 +202,7 @@
     .line:not(.bal) { grid-template-columns: 66px 15% 13% 18% minmax(0, 1fr) 14px; column-gap: 12px; row-gap: 3px; }
     .line .status { grid-area: 2 / 2 / auto / 5; padding: 0; font-size: 12px; }
     .line.head .status, .line.live .status { display: none; }
+    .about { grid-column: 2 / 6; grid-row: 3; }
     .acts { grid-column: 5; grid-row: 1 / span 2; }
     .acts :global(.action > span) { display: none; }
     .line > :global(:last-child) { grid-column: 6; grid-row: 1 / span 2; }

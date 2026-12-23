@@ -1912,6 +1912,52 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     });
     let (_, history) = market.ask("GET", "/api/market/swaps/history", None, None).await;
     assert_eq!(history["swaps"].as_array().unwrap().len(), 2);
+    // Both sides of each part find it among their own; Ivy, who gave hers up, has none.
+    for (who, side) in [(&sam, Some("buy")), (&maya, Some("sell")), (&ivy, None)] {
+        let (_, own) = market.ask("GET", "/api/market/swaps/history?mine=1", Some(who), None).await;
+        let own = own["swaps"].as_array().unwrap();
+        assert_eq!(own.len(), if side.is_some() { 2 } else { 0 });
+        assert!(own.iter().all(|t| t["mine"].as_str() == side));
+    }
+}
+
+#[tokio::test]
+async fn only_ones_own_trades_are_told_apart_in_the_history() {
+    const ORN: u64 = 1_000_000_000;
+    let market = Market::new();
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let ivy = sign_in_for_tests(&market.app, "Ivy");
+    let id = |name: &str| store_for_tests(&market.app, |s| s.account_by_name(name).unwrap().unwrap());
+    let (maya_id, sam_id, ivy_id) = (id("Maya"), id("Sam"), id("Ivy"));
+    store_for_tests(&market.app, |s| {
+        for (seller, buyer, orn) in [(maya_id, sam_id, 100), (ivy_id, maya_id, 200), (ivy_id, sam_id, 300)] {
+            let swap = s.swap_done_for_tests(seller, buyer, orn * ORN, "sol", orn * 1_000_000);
+            s.price_swap(swap, 10.0).unwrap();
+        }
+    });
+    // The public list says nothing of who traded, signed in or not.
+    for who in [None, Some(maya.as_str())] {
+        let (_, public) = market.ask("GET", "/api/market/swaps/history", who, None).await;
+        let rows = public["swaps"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|r| r.as_object().unwrap().keys().all(|k| ["orn", "coin", "lamports", "usd", "at"].contains(&k.as_str()))));
+    }
+    let own = async |who: &str| {
+        let (status, page) = market.ask("GET", "/api/market/swaps/history?mine=1", Some(who), None).await;
+        assert_eq!(status, StatusCode::OK);
+        let rows = page["swaps"].as_array().unwrap();
+        assert!(rows.iter().all(|r| r.as_object().unwrap().keys().all(|k| ["orn", "coin", "lamports", "at", "mine"].contains(&k.as_str()))));
+        let mut rows: Vec<_> = rows.iter().map(|r| (r["orn"].as_u64().unwrap() / ORN, r["mine"].as_str().unwrap().to_string())).collect();
+        rows.sort();
+        rows
+    };
+    let said = |rows: &[(u64, &str)]| rows.iter().map(|(orn, side)| (*orn, side.to_string())).collect::<Vec<_>>();
+    assert_eq!(own(&maya).await, said(&[(100, "sell"), (200, "buy")]));
+    assert_eq!(own(&sam).await, said(&[(100, "buy"), (300, "buy")]));
+    assert_eq!(own(&ivy).await, said(&[(200, "sell"), (300, "sell")]));
+    let (status, _) = market.ask("GET", "/api/market/swaps/history?mine=1", None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
 /// A small PNG, as base64, standing in for a screenshot.
@@ -2754,6 +2800,39 @@ async fn an_order_closed_with_an_undecided_last_part_becomes_done_once_that_part
     // Later passes change nothing.
     let _ = settle_once(&book.market.app).unwrap();
     assert_eq!(order().state, "done");
+}
+
+#[tokio::test]
+async fn a_buyer_sees_how_far_each_sale_into_their_own_orders_is_and_nobody_else_does() {
+    let book = book_with_window(4 * 3600).await;
+    let buyer = book_buyer(&book);
+    let filling = async |who: &str| {
+        let (status, mine) = book.market.ask("GET", "/api/market/books/mine", Some(who), None).await;
+        assert_eq!(status, StatusCode::OK);
+        mine["filling"].as_array().unwrap().clone()
+    };
+    assert!(filling(&buyer).await.is_empty());
+    // Ivy takes a part and gives it up; Maya's ORN lock is reported.
+    let (status, res) = book.reserve(&book.ivy, 0x44, 200 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    let ivys = res["part"]["id"].as_i64().unwrap();
+    assert_eq!(filling(&buyer).await[0]["state"], "reserved");
+    let (status, _) = book.market.ask("POST", &format!("/api/market/books/parts/{ivys}/abandon"), Some(&book.ivy), Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (mayas, index, _) = book.filled_part(8, 310).await;
+
+    let seen = filling(&buyer).await;
+    let states: Vec<_> = seen.iter().map(|p| (p["id"].as_i64().unwrap(), p["state"].as_str().unwrap())).collect();
+    assert_eq!(states, [(ivys, "released"), (mayas, "filled")], "one given up is still held on Solana, so still told");
+    assert_eq!((seen[1]["order"].as_i64(), seen[1]["index"].as_u64(), seen[1]["orn"].as_u64()), (Some(book.order_id), Some(index.into()), Some(400 * BOOK_ORN)));
+    // Nothing of who sells, or of the part's hash.
+    for part in &seen {
+        let mut keys: Vec<_> = part.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        assert_eq!(keys, ["created", "id", "index", "lamports", "order", "orn", "state"]);
+    }
+    // The sellers see their own parts as before, not the buyer's view.
+    assert!(filling(&book.maya).await.is_empty() && filling(&book.ivy).await.is_empty());
 }
 
 /// A session for the buyer of `book`'s order.

@@ -340,6 +340,7 @@ mod tests {
             offline: false,
             from_wallet: false,
             short_by: None,
+            parts: Vec::new(),
         }
     }
 

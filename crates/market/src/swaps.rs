@@ -228,6 +228,40 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The trades of the public history (`swap_history`, `funded_order_history`
+    /// and `book_history`) that `account` bought or sold in, newest first, with
+    /// the side it was on. Nothing about the other side. Up to `limit`.
+    pub fn own_trades(&self, account: i64, limit: u32) -> Result<Vec<serde_json::Value>> {
+        // An offer's `seller` is whoever posted it: the buyer of the ORN when its side is "buy".
+        let mut statement = self.db.prepare(
+            "SELECT orn, coin, amount, at, mine FROM (
+                 SELECT orn, coin, sats AS amount, finished AS at, usd, state,
+                        CASE WHEN (seller = ?1) = (side = 'sell') THEN 'sell' ELSE 'buy' END AS mine
+                 FROM swap_offers WHERE seller = ?1 OR taker = ?1
+                 UNION ALL
+                 SELECT p.orn, 'sol', p.lamports, p.finished, p.usd, p.state, CASE WHEN p.seller = ?1 THEN 'sell' ELSE 'buy' END
+                 FROM book_parts p JOIN book_orders o ON o.id = p.order_id WHERE p.seller = ?1 OR o.buyer = ?1
+                 UNION ALL
+                 SELECT orn, 'sol', lamports, finished, usd, state, CASE WHEN seller = ?1 THEN 'sell' ELSE 'buy' END
+                 FROM funded_orders WHERE seller = ?1 OR buyer = ?1
+             ) WHERE state = 'done' AND at IS NOT NULL AND usd IS NOT NULL
+             ORDER BY at DESC LIMIT ?2",
+        )?;
+        let rows = statement.query_map(params![account, limit], |r| {
+            let coin: String = r.get(1)?;
+            let amount = r.get::<_, i64>(2)? as u64;
+            let mut trade = serde_json::json!({
+                "orn": r.get::<_, i64>(0)? as u64,
+                "coin": coin,
+                "at": r.get::<_, i64>(3)? as u64,
+                "mine": r.get::<_, String>(4)?,
+            });
+            trade[if coin == "sol" { "lamports" } else { "sats" }] = serde_json::json!(amount);
+            Ok(trade)
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Swaps finished as done in the last ten minutes whose dollar value
     /// isn't kept yet: (id, coin, coin amount in its smallest unit).
     pub fn unpriced_swaps(&self) -> Result<Vec<(i64, String, u64)>> {
