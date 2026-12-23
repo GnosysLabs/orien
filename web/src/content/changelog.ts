@@ -45,7 +45,6 @@ export const CHANGELOG: Entry[] = [
       'On computers, drag the lines between the Exchange’s panels to make the chart, order book, trade form, recent trades or open orders larger or smaller. The wallet remembers your sizes, and a double-click on a line puts it back.',
       'On a Mac with an AI app connected, the wallet opens again by itself after an update. Updating from 2.6.0 or 2.7.0 can still leave it closed once: if it doesn’t come back, open it yourself.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-23',
