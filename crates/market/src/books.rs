@@ -303,8 +303,8 @@ pub trait BookChain: Send + Sync {
 }
 
 pub struct LiveBookChain {
-    /// The paid service, and the free ones when it fails: see `order_solana`
-    /// for how far their answers are trusted.
+    /// The free public services, mostly: see `order_solana` for how far their
+    /// answers are trusted.
     solana: Arc<OrderSolana>,
     program: Pubkey,
     relayer: Option<Keypair>,

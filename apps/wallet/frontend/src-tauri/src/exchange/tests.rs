@@ -2145,7 +2145,7 @@ fn find_my_funds_sweeps_nothing_while_a_list_has_entries_it_cant_read() {
 }
 
 // ---- When Solana can't be read ------------------------------------------------------
-// (The Market's paid Solana service, the wallet's backup, ran out of credits.)
+// (The free public services are busy, or can't be reached.)
 
 /// A buy order paid and opened: its open sent, the order Opening.
 fn opening(dir: &Path, chain: &Chain, market: &FakeMarket, w: &Wallet) -> (String, KeptOrder) {

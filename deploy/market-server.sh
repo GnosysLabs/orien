@@ -183,6 +183,14 @@ NEW=$STAGE/orien-market.new
 chmod 755 "$NEW"
 "$NEW" --help > /dev/null 2>&1 || { say "the new program doesn't run on this server"; "$NEW" --help 2>&1 | head -3; finish failed 1; }
 
+# Every option the service file passes, the new program must know: it stops at
+# once on one it doesn't.
+KNOWN=$("$NEW" --help 2>&1)
+while read -r option; do
+    grep -qE -- "^ +(-[a-zA-Z], )?$option( |$)" <<< "$KNOWN" ||
+        { say "the service file passes $option, which this program doesn't know: take it out of /etc/systemd/system/$SERVICE.service first, then systemctl daemon-reload"; finish failed 1; }
+done < <(systemctl show -p ExecStart --value "$SERVICE" 2>/dev/null | grep -oE -- '(^| )--[a-z][a-z0-9-]*' | tr -d ' ' | sort -u)
+
 if [ "$OLD" = "$WANT" ]; then
     say "this exact program is already live; nothing to do"
     printf '%s %s %s\n' "$COMMIT" "$REF" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RECORD"

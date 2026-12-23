@@ -1,7 +1,8 @@
-//! Solana as the buy orders read it and write to it: the paid service first
-//! (Helius, when its key is given), and the free public services only when
-//! that one fails: out of credits or busy (429), failing (5xx), not
-//! answering in time, or giving an answer that makes no sense.
+//! Solana as the Market reads it and writes to it: through the free public
+//! services. A service of your own (`--solana-rpc`) is asked first when one
+//! is set, and the free ones only when it fails: busy or out of credits
+//! (429), failing (5xx), not answering in time, or giving an answer that
+//! makes no sense.
 //!
 //! The free services lag, and one may be at an older block than another. One
 //! good answer from them is enough, but "it isn't there" never is:
@@ -26,7 +27,7 @@
 //!   a seller's ORN are locked for it. The book orders' own rule (two "no
 //!   account" reads 30 s apart in Solana's time) still comes on top of this.
 //!
-//! What the paid service says is taken as before.
+//! What a service of your own says is taken as it is.
 
 use anyhow::{Result, anyhow, bail};
 use orien_swap::solana::{self, Account, Pubkey, Solana, TransactionStatus};
@@ -34,10 +35,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// The free public Solana services the buy orders fall back on.
+/// The free public Solana services.
 pub const PUBLIC: [&str; 2] = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
 
-/// How long the paid service is passed over once it fails: asked again
+/// How long a service of your own is passed over once it fails: asked again
 /// after this, so one that is down or slow to time out doesn't hold up
 /// every read meanwhile.
 const PRIMARY_REST: Duration = Duration::from_secs(30);
@@ -78,7 +79,8 @@ pub fn not_seen_yet(error: &anyhow::Error) -> bool {
 }
 
 pub struct OrderSolana {
-    primary: Solana,
+    /// Services of your own, asked first; None when there are none.
+    primary: Option<Solana>,
     /// The primary services as they may be logged: any key hidden.
     shown: String,
     /// Each free service by itself, so their answers can be compared here.
@@ -98,12 +100,13 @@ struct State {
 
 impl OrderSolana {
     /// Solana through `primary`, falling back on `fallback` (those of them
-    /// that aren't already in `primary`; none: no fallback).
+    /// that aren't already in `primary`; none: no fallback). With no
+    /// `primary`, through `fallback` alone, by the same rules.
     pub fn new(primary: &[&str], fallback: &[&str]) -> OrderSolana {
         let same = |a: &str, b: &str| a.trim().trim_end_matches('/') == b.trim().trim_end_matches('/');
         let spare: Vec<&str> = fallback.iter().copied().filter(|f| !f.trim().is_empty() && !primary.iter().any(|p| same(p, f))).collect();
         OrderSolana {
-            primary: Solana::with(primary, None),
+            primary: (!primary.is_empty()).then(|| Solana::with(primary, None)),
             shown: primary.iter().map(|base| solana::hidden(base)).collect::<Vec<_>>().join(", "),
             spare: spare.iter().map(|base| Solana::with(&[base.trim()], None)).collect(),
             confirm: MISSING_CONFIRM,
@@ -156,11 +159,14 @@ impl OrderSolana {
     /// The primary's answer; the free services' when it fails, or while
     /// it rests after failing. Whether the answer is theirs.
     fn either<T>(&self, primary: impl FnOnce(&Solana) -> Result<T>, spare: impl FnOnce(&[Solana]) -> Result<T>) -> Result<(T, bool)> {
+        let Some(own) = &self.primary else {
+            return spare(&self.spare).map(|answer| (answer, true));
+        };
         if self.spare.is_empty() {
-            return primary(&self.primary).map(|answer| (answer, false));
+            return primary(own).map(|answer| (answer, false));
         }
         if !self.primary_resting() {
-            match primary(&self.primary) {
+            match primary(own) {
                 Ok(answer) => {
                     self.primary_answered();
                     return Ok((answer, false));
@@ -209,8 +215,10 @@ impl OrderSolana {
     /// with an error about the transaction itself is believed: the free
     /// services would only be paid to fail it again on Solana.
     pub fn send(&self, transaction: &[u8]) -> Result<String> {
-        if self.spare.is_empty() || !self.primary_resting() {
-            match self.primary.send(transaction) {
+        if let Some(own) = &self.primary
+            && (self.spare.is_empty() || !self.primary_resting())
+        {
+            match own.send(transaction) {
                 Ok(signature) => {
                     if !self.spare.is_empty() {
                         self.primary_answered();
@@ -383,10 +391,10 @@ mod tests {
     fn no_fallback_when_the_free_services_are_the_primary() {
         let same = OrderSolana::new(&PUBLIC, &PUBLIC);
         assert!(!same.has_fallback());
-        let paid = OrderSolana::new(&["https://mainnet.helius-rpc.com/?api-key=secret"], &PUBLIC);
-        assert!(paid.has_fallback());
-        assert!(!paid.shown.contains("secret"), "{}", paid.shown);
-        let off = OrderSolana::new(&["https://mainnet.helius-rpc.com/?api-key=secret"], &[]);
+        let own = OrderSolana::new(&["https://solana.example/?api-key=secret"], &PUBLIC);
+        assert!(own.has_fallback());
+        assert!(!own.shown.contains("secret"), "{}", own.shown);
+        let off = OrderSolana::new(&["https://solana.example/?api-key=secret"], &[]);
         assert!(!off.has_fallback());
     }
 

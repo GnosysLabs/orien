@@ -108,9 +108,8 @@ fn unreachable(error: &anyhow::Error) -> bool {
     })
 }
 
-/// `text` with the value of any `api-key=` in it hidden. The Market asks
-/// its paid Solana service (Helius) at an address that holds its key, and
-/// that address mustn't reach a log or a message.
+/// `text` with the value of any `api-key=` in it hidden: a service's address
+/// can hold a key, which mustn't reach a log or a message.
 pub fn hidden(text: &str) -> String {
     const NAME: &str = "api-key=";
     let mut shown = String::with_capacity(text.len());
@@ -205,15 +204,13 @@ impl Rpc {
             Ok(response) => response.into_string()?,
             Err(ureq::Error::Status(code, response)) if code == 429 || code >= 500 => {
                 let asked = response.header("retry-after").and_then(|after| after.trim().parse::<u64>().ok());
-                // Orien's own relay, or any service asked alone (the
-                // Market's Helius): asked again in seconds, never left
-                // alone for minutes.
-                let length = if self.base == RELAY || self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
+                // A service asked alone is asked again in seconds, never
+                // left alone for minutes.
+                let length = if self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
                 rest_but_ask_after(&self.base, Duration::from_secs(length), BUSY_NEEDED);
                 bail!("{} is busy ({code}); asking the other services", self.shown)
             }
-            // ureq's own text names the address, and the Market's holds its
-            // key: told again without it. Failing on the way stays an
+            // ureq's own text names the address, which can hold a key: told again without it. Failing on the way stays an
             // io::Error, so `unreachable` still knows it.
             Err(ureq::Error::Transport(failed)) => {
                 let failed = std::io::Error::other(hidden(&failed.to_string()));
@@ -225,7 +222,7 @@ impl Rpc {
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
-                rest_but_ask_after(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST }, BUSY_NEEDED);
+                rest_but_ask_after(&self.base, if self.alone { Duration::from_secs(3) } else { REST }, BUSY_NEEDED);
             }
             bail!("{}: {}", self.shown, error["message"].as_str().unwrap_or("an error"));
         }
@@ -278,8 +275,8 @@ fn slot_of(answer: &Value) -> u64 {
 struct Seen<T> {
     slot: u64,
     value: T,
-    /// It stands without a second one even when it says "missing": Orien's
-    /// own service, the only one there is, or the only one asked.
+    /// It stands without a second one even when it says "missing": the only
+    /// one there is, or the only one asked.
     alone: bool,
 }
 
@@ -366,9 +363,6 @@ pub struct TransactionStatus {
     pub error: Option<Value>,
 }
 
-/// orien.network's Solana relay, for Orien Wallet.
-pub const RELAY: &str = "https://orien.network/api/market/solana";
-
 /// Free public Solana services, asked straight from the wallet the way its
 /// Bitcoin and Ethereum balances are: each wallet uses its own free
 /// allowance, so no shared plan can run out for everyone at once.
@@ -387,30 +381,18 @@ pub struct Solana {
     /// Take the first service's answer rather than comparing several: see
     /// [`Solana::first_answer`].
     one: bool,
-    /// Orien's own service's answer is enough when the others give none: see
-    /// [`Solana::ours_alone_will_do`].
-    ours_will_do: bool,
-    /// Which service is Orien's own: the first, unless said otherwise.
-    ours: usize,
 }
 
 impl Solana {
-    /// Solana's main network: the free public services first, then
-    /// orien.network's relay (to a paid service, Helius) as the backup.
+    /// Solana's main network, through the free public services.
     ///
-    /// Balances, history and sends take the first service that answers, so
-    /// the relay is only asked when both free services turn the wallet away
-    /// or can't be reached. With the relay first, every wallet shared one
-    /// Helius plan, and when its credits ran out nobody's SOL, USDC or USDT
-    /// showed. Swaps ask every service at once and go by the first good
-    /// answer; a "missing" needs two of them, or the relay's alone if the
-    /// public ones give none.
+    /// Balances, history and sends take the first service that answers.
+    /// Swaps ask every service at once and go by the first good answer; a
+    /// "missing" needs two of them.
     pub fn mainnet() -> Solana {
-        let [publicnode, solana] = MAINNET_PUBLIC;
-        let mut network = Solana::with(&[publicnode, solana, RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
+        let mut network = Solana::with(&MAINNET_PUBLIC, Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
         network.usdc = MAINNET_USDC;
-        network.ours = 2;
-        network.ours_alone_will_do()
+        network
     }
 
     /// Solana's test network, with orien-lock.
@@ -421,7 +403,7 @@ impl Solana {
     pub fn with(bases: &[&str], lock_program: Option<Pubkey>) -> Solana {
         let alone = bases.len() == 1;
         let rpcs = bases.iter().map(|base| Rpc { alone, ..Rpc::at(base) }).collect();
-        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false, ours: 0 }
+        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false }
     }
 
     /// For sending your own SOL or USDC: go by the first service that
@@ -433,17 +415,6 @@ impl Solana {
     /// service, since they act on what Solana says another person did.
     pub fn first_answer(mut self) -> Solana {
         self.one = true;
-        self
-    }
-
-    /// Where a second service must agree that something is missing, Orien's
-    /// own one's word stands by itself when the others give none. Ours is
-    /// orien.network's relay; the others are free public services, which
-    /// some countries block. Without this, nobody there could finish buying
-    /// or selling ORN for SOL. A public service's "missing" never stands
-    /// alone.
-    pub fn ours_alone_will_do(mut self) -> Solana {
-        self.ours_will_do = true;
         self
     }
 
@@ -496,7 +467,7 @@ impl Solana {
     }
 
     /// The answers that count: every service's but those well behind
-    /// another's. One left by itself (not ours) counts only while it is
+    /// another's. One left by itself counts only while it is
     /// close to this computer's clock. When only one answers and it is a
     /// `missing`, the resting services are asked as well. An error if none
     /// counts.
@@ -517,7 +488,7 @@ impl Solana {
         for (i, result) in results.into_iter().enumerate() {
             match result {
                 Ok((slot, value)) if slot.saturating_add(BEHIND_SLOTS) >= newest => {
-                    seen.push((i, Seen { slot, value, alone: self.rpcs.len() == 1 || (self.ours_will_do && i == self.ours) }));
+                    seen.push((i, Seen { slot, value, alone: self.rpcs.len() == 1 }));
                 }
                 Ok(_) => {}
                 Err(error) => last = Some(error),
@@ -656,8 +627,8 @@ impl Solana {
 
     /// An account, finalized. One service that shows it is enough (the most
     /// up to date, if several do). None only when a second one agrees that
-    /// it isn't there, or ours says so and no other answers; one service's
-    /// word alone is an error, [`one_says_missing`].
+    /// it isn't there; one service's word alone is an error,
+    /// [`one_says_missing`], unless it is the only one there is.
     pub fn account(&self, who: &Pubkey) -> Result<Option<Account>> {
         self.shown(who, |_| true)
     }
@@ -762,8 +733,8 @@ impl Solana {
 
     /// Whether a transaction that could land up to block height `last` never
     /// did and no longer can, so it may be made again. A wrong yes pays
-    /// twice, so one service's word is never enough: a second one (or ours,
-    /// when no other answers) must be past that height too and not have it,
+    /// twice, so one service's word is never enough (unless it is the only
+    /// one there is): a second one must be past that height too and not have it,
     /// or have it as failed. Each is asked both, so one that is behind can't
     /// say "not here" while another says the time is over. False when any
     /// shows it landed, or while it isn't known.
@@ -781,9 +752,8 @@ impl Solana {
         if results.iter().flatten().count() == 1 && self.ask_resting(&ask, &mut results) {
             self.rest_unreachable(&results);
         }
-        let ours = self.rpcs.len() == 1 || (self.ours_will_do && matches!(results.get(self.ours), Some(Ok(_))));
         let answers: Vec<Option<bool>> = results.into_iter().flatten().collect();
-        Ok(answers.iter().all(|gone| *gone == Some(true)) && (answers.len() > 1 || (answers.len() == 1 && ours)))
+        Ok(answers.iter().all(|gone| *gone == Some(true)) && (answers.len() > 1 || (answers.len() == 1 && self.rpcs.len() == 1)))
     }
 
     /// The finalized block height: the least any service that answers gives.
@@ -1131,7 +1101,7 @@ mod tests {
 
     #[test]
     fn a_key_in_a_service_address_never_reaches_a_message() {
-        assert_eq!(hidden("https://mainnet.helius-rpc.com/?api-key=0a1b-2c3d_4e"), "https://mainnet.helius-rpc.com/?api-key=…");
+        assert_eq!(hidden("https://solana.example/?api-key=0a1b-2c3d_4e"), "https://solana.example/?api-key=…");
         assert_eq!(hidden("https://x.io/?api-key=abc&cluster=main: Connection Failed"), "https://x.io/?api-key=…&cluster=main: Connection Failed");
         assert_eq!(hidden("a: https://a/?api-key=k1 then https://b/?api-key=k2."), "a: https://a/?api-key=… then https://b/?api-key=….");
         assert_eq!(hidden("https://api.mainnet-beta.solana.com"), "https://api.mainnet-beta.solana.com");
@@ -1217,6 +1187,15 @@ mod tests {
                     let _ = write!(stream, "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                     continue;
                 }
+                // Solana's clock, when that is asked for: this computer's.
+                let value = if String::from_utf8_lossy(&request).contains(CLOCK) {
+                    use base64::Engine;
+                    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+                    let clock = [[0u8; 32].as_slice(), &time.to_le_bytes()].concat();
+                    json!({ "lamports": 1, "owner": text(&SYSTEM_PROGRAM), "executable": false, "data": [base64::engine::general_purpose::STANDARD.encode(clock), "base64"] })
+                } else {
+                    json!(value)
+                };
                 let body = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{{"context":{{"slot":1}},"value":{value}}}}}"#);
                 let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             }
@@ -1244,8 +1223,8 @@ mod tests {
         // them. A send's questions are settled by the one that does, at
         // once, where comparing services would wait on the silent two and
         // then refuse.
-        let (ours, silent_one, silent_two) = (service(Some(140_000_000)), service(None), service(None));
-        let network = Solana::with(&[&ours, &silent_one, &silent_two], None).first_answer();
+        let (up, silent_one, silent_two) = (service(Some(140_000_000)), service(None), service(None));
+        let network = Solana::with(&[&up, &silent_one, &silent_two], None).first_answer();
         let asked = std::time::Instant::now();
         assert_eq!(network.balance(&[7; 32]).unwrap(), 140_000_000);
         assert!(asked.elapsed() < Duration::from_secs(3), "waited on a service that wasn't needed");
@@ -1267,28 +1246,17 @@ mod tests {
     }
 
     #[test]
-    fn ours_alone_is_enough_where_the_public_services_cannot_be_reached() {
-        // With the two public ones out of reach, ours is taken alone, if
-        // that's allowed, even when its clock can't be read (these pretend
-        // services have none).
-        let (ours, blocked_one, blocked_two) = (service(Some(7_000)), nowhere(), nowhere());
-        let strict = Solana::with(&[&ours, &blocked_one, &blocked_two], None);
-        assert!(strict.balance(&[1; 32]).is_err());
-        let network = Solana::with(&[&ours, &blocked_one, &blocked_two], None).ours_alone_will_do();
-        assert_eq!(network.balance(&[2; 32]).unwrap(), 7_000);
+    fn a_service_left_alone_must_show_that_it_is_up_to_date() {
+        // The others can't be reached, and this one has no clock to go by.
+        let (one, blocked_one, blocked_two) = (service(Some(7_000)), nowhere(), nowhere());
+        assert!(through(&[&blocked_one, &one, &blocked_two]).balance(&[1; 32]).is_err());
         // The two that couldn't be reached are left alone for a while.
         assert!(resting(&blocked_one).is_some() && resting(&blocked_two).is_some());
-        assert!(resting(&ours).is_none());
-
-        // A public service's never is: it must show that it's up to date.
-        let (gone, public, blocked) = (nowhere(), service(Some(9)), nowhere());
-        let network = Solana::with(&[&gone, &public, &blocked], None).ours_alone_will_do();
-        assert!(network.balance(&[3; 32]).is_err());
+        assert!(resting(&one).is_none());
 
         // When they all answer from the same slot, the least stands.
-        let (ours, low, high) = (service(Some(50)), service(Some(40)), service(Some(60)));
-        let network = Solana::with(&[&ours, &low, &high], None).ours_alone_will_do();
-        assert_eq!(network.balance(&[4; 32]).unwrap(), 40);
+        let (mid, low, high) = (service(Some(50)), service(Some(40)), service(Some(60)));
+        assert_eq!(through(&[&mid, &low, &high]).balance(&[4; 32]).unwrap(), 40);
     }
 
     /// A pretend service whose chain is at `slot` (and block height), `late`
@@ -1384,8 +1352,7 @@ mod tests {
         assert_eq!(or_missing::<Account>(Err(error)).unwrap(), None);
         assert!(or_missing::<Account>(Err(anyhow!("anything else"))).is_err());
         assert_eq!(through(&[&one, &gone, &two]).account(&[26; 32]).unwrap(), None);
-        // Orien's own, and the only one there is, need no second.
-        assert_eq!(through(&[&one, &gone]).ours_alone_will_do().account(&[26; 32]).unwrap(), None);
+        // The only one there is needs no second.
         assert_eq!(through(&[&one]).account(&[26; 32]).unwrap(), None);
     }
 
@@ -1399,27 +1366,24 @@ mod tests {
         assert!(!says(&[&one, &early], 950), "one of them isn't past its time");
         assert!(!says(&[&one, &two, &landed], 950), "one has it");
         assert!(!says(&[&one, &two], 1_005), "it can still land");
-        assert!(through(&[&one, &gone]).ours_alone_will_do().never_landed("x", 950).unwrap());
+        assert!(says(&[&one], 950), "the only one there is");
     }
 
     #[test]
     fn a_busy_service_is_asked_again_within_seconds_when_no_other_answers() {
         let (busy, gone) = (busy_once(5), nowhere());
-        let network = through(&[&busy, &gone]).ours_alone_will_do();
+        let network = through(&[&busy, &gone]);
         assert!(network.balance(&[27; 32]).is_err(), "busy once");
         std::thread::sleep(BUSY_NEEDED + Duration::from_millis(200));
         assert_eq!(network.balance(&[27; 32]).unwrap(), 5);
     }
 
     #[test]
-    fn mainnet_asks_the_free_services_first_and_the_relay_last() {
+    fn mainnet_asks_only_the_free_services() {
         let network = Solana::mainnet();
         let bases: Vec<&str> = network.rpcs.iter().map(|rpc| rpc.base.as_str()).collect();
-        assert_eq!(bases, [MAINNET_PUBLIC[0], MAINNET_PUBLIC[1], RELAY]);
-        // Swaps still let the relay's answer stand alone: it's the one
-        // marked as ours, though it's asked last.
-        assert!(network.ours_will_do);
-        assert_eq!(network.rpcs[network.ours].base, RELAY);
+        assert_eq!(bases, MAINNET_PUBLIC);
+        assert!(!bases.iter().any(|base| base.contains("orien.network")));
     }
 
     #[test]
@@ -1450,25 +1414,11 @@ mod tests {
     }
 
     #[test]
-    fn ours_stands_alone_wherever_it_is_in_the_list() {
-        let (blocked_one, blocked_two, ours) = (nowhere(), nowhere(), service(Some(8_000)));
-        let mut network = Solana::with(&[&blocked_one, &blocked_two, &ours], None);
-        network.ours = 2;
-        let network = network.ours_alone_will_do();
-        assert_eq!(network.balance(&[11; 32]).unwrap(), 8_000);
-        // A public service first in the list isn't ours.
-        let (public, gone_one, gone_two) = (service(Some(9)), nowhere(), nowhere());
-        let mut network = Solana::with(&[&public, &gone_one, &gone_two], None);
-        network.ours = 2;
-        assert!(network.ours_alone_will_do().balance(&[12; 32]).is_err());
-    }
-
-    #[test]
     fn services_are_asked_at_the_same_time() {
         // Two services that take the call and never answer: the wait is one
         // service's patience, not one after the other.
-        let (ours, silent_one, silent_two) = (service(Some(3)), service(None), service(None));
-        let network = Solana::with(&[&ours, &silent_one, &silent_two], None).ours_alone_will_do();
+        let (up, silent_one, silent_two) = (node(1_000, 15, Some(3)), service(None), service(None));
+        let network = through(&[&up, &silent_one, &silent_two]);
         let asked = std::time::Instant::now();
         assert_eq!(network.balance(&[5; 32]).unwrap(), 3);
         assert!(asked.elapsed() < Duration::from_secs(18), "the silent services were waited on in turn: {:?}", asked.elapsed());
