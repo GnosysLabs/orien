@@ -296,6 +296,11 @@ pub trait BookChain: Send + Sync {
     fn filler(&self) -> Option<Pubkey>;
     fn now(&self) -> Result<i64>;
     fn read(&self, order: &Pubkey) -> Result<Option<BookAccount>>;
+    /// Solana's time, and those of `orders` seen there with it. One that
+    /// isn't among them is only known by [`BookChain::read`].
+    fn look(&self, _orders: &[Pubkey]) -> Result<(i64, HashMap<Pubkey, BookAccount>)> {
+        Ok((self.now()?, HashMap::new()))
+    }
     #[allow(clippy::too_many_arguments)]
     fn fill(&self, order: &Pubkey, index: usize, hash: &[u8; 32], proof: &[[u8; 32]; book::DEPTH], seller: &Pubkey, orn: u64, window: i64) -> Result<String>;
     fn claim(&self, order: &Pubkey, slot: u8, seller: &Pubkey, buyer: &Pubkey, secret: &[u8; 32]) -> Result<String>;
@@ -339,6 +344,13 @@ impl BookChain for LiveBookChain {
     }
     fn read(&self, order: &Pubkey) -> Result<Option<BookAccount>> {
         self.solana.read(order, |account| BookAccount::read(account, &self.program))
+    }
+    fn look(&self, orders: &[Pubkey]) -> Result<(i64, HashMap<Pubkey, BookAccount>)> {
+        match self.solana.look(orders) {
+            Ok((time, found)) => Ok((time, found.iter().filter_map(|(at, account)| Some((*at, BookAccount::read(account, &self.program)?))).collect())),
+            // Read one by one then.
+            Err(_) => Ok((self.now()?, HashMap::new())),
+        }
     }
     fn fill(&self, order: &Pubkey, index: usize, hash: &[u8; 32], proof: &[[u8; 32]; book::DEPTH], seller: &Pubkey, orn: u64, window: i64) -> Result<String> {
         let filler = self.filler().ok_or_else(|| anyhow!("no Solana relayer key configured"))?;
@@ -1002,6 +1014,15 @@ impl Store {
         Ok(())
     }
 
+    fn any_book_part_under_way(&self) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM book_parts WHERE state IN ('reserved', 'filled', 'orn_claimed'))", [], |r| r.get(0))?)
+    }
+
+    /// Whether a part of the order is under way.
+    fn book_order_busy(&self, id: i64) -> Result<bool> {
+        Ok(self.book_parts_of(id)?.iter().any(under_way))
+    }
+
     fn active_book_ids(&self) -> Result<Vec<i64>> {
         let mut stmt = self.db.prepare(
             "SELECT id FROM book_orders WHERE state IN ('open', 'closing')
@@ -1205,14 +1226,30 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
     static SETTLING: Mutex<()> = Mutex::new(());
     let _one = SETTLING.lock().unwrap_or_else(|p| p.into_inner());
     let ids = app.store_lock().active_book_ids()?;
-    let t = chain.now()?;
+    // With no order there is nothing to ask Solana.
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let mut quiet = Vec::new();
+    for &id in &ids {
+        if !app.store_lock().book_order_busy(id)?
+            && let Some(order) = app.store_lock().book_order(id)?
+            && let Ok(at) = solana::address(&order.order_pubkey)
+        {
+            quiet.push(at);
+        }
+    }
+    let (t, mut seen) = chain.look(&quiet)?;
     let mut settled = 0;
     for id in ids {
         let Some(order) = app.store_lock().book_order(id)? else { continue };
         let Ok(order_pk) = solana::address(&order.order_pubkey) else { continue };
         let Ok(buyer_pk) = solana::address(&order.buyer_sol) else { continue };
         let parts = app.store_lock().book_parts_of(id)?;
-        let acct = match chain.read(&order_pk) {
+        // As it was seen with the others, unless a part is under way by now:
+        // what is paid out goes by a read of its own, made after the parts'.
+        let seen = seen.remove(&order_pk).filter(|_| !parts.iter().any(under_way));
+        let acct = match seen.map_or_else(|| chain.read(&order_pk), |acct| Ok(Some(acct))) {
             Ok(acct) => acct,
             Err(e) => {
                 eprintln!("book order #{id}: cannot read Solana: {e}");
@@ -1559,12 +1596,24 @@ fn notify(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) {
     });
 }
 
-/// Settles part-filling orders every few seconds.
+/// Whether a part still has something to do on Solana or Orien.
+fn under_way(part: &BookPart) -> bool {
+    matches!(part.state.as_str(), "reserved" | "filled" | "orn_claimed")
+}
+
+/// Settles part-filling orders every few seconds while a part is under way,
+/// and otherwise looks at them every other time: they only wait for a seller,
+/// for their buyer to cancel, or to expire.
 pub fn watch(app: Arc<crate::api::App>) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(8));
+        let mut skipped = true;
         loop {
             tick.tick().await;
+            skipped = !skipped && !app.store_lock().any_book_part_under_way().unwrap_or(true);
+            if skipped {
+                continue;
+            }
             let app = app.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 if let Err(e) = settle_once(&app) {

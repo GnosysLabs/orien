@@ -721,6 +721,7 @@ fn wait_in_line(id: u64) {
 }
 
 fn finish(id: u64, result: Result<Value>) {
+    progress(id, Progress::end);
     if let Some(action) = lock(&ACTIONS).iter_mut().find(|action| action.id == id) {
         action.done = Some((Instant::now(), result));
     }
@@ -798,10 +799,17 @@ fn carry_out(call: &Call, list: bool, steps: &[Step]) -> Result<Value> {
         }
     }
     let whole = agree(call, &mut ready).err();
+    let shown = if whole.is_none() { begin(call, &ready)? } else { BTreeMap::new() };
+    let tell = |at: usize, now: Now| {
+        if let Some(part) = shown.get(&at) {
+            progress(call.action, |progress| progress.parts[*part].now = now);
+        }
+    };
     // Not opened for one: the person isn't asked again for each of the rest.
     let mut shut: Option<String> = None;
     let mut results = Vec::new();
-    for Ready { needs, plan: Plan { mut act, run, .. }, not } in ready {
+    for (at, Ready { needs, plan: Plan { mut act, run, .. }, not }) in ready.into_iter().enumerate() {
+        tell(at, Now::Doing);
         let made = (|| {
             // The person's no to all of it, but for what needs no yes.
             if let Some(why) = whole.as_ref().filter(|_| act.kind != "react") {
@@ -822,6 +830,10 @@ fn carry_out(call: &Call, list: bool, steps: &[Step]) -> Result<Value> {
             call.still()?;
             run(call, &mut act)
         })();
+        tell(at, match &made {
+            Ok(answer) => Now::Done(answer["id"].as_str().filter(|_| matches!(act.kind.as_str(), "buy_order" | "sell_order" | "reprice")).map(str::to_string)),
+            Err(why) => Now::Not(why.clone()),
+        });
         note(act, made.as_ref().err().cloned());
         results.push(made.map_err(told));
     }
@@ -961,6 +973,102 @@ pub fn ai_answer(id: u64, allow: bool, skip: Vec<usize>, words: BTreeMap<String,
         let words = words.into_iter().filter_map(|(at, words)| Some((at.parse().ok()?, words))).collect();
         let _ = question.reply.send((allow && any).then_some(Yes { skip, words }));
     }
+}
+
+// ---- How it goes ---------------------------------------------------------------------------
+
+/// Where a change the person allowed is.
+#[derive(Clone, Debug, PartialEq)]
+enum Now {
+    /// Those before it come first.
+    Waiting,
+    Doing,
+    /// Made. A new order by its id: it may still be on its way to the order book.
+    Done(Option<String>),
+    /// Not made, and why.
+    Not(String),
+}
+
+struct Part {
+    act: Act,
+    now: Now,
+}
+
+/// The changes of one yes, for the window to show how far they are
+/// (desktop/AiProgress.svelte). In memory only; the log has what came of them.
+struct Progress {
+    /// The action they belong to.
+    id: u64,
+    app: String,
+    /// Where the wallet they trade with keeps its orders, and its address.
+    root: PathBuf,
+    owner: String,
+    parts: Vec<Part>,
+    ended: Option<Instant>,
+}
+
+impl Progress {
+    /// Nothing more comes: what never got its turn, after a fault, wasn't made.
+    fn end(&mut self) {
+        for part in self.parts.iter_mut().filter(|part| matches!(part.now, Now::Waiting | Now::Doing)) {
+            part.now = Now::Not("Something went wrong.".into());
+        }
+        self.ended = Some(Instant::now());
+    }
+}
+
+static PROGRESS: Mutex<Vec<Progress>> = Mutex::new(Vec::new());
+/// How long what came of them can still be asked for, once all were made.
+const PROGRESS_KEPT: Duration = Duration::from_secs(600);
+
+fn progress(id: u64, change: impl FnOnce(&mut Progress)) {
+    if let Some(progress) = lock(&PROGRESS).iter_mut().find(|progress| progress.id == id) {
+        change(progress);
+    }
+}
+
+/// The person just allowed `ready`: from here on the window shows how far it
+/// is. What needs no yes, or was taken out, isn't shown. Returns each shown
+/// change's place there, by its place in the list.
+fn begin(call: &Call, ready: &[Ready]) -> Result<BTreeMap<usize, usize>> {
+    if !ready.iter().any(|one| needs_yes(&one.plan.act)) {
+        return Ok(BTreeMap::new());
+    }
+    let (app, root) = with_desk(&call.app, |desk| (desk.name(&call.by), desk.root.clone()))?;
+    let (places, parts) = parts_of(ready);
+    let mut all = lock(&PROGRESS);
+    all.retain(|progress| progress.ended.is_none_or(|at| at.elapsed() < PROGRESS_KEPT));
+    all.push(Progress { id: call.action, app, root, owner: call.owner.clone(), parts, ended: None });
+    Ok(places)
+}
+
+fn parts_of(ready: &[Ready]) -> (BTreeMap<usize, usize>, Vec<Part>) {
+    let shown = ready.iter().enumerate().filter(|(_, one)| one.not.is_none() && one.plan.act.kind != "react");
+    let (places, parts): (Vec<usize>, Vec<Part>) = shown.map(|(at, one)| (at, Part { act: one.plan.act.clone(), now: Now::Waiting })).unzip();
+    (places.into_iter().enumerate().map(|(part, at)| (at, part)).collect(), parts)
+}
+
+/// What the window shows of `progress`; `going_up` says whether an order
+/// that was placed isn't on the order book yet.
+fn shown(progress: &Progress, going_up: impl Fn(&str) -> bool) -> Value {
+    let part = |part: &Part| {
+        let (state, why) = match &part.now {
+            Now::Waiting => ("waiting", None),
+            Now::Doing => ("doing", None),
+            Now::Done(Some(order)) if going_up(order) => ("listing", None),
+            Now::Done(_) => ("done", None),
+            Now::Not(why) => ("not", Some(why)),
+        };
+        json!({ "act": part.act, "state": state, "why": why })
+    };
+    json!({ "id": progress.id, "app": progress.app, "parts": progress.parts.iter().map(part).collect::<Vec<_>>() })
+}
+
+/// How far the changes the person allowed are, the oldest first.
+#[tauri::command]
+pub async fn ai_progress() -> Vec<Value> {
+    let all = || lock(&PROGRESS).iter().map(|progress| shown(progress, |order| exchange_cmd::ai::going_up(&progress.root, &progress.owner, order))).collect();
+    tauri::async_runtime::spawn_blocking(all).await.unwrap_or_default()
 }
 
 // ---- Settings --------------------------------------------------------------------------------

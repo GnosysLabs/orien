@@ -27,8 +27,10 @@
    * (acceptFirstMouse). In the words being changed, Enter is a new line and
    * Escape only leaves them.
    */
-  let { host, prices, wait = false }: {
+  let { host, prices, wait = false, allowed }: {
     host: AskHost;
+    /** The person said yes to something: it begins now. */
+    allowed?: () => void;
     /** What a SOL is worth in each currency, as the Market lists it. */
     prices?: () => Promise<unknown>;
     /** A password is being typed: the question holds until that is over. */
@@ -134,6 +136,7 @@
     sending = true;
     try { await host.answer(asked.id, allow, allow ? [...out] : [], words).catch(() => {}); }
     finally { sending = false; drop(item => item.id === asked.id); }
+    if (allow) allowed?.();
   }
   function tick(place: number, on: boolean) {
     if (ask) taken = { from: ask.id, out: on ? out.filter(other => other !== place) : [...out, place].sort((a, b) => a - b) };

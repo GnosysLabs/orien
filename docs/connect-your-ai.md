@@ -63,6 +63,8 @@ The first trade allowed after the wallet was opened is also approved like a paym
 
 There are no daily limits: the person sees every trade before it happens.
 
+From the yes on, `AiProgress.svelte` shows on every page how far the changes are (`ai_progress`): waiting, in progress, on its way to the order book, done, or not done and why. It goes away by itself once all went well; with one that wasn't made it stays until closed. It is kept in memory only: the log says what came of each.
+
 Stop ends every app's access at once, and whatever is waiting. Orders already placed stay open.
 
 ## Orders

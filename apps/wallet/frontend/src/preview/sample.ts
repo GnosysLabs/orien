@@ -114,7 +114,8 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
   // Cards shared into the public room can refer to the feed’s local pictures.
   const chatPicture = messages.picture;
   if (chatPicture) messages.picture = name => chatPicture(name).catch(() => community.picture(name));
-  const exchange = sampleExchange(scenario !== 'Validators offline', () => selected().overview.balance);
+  const exchange = sampleExchange(scenario !== 'Validators offline', () => selected().overview.balance,
+    typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('placing'));
   return {
     controls: {
       sellable: exchange.sellable,

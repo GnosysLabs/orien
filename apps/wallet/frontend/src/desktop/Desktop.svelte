@@ -4,6 +4,7 @@
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type Prompt, type PromptHost } from './PasswordPrompt.svelte';
   import AiAsk from './AiAsk.svelte';
+  import AiProgress from './AiProgress.svelte';
   import { provideAi, type AskHost } from '../services/ai.ts';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
@@ -71,6 +72,7 @@
     next: after => bridge.core.invoke('ai_ask', { after }),
     open: () => bridge.core.invoke('ai_open'),
     answer: (id, allow, skip, words) => bridge.core.invoke('ai_answer', { id, allow, skip: skip ?? [], words: words ?? {} }),
+    progress: () => bridge.core.invoke('ai_progress'),
   };
   /** What a SOL is worth, for the amounts in its question: where the Exchange has it from. */
   const solPrices = () => network<{ solana?: unknown } | null>('exchange_market', { path: ordersPath }).then(page => page?.solana);
@@ -211,6 +213,7 @@
   }
 
   let workspace = $state<Workspace>();
+  let aiProgress = $state<AiProgress>();
   function manualRefresh() {
     if (!workspace?.refreshPage()) void refresh();
   }
@@ -651,7 +654,8 @@
   {#if !profile && !phone}<div class="drag" data-tauri-drag-region></div>{/if}
   {#if veiled}<div class="veil" aria-hidden="true"><Mark size={46}/></div>{/if}
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
-  {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0}/>{/if}
+  {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0} allowed={() => aiProgress?.look()}/>
+    <AiProgress bind:this={aiProgress} host={asks}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}

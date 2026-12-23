@@ -1,6 +1,6 @@
 import type { Label, Template } from '../../labels.ts';
 import type { Display } from '../../preferences.svelte.ts';
-import type { Act, AiApp, AiState, Done } from '../../services/ai.ts';
+import type { Act, AiApp, AiState, Done, Progress } from '../../services/ai.ts';
 import { priceIn, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { grouped, toUnits } from '../../services/staking.ts';
 import { engineText } from '../exchange/engine.ts';
@@ -175,3 +175,24 @@ export const configText = ({ command, args }: AiState['line']) => `{
     }
   }
 }`;
+
+export type PartState = Progress['parts'][number]['state'];
+const stateLabels: Record<PartState, Label> = {
+  waiting: 'Waiting', doing: 'In progress', listing: 'Going on the order book', done: 'Done', not: 'Not done.',
+};
+export const stateLabel = (state: PartState): Label => stateLabels[state];
+
+/**
+ * What the changes of one yes come to so far: how many are through, how many weren't made, and the
+ * one to name meanwhile: what is being made, or else what is on its way to the order book.
+ */
+export function progressOf({ parts }: Pick<Progress, 'parts'>) {
+  const count = (state: PartState) => parts.filter(part => part.state === state).length;
+  const done = count('done'), not = count('not');
+  return {
+    done, not, all: parts.length, over: done + not === parts.length,
+    /** Nothing is left but to wait for the order book. */
+    placed: !count('waiting') && !count('doing'),
+    now: parts.find(part => part.state === 'doing') ?? parts.find(part => part.state === 'listing') ?? parts.find(part => part.state === 'waiting'),
+  };
+}

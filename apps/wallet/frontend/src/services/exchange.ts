@@ -375,6 +375,27 @@ export class Poller {
   stop() { if (this.timer) clearInterval(this.timer); this.timer = undefined; }
 }
 
+/** A read that never runs twice at once: whoever asks meanwhile gets the one under way. */
+export class OneRead {
+  private going: Promise<void> | undefined;
+  private read: () => Promise<unknown>;
+  /** When the last one began, by `Date.now()`. */
+  began = 0;
+  constructor(read: () => Promise<unknown>) { this.read = read; }
+  run(): Promise<void> {
+    if (this.going) return this.going;
+    this.began = Date.now();
+    const going = this.read().then(() => {}, () => { /* the read keeps what went wrong */ }).finally(() => { this.going = undefined; });
+    return this.going = going;
+  }
+  private next: Promise<void> | undefined;
+  /** One that begins from now on: after the one under way, whose answer may be from before. */
+  fresh(): Promise<void> {
+    if (!this.going) return this.run();
+    return this.next ??= this.going.then(() => { this.next = undefined; return this.run(); });
+  }
+}
+
 export function errorText(error: unknown): string {
   return typeof error === 'string' ? error : error instanceof Error ? error.message : 'Something went wrong.';
 }

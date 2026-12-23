@@ -349,6 +349,8 @@ struct FakeMarket {
     mine: Mutex<Value>,
     /// Registering fails this many times first.
     fail_register: Mutex<u32>,
+    /// What it answers then, when it isn't that it can't be reached.
+    register_error: Mutex<Option<String>>,
     /// What reporting a fill answers, when it fails.
     report_error: Mutex<Option<String>>,
     /// Paths posted to (`board_post`).
@@ -364,7 +366,7 @@ impl Market for FakeMarket {
         let mut fail = self.fail_register.lock().unwrap();
         if *fail > 0 {
             *fail -= 1;
-            return Err("The Market can't be reached.".into());
+            return Err(self.register_error.lock().unwrap().clone().unwrap_or_else(|| "The Market can't be reached.".into()));
         }
         let mut all = self.registered.lock().unwrap();
         all.push((order_pubkey.to_string(), secrets.len()));
@@ -644,9 +646,7 @@ fn a_crash_between_saving_and_opening_is_picked_up_where_it_stopped() {
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
-    assert_eq!(only(&dir).stage, OrderStage::Registering);
-    step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
-    assert_eq!(only(&dir).stage, OrderStage::Open);
+    assert_eq!(only(&dir).stage, OrderStage::Open, "found open, it goes on the order book in the same step");
     assert_eq!(market.registered.lock().unwrap().len(), 1);
     assert_eq!(market.registered.lock().unwrap()[0].1, 64, "all 64 secrets");
     assert_eq!(chain.sent(), 2, "the open was not sent again; the second is the sweep of what was left");
@@ -670,8 +670,9 @@ fn a_crash_after_the_open_was_sent_does_not_open_it_twice() {
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &orien, &owner, Path::new("test.wallet")).unwrap();
-    assert_eq!(only(&dir).stage, OrderStage::Registering);
-    assert_eq!(chain.sent(), 0);
+    assert_eq!(only(&dir).stage, OrderStage::Open);
+    assert_eq!(market.registered.lock().unwrap().len(), 1);
+    assert_eq!(chain.sent(), 1, "not opened again: only what was left at its address goes back");
 }
 
 /// The Market answered the registration and the answer was lost: the order
@@ -2237,6 +2238,80 @@ fn find_my_funds_sweeps_nothing_while_a_list_has_entries_it_cant_read() {
     assert_eq!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap().returned_sol, show_sol(200_000_000 - FEE));
 }
 
+// ---- New buy orders, followed -------------------------------------------------------
+
+/// The follower steps new buy orders and nothing else, asks nothing of an
+/// open that can't be final yet, and is done once they are on the order book.
+#[test]
+fn new_buy_orders_are_followed_alone_until_they_are_on_the_order_book() {
+    let dir = folder("follow");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let id = own_buy(&env, &w, &owner, &b58(&own), 100_000_000).unwrap();
+    // An older one, open: the ordinary steps look after it. It isn't on
+    // the pretend Solana, so a step would note that.
+    change(&dir, |all| {
+        all.push(live_buy("older", 9, 77, &owner));
+        Ok(())
+    })
+    .unwrap();
+    let find = |id: &str| load(&dir).into_iter().find(|o| o.id == id).unwrap();
+    let mut opened = HashMap::new();
+    let follow = |opened: &mut HashMap<String, std::time::Instant>| {
+        let sol = chain.connect();
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+        step_placed(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet"), opened).unwrap().1
+    };
+    assert!(follow(&mut opened));
+    let order = find(&id);
+    assert_eq!((order.stage.clone(), chain.sent()), (OrderStage::Opening, 2), "{:?}", order.problem);
+    // Already there, but it is too soon to ask.
+    chain.set_book(&solana::address(&order.order_pubkey).unwrap(), book_bytes(&order, ORN, &[]));
+    assert!(follow(&mut opened));
+    assert_eq!(find(&id).stage, OrderStage::Opening);
+    *opened.get_mut(&id).unwrap() -= FINAL_AFTER;
+    assert!(!follow(&mut opened), "none is on its way any more");
+    assert!(opened.is_empty());
+    assert_eq!(find(&id).stage, OrderStage::Open);
+    assert_eq!(market.registered.lock().unwrap().len(), 1);
+    assert_eq!(chain.sent(), 3, "paid once, opened once, and the rest sent back");
+    let older = find("older");
+    assert!(older.stage == OrderStage::Open && older.gone_seen.is_none() && older.problem.is_none());
+}
+
+/// Orders placed while others are stepped (which holds the list) never share
+/// a number, and none is lost.
+#[test]
+fn orders_placed_at_once_while_others_are_stepped_never_share_a_number() {
+    let dir = folder("numbers");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 5_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    std::thread::scope(|scope| {
+        let (env, w, owner, own) = (&env, &w, &owner, &own);
+        for _ in 0..4 {
+            scope.spawn(move || own_buy(env, w, owner, &b58(own), 100_000_000).unwrap());
+        }
+        scope.spawn(move || {
+            for _ in 0..8 {
+                step_all(env, &FakeOrien::new(false), owner, Path::new("test.wallet")).unwrap();
+            }
+        });
+    });
+    let all = load(&dir);
+    let numbers: std::collections::BTreeSet<_> = all.iter().map(|o| o.key_index.unwrap()).collect();
+    assert_eq!((all.len(), numbers.len()), (4, 4));
+}
+
 // ---- When Solana can't be read ------------------------------------------------------
 // (The free public services are busy, or can't be reached.)
 
@@ -2264,8 +2339,17 @@ fn an_open_that_is_final_goes_on_even_when_its_order_cant_be_read() {
     let w = wallet(&dir);
     let owner = w.address().to_string();
     opening(&dir, &chain, &market, &w);
-    // The open is final, but no service will read the order's account.
+    // The open is final, but no service will read the order's account. Nor
+    // does the Market show it as final yet, which is no trouble so soon.
     chain.fail("getAccountInfo", true);
+    let not_yet = "That Solana order isn't finalized yet. Try again in a moment.";
+    change(&dir, |all| {
+        all[0].sent.as_mut().unwrap().1 = now() as i64;
+        Ok(())
+    })
+    .unwrap();
+    *market.register_error.lock().unwrap() = Some(not_yet.into());
+    *market.fail_register.lock().unwrap() = 1;
     let sol = chain.connect();
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
     step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
@@ -2273,7 +2357,17 @@ fn an_open_that_is_final_goes_on_even_when_its_order_cant_be_read() {
     assert_eq!(order.stage, OrderStage::Registering, "{:?}", order.problem);
     assert_eq!(order.problem, None);
     assert_eq!(chain.sent(), 2, "the open once, then what was left at its address goes back");
-    // The Market won't take it: said on the order, not a silent wait.
+    // Minutes later it still isn't: said on the order, not a silent wait.
+    change(&dir, |all| {
+        all[0].sent.as_mut().unwrap().1 -= 200;
+        Ok(())
+    })
+    .unwrap();
+    *market.fail_register.lock().unwrap() = 1;
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(view(&only(&dir)).problem.as_deref(), Some(not_yet));
+    // And anything else the Market says, at once.
+    *market.register_error.lock().unwrap() = None;
     *market.fail_register.lock().unwrap() = 1;
     step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
     let shown = view(&only(&dir));
@@ -2539,7 +2633,6 @@ fn a_buy_order_goes_all_the_way_on_one_good_service() {
                 assert_eq!(step().stage, OrderStage::Opening, "{services:?}");
                 let order_pk = solana::address(&order.order_pubkey).unwrap();
                 chain.set_book(&order_pk, book_bytes(&order, ORN, &[]));
-                assert_eq!(step().stage, OrderStage::Registering, "{services:?}");
                 assert_eq!(step().stage, OrderStage::Open, "{services:?}");
                 // Live, however long a service says it isn't there.
                 let before = chain.sent();
