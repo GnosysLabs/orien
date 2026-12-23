@@ -26,17 +26,19 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
-    date: '2026-12-23',
+    date: '2026-12-24',
     products: ['wallet'],
-    title: 'See what your stake earns',
+    version: '2.9.0',
+    title: 'Stake only where your ORN still earns',
     changes: [
-      'The Staking page has an earnings calculator, on a tab of its own on phones. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
-      'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
       'Every validator shows its room left: how much more ORN you can stake there. It now counts both limits, 20 times the validator’s own stake and an eighth of the vote.',
       'The wallet no longer lets you stake more than that. You can always unstake.',
+      'The Staking page has an earnings calculator, on a tab of its own on phones. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
+      'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
       'On the Exchange, the trade form always shows in full: the line between it and the recent trades no longer moves. The other lines still do.',
+      'A chat message that arrived is never sent a second time. Before, leaving Messages while one was on its way could post it again later.',
+      'On phones, a seller’s payment request is never paid twice, even if the connection drops right after you pay.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-23',
