@@ -64,6 +64,11 @@ const BOOK_CLAIM_MARGIN: i64 = 1_800;
 pub fn book_part_needs(orien: &dyn Orien) -> i64 {
     BOOK_ORN_EPOCHS as i64 * orien.epoch_seconds() as i64 + BOOK_CLAIM_MARGIN + 1_800
 }
+/// When a part held until `deadline` is too old for its seller's wallet to
+/// lock ORN for it: the lock could then outlast the part (see the steps).
+fn part_send_by(orien: &dyn Orien, deadline: i64) -> i64 {
+    deadline - BOOK_ORN_EPOCHS as i64 * orien.epoch_seconds() as i64 - BOOK_CLAIM_MARGIN
+}
 /// How many derived order addresses "Find my funds" checks.
 pub const SCAN: u32 = 300;
 /// How many empty addresses in a row, past the last used one, end a scan.
@@ -184,6 +189,25 @@ pub enum OrderStage {
     Cancelled { why: String },
 }
 
+/// A part of a buy order whose SOL Solana holds for its seller: what the
+/// buyer waits for, or what this wallet, as the seller, has to finish.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeldPart {
+    pub index: u8,
+    pub orn: u64,
+    pub lamports: u64,
+    /// When it was taken, or first seen here (Unix seconds, as all below).
+    pub since: i64,
+    /// From then on a seller's wallet no longer locks its ORN for it.
+    pub send_by: i64,
+    /// Its SOL is held until then, unless the sale finishes.
+    pub back_at: i64,
+    /// "waiting" for the seller's ORN, "sent", "arrived" (the buyer has
+    /// them) or "dropped" (given up); None while the Market hasn't said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+}
+
 /// One order as the wallet keeps it in `funded-orders.json`. The fields are
 /// those of 1.x, so its file loads as it is.
 #[derive(Clone, Serialize, Deserialize)]
@@ -291,6 +315,10 @@ pub struct KeptOrder {
     /// it. Asked again with the same name, this order is the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<String>,
+    /// Parts whose SOL is held on Solana just now: a buy order's own, or the
+    /// one part a sale is about.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<HeldPart>,
     /// Fields a newer build wrote that this one doesn't know: kept, and
     /// written back as they were.
     #[serde(flatten)]
@@ -722,6 +750,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         auto_paid: None,
         short_by: 0,
         request: new.request.map(str::to_string),
+        held: Vec::new(),
         extra: Default::default(),
     };
     // The key is journaled first, then the order listed. Whatever happens
@@ -1122,6 +1151,7 @@ pub fn fill_book_order(
         auto_paid: None,
         short_by: 0,
         request: None,
+        held: Vec::new(),
         extra: Default::default(),
     };
     change(env.dir, |all| {
@@ -1519,7 +1549,8 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     // ORN counted as bought once their part is claimed.
                     let busy: u64 = acct.parts.iter().map(|p| p.orn).sum();
                     order.orn_left = Some(acct.orn_left + busy);
-                    order.stage = if acct.parts.iter().any(|p| t < p.deadline) { OrderStage::Settling } else { OrderStage::Open };
+                    hold_parts(env, orien, order, &acct.parts, t);
+                    order.stage = if order.held.is_empty() { OrderStage::Open } else { OrderStage::Settling };
                     // Placed by an older build, or near its end: sellers are
                     // no longer offered it, so say so on the order.
                     if acct.orn_left > 0 && acct.terms.expiry.min(t + acct.terms.max_fill_window) < t + book_part_needs(orien) {
@@ -1652,6 +1683,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.stage = OrderStage::Cancelled { why: "that part on Solana doesn't match what you agreed".into() };
                 return Ok(());
             }
+            hold_sale(orien, order, part, t, "waiting");
             // This sale's own lock, signed already, had its end checked when
             // it was signed. It will land (with this wallet's next ORN
             // payment, if not now), so it is finished and watched from here,
@@ -1722,6 +1754,11 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             let acct = solana::or_missing(book).map_err(|e| e.to_string())?;
             let on_chain = acct.as_ref().and_then(|a| a.parts.iter().find(|p| p.index == index).map(|p| (p.slot, p.deadline, a.terms.buyer)));
             let secret = orien.proven(&LockRef { from: orien.me(), seq }).ok().and_then(|s| s.secret);
+            if let Some(part) = acct.as_ref().and_then(|a| a.parts.iter().find(|p| p.index == index)) {
+                hold_sale(orien, order, part, sol.time().unwrap_or_else(|_| now() as i64), "sent");
+            } else if !one_says {
+                order.held.clear();
+            }
             if let Some((slot, deadline, buyer)) = on_chain {
                 // The buyer's ORN were claimed (the secret is out) and the
                 // SOL still waits: the seller claims it, not waiting for the
@@ -1789,6 +1826,69 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
     }
 }
 
+/// Notes which parts of a buy order are held at Solana time `t`, and how far
+/// the Market says each is. Without its word, what it last said stays.
+fn hold_parts(env: &Env, orien: &dyn Orien, order: &mut KeptOrder, parts: &[books::Part], t: i64) {
+    let before = std::mem::take(&mut order.held);
+    order.held = parts
+        .iter()
+        .filter(|p| t < p.deadline)
+        .map(|p| {
+            // A number is used once per order: the same number is the same part.
+            let known = before.iter().find(|h| h.index == p.index);
+            HeldPart {
+                index: p.index,
+                orn: p.orn,
+                lamports: p.lamports,
+                since: known.map_or(t, |h| h.since),
+                send_by: part_send_by(orien, p.deadline),
+                back_at: p.deadline,
+                state: known.and_then(|h| h.state.clone()),
+            }
+        })
+        .collect();
+    // Asked only while something of it can still change.
+    if order.held.iter().all(|h| matches!(h.state.as_deref(), Some("arrived" | "dropped"))) {
+        return;
+    }
+    let Some(server_id) = order.server_id else { return };
+    let Ok(mine) = env.market.my_book_orders() else { return };
+    // An older Market doesn't list them.
+    let Some(filling) = mine["filling"].as_array() else { return };
+    for held in &mut order.held {
+        let Some(said) = filling.iter().find(|p| p["order"].as_i64() == Some(server_id) && p["index"].as_u64() == Some(held.index.into())) else { continue };
+        if let Some(created) = said["created"].as_i64().filter(|at| *at > 0) {
+            held.since = held.since.min(created);
+        }
+        let state = match said["state"].as_str() {
+            Some("reserved") => "waiting",
+            Some("filled") => "sent",
+            Some("orn_claimed" | "done") => "arrived",
+            Some("released" | "failed") => "dropped",
+            _ => continue,
+        };
+        held.state = Some(state.into());
+    }
+}
+
+/// Notes the part a sale of this wallet's is about, as Solana holds it.
+fn hold_sale(orien: &dyn Orien, order: &mut KeptOrder, part: &books::Part, t: i64, state: &str) {
+    order.held = vec![HeldPart {
+        index: part.index,
+        orn: part.orn,
+        lamports: part.lamports,
+        since: order.held.first().map_or_else(|| t.min(order.created as i64), |h| h.since),
+        send_by: part_send_by(orien, part.deadline),
+        back_at: part.deadline,
+        state: Some(state.into()),
+    }];
+}
+
+/// Whether an order at `stage` can have parts held that are worth telling.
+fn holds(stage: &OrderStage) -> bool {
+    matches!(stage, OrderStage::Open | OrderStage::Settling | OrderStage::Reserving | OrderStage::LockingOrn | OrderStage::ReportingFill)
+}
+
 /// What the Market says of this seller's part `part_id`, if it answers.
 fn market_part_state(env: &Env, part_id: i64) -> Option<String> {
     env.market.my_book_orders().ok().and_then(|mine| {
@@ -1811,6 +1911,15 @@ fn step_one(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
     }
     let reserving = order.role == OrderRole::Seller && order.stage == OrderStage::Reserving;
     let result = step_book(env, orien, order);
+    if !holds(&order.stage) {
+        order.held.clear();
+    }
+    // ORN locked at this very step, or found locked after a crash.
+    if order.role == OrderRole::Seller && order.stage == OrderStage::ReportingFill {
+        for held in &mut order.held {
+            held.state = Some("sent".into());
+        }
+    }
     // A sale given up before its ORN were locked: the Market frees that part
     // of the buyer's order now rather than hold it for hours. Best effort
     // (the Market frees it when its time runs out anyway).
@@ -2153,6 +2262,21 @@ pub struct View {
     pub from_wallet: bool,
     /// SOL to add to this wallet's Solana address for it to pay (offers).
     pub short_by: Option<String>,
+    /// Parts of a buy order whose SOL is held for a seller just now (book
+    /// orders, and sales into them).
+    pub parts: Vec<PartView>,
+}
+
+/// A held part as the window shows it. Times are Unix seconds.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PartView {
+    pub orn: String,
+    pub sol: String,
+    pub since: i64,
+    pub send_by: i64,
+    pub back_at: i64,
+    pub state: Option<String>,
 }
 
 pub fn view(o: &KeptOrder) -> View {
@@ -2210,6 +2334,12 @@ pub fn view(o: &KeptOrder) -> View {
         offline: false,
         from_wallet: paying && o.self_pay && o.short_by == 0,
         short_by: (paying && o.self_pay && o.short_by > 0).then(|| show_sol(o.short_by)),
+        parts: o
+            .held
+            .iter()
+            .filter(|_| holds(&o.stage))
+            .map(|h| PartView { orn: money::show(h.orn as i128), sol: show_sol(h.lamports), since: h.since, send_by: h.send_by, back_at: h.back_at, state: h.state.clone() })
+            .collect(),
     }
 }
 

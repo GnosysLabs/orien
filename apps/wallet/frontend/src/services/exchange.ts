@@ -60,6 +60,16 @@ export interface Order {
   fromWallet?: boolean;
   /** SOL to add to this wallet's Solana address for it to pay. */
   shortBy?: string | null;
+  /** The parts of a buy order being sold to this wallet, or the one part a sale is for. */
+  parts?: HeldPart[];
+}
+/** Part of a buy order while someone sells into it: its SOL is held for that seller. */
+export interface HeldPart {
+  orn: string; sol: string;
+  /** When it started, as far as is known; when a seller's wallet stops trying to send; when the SOL is free again. */
+  since: number; sendBy: number; backAt: number;
+  /** The seller's ORN: not sent, sent, here, or never coming as the seller stopped. Null when the Market doesn't say. */
+  state: 'waiting' | 'sent' | 'arrived' | 'dropped' | null;
 }
 export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null; problem?: string | null }
 

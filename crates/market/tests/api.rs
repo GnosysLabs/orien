@@ -2802,6 +2802,39 @@ async fn an_order_closed_with_an_undecided_last_part_becomes_done_once_that_part
     assert_eq!(order().state, "done");
 }
 
+#[tokio::test]
+async fn a_buyer_sees_how_far_each_sale_into_their_own_orders_is_and_nobody_else_does() {
+    let book = book_with_window(4 * 3600).await;
+    let buyer = book_buyer(&book);
+    let filling = async |who: &str| {
+        let (status, mine) = book.market.ask("GET", "/api/market/books/mine", Some(who), None).await;
+        assert_eq!(status, StatusCode::OK);
+        mine["filling"].as_array().unwrap().clone()
+    };
+    assert!(filling(&buyer).await.is_empty());
+    // Ivy takes a part and gives it up; Maya's ORN lock is reported.
+    let (status, res) = book.reserve(&book.ivy, 0x44, 200 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::OK, "{res}");
+    let ivys = res["part"]["id"].as_i64().unwrap();
+    assert_eq!(filling(&buyer).await[0]["state"], "reserved");
+    let (status, _) = book.market.ask("POST", &format!("/api/market/books/parts/{ivys}/abandon"), Some(&book.ivy), Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (mayas, index, _) = book.filled_part(8, 310).await;
+
+    let seen = filling(&buyer).await;
+    let states: Vec<_> = seen.iter().map(|p| (p["id"].as_i64().unwrap(), p["state"].as_str().unwrap())).collect();
+    assert_eq!(states, [(ivys, "released"), (mayas, "filled")], "one given up is still held on Solana, so still told");
+    assert_eq!((seen[1]["order"].as_i64(), seen[1]["index"].as_u64(), seen[1]["orn"].as_u64()), (Some(book.order_id), Some(index.into()), Some(400 * BOOK_ORN)));
+    // Nothing of who sells, or of the part's hash.
+    for part in &seen {
+        let mut keys: Vec<_> = part.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        assert_eq!(keys, ["created", "id", "index", "lamports", "order", "orn", "state"]);
+    }
+    // The sellers see their own parts as before, not the buyer's view.
+    assert!(filling(&book.maya).await.is_empty() && filling(&book.ivy).await.is_empty());
+}
+
 /// A session for the buyer of `book`'s order.
 fn book_buyer(book: &Book) -> String {
     let buyer = store_for_tests(&book.market.app, |s| s.book_order(book.order_id).unwrap().unwrap().buyer);

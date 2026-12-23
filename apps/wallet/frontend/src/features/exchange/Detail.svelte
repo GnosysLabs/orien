@@ -13,6 +13,8 @@
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import { approx, exchangeFailure, moving, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
+  import { heldStatus, isHeld, isSelling } from './held.ts';
+  import Held from './Held.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
   import { cardOf } from './share.ts';
   import ShareOffer from './ShareOffer.svelte';
@@ -126,8 +128,10 @@
           {:else if stopped}{t('Stopped')}
           {:else if order.stage === 'done'}{t('✓ Complete')}
           {:else if live}{t('✓ Live on the order book (safe to leave)')}
+          {:else if isHeld(order)}{t(heldStatus(order, Date.now() / 1000))}
           {:else}{stageLine(order, d)}{/if}
         </p>
+        {#if !said && !stopped && (isHeld(order) || isSelling(order))}<div class="about"><Held {order}/></div>{/if}
         {#if stopped && order.cancelledWhy}<p class="fine">{engineText(order.cancelledWhy, d)}</p>{/if}
         {#if live && order.ornBought}<p class="fine">{format('{0} of {1} ORN bought', shown(order.ornBought), shown(order.orn))}</p>{/if}
         {#if buying && order.stage === 'opening'}
@@ -217,6 +221,7 @@
   .status { margin: 0; padding: 12px var(--gx); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); font-weight: 520; color: var(--ink); }
   .status.good { color: var(--good); }
   .fine { margin: 0; padding: 10px var(--gx) 0; color: var(--dim); font-size: 12.5px; line-height: 1.55; }
+  .about { padding: 14px var(--gx) 0; }
   .problem { margin: 0; padding: 10px var(--gx) 0; color: var(--quiet); line-height: 1.5; overflow-wrap: anywhere; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: 10px var(--gx) 0; border-bottom: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }

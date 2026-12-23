@@ -44,6 +44,17 @@ export const CHANGELOG: Entry[] = [
     unreleased: true,
   },
   {
+    date: '2026-12-23',
+    products: ['wallet', 'marketplace'],
+    title: 'See what a trade is waiting for',
+    changes: [
+      'While someone sells into your buy order, Open orders shows how much ORN you received, how much is still waiting and how much is left on the order book.',
+      'If the seller’s wallet doesn’t send, the order says so, with the time your SOL goes back into it, when you can cancel, and why not sooner. It used to say “Filled · settling” until then.',
+      'When you sell into a buy order, the wallet tells you to stay open until the SOL arrives, and by when your ORN has to be sent.',
+    ],
+    unreleased: true,
+  },
+  {
     date: '2026-12-22',
     products: ['wallet', 'marketplace'],
     version: '2.5.0',
