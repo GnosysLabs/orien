@@ -475,7 +475,7 @@
 </form>
 
 <style>
-  form { display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
+  form { container-type: inline-size; display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
   .sides, .kinds { display: flex; align-items: center; color: var(--dim); }
   .sides { gap: 25px; padding: 0 var(--gx); border-bottom: 1px solid var(--stroke); }
   .sides button, .kinds button { position: relative; font-weight: 490; }
@@ -483,6 +483,8 @@
   .sides button:hover, .sides button[aria-pressed=true], .kinds button:hover, .kinds button[aria-pressed=true] { color: var(--ink); }
   .sides button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); }
   .body { display: flex; flex-direction: column; padding: 0 var(--gx) var(--gx); }
+  /* In a slim column its edge is that of the recent trades under it. */
+  @container (max-width: 300px) { .sides, .body { --gx: 18px; } }
   .kinds { flex-wrap: wrap; gap: 6px; padding-block: 8px; }
   .kinds button[aria-pressed=true] { font-weight: 560; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--divider); color: var(--dim); }

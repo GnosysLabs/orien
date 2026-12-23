@@ -4,13 +4,11 @@
   import { shareAt, type Line } from './sizes.ts';
 
   // The line between two panels: dragging it, or the arrow keys, resizes them, and a double-click
-  // or Enter puts it back. It lies in the grid beside the panel it sizes: after the form, before the others.
+  // or Enter puts it back. It lies in the grid right before the panel it sizes.
   let { line, session }: { line: Line; session: ExchangeSession } = $props();
   const { t } = display();
   const upright = $derived(line === 'side' || line === 'book');
-  // The form lies before its line, so it grows as the line moves on. The others lie after theirs.
-  const way = $derived(line === 'ticket' ? 1 : -1);
-  const usual: Record<Line, number> = { side: 27, book: 25, orders: 31, ticket: 55 };
+  const usual: Record<Line, number> = { side: 27, book: 25, orders: 31 };
   let grip = $state<HTMLDivElement>();
   let from = $state.raw<{ at: number; size: number }>();
 
@@ -18,7 +16,7 @@
     const box = element?.getBoundingClientRect();
     return box ? upright ? box.width : box.height : 0;
   };
-  const panel = () => length(line === 'ticket' ? grip?.previousElementSibling : grip?.nextElementSibling);
+  const panel = () => length(grip?.nextElementSibling);
   const at = (event: PointerEvent) => upright ? event.clientX : event.clientY;
   function resize(size: number) {
     const room = length(grip?.parentElement), page = line === 'book' ? length(grip?.closest('.ex')) : room;
@@ -32,7 +30,7 @@
   function move(event: PointerEvent) {
     // A click that slips by a pixel is still a click.
     if (!from || (session.sizes[line] === undefined && Math.abs(at(event) - from.at) < 3)) return;
-    resize(from.size + (at(event) - from.at) * way);
+    resize(from.size - (at(event) - from.at));
   }
   function up() {
     if (!from) return;
@@ -42,7 +40,7 @@
   function reset() { session.resize(line, undefined); session.keepSizes(); }
   function key(event: KeyboardEvent) {
     const step = { [upright ? 'ArrowLeft' : 'ArrowUp']: -1, [upright ? 'ArrowRight' : 'ArrowDown']: 1 }[event.key];
-    if (step) { resize(panel() + step * way * (event.shiftKey ? 64 : 16)); session.keepSizes(); }
+    if (step) { resize(panel() - step * (event.shiftKey ? 64 : 16)); session.keepSizes(); }
     else if (event.key === 'Enter') reset();
     else return;
     event.preventDefault();

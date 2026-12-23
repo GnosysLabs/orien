@@ -1,17 +1,18 @@
-// The lines between the Exchange's panels can be dragged. Each keeps the share of the page its
+// The lines between the Exchange's panels can be dragged, but for the one under the form, which
+// always shows in full. Each keeps the share of the page its
 // panel takes, so the sizes suit a larger or smaller window. A line never moved has none, and
 // the page's own layout decides.
 
-/** A line, named after the panel it sizes: the form's column, the order book, the orders' list, the form. */
-export type Line = 'side' | 'book' | 'orders' | 'ticket';
+/** A line, named after the panel it sizes: the form's column, the order book, the orders' list. */
+export type Line = 'side' | 'book' | 'orders';
 export type Sizes = Partial<Record<Line, number>>;
-export const lines: readonly Line[] = ['side', 'book', 'orders', 'ticket'];
+export const lines: readonly Line[] = ['side', 'book', 'orders'];
 
 /** The least each panel can be, in pixels: everything in it still fits. */
-const least: Record<Line, number> = { side: 268, book: 246, orders: 122, ticket: 150 };
+const least: Record<Line, number> = { side: 268, book: 246, orders: 122 };
 /** What stays for the panels across the line, in pixels. */
 const chart = 280;
-const beside: Record<Line, number> = { side: chart + least.book, book: chart, orders: 232, ticket: 118 };
+const beside: Record<Line, number> = { side: chart + least.book, book: chart, orders: 232 };
 
 /** Sizes kept on this device; anything damaged is left out. */
 export function readSizes(text: string | null): Sizes {
