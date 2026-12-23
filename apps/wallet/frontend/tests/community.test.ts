@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { append, problem, arrange, cursor, freshPosts, klipy, linked, ready, video,
+import { append, problem, arrange, cursor, freshPosts, klipy, linked, ready, unseenPosts, video,
   visible, type Draft, type Post } from '../src/services/community.ts';
 import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
 import { sampleCommunity } from '../src/preview/community.ts';
@@ -20,6 +20,12 @@ test('reposts and hidden rows advance the feed cursor independently of the rende
     post(5, { feed_id: 101, mine: true, reposted_by: { id: 2, name: 'alex' } }), post(100), post(99),
   ], more: false });
   assert.deepEqual(newRows.map(cursor), [101, 100]);
+});
+
+test('For you offers only posts written since it was ranked, not old ones that changed places', () => {
+  const current = [post(100), post(90)];
+  const page = { posts: [post(80), post(100), post(120), post(121, { mine: true }), post(122, { hidden: true })], more: false };
+  assert.deepEqual(unseenPosts(current, page, 110).map(p => p.id), [120]);
 });
 
 test('only names in the server mention list become profile links', () => {

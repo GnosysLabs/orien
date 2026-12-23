@@ -42,6 +42,24 @@
     if (seconds < 604800) return relative.format(-Math.floor(seconds / 86400), 'day');
     return new Date(created * 1000).toLocaleDateString(settings.language, {month:'short', day:'numeric', year:'numeric'});
   }
+  /** Tells the feed once the post was in view for a second: half of it, or a good part of the screen. */
+  function watched(node: HTMLElement) {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stop = () => { clearInterval(timer); timer = undefined; };
+    const observer = new IntersectionObserver(entries => {
+      const { isIntersecting, intersectionRatio, intersectionRect, rootBounds } = entries[entries.length - 1]!;
+      const read = isIntersecting && (intersectionRatio >= .5 || intersectionRect.height >= (rootBounds?.height ?? innerHeight) * .4);
+      if (!read) stop();
+      else timer ??= setInterval(() => {
+        if (document.hidden) return;
+        stop();
+        observer.disconnect();
+        f.saw(post);
+      }, 1000);
+    }, { threshold: [0, .1, .2, .3, .4, .5, .75, 1] });
+    observer.observe(node);
+    return { destroy: () => { stop(); observer.disconnect(); } };
+  }
   function toggle() {
     f.toggleReplies(post);
     if (thread?.open) void tick().then(() => article.querySelector('textarea')?.focus({preventScroll:true}));
@@ -147,7 +165,7 @@
   </div>
 {/snippet}
 
-<article bind:this={article} class:spotlit class:tall={!!frameOf(lookOf(post.author))?.reach}>
+<article bind:this={article} use:watched class:spotlit class:tall={!!frameOf(lookOf(post.author))?.reach}>
   {#if spotlit && post.spotlight}
     <div class="line sun lit"><Sun size={14}/>{countdown(post.spotlight.ends, f.now, format)}</div>
   {/if}

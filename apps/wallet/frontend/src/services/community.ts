@@ -81,7 +81,9 @@ export type Draft = {
 };
 export type Query = { only: Filter; tag?: string; about?: string };
 /** `spotlight` comes only with the first page of For you and People: the posts paid to stay on top, newest first. */
-export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[]; ranked?: boolean };
+export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[]; ranked?: boolean;
+  /** For you: when the Market ranked it, by its own clock. */
+  at?: number };
 
 /** For you holds people's posts only, never the network's. */
 export const peopleOnly = (page: Page): Page => ({ ...page, posts: spread(page.posts.filter(p => p.kind === 'post')) });
@@ -205,8 +207,11 @@ export type CommunityRequest =
   | { kind: 'buy'; item: string; to?: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
-  // For you is ranked: it pages by `skip`, with `at` kept from its first page.
-  | ({ kind: 'feed'; before?: number; at?: number; skip?: number } & Query)
+  // For you is ranked: it pages by `skip`, with `at` kept from its first page,
+  // and `mix`, a number picked for each visit so no two read the same.
+  | ({ kind: 'feed'; before?: number; at?: number; skip?: number; mix?: number } & Query)
+  /** Posts that were on screen: For you starts with the others next time. */
+  | { kind: 'saw'; ids: number[] }
   | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
   | { kind: 'search' | 'members'; term: string }
   | { kind: 'profile'; name: string }
@@ -251,7 +256,7 @@ export type Results = {
   validators: { validators: Operator[] };
   suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
-  notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
+  notices: { notices: Notice[] }; seen: unknown; saw: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
   troupe: import('../features/memes/meme.ts').Troupe;
   spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
@@ -369,10 +374,11 @@ export function freshPosts(current: Post[], page: Page) {
   return page.posts.filter(p => visible(p) && cursor(p) > top && (!p.mine || p.reposted_by));
 }
 
-/** For you's newer first page: the posts in it that aren't on screen. */
-export function unseenPosts(current: Post[], page: Page) {
+/** For you's newer first page: the posts in it written since the list on
+ * screen was ranked, at `since`. Older ones only changed places. */
+export function unseenPosts(current: Post[], page: Page, since = 0) {
   const ids = new Set(current.map(p => p.id));
-  return page.posts.filter(p => visible(p) && !ids.has(p.id) && (!p.mine || p.reposted_by));
+  return page.posts.filter(p => visible(p) && !ids.has(p.id) && p.created > since && (!p.mine || p.reposted_by));
 }
 
 export function problem(e: unknown) {

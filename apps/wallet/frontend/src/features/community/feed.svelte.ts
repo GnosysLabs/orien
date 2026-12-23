@@ -36,6 +36,8 @@ type View = {
   spotlight?: Post[];
   /** For you only: when its first page was ranked, and how many rows came since. */
   at?: number; skip?: number;
+  /** For you only: this visit's own number, so its order differs from the last one's. */
+  mix?: number;
   profile?: Profile; social?: Social; about?: boolean; issue?: string; olderError?: string;
 };
 type Actions = {
@@ -118,6 +120,10 @@ export class FeedState {
   private feedback?: ReturnType<typeof setTimeout>;
   private previewTimer?: ReturnType<typeof setTimeout>;
   private disposed = false;
+  /** Posts that were on screen: told to the Market in batches, each once. */
+  private sawAlready = new Set<number>();
+  private sawNow = new Set<number>();
+  private sawTimer?: ReturnType<typeof setTimeout>;
   private lang: string;
   get you() { return this.board?.you; }
   /** The spotlight posts still on top (For you and People only). */
@@ -156,10 +162,15 @@ export class FeedState {
     this.tags = []; this.people = []; this.fresh = [];
     this.busy = this.older = this.explore = false;
     this.status = this.railIssue = '';
+    clearTimeout(this.sawTimer);
+    this.sawTimer = undefined;
+    this.sawAlready.clear();
+    this.sawNow.clear();
     this.memory.reset();
   }
 
   dispose() {
+    void this.tellSeen();
     this.disposed = true;
     this.memory.gifs.leaveView();
     ++this.revision;
@@ -480,6 +491,24 @@ export class FeedState {
     void this.translate();
   }
 
+  /** A post was on screen long enough to be read (Post.svelte). */
+  saw(p: Post) {
+    if (!this.you || p.kind !== 'post' || p.parent || this.sawAlready.has(p.id)) return;
+    this.sawAlready.add(p.id);
+    this.sawNow.add(p.id);
+    this.sawTimer ??= setTimeout(() => void this.tellSeen(), 4000);
+  }
+  /** Tells the Market what was on screen. Never in the way: a failed report
+   *  only means those posts may come first again. */
+  private async tellSeen() {
+    clearTimeout(this.sawTimer);
+    this.sawTimer = undefined;
+    const ids = [...this.sawNow].slice(0, 200);
+    this.sawNow.clear();
+    if (!ids.length || !this.you || this.disposed) return;
+    await this.client.request(this.you.id, { kind: 'saw', ids }).catch(() => {});
+  }
+
   async load(more = false) {
     const v = this.view;
     if (more && (!v.more || this.busy || this.older || v.id)) return;
@@ -500,16 +529,22 @@ export class FeedState {
         if (v.query.about && !more) void this.loadProfile(v, v.query.about);
         const last = v.posts[v.posts.length - 1];
         // For you is ranked at one moment, `at`, kept for its later pages so the order holds.
-        if (v.query.only === 'foryou' && (!more || !v.at)) v.at = currentTime();
+        // A new visit starts with what hasn't been seen, in a new mix.
+        if (v.query.only === 'foryou' && (!more || !v.at)) {
+          v.at = undefined;
+          v.mix = Math.floor(Math.random() * 2 ** 32);
+          await Promise.race([this.tellSeen(), new Promise(resolve => setTimeout(resolve, 1500))]);
+          if (serial !== this.route) return;
+        }
         let page = await this.call(v.query.only === 'foryou'
-          ? { kind: 'feed', ...v.query, at: v.at, skip: more ? v.skip ?? v.posts.length : undefined }
+          ? { kind: 'feed', ...v.query, at: v.at, mix: v.mix, skip: more ? v.skip ?? v.posts.length : undefined }
           : { kind: 'feed', ...v.query, before: more && last ? cursor(last) : undefined });
         // A Market from before For you sends every post, the network's too:
         // People's order then, still without network posts.
         if (v.query.only === 'foryou' && !page.ranked) {
           page = await this.call({ kind: 'feed', ...v.query, only: 'people', before: more && last ? cursor(last) : undefined });
           v.at = undefined;
-        }
+        } else if (v.query.only === 'foryou') v.at ??= page.at ?? currentTime();
         if (v.query.only === 'foryou') page = peopleOnly(page);
         if (serial === this.route) this.accept(page, more);
       }
@@ -545,7 +580,7 @@ export class FeedState {
     this.previewTimer = setTimeout(async () => {
       if (view !== this.view || document.hidden) return;
       try {
-        const page = await this.call({ kind: 'feed', ...view.query, at: view.at });
+        const page = await this.call({ kind: 'feed', ...view.query, at: view.at, mix: view.mix });
         if (view !== this.view) return;
         for (const p of waiting) p.link = page.posts.find(row => row.id === p.id)?.link;
       } catch { /* Retry only the public preview read. */ }
@@ -563,10 +598,10 @@ export class FeedState {
       if (this.view.id || this.view.query.about || this.explore) return;
       const { query } = this.view;
       // For you's order is ranked: never reshuffle it here, only offer a newer first page.
-      let page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { at: currentTime() } : {} });
+      let page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { mix: this.view.mix } : {} });
       if (query.only === 'foryou') page = peopleOnly(page);
       if (serial === this.route) this.fresh = query.only === 'foryou'
-        ? unseenPosts([...this.spotlit, ...this.view.posts], page) : freshPosts(this.view.posts, page);
+        ? unseenPosts([...this.spotlit, ...this.view.posts], page, this.view.at) : freshPosts(this.view.posts, page);
     } catch { /* Keep a readable feed on a failed background refresh. */ }
     finally { this.polling = false; }
   }
