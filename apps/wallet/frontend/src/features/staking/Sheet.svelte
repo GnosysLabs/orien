@@ -7,7 +7,7 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, grouped, plain, toUnits, type Checked, type Order } from '../../services/staking.ts';
-  import { stakingTime, stakingMessage } from './copy.ts';
+  import { crowdedMessage, stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
@@ -34,13 +34,16 @@
   const fee = $derived(now.fee);
   const rated = $derived(now.own ? session.rateSet(now.own.account) : null);
 
-  // The most the box can hold: the balance less the fee, or what is behind the validator.
+  const room = $derived(ask.action === 'stake' ? session.room(ask.validator) : undefined);
+
+  // The most the box can hold: the balance less the fee, within the room there is, or what is behind the validator.
   const most = $derived.by(() => {
     if (ask.action === 'unstake') return behind ? toUnits(behind.plain) : 0n;
     if (ask.action === 'commission') return null;
     const have = balance ? toUnits(balance.replace(/,/g, '')) : null;
     const cost = toUnits(fee) ?? 0n;
-    return have === null ? null : have > cost ? have - cost : 0n;
+    const holds = have === null ? null : have > cost ? have - cost : 0n;
+    return holds !== null && room !== undefined && room < holds ? room - room % 1_000_000_000n : holds;
   });
   const wrong = $derived.by(() => {
     const value = text.trim();
@@ -54,6 +57,8 @@
     const least = toUnits(now.least) ?? 0n;
     if (amount === null || amount === 0n) return t('Enter an amount, such as 12 or 0.25.');
     if (ask.action === 'stake' && amount < least) return format('The least you can stake is {0} ORN.', now.least);
+    const crowded = ask.action === 'stake' && session.crowded(ask.validator, amount);
+    if (crowded) return crowdedMessage(crowded, t, format);
     if (most !== null && amount > most) return ask.action === 'stake'
       ? t('That is more than this wallet holds once the fee is added.') : t('That is more than you have behind this validator.');
     return '';
@@ -141,6 +146,7 @@
     <dl>
       {#if ask.action === 'stake'}
         {#if net}<div><dt>{t('Commission')}</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
+        {#if room !== undefined}<div><dt>{t('Room at full pay')}</dt><dd>{brief(grouped(room))} ORN</dd></div>{/if}
         {#if net?.raise}<div><dt>{rise(net.raise)}</dt><dd></dd></div>{/if}
         <div><dt>{t('Unstaking takes')}</dt><dd>{long(now.wait_hours)}</dd></div>
         <div><dt>{t('If it cheats')}</dt><dd>{t('You lose at least 10%')}</dd></div>

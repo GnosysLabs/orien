@@ -136,6 +136,12 @@ pub trait Payments: Send + Sync {
         Vec::new()
     }
 
+    /// How many more coins behind each of `operators` would still earn in
+    /// full, in their order (see `orien_net::Client::rooms`).
+    fn rooms(&self, operators: &[orien_ledger::Operator]) -> Vec<u64> {
+        operators.iter().map(orien_ledger::Operator::room).collect()
+    }
+
     /// The epoch the checked checkpoints reach, which `members` is of.
     /// `None` when this source does not follow checkpoints.
     fn followed_epoch(&self) -> Option<u64> {
@@ -578,6 +584,10 @@ impl Payments for Network {
     fn members(&self) -> Vec<orien_ledger::Member> {
         self.client.follow();
         self.client.committee().members().to_vec()
+    }
+
+    fn rooms(&self, operators: &[orien_ledger::Operator]) -> Vec<u64> {
+        self.client.rooms(operators)
     }
 
     fn followed_epoch(&self) -> Option<u64> {

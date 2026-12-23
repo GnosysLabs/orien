@@ -13,7 +13,7 @@
 use crate::money;
 use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
 use orien_ledger::{Account, AccountId, Delegations, Genesis, Kind, Operator};
-use orien_net::client::Client;
+use orien_net::client::{Caution, Client};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -206,7 +206,7 @@ pub struct Validator {
     pub own: String,
     pub delegated: String,
     pub backers: u32,
-    /// How much more behind it would still count, as people read it, and
+    /// How much more behind it would still earn in full, as people read it, and
     /// whether that is nothing.
     pub room: String,
     pub full: bool,
@@ -284,14 +284,14 @@ fn hours(epochs: u64, epoch_seconds: u64) -> u64 {
     (epochs.saturating_mul(epoch_seconds)).div_ceil(3600).max(1)
 }
 
-fn validator(operator: &Operator, client: &Client, epoch: u64, epoch_seconds: u64) -> Validator {
+fn validator(operator: &Operator, room: u64, client: &Client, epoch: u64, epoch_seconds: u64) -> Validator {
     Validator {
         account: operator.account.to_string(),
         own: money::show(operator.own as i128),
         delegated: money::show(operator.delegated as i128),
         backers: operator.backers,
-        room: money::show(operator.room() as i128),
-        full: operator.room() == 0,
+        room: money::show(room as i128),
+        full: room == 0,
         commission: percent(operator.commission),
         raise: operator.raise.map(|(from, rate)| Raise {
             percent: percent(rate),
@@ -318,6 +318,7 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     fresh.apply_to(&mut record);
     let seconds = parsed.epoch_seconds.max(1);
     let operators = listed.as_ref().map(|listed| listed.operators.as_slice()).unwrap_or_default();
+    let rooms = client.rooms(operators);
     let fee = money::fees(genesis).on(&Kind::Delegate, 0);
 
     let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
@@ -361,8 +362,8 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
             .collect(),
         staked: money::show(staked.min(i128::MAX as u128) as i128),
         coming: money::show(coming.min(i128::MAX as u128) as i128),
-        validators: operators.iter().map(|operator| validator(operator, client, epoch, seconds)).collect(),
-        own: operators.iter().find(|operator| operator.account == *address).map(|operator| validator(operator, client, epoch, seconds)),
+        validators: operators.iter().zip(&rooms).map(|(operator, room)| validator(operator, *room, client, epoch, seconds)).collect(),
+        own: operators.iter().zip(&rooms).find(|(operator, _)| operator.account == *address).map(|(operator, room)| validator(operator, *room, client, epoch, seconds)),
         own_stake: (own_staked > 0).then(|| Behind {
             validator: address.to_string(),
             amount: money::show(own_staked as i128),
@@ -489,7 +490,21 @@ pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i1
         });
     }
     let caution = client.before_delegating(own, &asked.kind, &asked.to, asked.amount).map_err(sentence)?;
-    Ok(Checked { fee: money::show(fee as i128), caution: caution.map(sentence) })
+    // The network would take it, but it would only lower what everyone behind
+    // that validator earns, so the app does not send it.
+    match caution {
+        Some(Caution::Crowded { room: 0 }) => {
+            return Err("It already earns the most it can. More ORN behind it only lowers what everyone there earns.".into());
+        }
+        Some(Caution::Crowded { room }) => {
+            return Err(format!(
+                "The most you can stake here is {} ORN. Past that this validator can't earn more, so everyone behind it gets less.",
+                money::show((room - room % orien_ledger::COIN) as i128)
+            ));
+        }
+        _ => {}
+    }
+    Ok(Checked { fee: money::show(fee as i128), caution: caution.map(|caution| sentence(caution.to_string())) })
 }
 
 /// What is recorded beside a staking order in the wallet's activity.

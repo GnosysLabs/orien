@@ -11,7 +11,7 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, checkLabel, healthRows, grouped, site } from '../../services/staking.ts';
+  import { brief, checkLabel, failing, healthRows, grouped, site } from '../../services/staking.ts';
   import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import Phrase from '../../components/Phrase.svelte';
@@ -34,11 +34,13 @@
   const net = $derived(session.net(account));
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
   const rated = $derived(session.rateSet(account));
+  const room = $derived(session.room(account));
   const reasons = $derived.by(() => {
     const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
       const label = checkLabel(c, rated);
       return label ? t(label) : c.says;
     });
+    if (listed && room === 0n && !listed.checks.some(c => c.id === 'room' && !c.ok)) list.push(t(failing.room!));
     if (listed && !list.length && session.dir && !session.dir.open) list.push(t("Staking hasn't opened yet."));
     return [...list, ...notes];
   });
@@ -102,7 +104,8 @@
   {#if listed || net}
     <div class="nums">
       <span>{t('Commission')} <b>{rated === false ? t('Not set') : rated && rate != null ? rate + '%' : '—'}</b></span>
-      {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>{/if}
+      {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>
+        {#if room !== undefined && (listed.stakeable || yours)}<span>{t('Room at full pay')} <b>{brief(grouped(room))}</b></span>{/if}{/if}
       {#if earned > 0n}<span>{t('Earned')} <b>{brief(grouped(earned))}</b></span>{/if}
       {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>

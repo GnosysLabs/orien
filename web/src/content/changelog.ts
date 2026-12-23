@@ -32,6 +32,8 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'The Staking page has an earnings calculator, on a tab of its own on phones. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
       'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
+      'Every validator shows its room at full pay: how much more ORN can be staked there and still earn in full. It now counts both limits, 20 times the validator’s own stake and an eighth of the vote.',
+      'The wallet no longer lets you stake more than that, because the extra would only lower what everyone behind that validator earns. You can always unstake.',
     ],
     unreleased: true,
   },
