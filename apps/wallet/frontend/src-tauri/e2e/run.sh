@@ -159,8 +159,15 @@ export E2E_DIR="$DIR" E2E_SOLANA="$SOL" E2E_GENESIS="$GENESIS" \
 mkdir -p "$DIR/page"
 echo "<!doctype html>" >"$DIR/page/index.html"
 export TAURI_CONFIG="{\"build\":{\"frontendDist\":\"$DIR/page\"}}"
+# Every wallet of the run is in this one process, and takes turns at one list
+# lock, with its password being stretched inside: unoptimised that takes
+# seconds, and the wallets would wait minutes for each other.
+FAST=()
+for name in argon2 blake2 curve25519-dalek ed25519-dalek sha2 orien-crypto orien-ledger orien-net orien-swap; do
+    FAST+=(--config "profile.dev.package.$name.opt-level=3")
+done
 set +e
-(cd "$TAURI" && cargo test -q --lib --features tauri/custom-protocol exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
+(cd "$TAURI" && cargo test "${FAST[@]}" -q --lib --features tauri/custom-protocol exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
 STATUS=${PIPESTATUS[0]}
 set -e
 echo
