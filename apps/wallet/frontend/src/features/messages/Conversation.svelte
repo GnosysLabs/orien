@@ -252,7 +252,7 @@
   // The person a direct chat is with.
   const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
-    matchesMessage(m, query, translated, author(m), messageText(m, t))) : outgoing.length ? [...page.messages, ...outgoing.map(out => out.message)] : page.messages);
+    matchesMessage(m, query, translated, author(m), messageText(m, t), spoken)) : outgoing.length ? [...page.messages, ...outgoing.map(out => out.message)] : page.messages);
   const going = $derived(new Map(outgoing.map(out => [out.message.id, out])));
   // Keep a stable first ID, so incoming messages never push older rows out.
   let firstId = $derived.by(() => {

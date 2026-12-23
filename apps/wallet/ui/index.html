@@ -18143,6 +18143,16 @@
   const SMILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>';
   const cmTr = (id) => { const t = translateOn && (cm.tr[document.documentElement.lang || "en"] || {})[id]; return typeof t === "string" ? t : null; };
   const cmBody = (p) => (!cm.orig.has(p.id) && cmTr(p.id)) || p.body;
+  // Whether a post shared in a chat has words to translate. A meme of ready
+  // captions has none: this app has them in every language.
+  const sharedWords = (p, lang) => !!p && !p.gone && p.kind === "post" && !!p.body && !(p.meme && window.OrienV1?.drawableMeme?.(p.meme) && OrienV1.memeSpoken(p.meme, lang));
+  // The original or its translation, wherever the post shows: the feed, and chats it's shared in.
+  function cmFlip(id) {
+    if (cm.orig.has(id)) cm.orig.delete(id); else cm.orig.add(id);
+    cmRepaintAll();
+    for (const slot of linkedSlots(id)) slot.draw();
+    if (chat.room) roomPaint(false);
+  }
   const cmTrPill = (p) => p.body ? trPill(p.id, p.body, cm.trPending.has(p.id), !!cmTr(p.id), !cm.orig.has(p.id), "data-cm-orig") : "";
   // Every post and reply showing, newest first, sent to be translated once
   // (as the group chat's messages are), then everything is drawn again.
@@ -18242,7 +18252,7 @@
     cmCall("GET", `/posts/${id}`).then((found) => {
       if (!found) return;
       kept.post = found.post || { id, gone: true };
-      linkedMeme(kept.post);
+      linkedWords(kept.post);
     }, (err) => { if (/not found|gone|no such/i.test(String(err))) kept.post = { id, gone: true }; }).finally(() => {
       kept.busy = false;
       if (linkedPosts.get(key) !== kept) return;
@@ -18252,18 +18262,21 @@
     });
     return kept.post;
   }
-  // Its typed captions, in the reader's language, as for a meme shared in the group chat.
-  async function linkedMeme(post) {
+  // Its words in the reader's language, as for a post shared in the group chat.
+  async function linkedWords(post) {
     const lang = document.documentElement.lang || "en";
-    if (!translateOn || !post.meme || !post.body || !window.OrienV1?.drawableMeme?.(post.meme) || OrienV1.memeSpoken(post.meme, lang)) return;
+    if (!translateOn || !sharedWords(post, lang)) return;
     const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
     if (post.id in kept || Date.now() - (tried[post.id] || 0) < 60000) return;
     tried[post.id] = Date.now();
+    const draw = () => { for (const slot of linkedSlots(post.id)) slot.draw(); };
+    cm.trPending.add(post.id);
+    draw();
     try {
       const a = await cmCall("POST", "/translate", { lang, ids: [post.id] });
       for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
-      for (const slot of linkedSlots(post.id)) slot.draw();
-    } catch {}
+    } catch {} finally { cm.trPending.delete(post.id); }
+    draw();
   }
   if (handset) customElements.define("orien-post", class extends HTMLElement {
     connectedCallback() { this.draw(); }
@@ -18274,7 +18287,7 @@
       this.html = html;
       this.innerHTML = html;
       hydrateLooks(this);
-      if (post) linkedMeme(post);
+      if (post) linkedWords(post);
     }
   });
   // A meme on a post (Wallet 2.0's own drawing, OrienV1.mountMeme), in place
@@ -18993,9 +19006,7 @@
     // Translated: the original one tap away, and back.
     const orig = e.target.closest("[data-cm-orig]");
     if (orig) {
-      const id = Number(orig.dataset.cmOrig);
-      if (cm.orig.has(id)) cm.orig.delete(id); else cm.orig.add(id);
-      cmRepaintAll();
+      cmFlip(Number(orig.dataset.cmOrig));
       return;
     }
     if (await cmReplyTools(e)) return;
@@ -19734,7 +19745,7 @@
     // Only the group chat needs a linked wallet: the sheet says so there.
     if (!(viewer && cm.you)) { problem(cmWhere(el), "Sign in to Orien Network to chat, reply or react."); return; }
     feel("selection");
-    window.OrienV1?.openSharePost?.({ post, viewer, invoke, current: () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden,
+    window.OrienV1?.openSharePost?.({ post, spoken: cm.orig.has(post.id) ? null : cmTr(post.id), translating: translateOn, viewer, invoke, current: () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden,
       sent: (receipt) => { feel("success"); postingTip(receipt); } });
   }
   // The author's banner, or the network's picture, fading into a small card
@@ -19752,7 +19763,7 @@
     const meme = !network && memeSlot(q, "chat", name === sharer ? "" : name);
     if (meme) return `<div class="rm-post meme" role="button" tabindex="0" data-rm-post="${q.id}">${meme}</div>`;
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 26);
-    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
+    const text = network ? (EYEBROWS[q.kind] || "Orien Network") : cmBody(q) || "";
     // What the post carries shows as it does in the feed: its video, photos,
     // GIF or link preview (a poll is voted on in the Community).
     const rich = network ? "" : cmYouTube(q.body) + (q.poll ? "" : cmMedia(q));
@@ -19761,7 +19772,7 @@
     const news = network ? cmNews(q).replace(/<button class="pill cm-news-go"[\s\S]*?<\/button>/, "") : "";
     const likes = (q.reactions || []).reduce((n, r) => n + (r.count || 0), 0);
     const foot = `<div class="rm-post-foot"><span>${REPLY_ICON}${q.replies || 0}</span><span>${CM_REPOST_ICON}${q.reposts || 0}</span><span>${SMILE_ICON}${likes}</span></div>`;
-    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">${network ? esc(EYEBROWS[q.kind] || "Orien Network") : "Community post"}</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${news || (text ? `<div class="cm-quote-text">${esc(text)}</div>` : "")}${rich}${foot}</div></div>`;
+    return `<div class="rm-post" role="button" tabindex="0" data-rm-post="${q.id}">${cmArtOf(q)}<div class="rm-post-in"><div class="rm-post-eyebrow"><span class="pearl-text">${network ? esc(EYEBROWS[q.kind] || "Orien Network") : "Community post"}</span></div><div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${news || (text ? `<div class="cm-quote-text">${esc(text)}</div>${cmTrPill(q)}` : "")}${rich}${foot}</div></div>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
@@ -19769,6 +19780,9 @@
     // Its photos open big, its link opens and a meme's buttons work, as in the feed.
     if (e.target.closest("[data-post-url], img[data-big], .cm-video, orien-meme button")) return;
     e.preventDefault(); e.stopPropagation();
+    // Translated: the original one tap away, and back.
+    const orig = e.target.closest("[data-cm-orig]");
+    if (orig) return cmFlip(Number(orig.dataset.cmOrig));
     cmOpenPost(Number(card.dataset.rmPost));
   }, true);
   // Following someone, from anywhere: their page, a list, the side column.
@@ -22260,22 +22274,22 @@
     } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
-  // Typed captions on memes shared here: translated as their posts are, and
-  // kept with them, so one read in the Community is ready here too.
-  async function roomMemesTranslate() {
+  // Posts shared here: translated as in the Community and kept with them, so
+  // one read there is ready here too.
+  async function roomPostsTranslate() {
     const lang = roomLang();
-    if (room.memeBusy || !chat.room || !translateOn) return;
+    if (room.postBusy || !chat.room || !translateOn) return;
     const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
-    const want = room.msgs.map((m) => m.post).filter((p) => p && p.meme && p.body && window.OrienV1?.drawableMeme?.(p.meme) && !OrienV1.memeSpoken(p.meme, lang)).map((p) => p.id);
+    const want = room.msgs.map((m) => m.post).filter((p) => sharedWords(p, lang)).map((p) => p.id);
     const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
     if (!ids.length) return;
-    room.memeBusy = true;
-    for (const id of ids) tried[id] = Date.now();
+    room.postBusy = true;
+    for (const id of ids) { tried[id] = Date.now(); cm.trPending.add(id); }
+    roomPaint(false);
     try {
       const a = await mk("POST", "/community/translate", { lang, ids });
       for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
-      room.trv++;
-    } catch {} finally { room.memeBusy = false; }
+    } catch {} finally { room.postBusy = false; room.trv++; for (const id of ids) cm.trPending.delete(id); }
     roomPaint(false);
   }
   const roomText = (m) => m.envelope ? "Sent a red envelope" : m.post_only ? "Shared a post" : m.sticker ? say("Sent a sticker") : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
@@ -22648,7 +22662,7 @@
     finally { $("ch-older").disabled = false; }
   };
   function chatResults(messages, query, more) {
-    const matches = query ? messages.filter(m => OrienV1.matchesMessage(m, query, chat.room ? roomTr : undefined)) : messages;
+    const matches = query ? messages.filter(m => OrienV1.matchesMessage(m, query, chat.room ? roomTr : undefined, undefined, undefined, cmTr)) : messages;
     $("ch-results").hidden = !query;
     const translating = query && chat.room && translateOn && room.trPending.size &&
       messages.some(m => room.trPending.has(m.id) || room.trPending.has(m.reply_to?.id));
@@ -23394,9 +23408,9 @@
     const query = chatQuery();
     const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
     const pends = query ? [] : pendDraw("room", room.msgs, mine);
-    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
+    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
-    roomMemesTranslate();
+    roomPostsTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
     room.key = key;

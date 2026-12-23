@@ -33,6 +33,9 @@ test('group search finds words in messages, captions and translations as well as
   const caption = { ...message, gif: { id: '1', url: '', preview: '', width: 10, height: 10 } };
   assert(matchesMessage(caption, 'blue', translated, 'You', messageText(caption, key => key)));
   assert(matchesMessage({ ...message, post: { id: 3, body: 'Timetable' } }, 'timetable'));
+  const shared = { ...message, post: { id: 3, body: '投下你宝贵的一票' } };
+  assert(matchesMessage(shared, 'vote', undefined, undefined, undefined, id => id === 3 ? 'Cast your valuable vote' : null));
+  assert(!matchesMessage({ ...shared, post: { ...shared.post, gone: true } }, 'vote', undefined, undefined, undefined, () => 'Cast your valuable vote'));
   assert(!matchesMessage(message, 'bus', translated));
   assert(!matchesMessage({ ...message, kind: 'deleted' }, 'train', translated));
   assert(!matchesMessage({ ...message, reply_to: { ...message.reply_to!, kind: 'deleted' } }, 'estación', translated));
