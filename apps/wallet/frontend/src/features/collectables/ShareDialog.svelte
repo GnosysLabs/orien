@@ -21,9 +21,10 @@
   // Sends a link with an optional caption to the group chat, Community or people's direct messages. Collectables
   // and OrienTube videos use it with their picture, 16:9, as `preview`; an Exchange offer's preview is its card,
   // which needs no name under it. `line` goes above the link, for apps that can't draw the card.
+  // A `picture` (a JPEG data URL) goes as a picture in place of a link.
   // A Community post is already there, so it has no `community`, and `room` puts it in the group chat its own way.
-  let { viewer, url, line, name, title, preview, community = true, room, close }: {
-    viewer: number; url?: string; line?: string; name?: string; title?: string; preview: Snippet;
+  let { viewer, url, picture, line, name, title, preview, community = true, room, close }: {
+    viewer: number; url?: string; picture?: string; line?: string; name?: string; title?: string; preview: Snippet;
     community?: boolean; room?: (caption: string) => Promise<unknown>; close: () => void;
   } = $props();
   const scope = sharing();
@@ -74,13 +75,13 @@
   async function send(destination: Destination) {
     const person = typeof destination === 'string' ? undefined : destination;
     const done = person ? got.includes(person.id) : destination === 'room' ? sent : posted;
-    if (busy !== undefined || !url || !scope?.send || scope.viewer !== viewer || done) return;
+    if (busy !== undefined || !(url || picture) || !scope?.send || scope.viewer !== viewer || done) return;
     const body = [caption.trim(), line, url].filter(Boolean).join('\n');
     busy = person ? person.id : destination as 'community' | 'room';
     error = '';
     try {
       if (destination === 'room' && room) await room(caption.trim());
-      else await scope.send(destination, body, idFor((person?.id ?? destination) + '\n' + body));
+      else await scope.send(destination, body, idFor((person?.id ?? destination) + '\n' + body), picture);
       if (person) got = [...got, person.id];
       else if (destination === 'room') sent = true;
       else posted = true;
