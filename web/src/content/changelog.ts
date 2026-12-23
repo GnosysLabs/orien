@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
     products: ['wallet'],
+    title: 'See what your stake earns',
+    changes: [
+      'The Staking page on computers has an earnings calculator. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
+      'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
+    products: ['wallet'],
     version: '2.8.0',
     title: 'Your SOL and USDC show right away',
     changes: [

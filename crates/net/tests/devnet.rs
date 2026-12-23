@@ -3150,6 +3150,9 @@ fn coins_staked_behind_a_validator_count_earn_and_come_back() {
     assert_eq!(client.commission_set(&alice), Some(true));
     assert_eq!(client.commission_set(&bob), Some(false), "bob never set one");
     assert_eq!(client.proven_delegations(&w0).unwrap().behind, [(alice, 300)]);
+    // The same, telling an account with nothing staked from one not read.
+    assert_eq!(client.settled_delegations(&w0).unwrap().unwrap().behind, [(alice, 300)]);
+    assert_eq!(client.settled_delegations(&bob), Some(None));
     assert_eq!(client.proven(&w0).unwrap().balance, 700);
 
     // A validator that restarts reads the delegations back from its files.

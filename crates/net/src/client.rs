@@ -689,18 +689,26 @@ impl Client {
         })
     }
 
-    /// A proven record settles the question. Absence has no Merkle proof,
-    /// so require the current committee's quorum before reporting "unset".
+    /// Whether the operator has set a commission; `None` while that isn't
+    /// settled (see `settled_delegations`).
     pub fn commission_set(&self, operator: &AccountId) -> Option<bool> {
+        self.settled_delegations(operator).map(|record| record.is_some_and(|record| record.commission.is_some()))
+    }
+
+    /// `proven_delegations`, telling "nothing of the kind" from "not known".
+    /// A proven record settles the question. Absence has no Merkle proof,
+    /// so it takes the current committee's quorum: `Some(None)`. The outer
+    /// `None` when neither is at hand.
+    pub fn settled_delegations(&self, id: &AccountId) -> Option<Option<Delegations>> {
         let head = self.head();
         let committee = self.origin.with(head.epoch, head.members(head.epoch)?.clone());
         let mut absent = 0;
-        for (index, answer) in self.ask_all(&Request::Delegations(*operator)).into_iter().enumerate() {
+        for (index, answer) in self.ask_all(&Request::Delegations(*id)).into_iter().enumerate() {
             match answer {
                 Ok(Response::Delegations { record: Some((record, path)), .. })
-                    if head.state.is_some() && delegations_root(operator, &record, &path) == head.state =>
+                    if head.state.is_some() && delegations_root(id, &record, &path) == head.state =>
                 {
-                    return Some(record.commission.is_some());
+                    return Some(Some(record));
                 }
                 Ok(Response::Delegations { epoch, record: None }) if epoch == head.epoch => {
                     absent += committee.members().get(index).map_or(0, |member| member.stake);
@@ -708,7 +716,7 @@ impl Client {
                 _ => {}
             }
         }
-        committee.has_quorum(absent).then_some(false)
+        committee.has_quorum(absent).then_some(None)
     }
 
     /// The orders of the hour under way, final already: this epoch's

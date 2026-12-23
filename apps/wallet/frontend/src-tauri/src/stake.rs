@@ -56,6 +56,22 @@ pub async fn staking_now(app: AppHandle, generation: u64, owner: String) -> Resu
     .await
 }
 
+/// What each of these wallets has behind validators, null for one that
+/// couldn't be read: for the owner's total over every wallet, those linked
+/// to their profile from other devices too. Public records, read only.
+#[tauri::command]
+pub async fn staking_positions(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+    addresses: Vec<String>,
+) -> Result<BTreeMap<String, Option<Vec<staking::Position>>>> {
+    blocking(&app, generation, &owner, move |profile| {
+        Ok(staking::positions_of(&profile.client(), addresses))
+    })
+    .await
+}
+
 /// The validators as Orien Network lists them: who runs each, and the
 /// checks each must pass before the app offers it. Public.
 #[tauri::command]

@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "它的开头和结尾与 {0} 相同，但却是另一个地址。骗子会制作相似的地址，让您转错。",
   "This address": "此地址",
   "The one you know": "您认识的地址",
-  "I checked the full address": "我已核对完整地址"
+  "I checked the full address": "我已核对完整地址",
+  "Earnings calculator": "收益计算器",
+  "What you earn now": "你现在的收益",
+  "Per day": "每天",
+  "Per week": "每周",
+  "Per month": "每月",
+  "After the validator's {0}% commission.": "已扣除验证者 {0}% 的佣金。",
+  "Added to the {0} ORN you already have there.": "在你已质押于此的 {0} ORN 之外新增。",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "这超出了该验证者能产生收益的数量，因此质押在它后面的所有人每个 ORN 的收益都会减少。",
+  "Commission on {0} ORN staked behind you": "质押在你后面的 {0} ORN 的佣金",
+  "{0} ORN of your own stake": "你自己质押的 {0} ORN",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "按今天的收益率计算。质押的人越多，收益率越低，因此这不是承诺。",
+  "Earnings can't be worked out right now. Try again in a moment.": "目前无法计算收益。请稍后再试。",
+  "Couldn’t read {0}, so the total leaves it out.": "无法读取 {0}，因此未计入总额。",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "无法加载与你的个人资料关联的钱包，因此总额可能有遗漏。"
 }

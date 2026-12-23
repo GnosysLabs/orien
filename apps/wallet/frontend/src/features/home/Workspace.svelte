@@ -351,9 +351,9 @@
     const session = exchangeSession;
     if (session) untrack(() => void session.readSellable());
   });
-  // The balances' worth: read while the wallet's own page shows them.
+  // The worth of balances, and of staking earnings: read while a page shows them.
   $effect(() => {
-    const session = !phone && !page && !settings.hidden && exchangeSession;
+    const session = !phone && (!page || page === 'Staking') && !settings.hidden && exchangeSession;
     if (session) return untrack(() => session.watchPrices());
   });
   const newOrders = new NewOrders();
@@ -754,7 +754,7 @@
           <Staking bind:this={staking} {menu} banner={phone || !banner ? banner : pageBanner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
             exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
-            explore={showAddress}
+            explore={showAddress} read={controls.explore} manager={controls.manager} market={exchangeSession}
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if page === 'Exchange' && exchangeSession}

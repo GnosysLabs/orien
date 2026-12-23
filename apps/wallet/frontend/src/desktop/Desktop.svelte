@@ -218,7 +218,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_sellable' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_sellable' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_positions' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request' | 'ai_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -391,6 +391,7 @@
     staking: {
       now: () => network('staking_now', { owner: profile?.overview.address }),
       validators: () => network('staking_validators', {}),
+      positions: addresses => network('staking_positions', { owner: profile?.overview.address, addresses }),
       check: order => network('staking_check', { owner: profile?.overview.address, ...stakeArgs(order) }),
       send: (order, password) => network('staking_send', { owner: profile?.overview.address, ...stakeArgs(order), password }),
       page: async () => {
