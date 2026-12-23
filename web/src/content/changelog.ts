@@ -58,6 +58,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
     products: ['wallet', 'marketplace'],
+    title: 'Shared orders say when they’re filled',
+    changes: [
+      'An Exchange order shared in a chat or Community now says “Order filled” once all of it was traded, with the amounts, the price and when. Orders shared earlier do too.',
+      'If it ended another way, the card says that instead: withdrawn, expired or not completed, with how much was filled before.',
+      'The card of a sell offer that’s still open shows how much of it was bought.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
+    products: ['wallet', 'marketplace'],
     title: 'See what a trade is waiting for',
     changes: [
       'While someone sells into your buy order, Open orders shows how much ORN you received, how much is still waiting and how much is left on the order book.',

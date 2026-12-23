@@ -27,6 +27,7 @@ pub mod exchanges;
 pub mod explorer;
 pub mod foryou;
 pub mod oidc;
+pub mod order_outcomes;
 pub mod orders;
 pub mod order_solana;
 pub mod images;

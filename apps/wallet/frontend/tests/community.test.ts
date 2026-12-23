@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { append, arrange, cursor, freshPosts, klipy, linked, ready, video,
+import { append, problem, arrange, cursor, freshPosts, klipy, linked, ready, video,
   visible, type Draft, type Post } from '../src/services/community.ts';
 import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
 import { sampleCommunity } from '../src/preview/community.ts';
@@ -122,4 +122,13 @@ test('offline posting, reacting, answering, sharing, voting, following and block
   await assert.rejects(read(1, {kind:'thread',id}));
   await assert.rejects(read(99, {kind:'board'}));
   assert.equal((await sampleCommunity(messages.sharePost, [], 'guest').request(null,{kind:'board'})).you,null);
+});
+
+test('a post Orien Network turned down never reads as a lost connection', () => {
+  const offline = problem('unavailable');
+  assert.match(offline, /Couldn’t reach/);
+  for (const code of ['moderated', 'checks-down', 'ai-trick', 'blocked', 'declined', 'refused', 'recovery', 'invalid', 'slow-down', 'unconfirmed'])
+    assert.notEqual(problem(code), offline, code);
+  assert.match(problem('moderated'), /rules/);
+  assert.match(problem('checks-down'), /can’t be checked right now/);
 });

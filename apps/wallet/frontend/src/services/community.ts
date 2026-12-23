@@ -383,7 +383,10 @@ export function problem(e: unknown) {
     case 'recovery': return 'This looks like a recovery phrase. Keep those words private.';
     case 'slow-down': return 'Too many requests. Try again in a moment.';
     case 'unconfirmed': return 'The result is uncertain. Refresh before trying again.';
-    case 'refused': return 'Orien Network declined this request. Check your account and the content.';
+    case 'moderated': return 'This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.';
+    case 'checks-down': return 'Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.';
+    // Answers, all of them: only no answer may say Orien Network wasn't reached.
+    case 'blocked': case 'declined': case 'refused': return 'Orien Network declined this request. Check your account and the content.';
     case 'invalid': return 'Check the text or attachment and try again.';
     case 'they-own': return 'They already have that item, so it wasn’t sent.';
     case 'you-own': return 'You already own that item.';

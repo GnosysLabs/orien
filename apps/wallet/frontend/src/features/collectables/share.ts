@@ -18,7 +18,7 @@ export type Sharing = {
   watch?: (id: string, chat?: MessageTarget) => void;
   /** Opens someone's page in OrienTube. Absent where OrienTube can't play yet. */
   creator?: (name: string) => void;
-  /** The Market's list of open Exchange offers (exchange/share.ts reads it). */
+  /** Reads the Market's list of open Exchange offers, and what became of others (exchange/share.ts). */
   offers?: ReadBoard;
   /** Opens the Exchange with this offer filled in, to look over before anything is bought or sold.
    *  Absent where there is no Exchange, as on phones. */
