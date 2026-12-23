@@ -38,7 +38,7 @@ const SERVER: [string, string][] = [
   ['Connection', '100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.'],
   [
     'Monthly traffic',
-    '10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less, but on their busiest days each sent nearly 300 GB.',
+    '10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.',
   ],
 ]
 

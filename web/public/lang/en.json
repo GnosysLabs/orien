@@ -4194,6 +4194,6 @@
   "4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.": "4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.",
   "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.": "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.",
   "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.": "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.",
-  "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less, but on their busiest days each sent nearly 300 GB.": "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less, but on their busiest days each sent nearly 300 GB.",
+  "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.": "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.",
   "A busier network needs more, so check your server’s load and traffic now and then.": "A busier network needs more, so check your server’s load and traffic now and then."
 }
