@@ -1217,6 +1217,14 @@ impl Store {
     }
 
     /// Payment numbers of the Orien Pets wallet already matched to refunds.
+    /// The first epoch any payment of `amount` to `wallet` was owed from.
+    fn pet_refund_since(&self, wallet: &str, amount: u64) -> Result<Option<u64>> {
+        Ok(self
+            .db
+            .query_row("SELECT MIN(epoch) FROM pet_refunds WHERE wallet = ?1 AND amount = ?2", params![wallet, amount as i64], |r| r.get::<_, Option<i64>>(0))?
+            .map(|e| e as u64))
+    }
+
     pub(crate) fn pet_sequences(&self) -> Result<HashSet<u64>> {
         let mut query = self.db.prepare("SELECT sequence FROM pet_refunds WHERE sequence IS NOT NULL")?;
         let rows = query.query_map([], |r| r.get(0))?;
@@ -2035,6 +2043,8 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
                     paid: Store::pet_refund_paid,
                     tried: Store::pet_refund_tried,
                     sequences: Store::pet_sequences,
+                    since: Store::pet_refund_since,
+                    a_day: |_, _| Ok(None),
                 };
                 crate::rays::pay_owed(&app, &payer, &from, unpaid, &book)
             };

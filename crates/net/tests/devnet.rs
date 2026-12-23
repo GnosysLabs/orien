@@ -63,6 +63,11 @@ struct Options {
     /// the network ever does, and the key that signs its notices.
     versions_from: Option<u64>,
     release_key: Option<ReleaseKey>,
+    /// The first epoch that takes orders locking coins for sale, if the
+    /// network ever does.
+    sales_from: Option<u64>,
+    /// What orders pay: nothing unless a test asks.
+    fee: orien_ledger::Fees,
     /// How many epochs released stake waits.
     unstake_epochs: u64,
     /// How long a staked validator may fail to answer at its address
@@ -99,6 +104,8 @@ impl Default for Options {
             resilience_from: None,
             versions_from: None,
             release_key: None,
+            sales_from: None,
+            fee: orien_ledger::Fees::NONE,
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
             check: Duration::from_secs(1),
@@ -228,7 +235,7 @@ impl TestNet {
             min_stake: options.min_stake,
             max_validators: 33,
             unstake_epochs: options.unstake_epochs,
-            fee: orien_ledger::Fees::NONE,
+            fee: options.fee,
             cap: options.cap,
             shares_per_epoch: options.shares,
             first_target: options.first_target,
@@ -245,6 +252,7 @@ impl TestNet {
             resilience_from: options.resilience_from,
             versions_from: options.versions_from,
             stakers_25_from: None,
+            sales_from: options.sales_from,
             release_key: options.release_key,
         };
         let network = genesis.id();
@@ -348,6 +356,7 @@ impl TestNet {
     /// Stakes behind the validator with this key, reached at `address`.
     fn stake_for(&self, from: &str, key: &ValidatorKey, address: String, amount: u64) {
         let mut wallet = self.wallet(from);
+        wallet.accept_fee(self.genesis.fee);
         let tree = KeyTree::generate(key.seed, key.height);
         let proof = sign_stake_proof(&tree, &self.network, &wallet.address(), &address);
         let kind = Kind::Stake { validator: Validator { root: tree.root(), height: key.height, address }, proof };
@@ -752,6 +761,30 @@ fn forged_certificates_change_nothing() {
         assert_eq!(net.view(v, &alice).balance, START as i128);
         assert_eq!(net.view(v, &bob).balance, START as i128);
     }
+}
+
+#[test]
+fn a_certificate_with_repeated_or_too_many_votes_is_refused_and_payments_go_on() {
+    let net = TestNet::start("repeated-votes");
+    let bob = net.address("bob");
+    let client = net.client();
+    let order = net.raw_order("alice", 0, bob, 10);
+    let votes: Vec<_> = client.collect_votes(&order).0.into_values().collect();
+    let good = orien_ledger::Certificate::new(0, &order, votes[..3].to_vec());
+    let mut repeated = good.clone();
+    repeated.votes.push(votes[0].clone());
+    let mut many = good.clone();
+    many.votes = (0..2000).map(|n| orien_ledger::Vote { validator: n, ..votes[0].clone() }).collect();
+    for (v, bad) in [(0, &repeated), (1, &many), (0, &many)] {
+        for request in [Request::SubmitCertificate(bad.clone()), Request::Confirm(bad.clone())] {
+            assert!(matches!(net.ask(v, &request), Response::Invalid(_)));
+        }
+    }
+    assert_eq!(net.view(0, &bob).balance, START as i128);
+    // Handed over properly, by anyone, the same votes still settle it.
+    assert!(matches!(net.ask(0, &Request::Confirm(good)), Response::Confirmed(_)));
+    net.wait_until_level();
+    assert_eq!(net.view(3, &bob).balance, START as i128 + 10);
 }
 
 #[test]
@@ -1389,6 +1422,41 @@ fn a_checkpoint_frees_an_account_whose_owner_signed_twice() {
 }
 
 #[test]
+fn many_owners_signing_twice_do_not_keep_an_epoch_from_closing() {
+    const CROWD: usize = 1_700;
+    let options = Options { crowd: CROWD, epoch: 40, ..Options::default() };
+    let net = TestNet::start_with("crowdtwice", options);
+    let bob = net.address("bob");
+    let parts = 8;
+    std::thread::scope(|scope| {
+        for part in 0..parts {
+            let net = &net;
+            scope.spawn(move || {
+                for n in (part..CROWD).step_by(parts) {
+                    let name = format!("w{n}");
+                    let orders = [net.raw_order(&name, 0, bob, 1), net.raw_order(&name, 0, bob, 2)];
+                    for v in 0..4 {
+                        for order in &orders {
+                            net.ask(v, &Request::SubmitOrder(order.clone()));
+                        }
+                    }
+                }
+            });
+        }
+    });
+    assert_eq!(net.info(0).epoch, 0, "all of them signed twice within one epoch");
+    let kept = (0..CROWD).step_by(100).all(|n| {
+        let account = net.address(&format!("w{n}"));
+        (0..4).all(|v| matches!(net.ask(v, &Request::Evidence(account)), Response::Evidence(Some(_))))
+    });
+    assert!(kept, "and every validator holds the proof");
+    wait_up_to(75, "the epoch closes", || (0..4).all(|v| net.info(v).epoch >= 1));
+    // Some of them can pay again, and the rest wait for a later checkpoint.
+    let freed = (0..CROWD).filter(|n| net.view(0, &net.address(&format!("w{n}"))).signer == Signer::Spare(0)).count();
+    assert!(freed >= 50, "{freed} freed");
+}
+
+#[test]
 fn a_validator_that_missed_checkpoints_catches_up() {
     let mut net = TestNet::with_epochs("missed", 1);
     let (bob, carol) = (net.address("bob"), net.address("carol"));
@@ -1681,6 +1749,50 @@ fn a_validator_is_not_fooled_by_a_wrong_state_for_a_real_checkpoint() {
     honest.store(true, std::sync::atomic::Ordering::SeqCst);
     wait_until("it takes the genuine state", || net.info(2).epoch == epoch + 1);
     assert_eq!(net.view(2, &bob).balance, 1100);
+}
+
+#[test]
+fn a_validator_catches_up_past_ones_that_send_without_end() {
+    let mut net = TestNet::with_epochs("endless", 1);
+    let bob = net.address("bob");
+    net.pay_through("alice", bob, 5);
+    let left = net.info(3).epoch;
+    net.stop(3);
+    net.wait_for_epoch(left + 4);
+    let Response::Checkpoints(real) = net.ask(2, &Request::Checkpoints { from: left, max: 1 }) else {
+        panic!("no checkpoint")
+    };
+    // Two of the others never come to an end: one makes up checkpoints, the
+    // other certificates. (Two gone stop the rest, but not from answering.)
+    let certificate = {
+        let order = net.raw_order("bob", 0, net.address("carol"), 1);
+        orien_ledger::Certificate::new(left, &order, Vec::new())
+    };
+    let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    for v in [0, 1] {
+        net.stop(v);
+        let (real, certificate, asked) = (real[0].clone(), certificate.clone(), asked.clone());
+        impostor(&net.genesis.validators[v].address, move |request| match request {
+            Request::Sync { epoch, certs, messages, .. } => {
+                asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Response::Sync {
+                    epoch: if v == 0 { u64::MAX } else { epoch },
+                    certs: vec![certificate.clone(); 200],
+                    certs_total: certs + 1_000_000,
+                    messages: Vec::new(),
+                    messages_total: messages,
+                    decided: None,
+                }
+            }
+            Request::Checkpoints { .. } => Response::Checkpoints(vec![real.clone(); 64]),
+            Request::Snapshot { offset, .. } => Response::Snapshot(Some((vec![0; 1000], offset + 1_000_000))),
+            _ => Response::Unavailable("not this one".into()),
+        });
+    }
+    net.restart(3);
+    wait_until("it follows the honest one", || net.info(3).epoch == net.info(2).epoch);
+    assert!(net.info(3).epoch >= left + 4);
+    assert!(asked.load(std::sync::atomic::Ordering::SeqCst) > 0);
 }
 
 #[test]
@@ -2199,7 +2311,7 @@ fn connections_are_counted_per_address_and_in_total() {
     assert!(admission.admit(two, false) && admission.admit(two, false));
     assert!(admission.admit(three, false));
     assert!(!admission.admit(three, false), "five in all is the limit");
-    // A validator is never turned away, even when everything is full; but
+    // A validator is not turned away when everything is full; but
     // a wallet new to it would be now, which is what a validator's address
     // asking what wallets ask is held to.
     assert!(admission.turns_away_newcomers());
@@ -2212,6 +2324,13 @@ fn connections_are_counted_per_address_and_in_total() {
     admission.release(three);
     assert!(!admission.turns_away_newcomers());
     assert!(admission.admit(one, false));
+    // A validator's address has a limit too, far above what validators open.
+    let mut admission = Admission::new(Limits { total: 5, per_address: 2, idle: Duration::from_secs(1) });
+    assert!((0..1024).all(|_| admission.admit(one, true)));
+    assert!(!admission.admit(one, true));
+    assert!(admission.admit(two, true), "each has its own");
+    admission.release(one);
+    assert!(admission.admit(one, true));
     // One that takes nobody from any one address takes no wallet at all.
     assert!(Admission::new(Limits { total: 5, per_address: 0, idle: Duration::from_secs(1) }).turns_away_newcomers());
 }
@@ -2769,6 +2888,51 @@ fn a_restarted_validator_keeps_its_shares_and_fetches_the_ones_it_lost() {
         mined_in(&client, &carol, epoch) && mined_in(&client, &bob, epoch)
     });
     net.wait_until_level();
+}
+
+#[test]
+fn a_restarted_validator_fetches_its_shares_past_ones_that_lie_about_them() {
+    let randomx = orien_ledger::RandomXFrom { epoch: 0, target: u64::MAX >> 3 };
+    let options = Options {
+        epoch: 600,
+        cap: orien_ledger::release::CAP,
+        first_target: u64::MAX >> 3,
+        randomx: Some(randomx),
+        ..Options::default()
+    };
+    let mut net = TestNet::start_with("lying-shares", options);
+    let carol = net.address("carol");
+    let client = net.client();
+    client.follow();
+    let (epoch, seed, target) = client.followed_work();
+    let ready = orien_ledger::work::Prepared::light_only(orien_ledger::work::Math::RandomX, &seed);
+    let hasher = ready.hasher();
+    let shares = (0..)
+        .map(|nonce| orien_ledger::close::Share { account: carol, nonce })
+        .filter(|share| hasher.number(share) < target)
+        .take(20);
+    for share in shares {
+        client.submit_share(share);
+    }
+    wait_until("all four hold the shares", || (0..4).all(|v| shares_held(&net, v, epoch) == 20));
+
+    // The first it asks claims to be epochs ahead.
+    for v in [0, 3] {
+        net.stop(v);
+    }
+    let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = asked.clone();
+    impostor(&net.genesis.validators[0].address, move |request| match request {
+        Request::Shares { .. } => {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Response::Shares { epoch: u64::MAX, shares: Vec::new() }
+        }
+        _ => Response::Unavailable("not this one".into()),
+    });
+    fs::remove_file(net.dir.join("data-3").join("epochs").join(epoch.to_string()).join("shares.log")).unwrap();
+    net.restart(3);
+    wait_until("it fetches them from the honest ones", || shares_held(&net, 3, epoch) == 20);
+    assert!(asked.load(std::sync::atomic::Ordering::SeqCst) > 0, "the liar was asked");
 }
 
 #[test]
@@ -3673,3 +3837,6 @@ fn a_validator_from_before_named_releases_cannot_stall_or_split_the_network() {
 
 #[path = "devnet/scale.rs"]
 mod scale;
+
+#[path = "devnet/sales.rs"]
+mod sales;

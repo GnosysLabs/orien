@@ -6,6 +6,7 @@
 
 use crate::api::{App, Failure, refused};
 use crate::explorer::Mined;
+use crate::rays::{Again, PayoutAction};
 use crate::store::{Store, now, orien_address, orn, random};
 use anyhow::{Result, ensure};
 use axum::Json;
@@ -555,6 +556,15 @@ impl Store {
         Ok(())
     }
 
+    /// The first epoch any reward to `address` was owed from.
+    fn referral_since(&self, address: &str) -> Result<Option<u64>> {
+        Ok(self.db.query_row(
+            "SELECT MIN(earned_epoch) FROM referral_claims WHERE inviter_wallet = ?1 OR invitee_wallet = ?1",
+            [address],
+            |r| r.get(0),
+        )?)
+    }
+
     fn referral_sequences(&self) -> Result<std::collections::HashSet<u64>> {
         let mut query = self.db.prepare("SELECT sequence FROM referral_payments")?;
         let rows = query.query_map([], |r| r.get(0))?;
@@ -577,16 +587,16 @@ pub(crate) struct Unpaid {
 /// payer does (see `earn::Payer`): each round a reward is first looked for
 /// on the network, a 7 ORN payment from the campaign wallet to its address
 /// since it qualified, and recorded if found. Only when none is there is
-/// one sent. A "sent" one is never sent again; after a "failed" one the
-/// wallet first finishes what was left waiting (`orien resume`), and a new
-/// one goes only if the network still shows nothing 15 minutes on.
+/// one sent. 15 minutes after a "failed" one, the wallet first finishes what
+/// was left waiting (`orien resume`), and a new one goes only once complete
+/// history past that shows nothing (see `rays::payout_action` and
+/// `rays::look_again`). A "sent" one is never sent again; the founder is told
+/// if it doesn't show within a day.
 /// In a dry run it only says what it would pay.
 pub struct Payer {
     pub payer: crate::earn::Payer,
     pub dry_run: bool,
 }
-
-const RETRY_AFTER: u64 = 15 * 60;
 
 fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
     let unpaid = app.store().referral_unpaid()?;
@@ -595,18 +605,26 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
     }
     let network = app.payments();
     let mut used = app.store().referral_sequences()?;
-    let mut resumed = false;
-    // Wallets paid in this round: a payment just sent shows at once, and a
-    // second reward to the same wallet would take it as its own (see the
-    // wheel's payer). They wait for the next round.
-    let mut sent_to = std::collections::HashSet::new();
+    let mut resumed_epoch = None;
+    // Wallets whose oldest reward has no payment found yet: a later reward
+    // to the same wallet would take that payment as its own, so it waits.
+    let mut pending = std::collections::HashSet::new();
     for reward in unpaid {
-        if sent_to.contains(&reward.address) {
+        if pending.contains(&reward.address) {
             continue;
         }
-        let to = address_id(&reward.address)?;
-        if let Some(sequence) = paid_sequences(network.as_ref(), *from, to, reward.epoch)?.into_iter().find(|s| !used.contains(s)) {
+        let to = match address_id(&reward.address) {
+            Ok(to) => to,
+            Err(error) => {
+                eprintln!("referrals: referral {} {} can't be paid: {error:#}", reward.id, reward.recipient);
+                continue;
+            }
+        };
+        let what = format!("referral reward {} {}", reward.id, reward.recipient);
+        let history = crate::envelopes::payment_history(from, REWARD, reward.epoch, |start| network.earnings(&to, start));
+        if let Some(sequence) = history.sequences.into_iter().find(|s| !used.contains(s)) {
             app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
+            app.alerts().fine(&crate::rays::stuck_kind(&what), &format!("The {what} is paid."));
             used.insert(sequence);
             println!("referrals: referral {} {} paid with payment {sequence}", reward.id, reward.recipient);
             continue;
@@ -616,18 +634,44 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
             println!("referrals: dry run: would pay {} ORN to {who} ({} of referral {}) at {}", REWARD / UNIT, reward.recipient, reward.id, reward.address);
             continue;
         }
-        match reward.outcome.as_deref() {
-            Some("sent") => continue,
-            Some(_) if now().saturating_sub(reward.tried.unwrap_or(0)) < RETRY_AFTER => continue,
-            Some(_) if !resumed => {
-                payer.payer.run(&["resume"])?;
-                resumed = true;
+        pending.insert(reward.address.clone());
+        let elapsed = now().saturating_sub(reward.tried.unwrap_or(0));
+        crate::rays::tell_if_stuck(app, &what, &reward.address, REWARD, reward.outcome.as_deref(), elapsed);
+        match crate::rays::payout_action(reward.outcome.as_deref(), elapsed, history.closed_until) {
+            PayoutAction::Wait => continue,
+            PayoutAction::Resume => {
+                let after = match resumed_epoch {
+                    Some(after) => after,
+                    None => {
+                        payer.payer.run(&["resume"])?;
+                        let after = network.epoch()?;
+                        resumed_epoch = Some(after);
+                        after
+                    }
+                };
+                app.store().referral_tried(reward.id, &reward.recipient, &format!("resumed:{after}"))?;
                 continue;
             }
-            _ => {}
+            PayoutAction::Send => {}
+        }
+        if let Some(outcome) = reward.outcome.as_deref() {
+            let since = app.store().referral_since(&reward.address)?.unwrap_or(reward.epoch).min(reward.epoch);
+            match crate::rays::look_again(from, REWARD, since, outcome, &used, |start| network.earnings(&to, start)) {
+                Again::Paid(sequence) => {
+                    app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
+                    app.alerts().fine(&crate::rays::stuck_kind(&what), &format!("The {what} is paid."));
+                    used.insert(sequence);
+                    continue;
+                }
+                Again::Wait => continue,
+                Again::Send => {}
+            }
         }
         let spendable = network.spendable(from)?;
         ensure!(spendable >= REWARD + network.payment_fee(REWARD), "the referral wallet is out of ORN");
+        if !crate::earn::within_day(app, from, "referral reward", Some(crate::earn::REFERRALS_A_DAY), REWARD)? {
+            continue;
+        }
         // Marked before running, so a crash part-way counts as failed and
         // goes through `resume`, never straight to a second payment.
         app.store().referral_tried(reward.id, &reward.recipient, "failed")?;
@@ -636,7 +680,6 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
             Ok(_) => {
                 app.store().referral_tried(reward.id, &reward.recipient, "sent")?;
                 println!("referrals: sent {amount} ORN to {who} ({} of referral {})", reward.recipient, reward.id);
-                sent_to.insert(reward.address.clone());
             }
             Err(error) => {
                 eprintln!("referrals: paying referral {} {} failed: {error:#}", reward.id, reward.recipient);
@@ -785,6 +828,42 @@ mod tests {
             times,
             stakes: None,
         }
+    }
+
+    #[test]
+    fn a_failed_reward_is_sent_again_only_on_complete_history_and_a_sent_one_never() {
+        let (store, _, invitee, code) = campaign();
+        store.claim_referral(invitee, &code).unwrap();
+        store.verified_wallet_for_tests(invitee, INVITEE_WALLET).unwrap();
+        store.track_referral_mining(&checkpoints(10)).unwrap();
+        let reward = store.referral_unpaid().unwrap().into_iter().find(|r| r.recipient == "invitee").unwrap();
+        store.referral_tried(reward.id, "invitee", "sent").unwrap();
+        let folder = std::env::temp_dir().join(format!("referral-round-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let network = Arc::new(crate::wallets::Fake::default());
+        *network.epoch.lock().unwrap() = 20;
+        *network.history.lock().unwrap() = Some(Vec::new());
+        let app = App::new(store, crate::images::Folder::open(&folder).unwrap(), "https://orien.network", true, crate::mail::Mailer::log_only(), crate::screen::Screener::off(), network.clone(), &"0".repeat(64)).unwrap();
+        let payer = Payer { payer: crate::earn::Payer { program: "/usr/bin/true".into(), wallet: folder.join("w"), genesis: folder.join("g"), home: folder.clone() }, dry_run: false };
+        let from = address_id(FUNDING).unwrap();
+        let outcome = || app.store().referral_unpaid().unwrap().into_iter().find(|r| r.recipient == "invitee").unwrap().outcome;
+        pay_round(&app, &payer, &from).unwrap();
+        app.store().db.execute("UPDATE referral_tries SET tried = tried - 90000", []).unwrap();
+        pay_round(&app, &payer, &from).unwrap();
+        assert_eq!(outcome().as_deref(), Some("sent"), "left for the founder to check");
+        assert!(app.alerts().in_trouble(&crate::rays::stuck_kind(&format!("referral reward {} invitee", reward.id))));
+        app.store().db.execute("UPDATE referral_tries SET outcome = 'failed'", []).unwrap();
+        pay_round(&app, &payer, &from).unwrap();
+        pay_round(&app, &payer, &from).unwrap();
+        assert_eq!(outcome().as_deref(), Some("resumed:20"));
+        *network.epoch.lock().unwrap() = 21;
+        pay_round(&app, &payer, &from).unwrap();
+        assert_eq!(outcome().as_deref(), Some("sent"));
+        // It shows this time, and is settled.
+        *network.history.lock().unwrap() = Some(vec![(address_id(INVITEE_WALLET).unwrap(), from, 5, REWARD, 21)]);
+        pay_round(&app, &payer, &from).unwrap();
+        assert!(app.store().referral_sequences().unwrap().contains(&5));
+        let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]

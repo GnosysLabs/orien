@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{FromRequest, Path, Request, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
@@ -280,10 +280,61 @@ pub fn split_upload(upload: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
     Ok((package, source))
 }
 
-async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Answer {
-    let account = app.signed_in(&headers)?;
-    crate::developers::may_submit(&app.store(), account)?;
+/// How long an upload may take to arrive: nginx has the whole of it before
+/// it passes it on.
+const UPLOAD_SECONDS: u64 = 120;
+
+/// Reads an upload into memory once `allowed`, at most two at a time. One
+/// that isn't is read past and thrown away, so the answer still arrives.
+async fn take_upload(
+    app: &App,
+    request: Request,
+    allowed: Result<i64, Failure>,
+) -> Result<(i64, Bytes, tokio::sync::OwnedSemaphorePermit), Failure> {
+    let slot = allowed.and_then(|account| {
+        let slot = app.quotas.app_uploads.clone().try_acquire_owned();
+        let slot = slot.map_err(|_| Failure::Unavailable("other apps are being uploaded right now; try again in a minute".into()))?;
+        Ok((account, slot))
+    });
+    let arriving = async {
+        match slot {
+            Ok((account, slot)) => {
+                let body = Bytes::from_request(request, &()).await;
+                Ok((account, body.map_err(|_| Failure::Refused("the upload didn't arrive whole, or is over 100 MB".into()))?, slot))
+            }
+            Err(failure) => {
+                use futures_util::StreamExt;
+                let mut rest = request.into_body().into_data_stream();
+                let mut read = 0;
+                while let Some(Ok(piece)) = rest.next().await {
+                    read += piece.len();
+                    if read > MOST_UPLOAD {
+                        break;
+                    }
+                }
+                Err(failure)
+            }
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(UPLOAD_SECONDS), arriving)
+        .await
+        .unwrap_or_else(|_| Err(Failure::Refused("the upload took too long; try again".into())))
+}
+
+async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, request: Request) -> Answer {
+    let allowed = app.signed_in(&headers).and_then(|account| crate::developers::may_submit(&app.store(), account).map(|()| account));
+    let (account, body, slot) = take_upload(&app, request, allowed).await?;
+    tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        keep_package(&app, account, body)
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+}
+
+fn keep_package(app: &App, account: i64, body: Bytes) -> Answer {
     let (package, source) = split_upload(&body).map_err(|e| Failure::Refused(e.to_string()))?;
+    drop(body);
     let (manifest, _) = apps::check(&package).map_err(|e| Failure::Refused(e.to_string()))?;
     let id = app.store().add_submission(account, &manifest).map_err(|e| Failure::Refused(e.to_string()))?;
     let dir = folder(&app.data_dir(), id);
@@ -292,12 +343,24 @@ async fn upload_package(State(app): State<Arc<App>>, headers: HeaderMap, body: B
     if let Some(source) = &source {
         std::fs::write(dir.join("source.zip"), source).map_err(|e| refused(e.into()))?;
     }
-    queue(&app, id);
+    queue(app, id);
     Ok(Json(json!({ "id": id, "app": manifest.id, "name": manifest.name, "version": manifest.version })).into_response())
 }
 
-async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Bytes) -> Answer {
-    let account = app.signed_in(&headers)?;
+async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, request: Request) -> Answer {
+    let allowed = app.signed_in(&headers).and_then(|account| needs_source(&app, id, account).map(|()| account));
+    let (account, body, _slot) = take_upload(&app, request, allowed).await?;
+    // Again, now that it has arrived: another may have come meanwhile.
+    needs_source(&app, id, account)?;
+    zip::ZipArchive::new(std::io::Cursor::new(&body[..])).map_err(|_| Failure::Refused("the source must be a zip file".into()))?;
+    std::fs::write(folder(&app.data_dir(), id).join("source.zip"), &body).map_err(|e| refused(e.into()))?;
+    queue(&app, id);
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// Whether submission `id` is `account`'s and still waits for its source.
+fn needs_source(app: &App, id: i64, account: i64) -> Result<(), Failure> {
+    crate::developers::may_submit(&app.store(), account)?;
     let sub = app.store().submission(id)?.ok_or_else(|| Failure::Refused("no such submission".into()))?;
     if sub.account != account {
         return Err(Failure::Refused("no such submission".into()));
@@ -305,10 +368,7 @@ async fn upload_source(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     if sub.status != "needs-source" {
         return Err(Failure::Refused("this submission has its source already".into()));
     }
-    zip::ZipArchive::new(std::io::Cursor::new(&body[..])).map_err(|_| Failure::Refused("the source must be a zip file".into()))?;
-    std::fs::write(folder(&app.data_dir(), id).join("source.zip"), &body).map_err(|e| refused(e.into()))?;
-    queue(&app, id);
-    Ok(Json(json!({ "ok": true })).into_response())
+    Ok(())
 }
 
 // ---- People reporting an app, from the wallet ----
@@ -361,15 +421,17 @@ pub fn routes() -> Router<Arc<App>> {
 
 /// Approves a submission: its package is published as it was reviewed.
 pub fn approve(app: &App, id: i64, proof: &str) -> Result<Manifest> {
+    // Read before the store is taken: looking at its pictures can take a while.
+    let zipped = std::fs::read(folder(&app.data_dir(), id).join("package.zip")).context("no such submission")?;
+    let checked = apps::check(&zipped)?;
     let store = app.store();
     let sub = store.submission(id)?.context("no such submission")?;
     ensure!(matches!(sub.status.as_str(), "waiting" | "reviewing"), "this submission isn't waiting for a decision");
-    let zipped = std::fs::read(folder(&app.data_dir(), id).join("package.zip"))?;
     // Signed for exactly this package before anything is published.
     let hash = blake3::hash(&zipped).to_hex().to_string();
     let now = crate::store::now();
     crate::app_signing::signer(&sub.app, &sub.version, &hash, proof, Some(now))?;
-    let manifest = apps::publish(&store, &app.data_dir(), &zipped)?;
+    let manifest = apps::keep(&store, &app.data_dir(), &zipped, checked)?;
     store.app_sign(&manifest.id, &manifest.version, proof, now)?;
     store.claim_app(&manifest.id, sub.account)?;
     store.set_submission(id, "approved", None, None)?;
@@ -473,5 +535,43 @@ mod split_tests {
         // An upload without a source folder has none.
         let (_, none) = split_upload(&package).unwrap();
         assert!(none.is_none());
+    }
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::*;
+    use crate::api::{COOKIE, router, sign_in_without_wallet_for_tests};
+    use axum::body::Body;
+    use axum::http::{StatusCode, header};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn app_uploads_are_for_developers_and_two_at_a_time() {
+        let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-uploads-test-{}", hex::encode(crate::store::random::<8>().unwrap())))).unwrap();
+        let app = Arc::new(
+            App::new(Store::in_memory().unwrap(), folder, "https://orien.network", true, crate::mail::Mailer::log_only(), crate::screen::Screener::off(), Arc::new(crate::wallets::Fake::default()), &"0".repeat(64)).unwrap(),
+        );
+        let upload = |token: Option<&str>, body: Body| {
+            let mut request = Request::builder().method("POST").uri("/api/market/apps/submissions");
+            if let Some(token) = token {
+                request = request.header(header::COOKIE, format!("{COOKIE}={token}"));
+            }
+            router(app.clone()).oneshot(request.body(body).unwrap())
+        };
+        assert_eq!(upload(None, Body::from("x")).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        let maya = sign_in_without_wallet_for_tests(&app, "Maya");
+        assert_eq!(upload(Some(&maya), Body::from("x")).await.unwrap().status(), StatusCode::BAD_REQUEST, "not a developer");
+        let id = app.store().account_by_name("Maya").unwrap().unwrap();
+        app.store().db.execute("INSERT INTO developers (account, about, plans, links, status, created) VALUES (?1, '', '', '', 'approved', 1)", [id]).unwrap();
+        // Two whose bodies never finish arriving hold both places.
+        let slow = || Body::from_stream(futures_util::stream::pending::<Result<Vec<u8>, std::io::Error>>());
+        let held: Vec<_> = (0..2).map(|_| tokio::spawn(upload(Some(&maya), slow()))).collect();
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert_eq!(upload(Some(&maya), Body::from("x")).await.unwrap().status(), StatusCode::SERVICE_UNAVAILABLE);
+        held.iter().for_each(|one| one.abort());
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        let answer = upload(Some(&maya), Body::from("not a zip")).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::BAD_REQUEST, "read, and refused for what it is");
     }
 }

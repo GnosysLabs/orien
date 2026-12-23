@@ -3,6 +3,7 @@
 //! the site's /api/ask. Questions and answers are not kept or written down.
 
 use std::collections::{HashMap, VecDeque};
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -76,7 +77,18 @@ fn refuse(status: StatusCode, error: &str) -> Response {
 /// The visitor's address: Cloudflare names it, and nginx passes that on.
 fn visitor(headers: &HeaderMap) -> String {
     let named = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(|v| v.split(',').next().unwrap_or("").trim().to_string());
-    named("cf-connecting-ip").or_else(|| named("x-forwarded-for")).unwrap_or_default()
+    let address = named("cf-connecting-ip").or_else(|| named("x-forwarded-for")).unwrap_or_default();
+    one_visitor(&address)
+}
+
+/// What an address counts as in the limits: itself, or for IPv6 its /64
+/// network, since one home or server usually has all of those addresses.
+fn one_visitor(address: &str) -> String {
+    match address.parse::<IpAddr>().map(|ip| ip.to_canonical()) {
+        Ok(IpAddr::V6(ip)) => format!("{}/64", Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64)),
+        Ok(ip) => ip.to_string(),
+        Err(_) => address.to_string(),
+    }
 }
 
 async fn ask(State(web): State<Arc<Web>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
@@ -162,4 +174,19 @@ pub async fn serve(expert: Arc<Expert>, listen: String, per_visitor: usize, per_
     eprintln!("website chat listening on {listen}");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ipv6_visitors_count_by_their_network() {
+        assert_eq!(one_visitor("2001:db8:1:2::5"), one_visitor("2001:db8:1:2:ffff:0:9:1"));
+        assert_ne!(one_visitor("2001:db8:1:2::5"), one_visitor("2001:db8:1:3::5"));
+        assert_ne!(one_visitor("203.0.113.7"), one_visitor("203.0.113.8"));
+        // An IPv4 address written as IPv6 is the same visitor.
+        assert_eq!(one_visitor("::ffff:203.0.113.7"), one_visitor("203.0.113.7"));
+        assert_eq!(one_visitor("not an address"), "not an address");
+    }
 }

@@ -289,6 +289,35 @@ impl Store {
         Ok(self.db.last_insert_rowid())
     }
 
+    /// Writes to `to` as Orien (the bot's account), about their own account:
+    /// something of theirs that Orien changed. It gets through whatever they
+    /// chose about messages, and shows as unread in every version of the app.
+    pub(crate) fn message_from_orien(&self, to: i64, body: &str) -> Result<()> {
+        if self.account(to)?.is_none() {
+            return Ok(());
+        }
+        let from = self.room_bot_make()?;
+        let at = now();
+        let conversation = match self.direct_between(from, to)? {
+            Some(id) => id,
+            None => {
+                self.db.execute(
+                    "INSERT INTO conversations (listing, buyer, seller, created, updated, starter) VALUES (NULL, ?1, ?2, ?3, ?3, ?4)",
+                    params![from.min(to), from.max(to), at, from],
+                )?;
+                self.db.last_insert_rowid()
+            }
+        };
+        self.db.execute(
+            "INSERT INTO messages (conversation, sender, body, kind, amount, created) VALUES (?1, ?2, ?3, ?4, NULL, ?5)",
+            params![conversation, from, body, Kind::Text.parts().0, at],
+        )?;
+        let id = self.db.last_insert_rowid();
+        let read = if from < to { "buyer_read" } else { "seller_read" };
+        self.db.execute(&format!("UPDATE conversations SET updated = ?2, {read} = ?3 WHERE id = ?1"), params![conversation, at, id])?;
+        Ok(())
+    }
+
     /// The direct conversation two accounts have, if any.
     fn direct_between(&self, one: i64, other: i64) -> Result<Option<i64>> {
         Ok(self

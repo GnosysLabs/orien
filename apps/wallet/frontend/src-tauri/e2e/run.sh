@@ -92,8 +92,9 @@ echo "== starting a local Orien network"
 mkdir -p "$DIR/home"
 orien() { HOME="$DIR/home" "$ORIEN" "$@"; }
 rm -rf "$DIR/orien"
-# An hour per checkpoint, as on the real network.
-orien devnet init --dir "$DIR/orien" --validators 4 --base-port $ORIEN_PORT --epoch-seconds 3600 >"$DIR/orien-init.log"
+# An hour per checkpoint, as on the real network. ORN can be locked for sale
+# from its first epoch.
+orien devnet init --dir "$DIR/orien" --validators 4 --base-port $ORIEN_PORT --epoch-seconds 3600 --sales-from 0 >"$DIR/orien-init.log"
 HOME="$DIR/home" "$ORIEN" devnet run --dir "$DIR/orien" >"$DIR/orien.log" 2>&1 &
 PIDS+=($!)
 GENESIS="$DIR/orien/genesis.json"
@@ -108,20 +109,24 @@ echo "== starting the Market"
 # Its filler key, which claims buy orders' parts on Solana: made here, test SOL only.
 solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" >/dev/null
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
+# What it seals the secrets of locked sell orders with, beside that key.
+(umask 077 && head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n' >"$DIR/sale-key")
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18}"
-rm -f "$DIR"/market*.db* "$DIR"/market*.pid "$DIR"/market*.log
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24}"
+rm -rf "$DIR"/market*.db* "$DIR"/market*.data "$DIR"/market*.pid "$DIR"/market*.log
 # A Market per case, so no case's buyer plans across another's offers, all
 # on the one Solana and Orien network. Each is started by a script of its
 # own (`market-start.sh N`), so a case can stop its Market and start it
 # again on the same database and port (a blip); its process id is kept in
-# market-N.pid, which the cleanup reads too.
+# market-N.pid, which the cleanup reads too. Each has a data folder of its
+# own: only one program at a time sells the locked ORN of a folder's Market.
 cat >"$DIR/market-start.sh" <<START
 #!/bin/bash
 cd "$DIR"
 N=\$1; PORT=\$(( $MARKET_PORT + \$1 ))
-HOME="$DIR/home" "$MARKET" --db "$DIR/market-\$N.db" --listen 127.0.0.1:\$PORT --origin http://127.0.0.1:\$PORT \\
+mkdir -p "$DIR/market-\$N.data"
+HOME="$DIR/home" "$MARKET" --db "$DIR/market-\$N.data/market.db" --listen 127.0.0.1:\$PORT --origin http://127.0.0.1:\$PORT \\
   --genesis "$GENESIS" --address "$CAROL" --support "" \\
   --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market-\$N.log" 2>&1 &
 echo \$! >"$DIR/market-\$N.pid"

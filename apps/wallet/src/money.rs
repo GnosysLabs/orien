@@ -57,6 +57,26 @@ pub fn most(fees: &Fees, balance: i128) -> u64 {
     low
 }
 
+/// The most ORN one more sell order can list from `balance`: beside them it
+/// locks what its parts' fees may come to (`Fees::reserve`), pays the fee of
+/// locking them, and leaves the fee of taking them back without the Market
+/// (docs/locked-sell-orders.md). Wallet 2.0 only.
+#[allow(dead_code)]
+pub fn most_listed(fees: &Fees, balance: i128) -> u64 {
+    let balance = balance.clamp(0, u64::MAX as i128) as u64;
+    let needs = |listed: u64| listed as u128 + fees.reserve(listed) as u128 + 2 * fees.min as u128;
+    let (mut low, mut high) = (0u64, balance);
+    while low < high {
+        let middle = low + (high - low).div_ceil(2);
+        if needs(middle) <= balance as u128 {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    low
+}
+
 /// What the Send screen shows while someone types an amount.
 #[derive(Serialize)]
 pub struct Quote {
@@ -123,6 +143,18 @@ mod tests {
             let one_more = most + 1;
             assert!(one_more as i128 + fees.on(&Kind::Payment, one_more) as i128 > balance, "{balance}");
         }
+    }
+
+    #[test]
+    fn the_most_listed_leaves_room_for_the_reserve_and_both_fees() {
+        let fees = Fees::default();
+        for balance in [0i128, 1_000, 70_000, 5_000_000, 1_234_567_890_123, 50_000_000_000_000, i128::MAX] {
+            let most = most_listed(&fees, balance);
+            let needs = |listed: u64| listed as i128 + fees.reserve(listed) as i128 + 2 * fees.min as i128;
+            assert!(most == 0 || needs(most) <= balance, "{balance}");
+            assert!(needs(most + 1) > balance.min(u64::MAX as i128), "{balance}");
+        }
+        assert_eq!(most_listed(&Fees::NONE, 5), 5, "no fees, nothing kept back");
     }
 
     #[test]

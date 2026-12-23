@@ -1,6 +1,7 @@
 import type { Display } from '../../preferences.svelte.ts';
 import { engineText } from './engine.ts';
-import { shown, type Order, type SellOffer } from '../../services/exchange.ts';
+import { shown, type Order, type SaleStage, type SellOffer } from '../../services/exchange.ts';
+import type { Label } from '../../labels.ts';
 import { effective, money, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { toUnits } from '../../services/staking.ts';
 
@@ -43,7 +44,25 @@ export function orderTitle(order: Order, d: Display): string {
   return d.format(order.role === 'buy' ? 'Buy {0} ORN for {1} SOL' : 'Sell {0} ORN for {1} SOL', shown(order.orn), solShort(order.sol));
 }
 
-/** Where an order stands, in a line. */
+/** A sell order with its ORN locked, in a few words. */
+export const saleStatus: Record<SaleStage, Label> = { locking: 'Locking…', open: 'Open · ORN locked', returning: 'Coming back…' };
+/** What locking means, said where a sell order is placed and on its page. */
+export const LOCKS: Label = 'Your ORN are locked until they sell or you cancel. You can close the wallet.';
+/** What cancelling one brings, said before the second tap and until the ORN are back. */
+export const RETURNS: Label = "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.";
+
+/** A locked sell order's status: where it stands, or what it needs the person for. */
+export const saleLine = (stage: SaleStage, order: Order | undefined, d: Display) =>
+  order?.needsApproval && order.stageText ? engineText(order.stageText, d) : d.t(saleStatus[stage]);
+/** What becomes of its ORN while it is cancelled, or what is wrong with it. */
+export function saleNote(order: Order | undefined, d: Display): string {
+  if (order?.problem) return engineText(order.problem, d);
+  return order?.stage === 'returning' && order.stageText && !order.needsApproval ? engineText(order.stageText, d) : d.t(RETURNS);
+}
+
+/** A sell order from before they locked their ORN, off the Exchange because a newer one has those ORN. */
+const offBoard = (order: Order) => !!order.stageText?.startsWith('Off the Exchange,');
+
 /** A swap over a sell offer, in a few words for the orders table (the full sentence is on its page). */
 function offerShort(order: Order, d: Display): string | null {
   const { t, format } = d;
@@ -60,7 +79,7 @@ function offerShort(order: Order, d: Display): string | null {
     }
   }
   switch (order.stage) {
-    case 'open': return t('On the swap board');
+    case 'open': return t(offBoard(order) ? 'Not on the order book right now' : 'On the swap board');
     case 'approve': return t('Approve to finish your swap');
     case 'locking': return t('Locking your ORN');
     case 'reply': case 'paying': return t('Waiting for the buyer');
@@ -79,7 +98,8 @@ export function stageLine(order: Order, d: Display, short = false): string {
   }
   const bought = order.ornBought ? Number(toUnits(order.ornBought) ?? 0n) : 0;
   const whole = Number(toUnits(order.orn) ?? 0n);
-  if (order.stage === 'cancelled') return order.kind === 'offer' && order.stageText?.startsWith('Cancelled.') ? engineText(order.stageText, d) : t('Stopped');
+  if (order.stage === 'cancelled') return order.kind === 'offer' && order.stageText && /^(Cancelled\.|The price changed)/.test(order.stageText) ? engineText(order.stageText, d) : t('Stopped');
+  if (order.kind === 'offer' && order.stage === 'open' && offBoard(order)) return engineText(order.stageText, d);
   if (order.kind === 'offer' && order.stage === 'open' && order.role !== 'buy' && !order.needsApproval) return t('Posted · waiting for a buyer. It can be taken while Orien Wallet is running.');
   if (order.kind === 'offer' && order.stageText) return engineText(order.stageText, d);
   if (order.role === 'buy') {

@@ -102,6 +102,39 @@ pub enum Kind {
     /// itself and `amount` zero: it moves no coins. A cut holds at once; a
     /// raise holds a week of epochs later.
     Commission { rate: u32 },
+    /// Locks `amount` for sale, before anyone knows who will buy it. `to`
+    /// is the sale's agent: the one account that may hand out parts of it
+    /// (`Part`), and the one that can give coins back early (`Return`). It
+    /// can do nothing else with them. Whatever is left when epoch `until`
+    /// begins goes back to the sender.
+    ///
+    /// `root` commits the seller to `SALE_SECRETS` secret hashes (see
+    /// `secrets_root`), one for each part the sale can ever have. A part is
+    /// claimed with its own secret, so whoever holds the secrets decides
+    /// when a buyer has paid. See `State` and docs/locked-sell-orders.md.
+    Sell { root: [u8; 32], until: u64 },
+    /// Hands `amount` of a sale to the buyer `to`: a locked payment like any
+    /// other from then on, named by this order's sender and number, which
+    /// the buyer claims with the secret behind `hash` until epoch `until`
+    /// begins. Unclaimed, it goes back to the sale. Only the sale's agent
+    /// can make it, and its fee comes out of the sale.
+    ///
+    /// `hash` is number `index` of the hashes the sale committed to, as
+    /// `proof` shows, and each is good for one part.
+    Part { seller: AccountId, seq: u64, index: u8, hash: [u8; 32], proof: [[u8; 32]; SALE_DEPTH], until: u64 },
+    /// Gives `amount` of the sale that account `to` made as order `seq` back
+    /// to it at once. Only the sale's agent can make it: a sale's coins
+    /// leave it in one account's orders alone, which go in order, so no two
+    /// can ever take the same coins. Its fee comes out of the sale.
+    Return { seq: u64 },
+    /// Ends the sale the account made as order `seq`, without its agent:
+    /// what is left goes back at the checkpoint that closes the epoch, and
+    /// a part in progress that is never claimed follows at its own
+    /// deadline. `to` must be the account itself and `amount` zero. It is
+    /// taken even when nothing of the sale is left: refused for good, it
+    /// would leave the account unable to make another order. The first one
+    /// for a sale is free, for a seller who listed every coin.
+    Withdraw { seq: u64 },
 }
 
 impl Kind {
@@ -110,11 +143,45 @@ impl Kind {
     pub fn is_delegation(&self) -> bool {
         matches!(self, Kind::Delegate | Kind::Undelegate | Kind::Commission { .. })
     }
+
+    /// Whether this is one of the kinds of order locked sales brought, which
+    /// a network takes only from the epoch it opens them at.
+    pub fn is_sale(&self) -> bool {
+        matches!(self, Kind::Sell { .. } | Kind::Part { .. } | Kind::Return { .. } | Kind::Withdraw { .. })
+    }
 }
 
 /// How many epochs a locked payment may last: at least 2, so that it is
 /// open for at least one whole epoch, and at most 720, a month of hours.
 pub const LOCK_EPOCHS: std::ops::RangeInclusive<u64> = 2..=720;
+
+/// How many epochs a sale may stay open: at least 2 to be of any use, and at
+/// most 2,160, ninety days of hours. A sale that reaches the network with
+/// less time than that is taken, and goes back at the next checkpoint.
+pub const SALE_EPOCHS: std::ops::RangeInclusive<u64> = 2..=2160;
+
+/// How many secrets a sale commits to: the most parts it can ever have. The
+/// same as Orien's buy orders on Solana (`programs/orien-book`).
+pub const SALE_SECRETS: usize = 64;
+
+/// The levels of the tree over them.
+pub const SALE_DEPTH: usize = 6;
+
+/// The root that the secret hash at `index` proves to with `proof`, its
+/// sibling at each level from the leaves up. A node is the SHA-256 of 0x01,
+/// left and right, never of a bare 32 bytes, so a node cannot pass as a
+/// secret's hash. The same tree as Orien's buy orders on Solana use.
+pub fn secrets_root(hash: &[u8; 32], index: u8, proof: &[[u8; 32]; SALE_DEPTH]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut node = *hash;
+    let mut at = index;
+    for sibling in proof {
+        let (left, right) = if at & 1 == 0 { (&node, sibling) } else { (sibling, &node) };
+        node = Sha256::new().chain_update([1u8]).chain_update(left).chain_update(right).finalize().into();
+        at >>= 1;
+    }
+    node
+}
 
 /// The SHA-256 of a locked payment's secret.
 pub fn lock_hash(secret: &[u8; 32]) -> [u8; 32] {

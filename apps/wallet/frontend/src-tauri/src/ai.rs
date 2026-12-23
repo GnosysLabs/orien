@@ -163,6 +163,10 @@ pub struct Act {
     /// Which kind of order is repriced or cancelled: "buy" or "sell".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<String>,
+    /// A sell order that locks its ORN until they sell or it is cancelled, or
+    /// one that did: its new price keeps them locked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// "above" or "below": the price is far from what ORN traded at lately,
     /// `recent` SOL for one. The person is warned of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

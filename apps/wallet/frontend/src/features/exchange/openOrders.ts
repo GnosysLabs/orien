@@ -1,4 +1,4 @@
-import { isFinished, type Offer, type Order, type SellOffer } from '../../services/exchange.ts';
+import { isFinished, offerSale, orderSale, type Offer, type Order, type SaleStage, type SellOffer } from '../../services/exchange.ts';
 import { unitsOf, type Side } from '../../services/market.ts';
 import { isHeld } from './held.ts';
 import { cardOf, sellCard, type BoardOffer } from './share.ts';
@@ -16,6 +16,8 @@ export interface OrderLine {
   filled: number; total: number;
   /** The order, or for a standing offer without one, the offer. */
   order?: Order; offer?: SellOffer;
+  /** A sell order with its ORN locked: where it stands. */
+  sale?: SaleStage;
   /** Its row in the book, while it has one. */
   row?: string;
   /** The offer as a card to share, while people can trade with it. */
@@ -25,13 +27,13 @@ export interface OrderLine {
 /** A row of the book, by its side and number: sell offers and buy orders are numbered apart. */
 export const rowKey = (side: Side, id: number) => `${side}-${id}`;
 
-const carded = (card: BoardOffer) =>
-  ({ side: card.side, price: card.price, orn: card.orn, sol: card.sol, filled: card.filled, total: card.total, row: rowKey(card.side, card.offer), card });
+const figures = ({ side, price, orn, sol, filled, total }: BoardOffer) => ({ side, price, orn, sol, filled, total });
+const carded = (card: BoardOffer) => ({ ...figures(card), row: rowKey(card.side, card.offer), card });
 
 /** `order` as a line: with the book's own figures while it is there, else what it was made for. */
 export function orderLine(order: Order, offers: readonly SellOffer[], buys: readonly Offer[]): OrderLine {
-  const card = cardOf(order, offers, buys);
-  if (card) return { id: order.id, order, ...carded(card) };
+  const card = cardOf(order, offers, buys), stage = orderSale(order, offers), sale = stage ? { sale: stage } : {};
+  if (card) return { id: order.id, order, ...sale, ...carded(card) };
   const total = unitsOf(order.orn), sol = unitsOf(order.sol), price = total > 0 ? sol / total : 0;
   const filled = Math.min(total, order.ornBought ? unitsOf(order.ornBought) : 0);
   // Part of it is being traded: the whole order, which its line tells apart (Held.svelte). What is left of it may still be in the book.
@@ -41,10 +43,18 @@ export function orderLine(order: Order, offers: readonly SellOffer[], buys: read
   }
   // A finished order says all it was for; one under way, what is left.
   const orn = isFinished(order) || filled >= total ? total : total - filled;
-  return { id: order.id, order, side: order.role, price, orn, sol: price * orn, filled, total };
+  return { id: order.id, order, ...sale, side: order.role, price, orn, sol: price * orn, filled, total };
+}
+/** A standing offer that has no order of its own. While its ORN go in or come back it is not in the book, and can't be shared. */
+function offerLine(offer: SellOffer): OrderLine {
+  const sale = offerSale(offer), card = sellCard(offer);
+  return { id: 'own-' + offer.id, offer, ...(sale ? { sale } : {}), ...(sale && sale !== 'open' ? figures(card) : carded(card)) };
 }
 
-const waits = (line: OrderLine) => !!line.offer || line.order?.stage === 'open';
+const waits = (line: OrderLine) => line.sale ? line.sale === 'open' : !!line.offer || line.order?.stage === 'open';
+/** An offer without its order was only just placed, or is ending: with the newest. */
+const placed = (line: OrderLine) => line.order?.created ?? Number.MAX_SAFE_INTEGER;
+const held = (line: OrderLine) => Number(!!line.order && isHeld(line.order));
 
 /**
  * The open orders: those under way first, as they may need something from the person: buy orders
@@ -53,8 +63,8 @@ const waits = (line: OrderLine) => !!line.offer || line.order?.stage === 'open';
 export function openLines(orders: readonly Order[], own: readonly SellOffer[], offers: readonly SellOffer[], buys: readonly Offer[]): OrderLine[] {
   const lines = orders.filter(o => !isFinished(o)).map(o => orderLine(o, offers, buys));
   // An offer that already has its own order is not listed twice.
-  for (const offer of own) if (!orders.some(o => o.offer === offer.id)) lines.push({ id: 'own-' + offer.id, offer, ...carded(sellCard(offer)) });
-  const under = lines.filter(line => !waits(line)).sort((a, b) => Number(isHeld(b.order!)) - Number(isHeld(a.order!)) || b.order!.created - a.order!.created);
+  for (const offer of own) if (!orders.some(o => o.offer === offer.id)) lines.push(offerLine(offer));
+  const under = lines.filter(line => !waits(line)).sort((a, b) => held(b) - held(a) || placed(b) - placed(a));
   const on = (side: Side) => lines.filter(line => waits(line) && line.side === side).sort((a, b) => b.price - a.price);
   return [...under, ...on('sell'), ...on('buy')];
 }

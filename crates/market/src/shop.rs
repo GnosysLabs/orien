@@ -1012,6 +1012,8 @@ pub(crate) fn refund_round(app: &App, payer: &crate::earn::Payer, from: &orien_l
         paid: Store::shop_refund_paid,
         tried: Store::shop_refund_tried,
         sequences: Store::rays_sequences,
+        since: Store::rays_wallet_since,
+        a_day: |_, _| Ok(None),
     };
     crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }

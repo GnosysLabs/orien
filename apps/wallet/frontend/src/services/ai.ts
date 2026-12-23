@@ -22,6 +22,8 @@ export type Act = {
   price?: string; was?: string;
   /** Which kind of order is repriced or cancelled. */
   side?: 'buy' | 'sell';
+  /** A sell order that locks its ORN until they sell or it is cancelled, or one repriced that did and stays locked. */
+  locked?: boolean;
   /** The price is far from what ORN traded at lately: `recent` SOL for one ORN. Said on its line when the person is asked. */
   far?: 'above' | 'below'; recent?: string;
   /** The words posted, or a video's title. */

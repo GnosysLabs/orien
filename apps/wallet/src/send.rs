@@ -73,10 +73,23 @@ pub const STUCK_LOCK: &str = "This wallet signed an ORN lock for a sale that rea
      wallet can't send ORN. Your ORN are safe: nothing has moved. Contact Orien support to free it \
      (docs/locked-payments.md, \"A lock that reached Orien too late\").";
 
-/// True when `kind` is a lock whose end is now too close for Orien to take
-/// it (`epoch`: the network's current epoch, which only goes up).
+/// True when `kind` is a lock, or a sale, whose end is now too close for
+/// Orien to take it (`epoch`: the network's current epoch, which only goes up).
 pub(crate) fn too_late(kind: &Kind, epoch: u64) -> bool {
-    matches!(kind, Kind::Lock { until, .. } if *until < epoch + orien_ledger::types::LOCK_EPOCHS.start())
+    use orien_ledger::types::{LOCK_EPOCHS, SALE_EPOCHS};
+    match kind {
+        Kind::Lock { until, .. } => *until < epoch + LOCK_EPOCHS.start(),
+        Kind::Sell { until, .. } => *until < epoch + SALE_EPOCHS.start(),
+        _ => false,
+    }
+}
+
+/// Whether an error is `send_order_checked`'s, or a validator's, for a
+/// balance that doesn't cover an order. Wallet 2.0 only.
+#[allow(dead_code)]
+pub(crate) fn short_of_funds(error: &str) -> bool {
+    let error = error.to_lowercase();
+    error.contains("not enough funds") || error.contains("insufficient funds")
 }
 
 fn explain(error: TransferError) -> String {
@@ -166,6 +179,10 @@ pub(crate) fn send_order_checked(
     // and a commission names none: those spend their fee and nothing else.
     let spends = match kind {
         Kind::Undelegate | Kind::Commission { .. } => fee as i128,
+        // Taking back a sale that is still there is free: a seller who listed
+        // every coin has nothing left to pay with (`State::fee_of`). The
+        // wallet withdraws no other kind, and validators check it.
+        Kind::Withdraw { .. } => 0,
         _ => amount as i128 + fee as i128,
     };
     let status = client.account(&wallet.address(), wallet.next_seq());
@@ -268,5 +285,15 @@ mod lock_tests {
         assert!(!too_late(&lock(12), 10), "two epochs on: Orien's least, fine");
         assert!(too_late(&lock(11), 10), "one epoch on: Orien refuses it for good");
         assert!(!too_late(&Kind::Payment, 10));
+        let sale = |until| Kind::Sell { root: [1; 32], until };
+        assert!(!too_late(&sale(12), 10));
+        assert!(too_late(&sale(11), 10), "a sale has the same least");
+    }
+
+    #[test]
+    fn a_balance_too_small_is_known_by_either_wording() {
+        assert!(short_of_funds("Not enough funds: this wallet holds 1, and the payment with its fee is 2."));
+        assert!(short_of_funds("the validators refused it: insufficient funds"));
+        assert!(!short_of_funds("no validator could be reached"));
     }
 }

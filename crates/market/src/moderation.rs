@@ -187,7 +187,7 @@ impl Store {
         self.db.execute("INSERT OR REPLACE INTO suspended (account, reason, at) VALUES (?1, ?2, ?3)", params![account, reason, now()])?;
         self.db.execute("DELETE FROM sessions WHERE account = ?1", [account])?;
         self.db.execute("UPDATE listings SET open = 0 WHERE seller = ?1", [account])?;
-        self.db.execute("UPDATE swap_offers SET state = 'closed' WHERE seller = ?1 AND state = 'open'", [account])?;
+        self.db.execute("UPDATE swap_offers SET state = 'closed' WHERE seller = ?1 AND state IN ('open', 'locking')", [account])?;
         self.db.execute("UPDATE reports SET handled = 1 WHERE kind = 'account' AND target = ?1", [account])?;
         Ok(())
     }

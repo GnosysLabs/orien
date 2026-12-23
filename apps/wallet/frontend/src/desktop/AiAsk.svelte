@@ -5,6 +5,7 @@
   import { autoGrow } from '../components/autoGrow.ts';
   import Modal, { LEAVE } from '../components/Modal.svelte';
   import { askLines, askTitle, farLine, inSol, lettersIn, listLine, listTotals, LONGEST, rewordable, sendable, worthIn } from '../features/settings/ai.ts';
+  import { LOCKS } from '../features/exchange/copy.ts';
   import { display } from '../preferences.svelte.ts';
   import type { Act, Ask, AskHost } from '../services/ai.ts';
   import { isMoney, parseRates, type Money, type Rates } from '../services/market.ts';
@@ -48,6 +49,8 @@
   // What the person took out of the list, by its place there; another question starts whole.
   let taken = $state.raw<{ from: number; out: readonly number[] }>({ from: 0, out: [] });
   const out = $derived(taken.from === ask?.id ? taken.out : []);
+  // Said once, whatever the number of sell orders in the list.
+  const locks = $derived(!!ask?.acts.some((act, i) => act.locked && act.kind !== 'cancel' && !out.includes(i)));
   const totals = $derived(listTotals(ask?.acts.filter((_, i) => !out.includes(i)) ?? []));
   // The words the person changed, by their place, and the ones being changed now.
   let changed = $state.raw<{ from: number; words: Readonly<Record<number, string>> }>({ from: 0, words: {} });
@@ -282,6 +285,7 @@
         <dl>{@render figures(askLines(act, worth))}</dl>
         {@render far(act)}
       {/if}
+      {#if locks}<p class="locks">{t(LOCKS)}</p>{/if}
       <footer>
         <button type="button" class="no" disabled={sending} onclick={event => click(event, false)}>{t('Don’t allow')}</button>
         <button type="button" class="yes" disabled={sending || !kept || stuck} onclick={event => click(event, true)}>
@@ -315,6 +319,7 @@
   .far span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
   .change .far { gap: 7px; padding: 0; border: 0; font-size: 12.5px; }
   .change .far :global(svg) { margin-top: .1em; }
+  .locks { flex: none; padding: 13px 24px; border-top: 1px solid var(--divider); color: var(--dim); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
   .words { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 14px; padding: 17px 24px; border-top: 1px solid var(--divider); }
   .said { display: flex; align-items: baseline; gap: 14px; }
   .text { flex: 1; min-width: 0; }

@@ -1,13 +1,14 @@
 <script lang="ts">
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
+  import { briefAmount } from '../../services/amount.ts';
   import { groupHoldings, key, quantity, type Holding } from '../../services/portfolio.ts';
 
   let { rows, prices, cash, loading, editing, hidden, choose }: {
     rows: Holding[]; prices: Record<string, number | null>; cash: Intl.NumberFormat;
     loading: boolean; editing: boolean; hidden: string[]; choose: (row: Holding) => void;
   } = $props();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   const groups = $derived(groupHoldings(rows));
   const stablecoins = $derived(['USDC', 'USDT'].filter(unit => rows.some(row => row.unit === unit)));
   const colors: Record<string, string> = {
@@ -54,6 +55,7 @@
                   <span class="figure">
                     {editing ? visibility : balance}{#if unit === group.unit}<span class="native-unit">{unit}</span>{/if}
                     {#if !editing && amount !== null && amount > 0 && price}<small>{cash.format(amount * price)}</small>{/if}
+                    {#if !editing && !settings.hidden && row.inOrders}<small>{format('{0} ORN in sell orders', briefAmount(row.inOrders))}</small>{/if}
                   </span>
                 </button>
               {:else}

@@ -19,7 +19,30 @@ export interface Book {
 /** A standing sell offer on the book. `price` is SOL for one ORN. */
 export interface SellOffer {
   id: number; seller: string; orn: string; sol: string; price: string; mine: boolean; offline: boolean; min: string;
+  /** Its ORN are locked on the network until they sell or come back, so its seller's wallet can be closed. */
+  locked?: boolean;
+  /** Where one of this wallet's own locked offers stands. Only an open one is on the book. */
+  stage?: SaleStage | null;
 }
+/** A locked sell order: its ORN going in, for sale, or on their way back. */
+export type SaleStage = 'locking' | 'open' | 'returning';
+const isSale = (stage: string): stage is SaleStage => stage === 'locking' || stage === 'open' || stage === 'returning';
+/** This wallet's ORN as the Exchange counts them: free, locked in sell orders, and the most one more
+ *  sell order can list (what its trades cost in fees is locked on top). */
+export interface Sellable { free: string; locked: string; most: string }
+/** Where a standing offer of this wallet's own stands, or nothing when it locked no ORN. */
+export const offerSale = (offer: SellOffer): SaleStage | undefined => offer.locked ? offer.stage ?? 'open' : undefined;
+/** The same for an order: as it says itself, or by its offer on the board. */
+export function orderSale(order: Order, offers: readonly SellOffer[]): SaleStage | undefined {
+  if (order.kind !== 'offer' || order.role !== 'sell' || isFinished(order)) return undefined;
+  // A part being paid for ("paying") is a trade under way.
+  if (order.locked) return isSale(order.stage) ? order.stage : undefined;
+  const offer = offers.find(o => o.mine && o.id === order.offer);
+  return offer && offerSale(offer);
+}
+/** The Exchange's sell offers: a locked one sells whether or not its seller's wallet is open. */
+export const parseOffers = (list: unknown): SellOffer[] =>
+  Array.isArray(list) ? (list as SellOffer[]).map(o => o.locked ? { ...o, offline: false } : o) : [];
 /** One offer taken, and what the buyer pays and where. */
 /** `payAmount` is what to send: a little above `sol`; the surplus comes back. */
 export interface Taken { id: string; payAddress: string; payLink: string; sol: string; payAmount: string; orn: string;
@@ -54,6 +77,9 @@ export interface Order {
   serverId?: number | null;
   /** An open offer whose wallet is not open, so nobody can take it. */
   offline?: boolean;
+  /** A sell order whose ORN are locked on the network: `stage` is a SaleStage, or "paying" and
+   *  "done" for what someone buys of it. */
+  locked?: boolean;
   /** The engine's own words for where a swap stands, when it has them. */
   stageText?: string | null;
   /** The wallet pays this take from its own Solana balance. */
@@ -84,8 +110,11 @@ export interface OrienExchange {
   cancel(id: string): Promise<void>;
   finish(id: string, password: string | null): Promise<Order>;
   offers(): Promise<SellOffer[]>;
+  sellable(): Promise<Sellable>;
+  /** Locks the ORN on the network, which can take a few seconds, and puts them up for sale. */
   postOffer(orn: string, sol: string, payout: string, password: string | null): Promise<void>;
-  takeOffer(offer: number, orn: string, refund: string, password: string | null, batch?: string): Promise<Taken>;
+  /** Buys `orn` of an offer for at most `sol`, the price the person was shown for them. */
+  takeOffer(offer: number, orn: string, sol: string, refund: string, password: string | null, batch?: string): Promise<Taken>;
   cancelOffer(offer: number, password: string | null): Promise<void>;
   finishOffer(id: string, password: string | null): Promise<void>;
   /** `offer` keeps the plan to that one sell offer. */
@@ -227,6 +256,8 @@ export function planSummary(plan: BuyPlan | null | undefined): { orn: number; so
 /** An error that stops a whole order: a password to ask, or an update to install. */
 /** An error that leaves open whether the take went through (its answer was lost). */
 const unsure = (error: unknown) => /can't be reached|couldn't reach|timed out|can't read|may still go through|couldn't save this approval/i.test(errorText(error));
+/** The offer isn't what the person was shown any more, so nothing of it was bought. */
+const changed = (error: unknown) => /price just changed|less of it is left/i.test(errorText(error));
 const stopsAll = (error: unknown) => /password: (needed|wrong)|Approval cancelled|signed-out|needs the newest Orien Wallet/i.test(errorText(error));
 /**
  * Takes each part, going on past a part that fails (another buyer took that
@@ -252,13 +283,14 @@ export async function takeParts(service: Pick<OrienExchange, 'takeOffer'>, parts
     for (const part of next) {
       if (tried.has(part.offer)) continue;
       tried.add(part.offer);
-      try { taken.push(await service.takeOffer(part.offer, part.orn, refund, password, batch)); }
+      try { taken.push(await service.takeOffer(part.offer, part.orn, part.sol, refund, password, batch)); }
       catch (e) {
         error = e; failed = true;
         if (stopsAll(e)) return { taken, error };
         // Only an offer the board refused is bought elsewhere: a take whose
-        // answer was lost may have gone through, and is paid when found.
-        if (!unsure(e)) missed += Number(toUnits(part.sol) ?? 0n) / 1e9;
+        // answer was lost may have gone through, and is paid when found. Nor
+        // one whose price changed: the person looks at that first.
+        if (!unsure(e) && !changed(e)) missed += Number(toUnits(part.sol) ?? 0n) / 1e9;
       }
     }
     if (!failed || !again || !(missed > 0)) break;

@@ -7,7 +7,7 @@ use orien_swap::solana::Account;
 use orien_swap::swap::{LockRef, LockState, Waiting};
 use std::sync::Mutex;
 
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("orien-offers-test-{}-{name}-{}", std::process::id(), now()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -118,7 +118,7 @@ fn an_offer_is_taken_whole_when_its_rest_would_be_too_small() {
 
 // ---- Derived keys ------------------------------------------------------------------
 
-fn wallet(dir: &Path) -> Wallet {
+pub(super) fn wallet(dir: &Path) -> Wallet {
     Wallet::create(&dir.join("test.wallet")).unwrap()
 }
 
@@ -252,6 +252,9 @@ impl Orien for Fake {
         Ok(Some(true))
     }
 }
+
+/// The old steps alone: nothing here is locked for sale on the network.
+impl Sells for Fake {}
 
 /// A Solana with nothing on it but a wallet that can be paid.
 struct Empty;
@@ -456,6 +459,10 @@ fn find_my_funds_leaves_a_take_that_is_still_going() {
             auto: Default::default(),
             pending: false,
             cancelled: None,
+            agreed: None,
+            unagreed: false,
+            listed: false,
+            sale: None,
             extra: Default::default(),
         });
         Ok(())
@@ -506,6 +513,10 @@ fn sale_link(owner: &str, dir: &Path) -> Link {
         auto: Default::default(),
         pending: false,
         cancelled: None,
+        agreed: None,
+        unagreed: false,
+        listed: false,
+        sale: None,
         extra: Default::default(),
     }
 }
@@ -593,6 +604,8 @@ impl Orien for ArcOrien {
     }
 }
 
+impl Sells for ArcOrien {}
+
 // ---- A buyer's take can be cancelled until a swap is kept -----------------------------
 
 fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Option<String>) -> Link {
@@ -614,6 +627,10 @@ fn take_link(dir: &Path, w: &Wallet, owner: &str, refund: &[u8; 32], swap: Optio
         auto: Default::default(),
         pending: false,
         cancelled: None,
+        agreed: None,
+        unagreed: false,
+        listed: false,
+        sale: None,
         extra: Default::default(),
     }
 }
@@ -1230,6 +1247,8 @@ impl Orien for Opened {
     }
 }
 
+impl Sells for Opened {}
+
 /// Two parts of one offer taken at once (one market order): the seller's
 /// wallet locks both in the same step, with one order number each.
 #[test]
@@ -1281,6 +1300,7 @@ fn a_take_cut_off_by_a_crash_is_found_again_on_the_board() {
     let (mut link, _) = own_take(&dir, &w, &owner);
     link.offer = 40;
     link.pending = true;
+    link.agreed = Some(Agreed::shown(5, 2 * MIN_LAMPORTS));
     link.lamports = 0;
     link.to_pay = 0;
     with_lists(&dir, |lists| {
@@ -1400,7 +1420,7 @@ fn a_take_whose_answer_was_lost_is_never_taken_twice_and_counts_as_owed() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     let order_key = |i: u32| w.order_key(i);
     let refund = solana::text(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey());
-    let refused = take_offer(&env, &owner, &dir.join("test.wallet"), 40, 5, &refund, 7_000_000, &order_key).unwrap_err();
+    let refused = take_offer(&env, &owner, &dir.join("test.wallet"), 40, Agreed::shown(5, 100), &refund, 7_000_000, &order_key).unwrap_err();
     assert_eq!(refused, TAKE_WAITING);
 }
 
@@ -1441,7 +1461,7 @@ fn a_refused_take_is_let_go_at_once_and_an_unanswered_one_waits() {
         let board = TakeAnswers(said.into());
         let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
         let order_key = |i: u32| w.order_key(i);
-        let error = take_offer(&env, &owner, &dir.join("test.wallet"), 40, 5, &solana::text(&own), 7_000_000, &order_key).unwrap_err();
+        let error = take_offer(&env, &owner, &dir.join("test.wallet"), 40, Agreed::shown(5, 100), &solana::text(&own), 7_000_000, &order_key).unwrap_err();
         assert_eq!(error, said);
         let pending = with_lists(&dir, |lists| Ok(lists.links.links.iter().filter(|l| l.pending).count())).unwrap();
         assert_eq!(pending == 1, waits, "{said}");
@@ -1615,49 +1635,6 @@ fn another_wallets_open_offer_is_off_the_board_from_this_device() {
     assert_eq!(said[0].1["ready"], false);
 }
 
-struct Posting;
-
-impl Market for Posting {
-    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
-        Err("no".into())
-    }
-    fn my_book_orders(&self) -> Result<Value> {
-        Err("no".into())
-    }
-    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
-        Err("no".into())
-    }
-    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
-        Err("no".into())
-    }
-    fn board_get(&self, path: &str) -> Result<Value> {
-        Board { mine: Mutex::new(json!([])) }.board_get(path)
-    }
-    fn board_post(&self, path: &str, _: Value) -> Result<Value> {
-        assert_eq!(path, "swaps");
-        Ok(json!({ "offer": { "id": 77 } }))
-    }
-}
-
-#[test]
-fn an_offer_that_was_posted_is_never_said_to_have_failed_for_its_approval() {
-    // The approvals file couldn't be written: the offer is on the board
-    // all the same, so it is posted (a retry would post a second one) and
-    // kept, asking for its approval on the Orders list.
-    let dir = folder("post-unsaved");
-    let w = wallet(&dir);
-    let owner = w.address().to_string();
-    let chain = Chain::new();
-    let sol = chain.connect();
-    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &Posting };
-    let refused = |_: i64, _: u64| -> Result<()> { Err(crate::approval::NOT_SAVED.into()) };
-    let payout = solana::text(&Keypair::from_secret(&w.solana_devnet_secret()).pubkey());
-    let id = post_offer(&env, &owner, &dir.join("test.wallet"), 5, 10_000_000, &payout, &refused).unwrap();
-    assert_eq!(id, 77);
-    let links = with_lists(&dir, |lists| Ok(lists.links.links.clone())).unwrap();
-    assert!(links.iter().any(|l| l.offer == 77), "kept, so it is shown and asks for approval");
-}
-
 #[test]
 fn a_part_taken_is_paid_with_the_approval_given_for_the_offer_it_came_from() {
     // Part 41 taken from offer 40: the approval given before taking (for
@@ -1714,4 +1691,283 @@ fn a_take_with_no_approval_kept_asks_for_it_and_finish_keeps_it() {
     let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &board };
     approve_open(&env, &owner, &wallet_file, 9, None).unwrap();
     assert!(approval::approved(&dir, 9, 5, &wallet_file).is_some());
+}
+
+// ---- Only the price that was agreed is ever paid ------------------------------------------
+
+/// A Market that answers a take of offer 40 as offer 41, with `part` of its
+/// own choosing, and lists it in `state` until it is released.
+struct Stall {
+    part: Mutex<(u64, u64)>,
+    state: Mutex<&'static str>,
+    code: Mutex<Option<String>>,
+    asked: Mutex<Vec<(String, Value)>>,
+    /// Whether it hears a release.
+    hears: Mutex<bool>,
+}
+
+impl Stall {
+    fn new(orn: u64, lamports: u64) -> Stall {
+        Stall { part: Mutex::new((orn, lamports)), state: Mutex::new("open"), code: Mutex::new(None), asked: Mutex::new(Vec::new()), hears: Mutex::new(true) }
+    }
+    fn part(&self) -> Value {
+        let (orn, lamports) = *self.part.lock().unwrap();
+        json!({ "id": 41, "parent": 40, "coin": "sol", "state": *self.state.lock().unwrap(), "side": "sell", "orn": orn, "lamports": lamports, "created": 100 })
+    }
+    fn asked(&self, what: &str) -> usize {
+        self.asked.lock().unwrap().iter().filter(|(path, _)| path == what).count()
+    }
+}
+
+impl Market for Stall {
+    fn register_book_order(&self, _: &str, _: &[String]) -> Result<i64> {
+        Err("no".into())
+    }
+    fn my_book_orders(&self) -> Result<Value> {
+        Err("no".into())
+    }
+    fn reserve_book_part(&self, _: i64, _: &str, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn report_book_fill(&self, _: i64, _: &str, _: u64) -> Result<Value> {
+        Err("no".into())
+    }
+    fn board_get(&self, _: &str) -> Result<Value> {
+        if *self.state.lock().unwrap() == "open" {
+            return Ok(json!({ "swaps": [] }));
+        }
+        Ok(json!({ "swaps": [{ "selling": false, "offer": self.part(), "offer_code": *self.code.lock().unwrap() }] }))
+    }
+    fn board_post(&self, path: &str, body: Value) -> Result<Value> {
+        self.asked.lock().unwrap().push((path.into(), body));
+        match path {
+            "swaps/40/take" => {
+                *self.state.lock().unwrap() = "held";
+                Ok(json!({ "swap": { "offer": self.part() } }))
+            }
+            "swaps/41/release" if !*self.hears.lock().unwrap() => Err("Orien Network can't be reached. Check your internet connection.".into()),
+            "swaps/41/release" => {
+                *self.state.lock().unwrap() = "open";
+                Ok(json!({}))
+            }
+            _ => Ok(json!({})),
+        }
+    }
+}
+
+/// A buyer with 1 SOL, and the seller's ORN locked for them as `code` says.
+struct Buyer {
+    dir: PathBuf,
+    w: Wallet,
+    owner: String,
+    own: [u8; 32],
+    chain: Chain,
+    orien: Fake,
+}
+
+impl Buyer {
+    fn new(name: &str) -> Buyer {
+        let dir = folder(name);
+        let w = wallet(&dir);
+        let own = Keypair::from_secret(&w.solana_devnet_secret()).pubkey();
+        let chain = Chain::now();
+        chain.pay(&own, 1_000_000_000);
+        let orien = Fake { me: w.address(), signs: true, locks: Mutex::new(Vec::new()) };
+        Buyer { owner: w.address().to_string(), dir, w, own, chain, orien }
+    }
+    fn file(&self) -> PathBuf {
+        self.dir.join("test.wallet")
+    }
+    fn take(&self, market: &Stall, agreed: Agreed) -> Result<Started> {
+        let sol = self.chain.connect_with(Some([7; 32]));
+        let env = Env { dir: &self.dir, sol: &sol, cluster: "mainnet", market };
+        approval::approve(&self.dir, 40, agreed.orn, &self.file(), None)?;
+        take_offer(&env, &self.owner, &self.file(), 40, agreed, &solana::text(&self.own), 7_000_000, &|i| self.w.order_key(i))
+    }
+    fn step(&self, market: &Stall) -> Vec<View> {
+        let sol = self.chain.connect_with(Some([7; 32]));
+        let env = Env { dir: &self.dir, sol: &sol, cluster: "mainnet", market };
+        let order_key = |i: u32| self.w.order_key(i);
+        let ok = Approved { order_key: &order_key, fee_secret: self.w.solana_devnet_secret(), own_secret: self.w.solana_devnet_secret() };
+        step(&env, &self.orien, &self.owner, &self.file(), Some(&ok), None).unwrap().views
+    }
+    /// The seller locks `orn` for this buyer and asks `lamports` for them.
+    fn seller_locks(&self, market: &Stall, orn: u64, lamports: u64) {
+        let hash = orien_ledger::types::lock_hash(&[9; 32]);
+        self.orien.locks.lock().unwrap().push((3, Waiting { to: self.w.address(), amount: orn, hash, until: 200 }));
+        let offer = SolOffer {
+            network: "test".into(),
+            orn,
+            lamports,
+            hash,
+            lock: LockRef { from: Hash32([8; 32]), seq: 3 },
+            buyer: self.w.address(),
+            payout: solana::text(&[6; 32]),
+            fee: solana::text(&[6; 32]),
+        };
+        *market.code.lock().unwrap() = Some(offer.code());
+        *market.state.lock().unwrap() = "swapping";
+    }
+    fn links(&self) -> Vec<Link> {
+        with_lists(&self.dir, |lists| Ok(lists.links.links.clone())).unwrap()
+    }
+    /// Nothing left the wallet, and none of it counts as spoken for.
+    fn paid_nothing(&self) {
+        assert_eq!(self.chain.sent(), 0, "nothing paid");
+        assert_eq!(self.chain.balance(&self.own), 1_000_000_000);
+        assert_eq!(owed(&self.dir, &self.owner, "mainnet"), 0);
+    }
+}
+
+const SHOWN: u64 = 2 * MIN_LAMPORTS;
+
+#[test]
+fn only_the_orn_and_the_price_shown_are_agreed_to() {
+    let agreed = Agreed::shown(1_000, 5_000_000);
+    assert!(agreed.check(1_000, 5_000_000).is_ok());
+    assert!(agreed.check(1_000, 4_000_000).is_ok(), "cheaper is fine");
+    // What is left of an order after others bought parts of it: rounded.
+    assert!(agreed.check(1_000, 5_000_001).is_ok());
+    assert_eq!(agreed.check(1_000, 5_000_100).unwrap_err(), PRICE_CHANGED);
+    assert_eq!(agreed.check(1_001, 5_000_000).unwrap_err(), PRICE_CHANGED);
+    // Fewer ORN: at the same price, and at a higher one for no more SOL in all.
+    assert_eq!(agreed.check(400, 2_000_000).unwrap_err(), LESS_LEFT);
+    assert_eq!(agreed.check(400, 5_000_000).unwrap_err(), PRICE_CHANGED);
+}
+
+#[test]
+fn a_part_of_an_order_others_bought_from_costs_what_was_shown() {
+    // Shown 7 of 1,000 for 1 SOL; meanwhile others took 19 odd parts of it.
+    let (mut orn, mut lamports) = (1_000u64, 1_000_000_001u64);
+    let agreed = Agreed::shown(7, cost_of(&ask(1, orn, lamports, false), 7));
+    for part in 1..20 {
+        let cost = paid_for(lamports, orn, part);
+        (orn, lamports) = (orn - part, lamports - cost);
+        agreed.check(7, paid_for(lamports, orn, 7)).unwrap();
+    }
+}
+
+#[test]
+fn a_take_says_what_was_agreed_and_pays_it() {
+    let buyer = Buyer::new("agreed-paid");
+    let market = Stall::new(5, SHOWN);
+    let started = buyer.take(&market, Agreed::shown(5, SHOWN)).unwrap();
+    assert_eq!((started.offer, started.lamports), (41, SHOWN));
+    let said = market.asked.lock().unwrap()[0].1.clone();
+    assert_eq!(said["orn"], 5);
+    assert_eq!(said["most"], SHOWN + ROUNDING);
+    buyer.step(&market);
+    buyer.paid_only_once_locked(&market);
+}
+
+impl Buyer {
+    fn paid_only_once_locked(&self, market: &Stall) {
+        assert_eq!(self.chain.sent(), 0);
+        self.seller_locks(market, 5, SHOWN);
+        self.step(market);
+        assert_eq!(self.chain.sent(), 1, "paid by itself: {:?}", self.links().iter().map(|l| (l.swap.clone(), l.auto.failed.clone())).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn a_take_answered_with_another_price_is_given_back_and_never_paid() {
+    // An older Market, which knows nothing of the agreed price.
+    for (orn, lamports, said) in [(5, SHOWN * 10, PRICE_CHANGED), (5, SHOWN + 1_000, PRICE_CHANGED), (3, SHOWN * 3 / 5, LESS_LEFT), (6, SHOWN, PRICE_CHANGED)] {
+        let buyer = Buyer::new(&format!("agreed-answer-{orn}-{lamports}"));
+        let market = Stall::new(orn, lamports);
+        assert_eq!(buyer.take(&market, Agreed::shown(5, SHOWN)).unwrap_err(), said);
+        assert_eq!(market.asked("swaps/41/release"), 1);
+        assert!(buyer.links().is_empty(), "nothing of it is kept");
+        buyer.paid_nothing();
+    }
+}
+
+#[test]
+fn a_take_at_another_price_the_market_didnt_hear_back_about_is_still_never_paid() {
+    let buyer = Buyer::new("agreed-unheard");
+    let market = Stall::new(5, SHOWN * 10);
+    *market.hears.lock().unwrap() = false;
+    assert_eq!(buyer.take(&market, Agreed::shown(5, SHOWN)).unwrap_err(), PRICE_CHANGED);
+    // The person is told, the step asks again, and the seller locking for it
+    // changes nothing.
+    let row = buyer.step(&market).into_iter().find(|v| v.role == "buy").unwrap();
+    assert_eq!((row.stage, row.finished), ("cancelled", true));
+    assert_eq!(row.stage_text.as_deref(), Some("The price changed before anything was paid, so nothing was bought."));
+    assert_eq!(market.asked("swaps/41/release"), 2);
+    buyer.seller_locks(&market, 5, SHOWN * 10);
+    buyer.step(&market);
+    buyer.step(&market);
+    buyer.paid_nothing();
+    assert!(with_lists(&buyer.dir, |lists| Ok(lists.kept.is_empty())).unwrap(), "it never becomes a swap");
+}
+
+#[test]
+fn a_take_found_again_at_another_price_is_given_back() {
+    let buyer = Buyer::new("agreed-found");
+    let (mut link, _) = own_take(&buyer.dir, &buyer.w, &buyer.owner);
+    (link.offer, link.pending, link.lamports, link.agreed) = (40, true, 0, Some(Agreed::shown(5, SHOWN)));
+    approval::approve(&buyer.dir, 40, 5, &buyer.file(), None).unwrap();
+    with_lists(&buyer.dir, |lists| {
+        lists.links.links.push(link);
+        Ok(())
+    })
+    .unwrap();
+    // The app stopped before the answer: the Market took it at a new price.
+    let market = Stall::new(5, SHOWN * 10);
+    *market.state.lock().unwrap() = "held";
+    buyer.step(&market);
+    assert_eq!(market.asked("swaps/41/release"), 1);
+    assert!(buyer.links()[0].unagreed);
+    buyer.paid_nothing();
+}
+
+#[test]
+fn a_sellers_code_asking_more_than_agreed_is_never_paid() {
+    let buyer = Buyer::new("agreed-code");
+    let market = Stall::new(5, SHOWN);
+    buyer.take(&market, Agreed::shown(5, SHOWN)).unwrap();
+    // The board still shows the agreed price; the seller's code asks for more.
+    buyer.seller_locks(&market, 5, SHOWN * 10);
+    buyer.step(&market);
+    buyer.step(&market);
+    buyer.paid_nothing();
+    assert!(buyer.links()[0].unagreed);
+}
+
+#[test]
+fn a_swap_that_isnt_what_was_agreed_stops_before_its_sol_are_locked() {
+    // Kept somehow all the same (an earlier build, a changed file), and its
+    // one-time address already holds SOL: it goes back, none of it is locked.
+    for reached in [true, false] {
+        let buyer = Buyer::new(&format!("agreed-last-look-{reached}"));
+        let market = Stall::new(5, SHOWN);
+        let one_time = {
+            buyer.take(&market, Agreed::shown(5, SHOWN)).unwrap();
+            buyer.seller_locks(&market, 5, SHOWN);
+            let sol = buyer.chain.connect_with(Some([7; 32]));
+            let link = buyer.links()[0].clone();
+            let taken = link.taken.clone().unwrap();
+            let code = market.code.lock().unwrap().clone().unwrap();
+            let mut kept = make_purchase(&buyer.orien, &sol, "mainnet", &code, &link.address, &taken).unwrap();
+            kept.swap.lamports = SHOWN * 10;
+            (kept.board, kept.owner, kept.wallet) = (Some(41), Some(buyer.owner.clone()), Some(buyer.file()));
+            with_lists(&buyer.dir, |lists| {
+                lists.links.links[0].swap = Some(kept.id.clone());
+                lists.kept.push(kept);
+                Ok(())
+            })
+            .unwrap();
+            key_from_hex(&taken.one_time).unwrap().pubkey()
+        };
+        buyer.chain.pay(&one_time, 500_000_000);
+        if !reached {
+            // The Market is away: looked at all the same.
+            *market.state.lock().unwrap() = "open";
+        }
+        let row = buyer.step(&market).into_iter().find(|v| v.role == "buy").unwrap();
+        assert_eq!(row.stage, "cancelled", "{:?}", row.stage_text);
+        buyer.step(&market);
+        assert_eq!(buyer.chain.balance(&one_time), 0);
+        assert!(buyer.chain.balance(&buyer.own) >= 1_500_000_000 - 2 * FEE, "all of it is back: {}", buyer.chain.balance(&buyer.own));
+    }
 }

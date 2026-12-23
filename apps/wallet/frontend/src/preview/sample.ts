@@ -114,8 +114,10 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
   // Cards shared into the public room can refer to the feed’s local pictures.
   const chatPicture = messages.picture;
   if (chatPicture) messages.picture = name => chatPicture(name).catch(() => community.picture(name));
+  const exchange = sampleExchange(scenario !== 'Validators offline', () => selected().overview.balance);
   return {
     controls: {
+      sellable: exchange.sellable,
       miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up' || scenario === 'Validators offline'),
       payments: { ...samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'), transfers: solana.transfers },
       portfolio: solana.portfolio,
@@ -128,7 +130,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
           ];
         },
         async open() { /* The offline preview never opens external sites. */ },
-        orien: sampleExchange(scenario !== 'Validators offline'),
+        orien: exchange,
       },
       messages,
       staking: sampleStakes(),
