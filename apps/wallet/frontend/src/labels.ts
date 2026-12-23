@@ -674,6 +674,8 @@ export const labels = [
   'This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.',
   'This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.',
   'Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.',
+  'This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.',
+  'Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.',
   'Orien Network didn’t accept that. Check the details and try again.',
   'They already have that item, so it wasn’t sent.', 'You already own that item.',
   'You need more Rays for this.',

@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Không thể gửi tin nhắn này vì có vẻ vi phạm quy tắc của Orien Network. Hãy sửa lại nội dung rồi thử lại.",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Không thể đăng nội dung này vì có vẻ là chỉ dẫn nhằm đánh lừa AI của người khác. Hãy sửa lại nội dung rồi thử lại.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Hiện chưa thể kiểm tra tin nhắn nên chưa có gì được gửi. Hãy thử lại sau vài phút.",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "Không thể đăng nội dung này vì có vẻ vi phạm quy tắc của Orien Network. Hãy sửa lại rồi thử lại.",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "Hiện chưa thể kiểm tra bài đăng nên chưa có gì được đăng. Hãy thử lại sau vài phút.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network không chấp nhận nội dung này. Hãy kiểm tra thông tin rồi thử lại.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} chưa trả lời lần này. Hãy thử lại sau giây lát.",
   "Already at the top": "Đã ở cấp cao nhất",

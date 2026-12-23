@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "此訊息無法傳送，因為它似乎違反了 Orien Network 的規則。請修改措辭後再試一次。",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "此內容無法發布，因為它讀起來像是用來欺騙他人 AI 的指令。請修改措辭後再試一次。",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "目前無法檢查訊息，因此沒有傳送任何內容。請幾分鐘後再試一次。",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "此內容無法發布，因為它似乎違反了 Orien Network 的規則。請修改後再試一次。",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "目前無法檢查貼文，因此沒有發布任何內容。請幾分鐘後再試一次。",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network 未接受該請求。請檢查內容後再試一次。",
   "{0} didn’t answer this time. Try again in a moment.": "{0} 這次沒有回覆。請稍後再試。",
   "Already at the top": "已是最高等級",

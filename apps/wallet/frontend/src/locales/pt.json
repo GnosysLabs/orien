@@ -642,6 +642,8 @@
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Esta mensagem não pode ser enviada porque parece violar as regras da Orien Network. Mude o texto e tente novamente.",
   "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Isto não pode ser publicado porque parece conter instruções para enganar a IA de alguém. Mude o texto e tente novamente.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Não é possível verificar as mensagens agora, então nada foi enviado. Tente novamente em alguns minutos.",
+  "This can’t be posted because it looks like it breaks the Orien Network rules. Change it and try again.": "Isto não pode ser publicado porque parece violar as regras da Orien Network. Mude e tente novamente.",
+  "Posts can’t be checked right now, so nothing was posted. Try again in a few minutes.": "Não é possível verificar as publicações agora, então nada foi publicado. Tente novamente em alguns minutos.",
   "Orien Network didn’t accept that. Check the details and try again.": "A Orien Network não aceitou isso. Verifique os dados e tente novamente.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} não respondeu desta vez. Tente de novo em um instante.",
   "Already at the top": "Já está no topo",
