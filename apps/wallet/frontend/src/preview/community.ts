@@ -124,6 +124,7 @@ export function sampleCommunity(
     make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
     make(91,6,'Mining rig at full speed', {gif:wideGif}),
     ...sampleMemes(make, now),
+    make(63,5,'希望改变邀请机制的请投下你宝贵的一票',{created:now-3600}),
   ];
   const replies: Post[] = [
     make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
@@ -282,7 +283,7 @@ export function sampleCommunity(
         ],
       };
       case 'preference': return {on:translation};
-      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 64 ? spoken[r.lang] ?? null : id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
+      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 64 ? spoken[r.lang] ?? null : id === 63 && r.lang === 'en' ? 'If you want the invite system to change, please cast your valuable vote' : id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
       case 'set_translation': translation = r.on; return {};
       case 'follow':
         if (r.on) following.add(r.id); else following.delete(r.id);

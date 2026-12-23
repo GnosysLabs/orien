@@ -13,8 +13,10 @@
 
   // 2.0's share sheet for a post in the 1.x Community: the group chat keeps which post it is
   // by itself, a direct message gets its link.
-  let { language, post, viewer, invoke, current, sent, close }: {
-    language: string; post: Post; viewer: number; invoke: Invoke; current: () => boolean;
+  let { language, post, spoken, translating, viewer, invoke, current, sent, close }: {
+    language: string; post: Post;
+    /** Its translation, unless its original is showing, and whether posts are translated at all. */ spoken?: string | null; translating?: boolean;
+    viewer: number; invoke: Invoke; current: () => boolean;
     /** The Market's answer once it's in the group chat. */
     sent?: (receipt: unknown) => void; close: () => void;
   } = $props();
@@ -40,7 +42,7 @@
 
 <div class="phone-pieces">
   <ShareDialog {viewer} url={postLink(post.id)} line={postLine(post)} community={false} {room} {close}>
-    {#snippet preview()}<div class="v1-share-post" inert><PostCard {post} picture={client.picture} open={() => {}}/></div>{/snippet}
+    {#snippet preview()}<div class="v1-share-post" inert><PostCard {post} picture={client.picture} open={() => {}} {spoken} {translating}/></div>{/snippet}
   </ShareDialog>
 </div>
 

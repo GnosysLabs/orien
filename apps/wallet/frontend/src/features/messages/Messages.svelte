@@ -254,7 +254,7 @@
       return source && translated(row.chat, source);
     };
     const matches = (m: Message) =>
-      matchesMessage(m, query, name === 'room' ? translation : undefined, m.mine ? t('You') : undefined, messageText(m, t));
+      matchesMessage(m, query, name === 'room' ? translation : undefined, m.mine ? t('You') : undefined, messageText(m, t), spoken);
     if (row.last && row.last.id > (messages.at(-1)?.id ?? 0) && matches(row.last)) return row.last;
     for (let i = messages.length - 1; i >= 0; i--) {
       if (matches(messages[i]!)) return messages[i];
@@ -357,20 +357,20 @@
     });
   });
 
-  // A meme shared from the Community: its captions are its post's words, so
-  // they are translated as in the feed. Ready captions come with the app.
-  const memeKey = (post: number) => ['post', post, settings.language].join('/');
-  const spoken = (post: number) => translating ? translations[memeKey(post)] : undefined;
+  // A post shared from the Community is translated as in the feed. A meme's
+  // captions are its post's words; ready ones come with the app.
+  const postKey = (post: number) => ['post', post, settings.language].join('/');
+  const spoken = (post: number) => translating ? translations[postKey(post)] : undefined;
   $effect(() => {
     if (!translating || !cards || !page) return;
     const lang = settings.language;
     const shared = [...page.messages.map(m => m.post), ...linkedIds(page.messages).map(id => linked[id])]
-      .flatMap(post => post && !post.gone && drawable(post.meme) && typed(post.meme, lang) ? post.id : []);
+      .flatMap(post => post && !post.gone && (post.kind ?? 'post') === 'post' && post.body && !(drawable(post.meme) && !typed(post.meme, lang)) ? post.id : []);
     untrack(() => {
       const version = session;
-      const ids = [...new Set(shared)].filter(id => !(memeKey(id) in translations) && Date.now() - (attempted.get(memeKey(id)) ?? 0) > 60_000).slice(-40);
+      const ids = [...new Set(shared)].filter(id => !(postKey(id) in translations) && Date.now() - (attempted.get(postKey(id)) ?? 0) > 60_000).slice(-40);
       if (!ids.length) return;
-      for (const id of ids) attempted.set(memeKey(id), Date.now());
+      for (const id of ids) attempted.set(postKey(id), Date.now());
       void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).then(result => {
         if (disposed || session !== version || !translating) return;
         for (const id of ids) translations[['post', id, lang].join('/')] = result.translations[id] ?? null;

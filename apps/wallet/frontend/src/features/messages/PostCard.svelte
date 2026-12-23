@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Globe from '@lucide/svelte/icons/globe';
   import UserLabel from './UserLabel.svelte';
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
@@ -19,7 +20,7 @@
     /** Who sent it: a meme says whose it is only when it's someone else's. */ sharer?: string;
     /** A YouTube video the message itself already plays. */ playing?: string;
     picture: Messenger['picture']; open: (panel: Panel) => void; youtube?: Messenger['youtube'];
-    /** The Market's translation of a meme's captions, and whether chats are translated at all. */
+    /** The Market's translation of the post's words (a meme's captions), and whether chats are translated at all. */
     spoken?: string | null; translating?: boolean;
   } = $props();
   const { t } = display();
@@ -29,6 +30,15 @@
   const meme = $derived(!post.gone && drawable(post.meme) ? post.meme : undefined);
   const by = $derived(post.author?.name);
   const news = $derived(!post.gone && post.kind && post.kind !== 'post' ? headlines[post.kind] : undefined);
+  // The post in the reader's language, as in the feed, with the original a tap away.
+  const translation = $derived(translating && !post.gone && !news && post.body ? spoken : undefined);
+  let kept = $state(false);
+  const original = $derived(community ? !!community.originals[post.id] : kept);
+  const said = $derived((!original && translation) || post.body || body);
+  function flip() {
+    if (community) community.originals[post.id] = !original;
+    else kept = !original;
+  }
   const clip = $derived(youtube && !post.gone && post.body ? video(post.body) : undefined);
 </script>
 
@@ -47,8 +57,11 @@
     <button class="open" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
       <small class="eyebrow">{news ?? t('Community')}</small>
       {#if !post.gone || post.author}<span class="who">{#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</span>{/if}
-      {#if !news}<span class="said" dir="auto">{post.gone ? t('Not available') : post.body || body}</span>{/if}
+      {#if !news}<span class="said" dir="auto">{post.gone ? t('Not available') : said}</span>{/if}
     </button>
+    {#if translation}
+      <button class="translate" onclick={flip}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
+    {/if}
     <!-- One of the network's own posts, whole. The card opens it, so nothing inside takes a click. -->
     {#if news && community}<div inert><Story post={post as Post}/></div>{/if}
     {#if clip && clip !== playing}<YouTube id={clip} {youtube}/>{/if}
@@ -74,8 +87,14 @@
   .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
   .who { display: block; margin: 5px 0 4px; font-weight: 600; }
   .said { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* Over the button that opens the post. */
+  .translate { display: flex; position: relative; z-index: 1; align-items: center; gap: 5px; width: fit-content; height: 22px; padding: 0 9px; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; opacity: .75; font-size: 11.5px; }
+  .translate :global(svg) { flex: none; }
+  .translate .dot { opacity: .6; }
+  .translate:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
   .foot { padding-top: 2px; }
   .post :global(.video) { margin-top: 0; }
   .post button { text-align: left; }
-  .post button::after { content: ''; position: absolute; inset: 0; }
+  .post .open::after { content: ''; position: absolute; inset: 0; }
 </style>
