@@ -2443,6 +2443,8 @@ const OWN_TRADES: u32 = 1_000;
 
 /// What ORN actually traded for: finished swaps and funded buy orders,
 /// newest first, 30 a page, with no names or addresses. `last` is the latest.
+/// The test trades from before `since` are left out, and a wallet that kept
+/// some from an earlier answer drops them.
 ///
 /// With `mine=1`, only the signed-in account's own of those, each saying
 /// which side it was on (`mine`: "buy" or "sell"): how the wallet marks them
@@ -2467,7 +2469,7 @@ async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(pag
     latest.extend(store.book_history(None, 1)?);
     latest.sort_by_key(|v| std::cmp::Reverse(v["at"].as_u64().unwrap_or(0)));
     let last = latest.into_iter().next();
-    Ok(([(header::CACHE_CONTROL, "public, max-age=30")], Json(json!({ "last": last, "swaps": swaps, "more": more }))).into_response())
+    Ok(([(header::CACHE_CONTROL, "public, max-age=30")], Json(json!({ "last": last, "swaps": swaps, "more": more, "since": crate::swaps::TRADES_SINCE }))).into_response())
 }
 
 #[derive(Deserialize)]

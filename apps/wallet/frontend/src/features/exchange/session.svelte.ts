@@ -1,6 +1,6 @@
 import { errorText, findOrder, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
-import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
+import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, tradesSince, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
@@ -11,7 +11,7 @@ const isBookView = (text: unknown): text is BookView => text === 'all' || text =
 
 /** How often the prices behind the wallet's balances are read; the market renews its own every five minutes. */
 const pricesEvery = 120_000;
-type HistoryPage = { swaps?: unknown; more?: unknown };
+type HistoryPage = { swaps?: unknown; more?: unknown; since?: unknown };
 /** When the oldest row of a history page finished, whatever its coin: where the next page starts. */
 function oldestAt(rows: unknown): number | null {
   if (!Array.isArray(rows)) return null;
@@ -186,6 +186,8 @@ export class ExchangeSession {
     const first = !this.trades.length;
     const from = Date.now() / 1000 - DAY;
     let page = await this.service.market('swaps/history') as HistoryPage | null;
+    // Trades kept from last time may be older than the market shows now.
+    this.trades = tradesSince(this.trades, page?.since);
     for (let pages = 1; ; pages++) {
       const known = this.trades.length;
       this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));

@@ -934,14 +934,14 @@ impl Store {
         Ok(())
     }
 
-    /// Finished parts as trades, newest first, with no names or addresses.
+    /// Finished parts as trades, newest first, with no names or addresses, none from before `TRADES_SINCE`.
     pub fn book_history(&self, before: Option<u64>, limit: u32) -> Result<Vec<serde_json::Value>> {
         let mut stmt = self.db.prepare(
             "SELECT orn, lamports, usd, finished FROM book_parts
-             WHERE state = 'done' AND finished IS NOT NULL AND usd IS NOT NULL AND finished < ?1
+             WHERE state = 'done' AND usd IS NOT NULL AND finished < ?1 AND finished >= ?3
              ORDER BY finished DESC, id DESC LIMIT ?2",
         )?;
-        let rows = stmt.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit], |r| {
+        let rows = stmt.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit, crate::swaps::TRADES_SINCE as i64], |r| {
             Ok(serde_json::json!({
                 "orn": r.get::<_, i64>(0)? as u64,
                 "coin": "sol",

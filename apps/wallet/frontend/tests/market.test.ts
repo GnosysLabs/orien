@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, reach, shareOf, stacked,
-  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice, ownSides, parseOwnTrades,
+  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice, ownSides, parseOwnTrades, tradesSince,
   parseRates, parseSales, ornPrice, parseTrades, perDollar, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, volumeIn, worthMoney, worthOf, type Trade,
 } from '../src/services/market.ts';
 
@@ -51,6 +51,12 @@ test('trades come from SOL swaps only, newest first, and merge without repeats',
   const merged = mergeTrades(rows, [rows[0]!, { at: 300, orn: 1, sol: 0.004, price: 0.004 }]);
   assert.deepEqual(merged.map(r => r.at), [300, 200, 100]);
   assert.deepEqual(parseTrades('nope'), []);
+});
+
+test('trades kept from before the market’s first one are dropped, and none when it names no first', () => {
+  const kept = [trade(300, 0.004), trade(200, 0.005), trade(199, 0.5)];
+  assert.deepEqual(tradesSince(kept, 200).map(t => t.at), [300, 200]);
+  assert.deepEqual(tradesSince(kept, undefined), kept);
 });
 
 test('candles open where the last one closed and skip quiet periods', () => {
