@@ -28,7 +28,7 @@
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
   import { bubbleOf, frameOf, named, sendOf } from '../looks/looks.ts';
-  import { firstPlay, playSendEffect } from '../looks/sendEffects.ts';
+  import { firstPlay, playSendEffect, SendWatch } from '../looks/sendEffects.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
   import { lookOf as known } from '../looks/known.svelte.ts';
@@ -47,7 +47,7 @@
   import { boosted, learnRays, superChip, superProblem, superSending, superTitle, type Place } from '../looks/supers.svelte.ts';
   import { isMood, type StickerMood } from '../pets/stickers.ts';
 
-  let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
+  let { active, viewer, you, quick, page, read, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, posts, translating, translate, shouted, effects,
     outgoing = [], retry, discard }: {
     /** Your messages on their way, drawn after the chat's own until it shows them. */
@@ -66,6 +66,8 @@
     /** A Community post someone sent as a link, once it's looked up. */
     posts?: (id: number) => SharedPost | undefined;
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
+    /** When the last read of this chat that worked was asked for, 0 before one has. */
+    read: number;
     /** Your own name and picture. A direct chat page carries only your account id. */
     you?: Person | null;
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft;
@@ -285,8 +287,9 @@
   });
 
   // Send effects. When a message with one lands while this chat is open, it
-  // plays over the chat from that message. Opening a chat plays nothing:
-  // effects are for whoever was in the chat when they arrived. Each plays
+  // plays over the chat from that message. Opening a chat, or coming back to
+  // the app, plays nothing: effects are for whoever has the chat on screen
+  // when they arrive (SendWatch). Each plays
   // once on this device (firstPlay), and never more than one at a time. Its
   // tag under the message plays it again.
   const chatId = untrack(() => chatKey(active.chat));
@@ -294,8 +297,7 @@
   const SENT_WAIT = 15_000;
   let pane = $state<HTMLElement>();
   let foot = $state<HTMLElement>();
-  let opened = false;
-  let newest = 0;
+  const watch = new SendWatch();
   const effectOf = (message: Message) => message.kind === 'deleted' ? undefined : sendOf(message.effect);
   function play(message: Message) {
     const kind = effectOf(message)?.send;
@@ -307,30 +309,25 @@
     void playSendEffect(kind, pane, seen ? bubble : null);
   }
   function landed(messages: Message[]) {
-    const day = Date.now() / 1000 - 86_400;
     let chosen: Message | undefined;
     for (const message of messages) {
-      if (message.id > 0 && effectOf(message) && message.created > day && firstPlay(chatId + ':' + message.id)) chosen = message;
+      if (message.id > 0 && effectOf(message) && firstPlay(chatId + ':' + message.id)) chosen = message;
     }
     if (chosen) { const message = chosen; void tick().then(() => play(message)); }
   }
   $effect(() => {
-    const messages = page.messages;
-    // Opening waits for the chat's first read, so what it brings in counts as there already.
-    if (loading && !opened) return;
+    const asked = read;
+    if (!asked) return;
     untrack(() => {
-      const last = messages.at(-1)?.id ?? 0;
-      if (!opened) {
-        // What's already there when the chat opens stays still: effects play
-        // only for people in the chat when they arrive.
-        opened = true;
-        newest = last;
-      } else if (last > newest) {
-        const arrived = messages.filter(message => message.id > newest);
-        newest = last;
-        landed(arrived);
-      }
+      if (document.hidden) return;
+      const since = watch.saw(chatId, page.messages.at(-1)?.id ?? 0, asked);
+      if (since !== undefined) landed(page.messages.filter(message => message.id > since));
     });
+  });
+  $effect(() => {
+    const moved = () => watch.moved();
+    document.addEventListener('visibilitychange', moved);
+    return () => document.removeEventListener('visibilitychange', moved);
   });
   /** Your own message, just sent with an effect: it plays from the message as
    *  soon as it shows, or from the box it was sent from if the chat hasn't
@@ -342,8 +339,11 @@
     const kind = sendOf(effect)?.send;
     if (!kind || !pane || !firstPlay(chatId + ':' + id)) return;
     const started = performance.now();
+    let last = Date.now();
     const look = () => {
-      if (!pane?.isConnected) return;
+      // The window was put away while this waited: it isn't played on the way back.
+      if (!pane?.isConnected || Date.now() - last > 5000) return;
+      last = Date.now();
       const bubble = log?.querySelector('article[data-id="' + id + '"] .bubble');
       // A frame more, so the chat has scrolled the new message into sight.
       if (bubble) requestAnimationFrame(() => {

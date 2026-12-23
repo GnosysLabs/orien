@@ -82,6 +82,8 @@
   let page = $state.raw<Thread>();
   let issue = $state('');
   let busy = $state(false);
+  /** When the open chat's last read that worked was asked for. */
+  let read = $state(0);
   let loading = $state(false);
   let loadingOlder = $state(false);
   let olderFailed = $state(false);
@@ -400,7 +402,7 @@
     const before = older ? page?.messages[0]?.id : undefined;
     if (older && (loading || loadingOlder || !before || !page?.more || selected.chat.kind === 'direct')) return;
     if (older) olderFailed = false;
-    const id = ++threadVersion;
+    const id = ++threadVersion, asked = Date.now();
     loadingOlder = older;
     loading = !older;
     const cursor = !older && key === 'room' && page?.version != null
@@ -428,6 +430,7 @@
       page = mergeThread(page, next, older);
       if (key === 'room' && botWait && page.messages.some(m => m.author?.bot && m.reply_to?.id === botWait)) botWait = undefined;
       cache.set(key, page);
+      if (!older) read = asked;
       if (open) markSeen();
       issue = '';
     } catch (error) {
@@ -454,6 +457,7 @@
     issue = '';
     selected = row;
     page = undefined;
+    read = 0;
     if (!row) return;
     drafts[key] ??= { body: '' };
     if (['person', 'pet', 'announcements'].includes(row.chat.kind)) page = { messages: [] };
@@ -863,7 +867,7 @@
           open={value => panel = value} bind:draft={drafts[key]!}/>
       {:else if active && page}
         {#key key}
-          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
+          <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {read} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {spoken} posts={id => linked[id]} {send} {narrow} back={() => choose()}
             {translating} translate={toggleTranslation} {effects}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}

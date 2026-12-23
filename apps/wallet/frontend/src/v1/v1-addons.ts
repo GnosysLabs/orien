@@ -11,9 +11,10 @@ export { matchesMessage } from '../services/messages.ts';
 // Super reactions: the same prismatic burst and chip as Wallet 2.0.
 export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
 // Send with effect: the same canvas effects 2.0 plays over a chat
-// (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects).
-import { firstPlay, playSendEffect, sendEffectOf, sendEffects } from '../features/looks/sendEffects.ts';
-export { firstPlay, playSendEffect, sendEffectOf, sendEffects };
+// (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects), and the same
+// rule for when one plays (SendWatch).
+import { firstPlay, playSendEffect, sendEffectOf, sendEffects, SendWatch } from '../features/looks/sendEffects.ts';
+export { firstPlay, playSendEffect, sendEffectOf, sendEffects, SendWatch };
 import type WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1WalletConnect from './V1WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
@@ -634,5 +635,5 @@ export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin 
 
 if (typeof window !== 'undefined') {
   (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, openSharePost, closeSharePost, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
-    playSendEffect, sendEffectOf, firstPlay, sendEffects };
+    playSendEffect, sendEffectOf, firstPlay, sendEffects, SendWatch };
 }

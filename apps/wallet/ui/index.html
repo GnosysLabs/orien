@@ -21673,7 +21673,7 @@
   async function refreshChat(force) {
     if (chat.grp) return grpRefresh(force);
     if (!chat.id || chat.room || chat.ai) return;
-    const id = chat.id;
+    const id = chat.id, asked = Date.now();
     let answer;
     try { answer = await fetchChat(id); }
     catch (e) { if (force && chat.id === id) problem("ch-problem", mkProblem(e)); return; }
@@ -21683,7 +21683,7 @@
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
     if (changed) paintChat(force);
-    sfxScan();
+    sfxScan(asked);
     typingSoon(chat.typing);
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
@@ -23318,7 +23318,7 @@
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) swapDraft("room");
-    sfx.scope = null;
+    sfxAway();
     chat.fromNotice = false;
     chat.room = true; chat.id = "room"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
     $("chat").classList.add("room");
@@ -23334,12 +23334,12 @@
     if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
-    await roomLoad();
+    const asked = Date.now(), read = await roomLoad();
     if (!chat.room) return;
     $("chat").classList.remove("loading");
     roomGate();
     roomPaint(true);
-    sfxScan();
+    if (read) sfxScan(asked);
     envOpenFetch(true);
   }
   // Sending needs a sign-in and a verified wallet; reading never does.
@@ -23363,6 +23363,7 @@
     else if (e.target.closest("#rm-verify")) quickVerify();
   });
   const roomPics = (m) => (m.pictures || []).map((p) => typeof p === "string" ? { name: p } : p);
+  // True once the messages are in.
   async function roomLoad() {
     try {
       const a = await mk("GET", "/room/messages?limit=50" + roomHereAsk());
@@ -23372,33 +23373,39 @@
       room.newest = room.msgs.length ? room.msgs[room.msgs.length - 1].id : 0;
       room.last = room.msgs[room.msgs.length - 1] || null;
       $("ch-problem").hidden = true;
-    } catch (e) { problem("ch-problem", mkProblem(e)); }
+      return true;
+    } catch (e) { problem("ch-problem", mkProblem(e)); return false; }
   }
   // Live: the latest fifty again, so new messages, reactions and removals
   // all show; anything older stays as it was.
   let roomPolling = null;
   function roomPoll() {
     if (!chat.room) return;
-    if (!roomPolling) roomPolling = roomPollOnce().finally(() => { roomPolling = null; sfxScan(); });
+    if (!roomPolling) {
+      const asked = Date.now();
+      let read = false;
+      roomPolling = roomPollOnce().then((ok) => { read = ok; }).finally(() => { roomPolling = null; if (read) sfxScan(asked); });
+    }
     return roomPolling;
   }
+  // True when the read worked and the group chat is still open.
   async function roomPollOnce() {
     try {
       // Only what's new, and what changed since last time (reactions,
       // removals), by the room's version.
-      if (!room.msgs.length || room.version === null) { await roomLoad(); roomPaint(false); return; }
+      if (!room.msgs.length || room.version === null) { const read = await roomLoad(); roomPaint(false); return read; }
       const a = await mk("GET", `/room/messages?after=${room.newest}&changes=${encodeURIComponent(room.version)}&limit=100${roomHereAsk()}`);
       if (!chat.room) return;
       // Away long enough that more than a page came in: don't crawl
       // forward from the old spot, jump straight to the newest messages.
       if (a.more) {
         const log = $("ch-log");
-        await roomLoad();
+        const read = await roomLoad();
         if (!chat.room) return;
         roomPaint(true);
         log.scrollTop = log.scrollHeight;
         envOpenFetch();
-        return;
+        return read;
       }
       roomTake(a);
       for (const c of a.changed || []) {
@@ -23411,6 +23418,7 @@
       room.last = room.msgs[room.msgs.length - 1] || null;
       roomPaint(false);
       envOpenFetch();
+      return true;
     } catch {}
   }
   // Only new messages come with each look, so a person's earlier messages
@@ -24284,8 +24292,8 @@
   // armed: the effect for the next message. shop: GET /me/shop for `who`.
   // scope: the open chat it last looked at ("room", "c12", "g3") and the
   // newest message id there; own: your send, when the server gave no id.
-  var sfx = { armed: null, shop: null, who: null, loading: null, scope: null, newest: 0, own: null };
-  const sfxOn = () => !!(window.OrienV1 && OrienV1.playSendEffect && OrienV1.sendEffectOf && OrienV1.firstPlay);
+  var sfx = { armed: null, shop: null, who: null, loading: null, watch: null, own: null };
+  const sfxOn = () => !!(window.OrienV1 && OrienV1.playSendEffect && OrienV1.sendEffectOf && OrienV1.firstPlay && OrienV1.SendWatch);
   const sfxName = (id) => (SFX.find(([k]) => k === id) || [])[1] || "";
   const sfxKind = (id) => (id && sfxOn() ? OrienV1.sendEffectOf(id) : undefined);
   // A message that plays: one with an effect this app knows, not deleted.
@@ -24312,7 +24320,7 @@
   // Another chat: nothing picked, and it looks at that chat afresh.
   function sfxReset() {
     if (!sfx) return;
-    sfx.scope = null; sfx.own = null;
+    sfxAway(); sfx.own = null;
     sfxArm(null);
     sfxClose();
   }
@@ -24413,12 +24421,16 @@
     if (!kind || $("chat").hidden) return;
     try { Promise.resolve(OrienV1.playSendEffect(kind, $("chat"), from || null)).catch(() => {}); } catch {}
   }
-  // After the open chat's messages come in. The first look at a chat plays
-  // nothing: effects are only for whoever was in the chat when they arrived.
-  // After that, what's new since the last look plays
-  // as it lands (the latest, when a few land together). Nothing plays, and
-  // nothing counts as seen, while the chat or the app is out of sight.
-  function sfxScan() {
+  // Another chat, or the chat or the app left the screen or came back to it:
+  // what arrived meanwhile never plays (the shared SendWatch keeps the rule).
+  function sfxAway() { if (sfx && sfx.watch) sfx.watch.moved(); }
+  document.addEventListener("visibilitychange", sfxAway);
+  new MutationObserver(() => { if ($("chat").hidden) sfxAway(); }).observe($("chat"), { attributes: true, attributeFilter: ["hidden"] });
+  // After a read of the open chat, asked for at `asked`, has come in. Effects
+  // are only for whoever has the chat on screen when they arrive, so what's
+  // new since the last read plays as it lands (the latest, when a few land
+  // together), and only if the chat stayed on screen in between.
+  function sfxScan(asked) {
     const scope = sfxScope();
     if (!sfx || !scope || !sfxOn() || $("chat").hidden || document.hidden) return;
     const msgs = sfxMsgs();
@@ -24427,15 +24439,9 @@
       const id = Number(m.id) || 0;
       if (id > newest) newest = id;
     }
-    if (scope !== sfx.scope) {
-      if (!msgs.length) return;
-      // What's already there when the chat opens stays still.
-      sfx.scope = scope; sfx.newest = newest;
-      return;
-    }
-    if (newest <= sfx.newest) return;
-    const since = sfx.newest;
-    sfx.newest = newest;
+    if (!sfx.watch) sfx.watch = new OrienV1.SendWatch();
+    const since = sfx.watch.saw(scope, newest, asked);
+    if (since === undefined) return;
     let play = null;
     for (const m of msgs) {
       if (!(Number(m.id) > since) || !sfxLive(m)) continue;
@@ -24462,8 +24468,11 @@
     const nova = sfxKind(effect) === "supernova";
     if (nova && id == null) { sfx.own.nova = true; return; }  // plays when it lands (sfxScan)
     const started = Date.now();
+    let last = started;
     const look = () => {
-      if ($("chat").hidden) return;
+      // The app was put away while this waited: it isn't played on the way back.
+      if ($("chat").hidden || Date.now() - last > 5000) return;
+      last = Date.now();
       const from = sfxFrom(id);
       if (from) requestAnimationFrame(() => { if (from.isConnected) sfxPlay(effect, from); });
       else if (!nova && Date.now() - started > 2500) sfxPlay(effect, $("ch-compose"));
@@ -25249,7 +25258,7 @@
     for (const x of ["ch-report", "ch-block", "ch-delete"]) $(x).hidden = false;
   }
   async function grpRefresh(force) {
-    const id = chat.grp;
+    const id = chat.grp, asked = Date.now();
     if (!id) return;
     let a;
     try { a = await mk("GET", `/groups/${id}`); }
@@ -25268,7 +25277,7 @@
     if (listed) { listed.name = a.group.name; listed.count = a.group.count; listed.unread = false; }
     grpHead();
     grpPaint(!!force);
-    sfxScan();
+    sfxScan(asked);
     if (!$("gp-panel").hidden && grp.panel === "members") grpMembersPaint();
     typingSoon(grp.typing.length > 0);
     if (board.me && board.me.group_unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
