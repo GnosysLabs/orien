@@ -359,7 +359,7 @@ mod tests {
         Operator {
             account: id(byte),
             address: String::new(),
-            key: Hash32::ZERO,
+            key: Hash32([0; 32]),
             own: own * COIN,
             delegated: delegated * COIN,
             backers: 1,
@@ -369,7 +369,7 @@ mod tests {
     }
 
     fn member(account: Option<u8>, seat: Option<u16>, stake: u64) -> Member {
-        Member { root: Hash32::ZERO, height: 10, stake, address: String::new(), account: account.map(id), seat }
+        Member { root: Hash32([0; 32]), height: 10, stake, address: String::new(), account: account.map(id), seat }
     }
 
     /// The live network in epoch 937: four launch seats of 750,000 ORN, two
