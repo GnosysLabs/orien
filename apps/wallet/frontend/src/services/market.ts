@@ -114,6 +114,31 @@ export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Tra
   return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
 }
 
+/** One of the person's own trades: a trade as the history lists it, and the side they were on. */
+export interface OwnTrade { at: number; orn: number; sol: number; side: Side }
+/**
+ * The person's own trades out of `swaps/history?mine=1`. A Market that doesn't know `mine` answers
+ * with everyone's: a row that names no side is not taken for theirs.
+ */
+export function parseOwnTrades(rows: unknown): OwnTrade[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap(row => {
+    const side = (row as { mine?: unknown } | null)?.mine;
+    return side === 'buy' || side === 'sell' ? parseTrades([row]).map(({ at, orn, sol }) => ({ at, orn, sol, side })) : [];
+  });
+}
+/**
+ * Which side the person was on in each of `trades`, undefined where it isn't theirs. The history
+ * names nobody, so they are found by exact time, ORN and SOL; of trades alike in all three, only
+ * as many are marked as the person made.
+ */
+export function ownSides(trades: readonly Trade[], own: readonly OwnTrade[]): (Side | undefined)[] {
+  const key = (x: Trade | OwnTrade) => `${x.at}:${x.orn}:${x.sol}`;
+  const left = new Map<string, Side[]>();
+  for (const x of own) left.set(key(x), [...left.get(key(x)) ?? [], x.side]);
+  return trades.map(x => left.get(key(x))?.shift());
+}
+
 export const frames = { '1h': 3600, '4h': 14_400, '1d': 86_400 } as const;
 export type Frame = keyof typeof frames;
 export const isFrame = (text: unknown): text is Frame => typeof text === 'string' && text in frames;

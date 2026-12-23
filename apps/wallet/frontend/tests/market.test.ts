@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, reach, shareOf, stacked,
-  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice,
+  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice, ownSides, parseOwnTrades,
   parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
 } from '../src/services/market.ts';
 
@@ -209,4 +209,14 @@ test('a typed amount lights the quick share it equals, within one step of roundi
   assert.equal(shareOf(12.5, 25, 0.01), 50);
   assert.equal(shareOf(12.49, 25, 0.01), 50);
   assert.equal(shareOf(12.4, 25, 0.01), null);
+});
+
+test("one's own trades are marked only where the Market says so", () => {
+  const row = (at: number, orn: number, sol: number, mine?: unknown) => ({ at, orn: orn * 1e9, coin: 'sol', lamports: sol * 1e9, usd: 1, ...(mine ? { mine } : {}) });
+  const trades = parseTrades([row(400, 100, 0.5), row(300, 100, 0.5), row(200, 50, 0.2), row(200, 50, 0.2), row(100, 7, 0.1)]);
+  // Same size and price at another time is someone else's; of two alike, as many as were made.
+  assert.deepEqual(ownSides(trades, parseOwnTrades([row(300, 100, 0.5, 'buy'), row(200, 50, 0.2, 'sell')])), [undefined, 'buy', 'sell', undefined, undefined]);
+  // A Market from before `mine` answers with everyone's trades: none is taken for one's own.
+  assert.deepEqual(parseOwnTrades([row(400, 100, 0.5), row(300, 100, 0.5, true)]), []);
+  assert.deepEqual(parseOwnTrades('nope'), []);
 });

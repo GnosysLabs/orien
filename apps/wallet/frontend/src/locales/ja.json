@@ -286,6 +286,8 @@
   "Tap again to withdraw": "もう一度タップで取り下げ",
   "Seller offline": "売り手はオフライン",
   "Your offer": "あなたの注文",
+  "You bought": "あなたが購入",
+  "You sold": "あなたが売却",
   "Fixed in SOL": "SOL建てで固定",
   "Posts a sell offer on the book": "板に売り注文を出します",
   "Anyone can buy it from the book until you withdraw it.": "取り下げるまで、誰でも板から購入できます。",

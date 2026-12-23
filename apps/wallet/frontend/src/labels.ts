@@ -532,6 +532,8 @@ export const labels = [
   "Tap again to withdraw",
   "Seller offline",
   "Your offer",
+  "You bought",
+  "You sold",
   'Buy', 'Sell', 'Fixed in SOL',
   'Share offer', 'Sell offer', 'Buy order', 'Offer from {0}', 'Order from {0}', '{0} of {1} ORN filled',
   "Not on the order book right now", 'It was filled, withdrawn, or has ended.',

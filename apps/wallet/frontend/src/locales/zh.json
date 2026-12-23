@@ -286,6 +286,8 @@
   "Tap again to withdraw": "再点一次以撤回",
   "Seller offline": "卖家已离线",
   "Your offer": "你的卖单",
+  "You bought": "你已买入",
+  "You sold": "你已卖出",
   "Fixed in SOL": "以 SOL 固定",
   "Posts a sell offer on the book": "在订单簿上发布一个卖单",
   "Anyone can buy it from the book until you withdraw it.": "在你撤回之前，任何人都可以从订单簿购买。",
