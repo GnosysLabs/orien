@@ -57,6 +57,8 @@ Trading and Community are each off or on, and off at first. On never means witho
 - `make_changes` takes up to 20 changes and asks once. Everything is checked before the question, so if one change isn't possible, none is made. Lines can be taken out. The changes are then made in order, and each stands for itself.
 - Cancelling an order and reacting need no yes: they cost nothing and can be undone. Reactions stop at 200 a day, so an AI that runs away can't flood other people's posts.
 
+An AI often sends many reactions at the same moment, and the Market takes only 10 requests a second from one address (`deploy/nginx-orien-market-limits.conf`). So the wallet spaces them out itself: calls that only react are made one after another (`wait_in_line`), and everything the Community tools ask of the Market keeps to 5 requests a second (`Pace`), which is about one reaction a second. What the Market still turns away for being too much at once is sent again a little later, except posts and pictures.
+
 The first trade allowed after the wallet was opened is also approved like a payment (Touch ID or the wallet password), for the wallet that is open. That is kept in memory only: it ends when the wallet is closed or locked, and with Stop.
 
 There are no daily limits: the person sees every trade before it happens.
