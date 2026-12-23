@@ -1,4 +1,5 @@
 import type { Label, Template } from '../labels.ts';
+import type { Positions } from './earnings.ts';
 import { formatAmount } from './amount.ts';
 
 // Shapes mirror apps/wallet/src/staking.rs (what this wallet has staked) and
@@ -63,6 +64,8 @@ export interface ValidatorPage {
 export interface Stakes {
   now(): Promise<Staking>;
   validators(): Promise<Directory>;
+  /** What each of these wallets has behind validators. */
+  positions?(addresses: string[]): Promise<Positions>;
   check(order: Order): Promise<Checked>;
   send(order: Order, password: string | null): Promise<Sent>;
   /** Orien Network's own page for this validator, when this wallet is signed in. */

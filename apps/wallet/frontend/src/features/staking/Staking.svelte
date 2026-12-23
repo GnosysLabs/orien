@@ -10,19 +10,24 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, grouped, stakingGroups } from '../../services/staking.ts';
+  import type { ExplorerRead } from '../../services/explorer.ts';
+  import type { WalletManager } from '../../services/management.ts';
   import type { Snapshot } from '../../services/wallet.ts';
+  import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Card from './Card.svelte';
+  import Earnings from './Earnings.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
-  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore }: {
+  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore, read, manager, market }: {
     session: StakingSession; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; openLink?: (url: string) => Promise<unknown>; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
+    read?: ExplorerRead; manager?: WalletManager; market?: ExchangeSession;
   } = $props();
   const { t, format, settings } = display();
   const { when } = stakingTime(t, format);
@@ -57,7 +62,7 @@
   // A validator asked for from someone's profile: scrolled to once the cards are drawn.
   let wanted = $state<string>();
   let page = $state<HTMLElement>();
-  export function show(account: string) { opener = undefined; wanted = account; }
+  export function show(account: string) { opener = undefined; tab = 'Validators'; wanted = account; }
   $effect(() => {
     const account = wanted;
     if (!account || !ready) return;
@@ -84,6 +89,13 @@
   const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? []));
   // Cards wait for both reads, so nothing on them moves once they appear.
   const ready = $derived((!!now || !!session.problem) && (!!session.dir || !!session.dirProblem));
+  // The validator the calculator shows: picked on its card or in the calculator.
+  const offered = $derived(accounts.filter(account => session.listed(account)?.stakeable));
+  // Where they don't fit side by side, the validators and the calculator are two tabs.
+  const tabs = ['Validators', 'Calculator'] as const;
+  let tab = $state<typeof tabs[number]>('Validators');
+  let picked = $state<string>();
+  let chosen = $state<string>();
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
@@ -108,13 +120,23 @@
     </main>
   {/if}
   <!-- Keep the directory mounted so Back restores the same position and expanded cards. -->
-  <main hidden={managing} bind:this={page}>
+  <main class="page" hidden={managing} bind:this={page}>
+    <div class="split" class:sided={!!read} class:calculator={tab === 'Calculator'}>
+    {#if read}
+      <div class="views chip-row" role="tablist" aria-label={t('Staking')}>
+        {#each tabs as name}
+          <button class="ui-chip" role="tab" aria-selected={tab === name} onclick={() => { tab = name; if (page) page.scrollTop = 0; }}>{t(name)}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class="left">
     <div class="figs" aria-busy={!now && session.loading}>
       <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
       <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
       <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
     </div>
 
+    <div class="list">
     {#if !now && session.problem}
       <p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
     {/if}
@@ -151,7 +173,8 @@
               ...(held && !net && now?.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
               ...(held && net && !net.chosen ? [t("It isn't one of this hour's validators, so your ORN behind it earn nothing right now.")] : []),
             ]}
-            <Card {session} {picture} {message} {profile} {explore} {account} amount={held?.amount} fresh={held?.fresh} {notes} openLink={launch ? openLink : undefined}>
+            <Card {session} {picture} {message} {profile} {explore} {account} amount={held?.amount} fresh={held?.fresh} {notes}
+              pick={read && offered.length > 1 && offered.includes(account) ? () => picked = account : undefined} picked={account === chosen} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
                 <!-- Always drawn so cards never change size; greyed out until usable. -->
                 <button class="action primary" disabled={!now || !!session.dirProblem || !session.listed(account)?.stakeable}
@@ -202,6 +225,13 @@
     <p class="fine">{t('Orien checks every validator before the app offers it.')}{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>{t('How to run a validator')}</button>{/if}</p>
 
     {#if linkError}<p class="link-error" role="alert">{linkError}</p>{/if}
+    </div>
+    </div>
+    {#if read}
+      <!-- A sidebar of its own on a wide window, a tab on a narrow one. -->
+      <aside><Earnings {session} {snapshot} {read} {manager} {market} {picture} choices={offered} bind:picked bind:chosen/></aside>
+    {/if}
+    </div>
   </main>
 </div>
 
@@ -218,7 +248,24 @@
   .drag { flex: 1; align-self: stretch; }
   h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
   /* Text keeps the gutter; dividing lines reach both edges. */
-  main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
+  main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); --edge: var(--gutter); padding: 0 var(--gutter) 32px; }
+  main.page { padding-bottom: 0; }
+  /* The figures and the validators, with the calculator beside both. Each side scrolls
+     by itself, so the calculator stays in view down a long list. */
+  main.page:not([hidden]) { container-type: size; }
+  .list { min-width: 0; padding-bottom: 32px; }
+  aside { min-width: 0; margin-inline: calc(var(--gutter) * -1); padding: 22px var(--gutter); }
+  .views { padding-block: 9px; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--stroke); }
+  @container (max-width: 859.98px) {
+    .sided:not(.calculator) > aside, .calculator > .left { display: none; }
+  }
+  @container (min-width: 860px) {
+    .views { display: none; }
+    .sided { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 332px; height: 100cqh; }
+    .sided > :is(.left, aside) { overflow: auto; overscroll-behavior: contain; }
+    .sided > .left { margin-left: calc(var(--edge) * -1); padding-inline: var(--gutter); }
+    .sided > aside { --gutter: 22px; margin: 0 calc(var(--edge) * -1) 0 0; border-left: 1px solid var(--stroke); }
+  }
   .unavailable { display: flex; align-items: center; gap: 6px; margin: 16px auto 0; min-height: 38px; }
   .unavailable[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
   .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }

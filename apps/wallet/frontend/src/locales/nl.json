@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Het begint en eindigt als {0}, maar het is een ander adres. Oplichters maken adressen die erop lijken, zodat je naar het verkeerde stuurt.",
   "This address": "Dit adres",
   "The one you know": "Het adres dat je kent",
-  "I checked the full address": "Ik heb het volledige adres gecontroleerd"
+  "I checked the full address": "Ik heb het volledige adres gecontroleerd",
+  "Earnings calculator": "Opbrengstcalculator",
+  "What you earn now": "Wat je nu verdient",
+  "Per day": "Per dag",
+  "Per week": "Per week",
+  "Per month": "Per maand",
+  "After the validator's {0}% commission.": "Na de commissie van {0}% van de validator.",
+  "Added to the {0} ORN you already have there.": "Bovenop de {0} ORN die je daar al hebt.",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "Dat is meer dan waarover deze validator kan verdienen, dus iedereen achter deze validator krijgt minder per ORN.",
+  "Commission on {0} ORN staked behind you": "Commissie over {0} ORN die achter jou zijn gestaket",
+  "{0} ORN of your own stake": "{0} ORN eigen stake",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "Tegen het tarief van vandaag. Het daalt als meer mensen staken, dus het is geen belofte.",
+  "Earnings can't be worked out right now. Try again in a moment.": "De opbrengst kan nu niet worden berekend. Probeer het zo opnieuw.",
+  "Couldn’t read {0}, so the total leaves it out.": "Kan {0} niet lezen, dus dat telt niet mee in het totaal.",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Kan de wallets die aan je profiel zijn gekoppeld niet laden, dus er kunnen er in het totaal ontbreken."
 }

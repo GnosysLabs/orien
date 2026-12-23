@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Phần đầu và cuối giống {0}, nhưng đây là một địa chỉ khác. Kẻ lừa đảo tạo địa chỉ giống nhau để bạn gửi nhầm.",
   "This address": "Địa chỉ này",
   "The one you know": "Địa chỉ bạn biết",
-  "I checked the full address": "Tôi đã kiểm tra toàn bộ địa chỉ"
+  "I checked the full address": "Tôi đã kiểm tra toàn bộ địa chỉ",
+  "Earnings calculator": "Công cụ tính thu nhập",
+  "What you earn now": "Thu nhập hiện tại của bạn",
+  "Per day": "Mỗi ngày",
+  "Per week": "Mỗi tuần",
+  "Per month": "Mỗi tháng",
+  "After the validator's {0}% commission.": "Sau khi trừ {0}% hoa hồng của trình xác thực.",
+  "Added to the {0} ORN you already have there.": "Cộng thêm vào {0} ORN bạn đã có ở đó.",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "Số này vượt quá mức trình xác thực này có thể sinh lời, nên mọi người phía sau nó nhận ít hơn trên mỗi ORN.",
+  "Commission on {0} ORN staked behind you": "Hoa hồng trên {0} ORN stake phía sau bạn",
+  "{0} ORN of your own stake": "{0} ORN bạn tự stake",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "Theo mức hôm nay. Mức này giảm khi có thêm người stake, nên đây không phải là lời hứa.",
+  "Earnings can't be worked out right now. Try again in a moment.": "Hiện chưa thể tính thu nhập. Hãy thử lại sau giây lát.",
+  "Couldn’t read {0}, so the total leaves it out.": "Không đọc được {0}, nên tổng không bao gồm ví này.",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Không tải được các ví liên kết với hồ sơ của bạn, nên tổng có thể còn thiếu."
 }

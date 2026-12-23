@@ -15,6 +15,7 @@ use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
 use orien_ledger::{Account, AccountId, Delegations, Genesis, Kind, Operator};
 use orien_net::client::Client;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -376,6 +377,48 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
         raise_hours: hours(orien_ledger::delegation::RAISE_EPOCHS, seconds),
         weight_cap: WEIGHT_CAP,
         most_commission: percent(MAX_COMMISSION),
+    })
+}
+
+/// Coins an account has behind one validator, in units.
+#[derive(Serialize)]
+pub struct Position {
+    pub validator: String,
+    pub units: String,
+}
+
+/// What `address` has behind validators, this hour's orders counted. `None`
+/// when the validators didn't settle it, which is not the same as nothing.
+/// Call `Client::follow` first.
+fn positions(client: &Client, address: &AccountId) -> Option<Vec<Position>> {
+    let mut record = client.settled_delegations(address)?.unwrap_or_default();
+    let seq = client.proven(address).map_or(0, |account| account.seq);
+    fresh(client, address, seq, None).apply_to(&mut record);
+    Some(
+        record
+            .behind
+            .iter()
+            .map(|(operator, amount)| Position { validator: operator.to_string(), units: amount.to_string() })
+            .collect(),
+    )
+}
+
+/// The most wallets read at once: far more than anyone links.
+const MOST_WALLETS: usize = 40;
+
+/// What each of these wallets has behind validators, `None` for one that
+/// couldn't be read: for the owner's total over every wallet, those linked
+/// to their profile from other devices too.
+pub fn positions_of(client: &Client, addresses: Vec<String>) -> BTreeMap<String, Option<Vec<Position>>> {
+    client.follow();
+    std::thread::scope(|scope| {
+        let reads: Vec<_> = addresses
+            .into_iter()
+            .take(MOST_WALLETS)
+            .filter_map(|text| text.parse().ok().map(|address: AccountId| (text, address)))
+            .map(|(text, address)| (text, scope.spawn(move || positions(client, &address))))
+            .collect();
+        reads.into_iter().map(|(text, read)| (text, read.join().ok().flatten())).collect()
     })
 }
 

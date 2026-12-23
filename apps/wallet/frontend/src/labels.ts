@@ -3,6 +3,22 @@ import type { pending } from './labels-pending.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  "Earnings calculator",
+  "Calculator",
+  "What you earn now",
+  "Per day",
+  "Per week",
+  "Per month",
+  "After the validator's {0}% commission.",
+  "Added to the {0} ORN you already have there.",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.",
+  "Commission on {0} ORN staked behind you",
+  "{0} ORN of your own stake",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.",
+  "Earnings can't be worked out right now. Try again in a moment.",
+  "Couldn’t read {0}, so the total leaves it out.",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.",
+
   'Suspicious',
   'Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.',
   'This address was made to look like {0}. Don’t send to it.',

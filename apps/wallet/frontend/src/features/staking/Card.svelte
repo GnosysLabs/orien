@@ -20,10 +20,12 @@
   import { phone } from '../../platform.ts';
 
   const { t, format } = display();
-  let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own, profile, message, explore }: {
+  let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own, profile, message, explore, pick, picked = false }: {
     session: StakingSession; picture?: Messenger['picture']; account: string; amount?: string | null; fresh?: string | null;
     notes?: string[]; yours?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: (event: MouseEvent) => void;
     profile?: (name: string) => void; message?: (target: MessageTarget) => void; explore?: (address: string) => void;
+    /** Shows this validator in the earnings calculator, from anywhere on the card that isn't a control. */
+    pick?: () => void; picked?: boolean;
   } = $props();
   const { rise } = stakingTime(t, format);
   const listed = $derived(session.listed(account));
@@ -56,7 +58,10 @@
   $effect(() => { who.bio; if (words && bioWidth && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
-<article data-validator={account} class:off={!yours && !!session.dir && !listed?.stakeable}>
+<!-- The calculator's own menu picks a validator too, so the keyboard needs nothing here. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<article data-validator={account} class:off={!yours && !!session.dir && !listed?.stakeable} class:pick={!!pick} class:picked={!!pick && picked}
+  onclick={pick && (event => { if (!(event.target as Element).closest('button, a, .dropdown')) pick(); })}>
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>
@@ -120,6 +125,12 @@
 
 <style>
   article { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 18px; }
+  /* Only where the calculator shows beside the cards. */
+  @container (min-width: 860px) {
+    article.pick { cursor: pointer; transition: border-color .15s; }
+    article.pick:hover { border-color: var(--dim); }
+    article.picked, article.picked:hover { border-color: var(--quiet); }
+  }
   article.off > :is(.who, .nums) { opacity: .55; }
   .who { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
   .face { flex: none; }

@@ -1,4 +1,5 @@
 import type { Checkpoint, ExplorerRead, Overview, Top } from '../services/explorer.ts';
+import { stakingSamples } from './staking.ts';
 
 // Browser-only example data. Every address is deliberately invalid on Orien.
 export function sampleExplorer(): ExplorerRead {
@@ -9,7 +10,7 @@ export function sampleExplorer(): ExplorerRead {
   const counts = [64, 49, 71, 58, 69, 37, 25, 41, 28, 36, 63, 47, 60, 89, 72, 94, 106, 69, 81, 59, 43, 67, 82, 57];
   const validators = Array.from({ length: 16 }, (_, seat) => ({
     seat, name: 'Validator ' + (seat + 1), up: true, epoch, agreed: 24, of: 24,
-    stake: units(25000 + 950 * seat), account: seat < 2 ? null : address(seat + 1),
+    stake: units(25000 + 950 * seat), account: seat < 2 ? null : stakingSamples[seat - 2] ?? address(seat + 1),
     known_as: [null, null, 'Northstar', 'Cascade', 'Bear Creek', 'Solstice'][seat] ?? null,
   }));
   // One that fell behind: its stake is still there, its vote is not.
