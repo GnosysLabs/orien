@@ -638,6 +638,7 @@
   "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Кошелёк продавца не заблокировал ORN вовремя, поэтому эта сделка истекла и ничего не куплено. Отправленные за неё SOL вернулись в этот кошелёк.",
   "{0} Approve this buy here so this wallet pays for it.": "{0} Одобрите эту покупку здесь, чтобы кошелёк оплатил её.",
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Это сообщение нельзя отправить: похоже, оно нарушает правила Orien Network. Измените текст и попробуйте снова.",
+  "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Это нельзя опубликовать: похоже на инструкции, которые должны обмануть чей-то ИИ. Измените текст и попробуйте снова.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Сейчас сообщения проверить нельзя, поэтому ничего не отправлено. Повторите через несколько минут.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network не принял это. Проверьте данные и попробуйте снова.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} в этот раз не ответил. Попробуйте ещё раз чуть позже.",

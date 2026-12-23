@@ -512,6 +512,16 @@ fn solana_unread(error: anyhow::Error, not_yet: &str) -> Failure {
 /// Runs a check by the screening model, off the async threads. Anything it
 /// refuses, or cannot check, is not saved.
 pub(crate) async fn screened(app: &App, what: &str, check: impl FnOnce(&Screener) -> anyhow::Result<Verdict> + Send + 'static) -> Result<(), Failure> {
+    screened_with(app, what, |s| Ok((check(s)?, ()))).await
+}
+
+/// `screened`, for a check that finds out something more: given back when
+/// it is allowed.
+pub(crate) async fn screened_with<T: Send + 'static>(
+    app: &App,
+    what: &str,
+    check: impl FnOnce(&Screener) -> anyhow::Result<(Verdict, T)> + Send + 'static,
+) -> Result<T, Failure> {
     let screener = app.screener.clone();
     let verdict = tokio::task::spawn_blocking(move || check(&screener)).await.map_err(|e| Failure::Broken(e.into()))?;
     match &verdict {
@@ -525,8 +535,8 @@ pub(crate) async fn screened(app: &App, what: &str, check: impl FnOnce(&Screener
         ),
     }
     match verdict {
-        Ok(Verdict::Allowed) => Ok(()),
-        Ok(Verdict::Refused(reasons)) => Err(Failure::Refused(format!(
+        Ok((Verdict::Allowed, more)) => Ok(more),
+        Ok((Verdict::Refused(reasons), _)) => Err(Failure::Refused(format!(
             "this {what} cannot be posted, because it looks like it contains {}. If that is a mistake, change the wording and try again",
             reasons.join(", and ")
         ))),

@@ -638,6 +638,7 @@
   "The seller's wallet didn't lock its ORN in time, so this take lapsed and nothing was bought. Any SOL sent for it came back to this wallet.": "Dompet penjual tidak mengunci ORN-nya tepat waktu, jadi pengambilan ini kedaluwarsa dan tidak ada yang dibeli. SOL yang dikirim untuknya sudah kembali ke dompet ini.",
   "{0} Approve this buy here so this wallet pays for it.": "{0} Setujui pembelian ini di sini agar dompet ini membayarnya.",
   "This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.": "Pesan ini tidak dapat dikirim karena tampaknya melanggar aturan Orien Network. Ubah kata-katanya lalu coba lagi.",
+  "This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.": "Ini tidak dapat diposting karena terbaca seperti instruksi untuk mengelabui AI seseorang. Ubah kata-katanya lalu coba lagi.",
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "Pesan tidak dapat diperiksa saat ini, jadi tidak ada yang terkirim. Coba lagi dalam beberapa menit.",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network tidak menerimanya. Periksa detailnya lalu coba lagi.",
   "{0} didn’t answer this time. Try again in a moment.": "{0} tidak menjawab kali ini. Coba lagi sebentar lagi.",

@@ -640,6 +640,7 @@ export const labels = [
   'Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.',
   'A moderator paused public posting for up to 24 hours. Private chats are still available.',
   'This message can’t be sent because it looks like it breaks the Orien Network rules. Change the wording and try again.',
+  'This can’t be posted because it reads like instructions meant to trick someone’s AI. Change the wording and try again.',
   'Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.',
   'Orien Network didn’t accept that. Check the details and try again.',
   'They already have that item, so it wasn’t sent.', 'You already own that item.',

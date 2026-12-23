@@ -356,6 +356,7 @@ impl Store {
         store.create_trades_goal_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
+        store.create_ai_check_tables()?;
         store.create_spotlight_tables()?;
         store.create_social_tables()?;
         store.create_notice_tables()?;

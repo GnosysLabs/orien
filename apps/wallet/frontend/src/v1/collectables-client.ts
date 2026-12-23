@@ -4,6 +4,7 @@
 import type { CommunityClient, CommunityRequest, Results } from '../services/community.ts';
 import type { Person } from '../services/messages.ts';
 import type { Destination } from '../features/collectables/share.ts';
+import { tricksAi } from '../services/posting.ts';
 import type { Invoke } from './crew-client.ts';
 
 /** The Market's own words become the sentences the page shows; failures to reach it
@@ -14,6 +15,7 @@ export function refusal(error: unknown): string {
   if (/^signin:|sign in|signed-out/.test(reason)) return 'signed-out';
   if (reason === 'account-changed') return 'account-changed';
   if (reason.includes("can't be reached") || reason.includes("couldn't do that just now") || reason.includes("can't read")) return 'unavailable';
+  if (tricksAi(said)) return 'ai-trick';
   return said || 'refused';
 }
 

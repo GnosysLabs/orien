@@ -1,4 +1,5 @@
 import type { Label } from '../labels.ts';
+import { aiTrick } from './posting.ts';
 
 // The desktop exposes only these operations to an unlocked Settings view.
 export type DeviceKey = 'lock' | 'sync' | 'login' | 'background' | 'awake' | 'updates'
@@ -76,6 +77,7 @@ export function settingsProblem(e: unknown): Label {
     case 'no-phrase': return 'None of these wallets has a recovery phrase to transfer.';
     case 'locked': return 'Unlock your wallet to continue.';
     case 'invalid': case 'refused': return 'Check your entry and try again.';
+    case 'ai-trick': return aiTrick;
     case 'slow-down': return 'Too many tries. Wait a moment and try again.';
     case 'unconfirmed': return 'The result is uncertain. Refresh before trying again.';
     default: return typeof e === 'string' && /settings_request|unknown command/i.test(e)

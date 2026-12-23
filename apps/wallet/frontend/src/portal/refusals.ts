@@ -42,7 +42,7 @@ const later: [string, string][] = [
   ['leave it first', 'crew-in-one'], ['verify a wallet first', 'crew-verify'], ["crew's captains", 'crew-captain'],
   ["a captain can't", 'crew-captain'], ['at least one captain', 'crew-captain'], ['comes at Level', 'crew-level'],
 
-  ['cannot be posted, because it looks like', 'moderated'], ['not taking messages', 'declined'],
+  ['meant to trick an AI', 'ai-trick'], ['cannot be posted, because it looks like', 'moderated'], ['not taking messages', 'declined'],
   ['translation is off', 'translation-off'], ['recovery', 'recovery'], ['blocked', 'blocked'],
   ['limit', 'slow-down'], ['today', 'slow-down'],
 ];
