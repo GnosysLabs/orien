@@ -236,6 +236,11 @@ impl Store {
         }
     }
 
+    /// Whether this message was ever a shout, live or over.
+    pub(crate) fn was_shouted(&self, message: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM room_shouts WHERE message = ?1)", [message], |row| row.get(0))?)
+    }
+
     /// Ends the live shout early: by its author, or by a moderator (written
     /// in the moderators' log). Gives whether one was ended.
     pub fn shout_end(&self, account: i64, at: u64) -> Result<bool> {

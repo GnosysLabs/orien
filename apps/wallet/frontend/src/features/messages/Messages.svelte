@@ -9,8 +9,9 @@
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
-  import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit, rewordable,
-    translationKey, translationSources, validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
+  import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
+    translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
+  import { flush, received, type OutboxView } from './outbox.ts';
   import type { StickerMood } from '../pets/stickers.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
@@ -596,92 +597,41 @@
   // After Orien Network takes a message: your own effect plays from it,
   // OrienBot's answer is awaited, a first message moves the chat to its conversation.
   function afterSend(from: string, chat: Chat, receipt: Receipt, effect?: string) {
-    const id = receipt.id, bot = receipt.bot;
-    if (drafts[from]) drafts[from].consolidate = receipt.consolidate === true;
     // Your own effect plays at once, not when the chat next reads its messages.
-    if (effect) void tick().then(() => { if (!disposed && key === chatKey(chat)) conversation?.sent(effect, id); });
-    if (bot === 'thinking') {
-      botWait = id;
+    if (effect) void tick().then(() => { if (!disposed && key === chatKey(chat)) conversation?.sent(effect, receipt.id); });
+    if (receipt.bot === 'thinking') {
+      botWait = receipt.id;
       clearTimeout(botExpiry);
       botExpiry = setTimeout(() => botWait = undefined, 60_000);
     }
-    if (bot === 'busy' && drafts[from]) drafts[from].issue = 'OrienBot is busy. Try again in a few minutes.';
-    const to = chatKey(chat);
-    if (to === from) return;
-    if (key === from && selected) selected = { ...(active ?? selected), chat };
-    if (drafts[from]) { drafts[to] = drafts[from]; delete drafts[from]; }
-    const moving = mailbox.outbox[from] ?? [];
-    for (const out of moving) out.chat = chat;
-    delete mailbox.outbox[from];
-    mailbox.outbox[to] = [...(mailbox.outbox[to] ?? []), ...moving];
+    if (chatKey(chat) !== from && key === from && selected) selected = { ...(active ?? selected), chat };
   }
 
-  // Messages on their way go one at a time in each chat, in the order written.
-  // One that doesn't go stays with Try again; the ones after it still go.
-  const flushing = new Set<string>();
-  async function flush(from: string) {
-    if (flushing.has(from) || !client || !viewer) return;
-    flushing.add(from);
-    const version = session, me = viewer, messenger = client;
-    let at = from;
-    try {
-      for (;;) {
-        const out = mailbox.outbox[at]?.find(item => item.id == null && !item.failed);
-        if (!out || disposed || session !== version) return;
-        try {
-          for (const photo of out.photos ?? []) {
-            photo.uploaded ??= (await messenger.action(me, { kind: 'upload', data: photo.data })).name;
-            if (!photo.uploaded) throw 'unconfirmed';
-            // The chat's copy then shows your photo at once, not after loading it back.
-            if (!pictures.has(photo.uploaded)) pictures.set(photo.uploaded, Promise.resolve(photo.data));
-          }
-          const receipt = await messenger.send({ chat: out.chat, viewer: me, body: out.body, replyTo: out.reply?.id, gif: out.gif,
-            pictures: out.photos?.map(photo => photo.uploaded!), clientId: out.clientId,
-            ...(out.effect ? { effect: out.effect } : {}), ...(out.sticker ? { sticker: out.sticker } : {}) });
-          if (disposed || session !== version) return;
-          if (!receipt.id || (out.chat.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
-          out.id = receipt.id;
-          const chat = out.chat.kind === 'person' ? { kind: 'direct' as const, id: receipt.conversation! } : out.chat;
-          afterSend(at, chat, receipt, out.effect);
-          // The chat shows it with its next read; until then it stays where it is.
-          if (key === chatKey(chat)) void loadThread(false);
-          void refresh(false);
-          // A first message made the conversation: the rest go there.
-          if (chatKey(chat) !== at) {
-            flushing.delete(at);
-            at = chatKey(chat);
-            if (flushing.has(at)) { at = ''; return; }
-            flushing.add(at);
-          }
-        } catch (error) {
-          if (disposed || session !== version || expired(error)) return;
-          const draft = drafts[at];
-          // What it says has to change: back in the box, when the box is free.
-          if (rewordable(error) && key === at && draft && !draft.body.trim() && !draft.photos?.length && !draft.gif && !draft.edit && !out.sticker) {
-            draft.body = out.body;
-            if (out.photos?.length) draft.photos = out.photos;
-            else if (out.gif) draft.gif = out.gif;
-            draft.reply ??= out.reply;
-            if (out.effect && !/^effect-/.test(String(error))) draft.effect ??= out.effect;
-            mailbox.outbox[at] = (mailbox.outbox[at] ?? []).filter(item => item !== out);
-          } else {
-            // Try again sends it once however it went, so no "refresh first" here.
-            out.failed = problem(error === 'unconfirmed' ? 'offline' : error);
-            // Try again sends it without an effect that isn't yours.
-            if (/^effect-/.test(String(error))) out.effect = undefined;
-          }
-          if (draft) draft.issue = out.failed ?? problem(error);
-        }
-      }
-    } finally { if (at) flushing.delete(at); }
+  // Messages on their way are the mailbox's to send (outbox.ts): it goes on
+  // when this page is left. While it's open, the page shows what comes of them.
+  function photos(out: Outgoing) {
+    // The chat's copy then shows your photo at once, not after loading it back.
+    for (const { uploaded, data } of out.photos ?? []) {
+      if (uploaded && !pictures.has(uploaded)) pictures.set(uploaded, Promise.resolve(data));
+    }
   }
+  const view: OutboxView = {
+    open: () => key, photos, expired,
+    sent(from, chat, receipt, out) {
+      photos(out);
+      afterSend(from, chat, receipt, out.effect);
+      // The chat shows it with its next read; until then it stays where it is.
+      if (key === chatKey(chat)) void loadThread(false);
+      void refresh(false);
+    },
+  };
 
   function retry(local: number) {
     const out = mailbox.outbox[key]?.find(item => item.local === local);
     if (!out?.failed) return;
     out.failed = undefined;
     if (drafts[key]) drafts[key].issue = '';
-    void flush(key);
+    if (client) void flush(mailbox, client, key);
   }
   function discard(local: number) {
     const list = mailbox.outbox[key];
@@ -739,7 +689,7 @@
       draft.reply = undefined;
       draft.issue = '';
       mailbox.outbox[key] = [...(mailbox.outbox[key] ?? []), ...parts];
-      void flush(key);
+      void flush(mailbox, client, key);
       return;
     }
     const edited = sticker ? undefined : draft.edit?.id;
@@ -756,6 +706,7 @@
         else if (receipt.shout) shouted(receipt.shout);
         else draft.issue = 'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.';
       }
+      received(mailbox, sentKey, chat, { ...receipt, id, bot });
       afterSend(sentKey, chat, { ...receipt, id, bot }, effect);
       sentKey = chatKey(chat);
     };
@@ -800,6 +751,7 @@
   }
 
   onMount(() => {
+    mailbox.view = view;
     void refresh();
     const poll = () => {
       // Visible is enough: a second screen keeps updating without focus.
@@ -814,6 +766,7 @@
     window.addEventListener('focus', poll);
     return () => {
       disposed = true;
+      if (mailbox.view === view) mailbox.view = undefined;
       mailbox.gifs.leaveView();
       mailbox.target = undefined;
       ++threadVersion; ++inboxVersion;

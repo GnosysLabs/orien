@@ -9,6 +9,7 @@
 
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, is_reaction};
+use crate::once::Mark;
 use crate::stickers::Spot;
 use crate::store::{Store, now};
 use crate::supers::{Place, Reacted};
@@ -993,16 +994,17 @@ pub struct NewMessage {
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
     let sender = app.signed_in(&headers)?;
-    let once = crate::once::client_id(&given.client_id);
-    app.sends.once(sender, once, &format!("g{id}"), send_once(app.clone(), sender, id, given)).await
+    let mark = Mark::new(sender, &format!("g{id}"), &given.client_id);
+    let again = |mark: &Mark| Ok(app.store().sent_before(mark)?.map(|message| Json(json!({ "id": message })).into_response()));
+    app.sends.once(mark.clone(), again, send_once(app.clone(), sender, id, given, mark)).await
 }
 
-async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Result<Response, Failure> {
+async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage, mark: Option<Mark>) -> Result<Response, Failure> {
     // A sticker's words are always the same: nothing to screen, and nobody
     // named in them.
     let (message, others, words) = if let Some(mood) = &given.sticker {
         crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some()).map_err(refused)?;
-        app.store().group_send_sticker(id, sender, mood, given.reply_to).map_err(refused)?
+        app.store().send_marked(mark.as_ref(), |s| s.group_send_sticker(id, sender, mood, given.reply_to), |sent| sent.0).map_err(refused)?
     } else {
         // Photos were screened as they were uploaded; a GIF comes from
         // KLIPY's filtered search. Words are read first.
@@ -1017,7 +1019,9 @@ async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Re
         }
         let (message, others) = app
             .store()
-            .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to, given.effect.as_deref())
+            .send_marked(mark.as_ref(), |s| {
+                s.group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to, given.effect.as_deref())
+            }, |sent| sent.0)
             .map_err(refused)?;
         (message, others, given.body.clone())
     };

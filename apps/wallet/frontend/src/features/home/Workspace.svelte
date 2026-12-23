@@ -205,6 +205,7 @@
   });
   let messages = $state<Messages>();
   const mailbox = new Mailbox();
+  onDestroy(() => mailbox.stop());
   function openMessages(target: MessageTarget) {
     if (sending) return;
     mailbox.notice = undefined;
