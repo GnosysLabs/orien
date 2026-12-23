@@ -87,6 +87,7 @@
   "Amount (ORN)": "Số lượng (ORN)",
   "An address, a name or a checkpoint number": "Địa chỉ, tên hoặc số điểm kiểm tra",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Một khoản thanh toán trước đó từ ví này cần hoàn tất trước, nên chưa có gì được gửi để liên kết. Nhấn lại để gửi.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "Khoản thanh toán đầu tiên có thể đã thành công nên lần này không gửi gì. Hãy kiểm tra Hoạt động rồi thử lại sau.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Một khoản thanh toán trước đó từ ví này cần hoàn tất trước, nên khoản này chưa được gửi. Nhấn Thanh toán lại.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Một khoản thanh toán trước đó từ ví này cần hoàn tất trước, nên khoản tip này chưa được gửi. Nhấn Tặng tip lại.",
   "Another amount": "Số lượng khác",

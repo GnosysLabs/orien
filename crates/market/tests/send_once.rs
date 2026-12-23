@@ -155,3 +155,30 @@ async fn a_message_and_its_id_are_saved_together_or_not_at_all() {
     drop(app);
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[tokio::test]
+async fn a_payment_request_marked_paid_again_after_a_restart_is_marked_once() {
+    let folder = folder("paid");
+    let app = start(&folder);
+    let maya = sign_in_for_tests(&app, "Maya");
+    let sam = sign_in_for_tests(&app, "Sam");
+    let listing = json!({ "title": "Logo design", "description": "Clean, simple logos.", "category": "design", "price": 200_000_000_000u64,
+        "pay_to": "be5b7cc81cbe475fe002bee2597c30b0ae4f030434e93f12ade7f1a266c6258b" });
+    let (_, listed) = ask(&app, "POST", "/api/market/listings", &maya, Some(listing)).await;
+    let listing = listed["listing"]["id"].as_i64().unwrap();
+    let (_, first) = ask(&app, "POST", &format!("/api/market/listings/{listing}/messages"), &sam, Some(json!({ "body": "I'll take it" }))).await;
+    let chat = format!("/api/market/conversations/{}", first["conversation"].as_i64().unwrap());
+    let (status, asked) = ask(&app, "POST", &format!("{chat}/request"), &maya, Some(json!({ "amount": 200_000_000_000u64 }))).await;
+    assert_eq!(status, StatusCode::OK, "{asked}");
+    let paid = json!({ "request": asked["message"]["id"], "client_id": "paid-2-14" });
+    let (status, one) = ask(&app, "POST", &format!("{chat}/paid"), &sam, Some(paid.clone())).await;
+    assert_eq!((status, one["message"]["kind"].as_str()), (StatusCode::OK, Some("paid")), "{one}");
+    drop(app);
+    let app = start(&folder);
+    let (status, two) = ask(&app, "POST", &format!("{chat}/paid"), &sam, Some(paid)).await;
+    assert_eq!((status, &two["message"]["id"]), (StatusCode::OK, &one["message"]["id"]));
+    let (_, read) = ask(&app, "GET", &chat, &sam, None).await;
+    assert_eq!(read["messages"].as_array().unwrap().iter().filter(|m| m["kind"] == "paid").count(), 1);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&folder);
+}

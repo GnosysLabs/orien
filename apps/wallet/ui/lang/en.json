@@ -679,6 +679,7 @@
   "Add another wallet": "Add another wallet",
   "Among members with a linked wallet, by ORN mined.": "Among members with a linked wallet, by ORN mined.",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.",
   "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.": "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.",
