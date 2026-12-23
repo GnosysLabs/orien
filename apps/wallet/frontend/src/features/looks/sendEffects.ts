@@ -333,7 +333,7 @@ const playing = new WeakMap<HTMLElement, () => void>();
  *  the one playing. Resolves when it has finished. */
 export function playSendEffect(kind: SendEffect, host: HTMLElement, from?: Element | DOMRect | null): Promise<void> {
   const scene = scenes[kind];
-  if (!scene || typeof document === 'undefined') return Promise.resolve();
+  if (!scene || typeof document === 'undefined' || document.hidden) return Promise.resolve();
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   const box = host.getBoundingClientRect();
   if (box.width < 8 || box.height < 8) return Promise.resolve();
@@ -364,11 +364,14 @@ export function playSendEffect(kind: SendEffect, host: HTMLElement, from?: Eleme
     let start = 0, last = 0, request = 0;
     const stop = () => {
       cancelAnimationFrame(request);
+      document.removeEventListener('visibilitychange', stop);
       canvas.remove();
       if (playing.get(host) === stop) playing.delete(host);
       done();
     };
     playing.set(host, stop);
+    // Put away mid-play: it ends there, so none of it shows on the way back.
+    document.addEventListener('visibilitychange', stop);
     const tick = (now: number) => {
       if (!start) start = last = now;
       // A long gap (the window was hidden) doesn't throw everything off screen at once.
@@ -380,6 +383,40 @@ export function playSendEffect(kind: SendEffect, host: HTMLElement, from?: Eleme
     };
     request = requestAnimationFrame(tick);
   });
+}
+
+/** Reads of an open chat come every few seconds. Longer than this between
+ *  two (ms) and nobody was watching: the app was asleep or had no network. */
+const WATCHED = 30_000;
+/** Which messages arrived while someone was looking at the chat. Effects play
+ *  only for those: not for what was there when the chat opened, and not for
+ *  what came in while the app was away, asleep or offline. It goes by when
+ *  each read of the chat was asked for, never by a message's own time, so a
+ *  clock that's off changes nothing. */
+export class SendWatch {
+  private scope?: string;
+  private newest = 0;
+  private read = 0;
+  private since = 0;
+  /** The chat went out of sight, came back, or changed. The next read asked
+   *  for from now on only says what's there already. */
+  moved(now = Date.now()) {
+    this.scope = undefined;
+    this.since = now;
+  }
+  /** A read of chat `scope` asked for at `asked` worked, and its newest
+   *  message is `newest`. Answers the id that messages arriving in front of
+   *  you come after, or undefined when none did. */
+  saw(scope: string, newest: number, asked: number, now = Date.now()): number | undefined {
+    // Asked for before the chat came into sight: it can't say what's there now.
+    if (asked < this.since) return;
+    const watched = scope === this.scope && now - this.read <= WATCHED;
+    const before = scope === this.scope ? this.newest : 0;
+    this.scope = scope;
+    this.read = asked;
+    this.newest = Math.max(before, newest);
+    return watched && newest > before ? before : undefined;
+  }
 }
 
 const PLAYED = 'orien.sendfx.played';
