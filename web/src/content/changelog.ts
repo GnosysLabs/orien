@@ -33,6 +33,8 @@ export const CHANGELOG: Entry[] = [
       'Your SOL and USDC balances no longer wait for your recent Solana activity to load. When Solana’s own service was slow, that could take a minute or more.',
       'Solana activity loads several times faster.',
       'After you send or swap on Solana, your balance changes as soon as Solana confirms it, even if you close the window.',
+      'A cancelled buy order says so as soon as its SOL is back in your wallet, and leaves the public order book right away.',
+      'You can cancel several orders at once.',
     ],
     unreleased: true,
   },

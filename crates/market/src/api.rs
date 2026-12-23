@@ -700,6 +700,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/books", post(post_book_order))
         .route("/api/market/books/mine", get(my_book_orders))
         .route("/api/market/books/{id}/reserve", post(reserve_book_part))
+        .route("/api/market/books/{id}/cancelling", post(cancelling_book_order))
         .route("/api/market/books/parts/{id}/fill", post(fill_book_part))
         .route("/api/market/books/parts/{id}/abandon", post(abandon_book_part))
         .route("/api/market/reports", post(report))
@@ -2422,6 +2423,14 @@ async fn my_book_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answ
         (store.my_books(account)?, store.filling_parts(account)?)
     };
     Ok(Json(json!({ "orders": orders, "parts": parts, "filling": filling })).into_response())
+}
+
+/// The buyer's wallet just sent this order's cancel to Solana: off the board
+/// and not sold into for a few minutes, while the cancel lands and is seen.
+async fn cancelling_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    let buyer = app.signed_in(&headers)?;
+    let order = app.store().cancelling_book_order(id, buyer).map_err(refused)?;
+    Ok(Json(json!({ "order": order })).into_response())
 }
 
 #[derive(Deserialize)]

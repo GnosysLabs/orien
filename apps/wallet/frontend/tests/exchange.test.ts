@@ -304,14 +304,15 @@ test('a market buy stops at once when the wallet needs its password', async () =
 test('Cancel asks once, says "Cancelling…" while it runs and "Cancelled" at once', async () => {
   const { idle, cancelButton, cancelStatus, tapCancel } = await import('../src/features/exchange/cancelling.ts');
   let state = idle();
+  const get = () => state;
   const set = (next: typeof state) => { state = next; };
   assert.deepEqual(cancelButton(state, 'b1', 'Cancel'), { label: 'Cancel', disabled: false });
-  await tapCancel(state, 'b1', async () => { throw new Error('not yet'); }, set);
+  await tapCancel(get, 'b1', async () => { throw new Error('not yet'); }, set);
   assert.equal(cancelButton(state, 'b1', 'Cancel')?.label, 'Tap again to cancel', 'the first tap only asks');
   let finish!: () => void;
-  const running = tapCancel(state, 'b1', () => new Promise<void>(done => { finish = done; }), set);
+  const running = tapCancel(get, 'b1', () => new Promise<void>(done => { finish = done; }), set);
   assert.deepEqual(cancelButton(state, 'b1', 'Cancel'), { label: 'Cancelling…', disabled: true });
-  assert.equal(cancelButton(state, 'b2', 'Cancel')?.disabled, true, 'one at a time');
+  assert.deepEqual(cancelButton(state, 'b2', 'Cancel'), { label: 'Cancel', disabled: false }, 'the others can be cancelled meanwhile');
   finish();
   assert.equal(await running, null);
   assert.equal(cancelButton(state, 'b1', 'Cancel'), null, 'no button once cancelled');
@@ -320,11 +321,45 @@ test('Cancel asks once, says "Cancelling…" while it runs and "Cancelled" at on
   assert.equal(cancelStatus(state, 'b1', 'cancelled'), null, 'the list says it itself');
   assert.equal(cancelStatus(state, 'b1', 'done'), null, 'filled first: the list says so');
   // A failure says why and leaves the order as it was.
-  await tapCancel(state, 'b2', async () => {}, set);
-  const why = await tapCancel(state, 'b2', async () => { throw new Error('A seller is filling part of this order right now.'); }, set);
+  await tapCancel(get, 'b2', async () => {}, set);
+  const why = await tapCancel(get, 'b2', async () => { throw new Error('A seller is filling part of this order right now.'); }, set);
   assert.match(why ?? '', /filling/);
   assert.deepEqual(cancelButton(state, 'b2', 'Cancel'), { label: 'Cancel', disabled: false });
   assert.equal(cancelStatus(state, 'b2', 'open'), null);
+});
+
+test('several orders are cancelled at once, each with its own outcome', async () => {
+  const { idle, cancelButton, cancelStatus, stopAsking, tapCancel } = await import('../src/features/exchange/cancelling.ts');
+  let state = idle();
+  const get = () => state;
+  const set = (next: typeof state) => { state = next; };
+  const sent: string[] = [];
+  const ends: Record<string, { ok(): void; fail(why: Error): void }> = {};
+  const cancel = (id: string) => () => new Promise<void>((ok, fail) => { sent.push(id); ends[id] = { ok, fail }; });
+  const start = async (id: string) => { await tapCancel(get, id, cancel(id), set); return { ran: tapCancel(get, id, cancel(id), set) }; };
+  const first = await start('b1');
+  const second = await start('b2');
+  const third = await start('b3');
+  await tapCancel(get, 'b1', cancel('b1'), set);
+  await tapCancel(get, 'b1', cancel('b1'), set);
+  assert.deepEqual(sent, ['b1', 'b2', 'b3'], 'tapped again while it runs: not sent twice');
+  await tapCancel(get, 'b4', cancel('b4'), set);
+  // The last one ends first, one fails, and the fourth still waits for its second tap.
+  ends.b3?.ok();
+  assert.equal(await third.ran, null);
+  ends.b2?.fail(new Error('A seller is filling part of this order right now.'));
+  assert.match(await second.ran ?? '', /filling/);
+  assert.equal(cancelButton(state, 'b1', 'Cancel')?.label, 'Cancelling…', 'still running');
+  assert.deepEqual(cancelButton(state, 'b2', 'Cancel'), { label: 'Cancel', disabled: false }, 'can be tried again');
+  assert.equal(cancelStatus(state, 'b3', 'open'), 'Cancelling…');
+  assert.equal(cancelButton(state, 'b4', 'Cancel')?.label, 'Tap again to cancel');
+  state = stopAsking(state, 'b1');
+  assert.equal(cancelButton(state, 'b4', 'Cancel')?.label, 'Tap again to cancel', "another's button losing focus changes nothing");
+  state = stopAsking(state, 'b4');
+  assert.equal(cancelButton(state, 'b4', 'Cancel')?.label, 'Cancel');
+  ends.b1?.ok();
+  assert.equal(await first.ran, null);
+  assert.deepEqual([state.working, state.done], [[], ['b3', 'b1']]);
 });
 
 test('a re-buy ceiling reads shown amounts with thousands commas', () => {

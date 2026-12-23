@@ -2430,6 +2430,8 @@ struct Book {
     order_id: i64,
     secrets: Vec<[u8; 32]>,
     buyer_orien: [u8; 32],
+    /// The order's buyer.
+    sam: String,
     maya: String,
     ivy: String,
 }
@@ -2481,7 +2483,7 @@ async fn book_with_window(max_fill_window: i64) -> Book {
     let (status, created) = market.ask("POST", "/api/market/books", Some(&sam), Some(json!({ "order_pubkey": solana::text(&order_pk), "secrets": secret_hex }))).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let order_id = created["order"]["id"].as_i64().unwrap();
-    Book { market, payments, chain, order_pk, order_id, secrets, buyer_orien, maya, ivy }
+    Book { market, payments, chain, order_pk, order_id, secrets, buyer_orien, sam, maya, ivy }
 }
 
 impl Book {
@@ -2734,6 +2736,30 @@ async fn a_part_is_held_only_as_long_as_the_sellers_lock_needs_and_can_be_abando
     let _ = settle_once(&book.market.app).unwrap();
     assert!(book.chain.released.lock().unwrap().iter().any(|(_, slot)| *slot == 0));
     assert_eq!(book.state(part), "released");
+}
+
+#[tokio::test]
+async fn an_order_its_buyer_is_cancelling_leaves_the_board_and_is_not_sold_into() {
+    let book = book_with_window(4 * 3600).await;
+    let path = format!("/api/market/books/{}/cancelling", book.order_id);
+    let listed = async || {
+        let (_, board) = book.market.ask("GET", "/api/market/swaps?coins=sol&sides=buy", None, None).await;
+        board["offers"].as_array().unwrap().len()
+    };
+    // Only its buyer may say so.
+    assert_eq!(book.market.ask("POST", &path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(book.market.ask("POST", &path, Some(&book.maya), None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(book.market.ask("POST", "/api/market/books/999/cancelling", Some(&book.sam), None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(listed().await, 1);
+    let (status, res) = book.market.ask("POST", &path, Some(&book.sam), Some(json!({}))).await;
+    assert_eq!((status, &res["order"]["state"]), (StatusCode::OK, &json!("open")), "{res}");
+    assert_eq!(listed().await, 0);
+    let (status, res) = book.reserve(&book.maya, 0x33, 400 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("being cancelled"), "{res}");
+    // Its buyer still sees it, open until Solana shows it closed.
+    let (_, mine) = book.market.ask("GET", "/api/market/books/mine", Some(&book.sam), None).await;
+    assert_eq!(mine["orders"][0]["state"], "open");
 }
 
 #[tokio::test]

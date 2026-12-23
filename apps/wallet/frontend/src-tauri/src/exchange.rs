@@ -1166,18 +1166,21 @@ pub fn fill_book_order(
 enum BookRead {
     /// Only one Solana service answers, and it doesn't show the order.
     OneSaysGone,
-    Failed(String),
+    /// Solana couldn't be asked, or didn't take the cancel: worth trying again.
+    Unreached(String),
+    /// It can't be cancelled as it stands (a part is held, say).
+    Refused(String),
 }
 
 impl From<String> for BookRead {
     fn from(error: String) -> BookRead {
-        BookRead::Failed(error)
+        BookRead::Refused(error)
     }
 }
 
 impl From<&str> for BookRead {
     fn from(error: &str) -> BookRead {
-        BookRead::Failed(error.into())
+        BookRead::Refused(error.into())
     }
 }
 
@@ -1185,14 +1188,15 @@ impl From<BookRead> for String {
     fn from(read: BookRead) -> String {
         match read {
             BookRead::OneSaysGone => solana::ONE_SAYS.into(),
-            BookRead::Failed(error) => error,
+            BookRead::Unreached(error) | BookRead::Refused(error) => error,
         }
     }
 }
 
 /// Sends a part-filling order's cancel, first giving back any parts whose
-/// time ran out. None: the order is already closed.
-fn book_cancel(sol: &Solana, order: &KeptOrder) -> std::result::Result<Option<String>, BookRead> {
+/// time ran out, and keeps how much ORN was left then. None: the order is
+/// already closed.
+fn book_cancel(sol: &Solana, order: &mut KeptOrder) -> std::result::Result<Option<String>, BookRead> {
     let program = solana::address(&order.program).map_err(|e| e.to_string())?;
     let order_pk = solana::address(&order.order_pubkey).map_err(|e| e.to_string())?;
     let buyer_pk = solana::address(&order.buyer_sol).map_err(|e| e.to_string())?;
@@ -1201,10 +1205,11 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> std::result::Result<Option<St
     if book.as_ref().is_err_and(solana::one_says_missing) {
         return Err(BookRead::OneSaysGone);
     }
-    let Some(acct) = book.map_err(|e| format!("Could not check Solana: {e}"))? else {
+    let unread = |e: String| BookRead::Unreached(format!("Could not check Solana: {e}"));
+    let Some(acct) = book.map_err(|e| unread(e.to_string()))? else {
         return Ok(None);
     };
-    let t = sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
+    let t = sol.time().map_err(|e| unread(e.to_string()))?;
     if let Some(last) = acct.parts.iter().map(|p| p.deadline).filter(|d| t < *d).max() {
         // Filled or given up, a part's SOL stays held until its time runs
         // out: Solana gives it back only then.
@@ -1213,9 +1218,21 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> std::result::Result<Option<St
     }
     let mut ixs: Vec<_> = acct.parts.iter().map(|p| books::release(&program, &order_pk, p.slot)).collect();
     ixs.push(books::cancel(&program, &order_pk, &auth.pubkey(), &buyer_pk));
-    let bh = sol.blockhash().map_err(|e| e.to_string())?;
+    let bh = sol.blockhash().map_err(|e| unread(e.to_string()))?;
     let tx = solana::transaction(&auth, &[], &ixs, bh).map_err(|e| e.to_string())?;
-    sol.send(&tx).map(Some).map_err(|e| format!("Could not send cancel transaction: {e}").into())
+    let sent = sol.send(&tx).map_err(|e| BookRead::Unreached(format!("Could not send cancel transaction: {e}")))?;
+    // What the order holds as it closes: the parts released with it go back first.
+    order.orn_left = Some(acct.orn_left + acct.parts.iter().map(|p| p.orn).sum::<u64>());
+    Ok(Some(sent))
+}
+
+/// Tells the Market this order's cancel was just sent, so it leaves the
+/// public order book now, not once the Market sees it gone from Solana. Best
+/// effort: nothing depends on it.
+fn say_cancelling(env: &Env, order: &KeptOrder) {
+    if let Some(id) = order.server_id {
+        let _ = env.market.board_post(&format!("books/{id}/cancelling"), serde_json::json!({}));
+    }
 }
 
 /// Buyer: cancels an order (before it was paid, or while it is open).
@@ -1262,14 +1279,17 @@ pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
                     Ok(Some(sig)) => {
                         order.sent = Some((sig, env.sol.time().unwrap_or(0)));
                         order.stage = OrderStage::Cancelling;
+                        say_cancelling(env, order);
                     }
-                    // One service says it's gone, and no other can say: left
-                    // to the steps, which cancel it if it is there after all.
-                    Err(BookRead::OneSaysGone) => {
+                    // One service says it's gone, and no other can say; or
+                    // Solana was busy (several cancels at once can be more
+                    // than a free service takes): left to the steps, which
+                    // cancel it if it is there.
+                    Err(BookRead::OneSaysGone | BookRead::Unreached(_)) => {
                         order.sent = None;
                         order.stage = OrderStage::Cancelling;
                     }
-                    Err(BookRead::Failed(error)) => return Err(error),
+                    Err(BookRead::Refused(error)) => return Err(error),
                     // Solana says it's gone: one read isn't believed. The
                     // steps confirm it (two reads 30 s apart) or cancel it.
                     Ok(None) => {
@@ -1354,16 +1374,25 @@ enum Gone {
 
 /// A book order Solana says is gone: how it closed and what was bought,
 /// as the Market says. While the Market is still deciding a part: next time.
+/// Once this wallet's own cancel landed, the Market isn't waited for unless
+/// it is deciding a part: it takes a minute or more to see an order gone.
 fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: Gone) {
+    let is_closed = |state: &str| matches!(state, "done" | "expired" | "cancelled");
+    let mut undecided = true;
     let state = order.server_id.and_then(|sid| {
         let mine = env.market.my_book_orders().ok()?;
+        // A Market that doesn't say (an older one) may be deciding one.
+        undecided = mine["filling"].as_array().is_none_or(|parts| {
+            parts.iter().any(|p| p["order"].as_i64() == Some(sid) && matches!(p["state"].as_str(), Some("reserved" | "filled" | "orn_claimed")))
+        });
         let found = mine["orders"].as_array()?.iter().find(|o| o["id"].as_i64() == Some(sid))?.clone();
-        if let Some(left) = found["orn_left"].as_u64() {
+        let state = found["state"].as_str()?.to_string();
+        if is_closed(&state) && let Some(left) = found["orn_left"].as_u64() {
             order.orn_left = Some(left);
         }
-        found["state"].as_str().map(str::to_string)
+        Some(state)
     });
-    let closed = matches!(state.as_deref(), Some("done" | "expired" | "cancelled"));
+    let closed = state.as_deref().is_some_and(is_closed);
     if !match gone {
         Gone::Sure => true,
         Gone::Shown => closed || gone_confirmed(order, t),
@@ -1378,6 +1407,9 @@ fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: Gone) {
         }
         Some("expired") => book_stopped(order, "order expired"),
         Some("cancelled") => book_stopped(order, "cancelled"),
+        // The Market hasn't seen it close yet; this wallet's cancel landed,
+        // and no part is left to decide.
+        Some("open") if matches!(gone, Gone::Sure) && !undecided => book_stopped(order, "cancelled"),
         // The Market hasn't seen it close yet, or is deciding a part.
         Some(_) => return,
         None if order.expiry > 0 && t >= order.expiry => book_stopped(order, "order expired"),
@@ -1588,6 +1620,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 && let Some(sig) = book_cancel(sol, order)?
             {
                 order.sent = Some((sig, t));
+                say_cancelling(env, order);
             }
             Ok(())
         }

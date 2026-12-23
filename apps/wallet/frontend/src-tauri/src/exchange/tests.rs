@@ -1980,6 +1980,99 @@ fn cancel_on_an_order_that_closed_by_itself_says_how_it_closed() {
     assert_eq!(only(&dir).orn_left, Some(0));
 }
 
+/// The wallet's own live buy order `id` (the Market's `server_id`), at `key`.
+fn live_buy(id: &str, server_id: i64, key: u8, owner: &str) -> KeptOrder {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": program(), "order_pubkey": b58(&[key; 32]),
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true,
+        "owner": owner, "server_id": server_id, "orn_left": ORN, "authority_key": hex::encode([9u8; 32]) }))
+    .unwrap()
+}
+
+#[test]
+fn a_landed_cancel_ends_the_order_before_the_market_sees_it_gone() {
+    let dir = folder("cancel-landed");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let mine = live_buy("b4", 7, 44, &owner);
+    change(&dir, |all| {
+        all.push(mine.clone());
+        Ok(())
+    })
+    .unwrap();
+    // A quarter is left of it when Cancel is pressed: the rest was bought.
+    chain.set_book(&[44u8; 32], book_bytes(&mine, ORN / 4, &[]));
+    let sol = chain.connect();
+    cancel_buy_order(&env(&dir, &sol, &market), "b4").unwrap();
+    assert_eq!(*market.posted.lock().unwrap(), ["books/7/cancelling"], "off the public book now");
+    chain.0.lock().unwrap().accounts.remove(&b58(&[44u8; 32]));
+    let step = |said: serde_json::Value| {
+        *market.mine.lock().unwrap() = said;
+        let sol = chain.connect();
+        step_all(&env(&dir, &sol, &market), &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        only(&dir)
+    };
+    let open = serde_json::json!([{ "id": 7, "state": "open", "orn_left": ORN / 2 }]);
+    // The Market is still deciding a part, or doesn't say: waited for.
+    for state in ["reserved", "filled", "orn_claimed"] {
+        assert_eq!(step(serde_json::json!({ "orders": open, "parts": [], "filling": [{ "order": 7, "state": state }] })).stage, OrderStage::Cancelling);
+    }
+    assert_eq!(step(serde_json::json!({ "orders": open, "parts": [] })).stage, OrderStage::Cancelling);
+    // Nothing left to decide (another order's part doesn't matter): ended at once.
+    let order = step(serde_json::json!({ "orders": open, "parts": [], "filling": [{ "order": 7, "state": "done" }, { "order": 8, "state": "filled" }] }));
+    let OrderStage::Cancelled { why } = &order.stage else { panic!("{:?}", order.stage) };
+    assert!(why.contains(&money::show((ORN - ORN / 4) as i128)), "what was bought by then: {why}");
+}
+
+#[test]
+fn several_orders_cancelled_at_once_all_end_even_when_solana_is_busy() {
+    let dir = folder("cancel-several");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let orders: Vec<KeptOrder> = (0..4u8).map(|i| live_buy(&format!("m{i}"), 20 + i64::from(i), 50 + i, &owner)).collect();
+    change(&dir, |all| {
+        all.extend(orders.iter().cloned());
+        Ok(())
+    })
+    .unwrap();
+    for (i, order) in orders.iter().enumerate() {
+        chain.set_book(&[50 + i as u8; 32], book_bytes(order, ORN, &[]));
+    }
+    let before = chain.sent();
+    let press = |ids: &[&str]| {
+        std::thread::scope(|s| {
+            for id in ids {
+                let sol = chain.connect();
+                let (dir, market) = (&dir, &market);
+                s.spawn(move || cancel_buy_order(&env(dir, &sol, market), id).unwrap());
+            }
+        })
+    };
+    press(&["m0", "m1"]);
+    assert_eq!(chain.sent(), before + 2);
+    // Solana can't be read just then: taken all the same, and sent by the steps.
+    chain.fail("getAccountInfo", true);
+    press(&["m2", "m3"]);
+    assert!(load(&dir).iter().all(|o| o.stage == OrderStage::Cancelling));
+    assert_eq!(chain.sent(), before + 2);
+    chain.fail("getAccountInfo", false);
+    let step = || {
+        let sol = chain.connect();
+        step_all(&env(&dir, &sol, &market), &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap()
+    };
+    step();
+    assert_eq!(chain.sent(), before + 4, "each cancel once");
+    for i in 0..4u8 {
+        chain.0.lock().unwrap().accounts.remove(&b58(&[50 + i; 32]));
+    }
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": (20..24).map(|id| serde_json::json!({ "id": id, "state": "open", "orn_left": ORN })).collect::<Vec<_>>(), "parts": [], "filling": [] });
+    assert!(step().iter().all(|o| matches!(o.stage, OrderStage::Cancelled { .. })));
+    assert_eq!(chain.sent(), before + 4);
+}
+
 #[test]
 fn a_sale_whose_lock_is_signed_is_finished_never_dropped_on_a_later_clock_check() {
     let dir = folder("sell-signed");

@@ -8,7 +8,7 @@
   import { engineText } from './engine.ts';
   import { clock, freeAt, heldStatus, isHeld, isSelling } from './held.ts';
   import Held from './Held.svelte';
-  import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
+  import { cancelButton, cancelStatus, idle, stopAsking, tapCancel } from './cancelling.ts';
   import { openLines, orderLine, reveal, rowKey, solText, type OrderLine } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
   import ShareOffer from './ShareOffer.svelte';
@@ -76,7 +76,7 @@
     problem = '';
     // What cancelling brings is said under the order: that line comes into view too.
     if (cancelling.confirming !== order.id && order.offer) see(rowKey('sell', order.offer));
-    const failed = await tapCancel(cancelling, order.id, () => session.service.cancel(order.id), next => cancelling = next);
+    const failed = await tapCancel(() => cancelling, order.id, () => session.service.cancel(order.id), next => cancelling = next);
     if (failed !== null) problem = exchangeFailure(errorText(failed), d).text;
     else if (cancelling.done.includes(order.id)) void session.refresh();
   }
@@ -120,7 +120,7 @@
     {#each list as line (line.id)}
       {@const { order, offer } = line}
       {@const sale = line.sale && (order && cancelling.done.includes(order.id) ? 'returning' : line.sale)}
-      {@const back = sale === 'returning' || (sale && order?.problem) || (sale && (order ? cancelling.confirming === order.id : withdrawing === offer?.id))}
+      {@const back = sale === 'returning' || (sale && order?.problem) || (sale && (order ? cancelling.confirming === order.id || cancelling.working.includes(order.id) : withdrawing === offer?.id))}
       {#if order}
         {@const said = sale ? null : cancelStatus(cancelling, order.id, order.stage)}
         {@const button = order.canCancel && sale !== 'returning' ? cancelButton(cancelling, order.id, 'Cancel') : null}
@@ -134,7 +134,7 @@
           <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
             {#if line.card && !said && sale !== 'returning'}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
             {#if button}
-              <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+              <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working.includes(order.id)} onclick={() => void cancel(order)} onblur={() => cancelling = stopAsking(cancelling, order.id)}>
                 {t(button.label)}</button>
             {:else if free}
               <button class="action" disabled>{free.likely ? d.format('Cancel from {0}', clock(free.at, settings.language)) : t('Cancel')}</button>
