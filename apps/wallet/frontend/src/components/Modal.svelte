@@ -18,12 +18,13 @@
    * Esc, Enter-to-submit and motion. Content goes in the body; the footer is
    * for the primary action and a quiet secondary one. `popover` anchors a small
    * menu to a clicked button instead of centring a card. `leaving` fades the
-   * backdrop and card out; unmount the dialog LEAVE ms later.
+   * backdrop and card out; unmount the dialog LEAVE ms later. `firm` is for a
+   * question that a stray click must not answer: beside the card it does nothing.
    */
-  let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, anchor, label, submit,
+  let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, firm = false, anchor, label, submit,
     leaving = false, header, children, footer, frame = $bindable() }: {
     title: string; subtitle?: string; close: () => void; busy?: boolean; leaving?: boolean;
-    z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'fit'; bare?: boolean; popover?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
+    z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'fit'; bare?: boolean; popover?: boolean; firm?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
     label?: string; submit?: () => void;
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
@@ -85,7 +86,12 @@
 </script>
 
 <div class="layer" class:popover class:steady class:leaving style:z-index={z} inert={leaving}>
-  <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
+  {#if firm}
+    <!-- The keyboard stays where it was, too. -->
+    <div class="veil" aria-hidden="true" onmousedown={event => event.preventDefault()}></div>
+  {:else}
+    <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
+  {/if}
   <div class="frame {size}" class:bare class:popover role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
     style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
