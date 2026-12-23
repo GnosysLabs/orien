@@ -2745,8 +2745,8 @@
       "이전 스왑을 확인하지 못했어요. {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ {0}의 주소처럼 보이지만 같은 주소가 아니에요. 어디서 복사했는지 확인하세요."
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "앞부분과 끝부분은 {0}와(과) 같지만 다른 주소입니다. 사기꾼은 잘못된 곳으로 보내게 하려고 비슷한 주소를 만듭니다."
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "넥서스",
   "OrienTube": "Orien 튜브",
   "Orienverse": "Orien 세계",
-  "Shared an Exchange offer": "거래소 주문을 공유했습니다"
+  "Shared an Exchange offer": "거래소 주문을 공유했습니다",
+  "Suspicious": "의심스러움",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "아는 주소와 비슷하게 만든 주소에서 온 아주 적은 금액의 결제입니다. 이 주소를 복사하거나 이 주소로 보내지 마세요.",
+  "Check this address": "이 주소를 확인하세요",
+  "This address": "이 주소",
+  "The one you know": "아는 주소",
+  "I checked the full address": "전체 주소를 확인했습니다"
 }

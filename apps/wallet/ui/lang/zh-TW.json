@@ -2745,8 +2745,8 @@
       "無法檢查上一次兌換。{0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ 這看起來像 {0} 的地址，但並不相同。請檢查你是從哪裡複製的。"
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "它的開頭和結尾與 {0} 相同，但卻是另一個地址。詐騙者會製作相似的地址，讓您轉錯。"
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "樞紐",
   "OrienTube": "Orien 影片",
   "Orienverse": "Orien 宇宙",
-  "Shared an Exchange offer": "分享了一筆交易所掛單"
+  "Shared an Exchange offer": "分享了一筆交易所掛單",
+  "Suspicious": "可疑",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "來自仿冒地址的極小額付款，這些地址刻意做得像您認識的地址。請勿複製這些地址，也不要向其轉帳。",
+  "Check this address": "請核對此地址",
+  "This address": "此地址",
+  "The one you know": "您認識的地址",
+  "I checked the full address": "我已核對完整地址"
 }

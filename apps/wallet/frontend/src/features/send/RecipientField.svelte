@@ -10,11 +10,12 @@
   import { compact } from '../activity/activity.ts';
   import { scanImage } from '../home/qr.ts';
   import { useProfiles } from '../activity/profiles.ts';
+  import LookalikeWarning from './LookalikeWarning.svelte';
   import RecipientAvatar from './RecipientAvatar.svelte';
 
-  let { snapshot, payments, book, unit, lastRecipient, text = $bindable(), selected = $bindable(), focusAmount }: {
+  let { snapshot, payments, book, unit, lastRecipient, text = $bindable(), selected = $bindable(), checked = $bindable(), focusAmount }: {
     unit: Unit; lastRecipient?: string; snapshot: Snapshot; payments: Payments; book: Map<string, Recipient>;
-    text: string; selected?: Recipient; focusAmount: () => void;
+    text: string; selected?: Recipient; checked: string; focusAmount: () => void;
   } = $props();
 
   const { t } = display();
@@ -82,6 +83,7 @@
     ++version;
     typing = false;
     selected = undefined;
+    checked = '';
     error = search = '';
     network = [];
     looking = reading = false;
@@ -177,7 +179,7 @@
     {#if problem === 'self'}<p class="error">{t("That is this wallet's own address")}</p>
     {:else if problem === 'reserved'}<p class="error">Network accounts can’t receive payments.</p>
     {:else if problem && typeof problem === 'object'}
-      <p class="error" role="alert">This looks like {problem.name}’s address but differs in the middle. Check the full address with them.</p>
+      <LookalikeWarning {address} like={problem} bind:checked/>
     {:else if !person}<p class="valid">{t('✓ Valid address')}</p>{/if}
   {:else if address}
     {#each [...local, ...network] as place (place.address)}

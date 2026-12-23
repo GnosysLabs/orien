@@ -1,6 +1,7 @@
 <script lang="ts">
   import AddressText from './AddressText.svelte';
   import Wallet from '@lucide/svelte/icons/wallet';
+  import ShieldAlert from '@lucide/svelte/icons/shield-alert';
   import Search from '@lucide/svelte/icons/search';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import CopyButton from '../../components/CopyButton.svelte';
@@ -12,13 +13,13 @@
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
-  import { describe, displayedAmount, shortName, type Row } from './activity.ts';
+  import { compact, describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, name, icon, unit, showParty, sendTo }: {
     sendTo?: (address: string) => void;
     entry: Row; name: string; icon?: string | null; unit: Unit; showParty: (address: string) => void;
   } = $props();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   const received = $derived(entry.direction === 'received');
   // A known Orien account's name colour and font, from the Rays shop.
   const look = $derived(entry.avatar && !entry.avatar.kind && entry.avatar.look !== null ? lookOf({ id: entry.avatar.id, name: entry.avatar.name }) : undefined);
@@ -39,14 +40,19 @@
   {#if entry.avatar}<Avatar {...entry.avatar} size={32}/>{/if}
   <div>
     <strong use:named={look}>{entry.name || t(row.title)}</strong>
-    {#if entry.counterparty}
+    {#if entry.imitates && entry.counterparty}
+      <code dir="ltr">{compact(entry.counterparty)}</code>
+    {:else if entry.counterparty}
       <AddressText address={entry.counterparty}/>
     {:else}
       <p>{t(row.subtitle)}</p>
     {/if}
   </div>
-  {#if entry.counterparty}<CopyButton text={entry.counterparty} label={t('Copy address')}/>{/if}
+  {#if entry.counterparty && !entry.imitates}<CopyButton text={entry.counterparty} label={t('Copy address')}/>{/if}
 </div>
+{#if entry.imitates}
+  <p class="warning" role="note"><ShieldAlert size={16}/><span>{format('This address was made to look like {0}. Don’t send to it.', entry.imitates.name || compact(entry.imitates.address))}</span></p>
+{/if}
 <dl>
   <div><dt>{t(received ? 'To' : 'From')}</dt><dd>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}{name}</dd></div>
   <div><dt>{t('Network')}</dt><dd><Mark unit={unit === 'USDC' ? 'SOL' : unit}/>{unit === 'ORN' ? assets.ORN : assets.SOL}</dd></div>
@@ -69,7 +75,7 @@
     <CopyButton text={entry.reference} label={t('Copy') + ' · ' + referenceLabel}/>
   </div>
 {/if}
-{#if entry.counterparty}
+{#if entry.counterparty && !entry.imitates}
   <footer>
     <button onclick={() => showParty(entry.counterparty!)}><Search size={15}/><span>{t('Activity')} · {party}</span></button>
     {#if sendTo && !entry.note && (!entry.kind || entry.kind === 'payment')}
@@ -90,6 +96,8 @@
   strong { font-weight: 550; }
   code, p { color: var(--dim); display: block; font-size: 11.5px; margin-top: 3px; }
   code { line-height: 1.55; color: var(--quiet); font-size: 11.5px; letter-spacing: 0; }
+  .warning { display: flex; gap: 9px; margin: -8px 0 20px; color: var(--ink); font-size: 12.75px; line-height: 1.5; }
+  .warning :global(svg) { flex: none; margin-top: 1px; color: var(--warn, #d9a13b); }
   .recipient div, .reference div { min-width: 0; flex: 1; }
   .recipient div, code, dd { user-select: text; -webkit-user-select: text; }
   footer { justify-content: space-between; }

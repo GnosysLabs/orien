@@ -5537,7 +5537,17 @@
   .suggest .tx { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .suggest .tx:hover, .suggest .tx:active { background: rgba(var(--tint), 0.031); } }
   .suggest .avatar.mine { background: var(--surface-hover); color: var(--ink); }
-  .check.warn { color: var(--bad); font-weight: 500; }
+  /* Payments from addresses made to look like ones you know: one closed
+     line above the activity, and the warning before sending to one. */
+  .tx.sus-head .chevron { flex: none; transition: transform 0.15s; }
+  .tx.sus-head[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+  .sus-note { padding: 12px 16px; font-size: 12.5px; line-height: 1.45; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .lookalike { margin-top: 10px; padding: 14px; border: 1px solid var(--bad); border-radius: 14px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+  .lookalike b { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--bad); }
+  .lookalike > span { display: block; margin: 10px 0 2px; font-size: 12px; }
+  .lookalike code { display: block; font: 12px/1.5 ui-monospace, "SF Mono", monospace; overflow-wrap: anywhere; color: var(--faint); }
+  .lookalike code mark { background: none; color: var(--ink); font-weight: 600; }
+  .lookalike .agree { margin: 14px 0 0; color: var(--ink); }
   .field + .field { margin-top: 18px; }
   /* A field after a paragraph of small print gets the same breathing room. */
   .fineprint + .field, .hint + .field, p + .field, .explain + .field { margin-top: 18px; }
@@ -7150,6 +7160,7 @@
           <button class="chip scan-chip" id="scan-to" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
         </div>
         <div class="check" id="to-check"></div>
+        <div class="lookalike" id="to-lookalike" role="alert" hidden></div>
         <div class="list suggest" id="suggest" hidden></div>
       </div>
 
@@ -7229,6 +7240,7 @@
             <button class="chip scan-chip" id="sol-send-scan" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
           </div>
           <div class="check" id="sol-to-check"></div>
+          <div class="lookalike" id="sol-to-lookalike" role="alert" hidden></div>
           <div class="list suggest" id="sol-send-suggest" hidden></div>
         </div>
         <div class="field">
@@ -8837,10 +8849,61 @@
     return true;
   }
   const superBody = (emoji, sup) => sup ? { emoji, super: true } : { emoji };
-  // An address that shares a contact's first and last characters but is not
-  // theirs: the shape of an address-poisoning scam.
-  const lookalike = (address) => book.find((c) => c.address !== address &&
-    c.address.slice(0, 4) === address.slice(0, 4) && c.address.slice(-4) === address.slice(-4));
+  // Address poisoning: an address made to look like one you know, which then
+  // sends you next to nothing, waiting to be copied. The rule is Wallet 2.0's
+  // (services/lookalike.ts). Known: saved, your own, Orien's, and whoever you
+  // really paid or were paid by. ORN and Solana addresses are kept apart.
+  const savedPlaces = (sol) => {
+    const linked = members.flatMap((m) => ((memberInfo.get(m.id) || {}).wallets || []).map((w) => ({ name: m.name, address: sol ? w.solana_devnet : (w.address || "").toLowerCase() })));
+    return [...(sol ? solBook : book), ...linked, ...walletList.map((w) => ({ name: w.name, address: sol ? w.solana_address : w.address })),
+      ...(sol ? [] : Object.entries(OFFICIAL).map(([address, name]) => ({ address, name })))].filter((p) => p.address);
+  };
+  const solRows = () => [...devnetAssets.trackedTransactions.values(), ...(devnetAssets.history?.rows || [])];
+  // One Solana row as the rule reads a payment. Swaps and orders have no peer to compare.
+  const solPaid = (e) => ({ direction: e.sent ? "sent" : "received", counterparty: e.failed || e.received || !e.amount ? null : e.peer, amount: e.amount || "0", time: e.time || Date.now() / 1000 });
+  const paidBefore = (sol) => sol ? ["SOL", "USDC"].map((unit) => ({ unit, entries: solRows().filter((e) => e.asset === unit).map(solPaid) }))
+    : [{ unit: "ORN", entries }];
+  // The one `address` is made to look like, or nothing.
+  const lookalike = (address, sol) => {
+    const saved = savedPlaces(sol), rule = window.OrienV1?.imitated;
+    if (rule) return rule(address, saved, paidBefore(sol));
+    return saved.some((p) => p.address === address) ? undefined
+      : saved.find((p) => p.address.slice(0, 4) === address.slice(0, 4) && p.address.slice(-4) === address.slice(-4));
+  };
+  // Splits `list` into the payments to show and those to tuck away.
+  function sortOutSuspicious(list, sol) {
+    const mark = window.OrienV1?.markSuspicious;
+    if (!mark || !list.length) return [list, []];
+    const saved = savedPlaces(sol), history = paidBefore(sol);
+    const bad = new Set(sol ? list.filter((e) => mark([solPaid(e)], e.asset, saved, history)[0].imitates)
+      : mark(list, "ORN", saved, history).flatMap((e, i) => e.imitates ? [list[i]] : []));
+    return bad.size ? [list.filter((e) => !bad.has(e)), [...bad]] : [list, []];
+  }
+  // Closed until tapped, wherever it shows. Its rows open nothing: every
+  // way to the address is a way to copy it.
+  let susOpen = false;
+  const susHtml = (list, draw) => !list.length ? "" : `<button type="button" class="tx sus-head" data-sus aria-expanded="${susOpen}">
+      <span class="tx-icon">${ICON.warn}</span><span class="tx-main"><span class="title"><span>Suspicious</span> <span data-no-i18n>(${list.length})</span></span></span>${CHEVRON}</button>`
+    + (susOpen ? `<div class="sus-note">Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.</div>${list.map(draw).join("")}` : "");
+  // Before sending to one: both addresses in full, and a box to tick.
+  // True when the address may be paid.
+  function checkLookalike(id, address, sol, changed) {
+    const box = $(id), like = address ? lookalike(address, sol) : undefined;
+    const key = like ? `${address} ${like.address}` : "";
+    if (box.dataset.for !== key) {
+      box.dataset.for = key;
+      box.hidden = !like;
+      if (!like) { box.innerHTML = ""; return true; }
+      const [start, end] = window.OrienV1?.shared?.(address, like.address) || [4, 4];
+      const whole = (a) => `<code data-no-i18n>${esc(a.slice(0, start))}<mark>${esc(a.slice(start, a.length - end))}</mark>${esc(a.slice(a.length - end))}</code>`;
+      const name = like.name || (sol ? solNameOf(like.address) : nameOf(like.address)) || short(like.address);
+      box.innerHTML = `<b>Check this address</b><div>It starts and ends like ${esc(name)}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.</div>
+        <span>This address</span>${whole(address)}<span>The one you know</span>${whole(like.address)}
+        <label class="agree"><input type="checkbox"> <span>I checked the full address</span></label>`;
+      box.querySelector("input").onchange = changed;
+    }
+    return !like || box.querySelector("input").checked;
+  }
   async function loadBook() {
     let all = [];
     try { all = await invoke("contacts"); } catch {}
@@ -9565,8 +9628,9 @@
     // A conversion appears on both sides. Keep unidentified network events on SOL.
     const sorted = combined.filter(row => row.received || row.pending === "swap" || (row.asset || "SOL") === walletAsset).sort((a, b) => (b.time || 0) - (a.time || 0));
     solAll = sorted;
+    const [fine, tucked] = sortOutSuspicious(sorted, true);
     $("solana-all").hidden = walletAsset === "ORN" || (!sorted.length && !history?.next);
-    const solRow = (entry, when) => {
+    const solRow = (entry, when, plain) => {
       if (entry.received || entry.pending === "swap") {
         const amounts = entry.received
           ? `<span class="amt received">+${esc(amt(entry.received))}</span><span class="amt sent">−${esc(amt(entry.amount))} ${esc(entry.asset)}</span>`
@@ -9584,14 +9648,14 @@
       const icon = entry.amount ? ICON[direction] : '<img src="chains/solana.svg" width="16" height="16" alt="">';
       const amount = entry.amount ? `<span class="amt ${direction}">${entry.sent ? "−" : "+"}${esc(amt(entry.amount))} ${esc(entry.asset)}</span>`
         : entry.pending === "send" ? "Pending" : entry.failed ? "" : entry.finalized ? "Finalized" : "Confirmed";
-      return `<button type="button" class="tx" data-sol-tx="${esc(entry.signature)}">
+      return `<button type="button" class="tx" ${plain ? "disabled" : `data-sol-tx="${esc(entry.signature)}"`}>
         <span class="tx-icon ${entry.amount ? direction : ""}">${icon}</span>
         <span class="tx-main"><span class="title">${title}</span>${label ? `<span class="sub">${esc(label)}</span>` : name ? `<span class="sub" data-no-i18n>${esc(name)}</span>` : `<span class="sub" data-no-i18n>${esc(short(subtitle))}</span>`}</span>
         <span class="tx-side">${amount}<span class="sub">${entry.time ? esc(when(entry)) : ""}</span></span>
       </button>`;
     };
     solRowOf = solRow;
-    const rows = sorted.slice(0, 8).map((entry) => solRow(entry, relative)).join("");
+    const rows = susHtml(tucked, (entry) => solRow(entry, relative, true)) + fine.slice(0, 8).map((entry) => solRow(entry, relative)).join("");
     const unavailable = state.historyError || history?.incomplete;
     let note = "";
     if (unavailable) note = rows ? "Some activity could not be refreshed." : "Couldn’t load Solana activity.";
@@ -9725,7 +9789,8 @@
     if (value) invoke("open_post_link", { url: `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}${solTest ? "?cluster=devnet" : ""}` }).catch(() => {});
   }
   $("solana-recent").onclick = (event) => {
-    if (event.target.closest("[data-sol-retry]")) void loadDevnetHistory(devnetAssets);
+    if (event.target.closest("[data-sus]")) { susOpen = !susOpen; paintDevnetHistory(); }
+    else if (event.target.closest("[data-sol-retry]")) void loadDevnetHistory(devnetAssets);
     else openSolanaExplorer("tx", event.target.closest("[data-sol-tx]")?.dataset.solTx);
   };
   $("solana-all").onclick = () => { actSol = true; renderAll(); show("activity"); };
@@ -13945,9 +14010,11 @@
     const to = $("sol-send-to").value.trim();
     const validShape = solAddressPattern.test(to);
     const ownAddress = to && to === devnetAssets.address;
+    const checked = checkLookalike("sol-to-lookalike", validShape && !ownAddress ? to : "", true, () => paintDevnetSend(state));
+    const alike = !$("sol-to-lookalike").hidden;
     const check = $("sol-to-check");
-    check.textContent = ownAddress ? "That is this wallet’s own address" : to && !validShape ? "Enter a Solana wallet address." : quote ? "✓ Valid address" : "";
-    check.classList.toggle("ok", !!quote);
+    check.textContent = ownAddress ? "That is this wallet’s own address" : to && !validShape ? "Enter a Solana wallet address." : quote && !alike ? "✓ Valid address" : "";
+    check.classList.toggle("ok", !!quote && !alike);
     // A whole address: shown by name if it has one, else by its two ends,
     // as on Send ORN.
     const who = validShape ? solNameOf(to) : null;
@@ -13965,7 +14032,7 @@
     $("sol-send-scan").hidden = validShape;
     $("sol-send-max").hidden = available === "0";
     $("sol-send-amount").placeholder = state.max ? "Max" : "0";
-    $("sol-send-confirm").disabled = busy || !quote || (needsPassword && !$("sol-send-pw").value);
+    $("sol-send-confirm").disabled = busy || !quote || !checked || (needsPassword && !$("sol-send-pw").value);
     $("sol-send-confirm").textContent = state.submitting ? "Sending…" : view?.biometric && !needsPassword ? `Send with ${bio}` : "Send";
     $("sol-send-pw-field").hidden = !quote || !needsPassword;
     const hasAmount = !!$("sol-send-amount").value.trim();
@@ -14416,17 +14483,15 @@
     $("all").hidden = !has || view.most === "0";
 
     const to = $("to").value.trim();
-    let check = "", ok = false, warn = false;
+    let check = "", ok = false;
     const lower = to.toLowerCase();
+    const checked = checkLookalike("to-lookalike", isAddress(to) && !(view && lower === view.address) ? lower : "", false, validate);
     if (to === "") check = "";
     else if (!isAddress(to)) check = !/^[0-9a-f]+$/i.test(to) ? "" : to.length < 64 ? `${64 - to.length} more characters` : "Not an Orien address";
     else if (view && lower === view.address) check = "That is this wallet's own address";
     else if (named(lower)) { check = `✓ ${named(lower).name}`; ok = true; }
     else if (ownWallet(lower)) { check = `✓ Your wallet ${ownWallet(lower).name}`; ok = true; }
-    else if (lookalike(lower)) {
-      check = `⚠ This looks like ${lookalike(lower).name}'s address but is not the same. Check where you copied it from.`;
-      warn = true;
-    }
+    else if (!$("to-lookalike").hidden) ok = checked;
     else { check = "✓ Valid address"; ok = true; }
     // While names are suggested, they say more than a count of characters.
     if (suggest(to) && !isAddress(to)) check = "";
@@ -14450,7 +14515,7 @@
     $("scan-to").hidden = chosen;
     if (who && ok) check = "";
     $("to-check").textContent = check;
-    $("to-check").className = "check" + (ok ? " ok" : "") + (warn ? " warn" : "");
+    $("to-check").className = "check" + (ok ? " ok" : "");
 
     const amountOk = quoted && quoted.fee && !quoted.problem;
     const ready = ok && amountOk;
@@ -14766,6 +14831,7 @@
   // ---- Activity ----
   let entries = [];
   const ICON = {
+    warn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
     swap: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3-4 4 4 4M4 7h16m-4 14 4-4-4-4M20 17H4"/></svg>',
     sent: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>',
     received: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>',
@@ -14780,7 +14846,7 @@
     return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric",
       year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
   }
-  function row(e, when) {
+  function row(e, when, plain) {
     const sent = e.direction === "sent";
     // Staking entries name the validator by its own page (name and
     // picture), not the operator's profile, and open it in Staking.
@@ -14814,9 +14880,9 @@
         // history: often mining rewards from before validators kept one.
         }[e.kind] || ["Received", party ? "From " + party : "Not in the network's history"];
     const pic = e.counterparty && (official(e.counterparty) || (profileOf(e.counterparty) && profileOf(e.counterparty).picture));
-    const opens = e.counterparty || (view && view.address) || "";
+    const opens = plain ? "" : e.counterparty || (view && view.address) || "";
     const link = mineV ? ` data-sk-own="1"` : staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
-    return `<div class="tx${opens ? " ex-link" : ""}" title="${e.counterparty || ""}"${link}>
+    return `<div class="tx${opens ? " ex-link" : ""}" title="${plain ? "" : e.counterparty || ""}"${link}>
       ${mineV ? skFace(mineV) : staking ? skFace(e.counterparty) : pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}">${ICON[e.direction]}</span>`}
       <div class="tx-main"><div class="title">${title}</div><div class="sub">${sub}</div></div>
       <div class="tx-side"><div class="amt ${e.direction}"${balancePeek ? "" : ` title="${esc(feeOnly ? e.fee || e.amount : e.amount)} ORN"`}>${sent ? "−" : "+"}${shortAmount(feeOnly ? e.fee || e.amount : e.amount)}</div><div class="sub">${when(e)}</div></div>
@@ -14829,8 +14895,9 @@
   const shortAmount = (text) => balancePeek ? text : shortBalance(text);
   function repaintAmounts() { renderRecent(); if ($("all-activity").innerHTML) renderAll(); if (walletAsset !== "ORN") paintDevnetHistory(); }
   function renderRecent() {
+    const [fine, tucked] = sortOutSuspicious(entries);
     $("recent").innerHTML = entries.length
-      ? entries.slice(0, 20).map((e) => row(e, relative)).join("")
+      ? susHtml(tucked, (e) => row(e, relative, true)) + fine.slice(0, 20).map((e) => row(e, relative)).join("")
       : '<div class="empty">No payments yet</div>';
   }
   async function loadActivity() {
@@ -14916,8 +14983,10 @@
     const flush = () => { if (group.length) html += `<section class="act-day"><div class="day" data-sticky-header="surface">${day}</div><div class="list">${group.join("")}</div></section>`; group = []; };
     // SOL has no rewards: one list, no tabs.
     $("act-tabs").hidden = actSol;
+    const [fine, tucked] = sortOutSuspicious(actSol ? solAll : entries.filter(shown), actSol);
+    if (tucked.length) html = `<section class="act-day"><div class="list">${susHtml(tucked, (e) => actSol ? solRowOf(e, relative, true) : row(e, relative, true))}</div></section>`;
     if (actSol) {
-      for (const e of solAll) {
+      for (const e of fine) {
         const d = e.time ? dayName(e.time) : "Pending";
         if (d !== day) { flush(); day = d; }
         group.push(solRowOf(e, (x) => clock(x.time)));
@@ -14931,7 +15000,7 @@
       $("all-activity").innerHTML = html || '<div class="empty">No Solana transactions yet</div>';
       return;
     }
-    for (const e of entries.filter(shown)) {
+    for (const e of fine) {
       const d = dayName(e.time);
       if (d !== day) { flush(); day = d; }
       group.push(row(e, (x) => clock(x.time)));
@@ -27116,6 +27185,7 @@
   // A payment in your activity opens in the explorer: the other side, or
   // for mining and the like, your own wallet's page.
   for (const id of ["recent", "all-activity"]) $(id).addEventListener("click", (e) => {
+    if (e.target.closest("[data-sus]")) { susOpen = !susOpen; renderRecent(); if (id === "all-activity") renderAll(); if (walletAsset !== "ORN") paintDevnetHistory(); return; }
     const r = e.target.closest(".tx[data-ex]");
     if (r) openExplorer({ kind: "address", address: r.dataset.ex });
     if (e.target.closest(".tx[data-sk-own]")) { openStaking(true); return; }

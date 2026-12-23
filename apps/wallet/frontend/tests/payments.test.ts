@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleSnapshot, sampleSource } from '../src/preview/sample.ts';
 import { most, sampleQuote } from '../src/preview/payments.ts';
-import { addressProblem, addressText, amountProblem, destinations, recents, stillCurrent,
+import { addressProblem, addressText, amountProblem, destinations, flagLookalikes, recents, stillCurrent,
   isSolanaAddress, suggestions, type Review } from '../src/services/payments.ts';
 
 test('ORN validation distinguishes self, reserved, lookalike, Solana and exact saved addresses', () => {
@@ -27,6 +27,25 @@ test('ORN validation distinguishes self, reserved, lookalike, Solana and exact s
   assert.equal(suggestions('solana', book).length, 0);
   assert.equal(suggestions('wallet', book)[0]?.source, 'own');
   assert.equal(suggestions('orien link', book)[0]?.source, 'official');
+});
+
+test('someone paid in SOL is known in USDC too, and so is another wallet of yours', () => {
+  const snapshot = sampleSnapshot('Sample data');
+  const real = '6Bwd3tNFQWStAjDmYZT6P9Z6vxM3qUtBX34WHagD5bHV';
+  const fake = '6Bwd6ykyGnVC2bkGrtHJpqU841e84dVhWSZyfB7F2bHV';
+  snapshot.solanaAddress = 'FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1';
+  snapshot.contacts = {};
+  snapshot.wallets = [];
+  const paid = (counterparty: string, amount: string, time: number) =>
+    ({ ...snapshot.entries[0]!, direction: 'received' as const, kind: 'payment' as const, note: null, counterparty, amount, time });
+  const dust = [paid(fake, '0.0001', 200)];
+  snapshot.otherAssets = [{ unit: 'SOL', balance: '1', entries: [paid(real, '0.363897', 100)] }, { unit: 'USDC', balance: '1', entries: dust }];
+  assert.equal(flagLookalikes(dust, snapshot, 'USDC')[0]!.imitates?.address, real);
+  assert.deepEqual(addressProblem(fake, snapshot, destinations(snapshot, 'USDC'), 'USDC'), { address: real });
+  assert.equal(addressProblem(real, snapshot, destinations(snapshot, 'USDC'), 'USDC'), null);
+  snapshot.otherAssets = [];
+  snapshot.wallets = [{ address: 'cd'.repeat(32), solanaAddress: real, name: 'SpaceFace Main' }];
+  assert.equal(flagLookalikes(dust, snapshot, 'USDC')[0]!.imitates?.name, 'SpaceFace Main');
 });
 
 test('SOL and USDC share case-sensitive recipients, excluding ORN, self and unknown token accounts', () => {

@@ -6,10 +6,10 @@
   import RecipientField from './RecipientField.svelte';
 
   let { snapshot, payments, book, unit, lastRecipient, text = $bindable(), amount = $bindable(),
-    selected = $bindable(), notice, issue, canMax, max, review, ready, busy = false,
+    selected = $bindable(), checked = $bindable(), notice, issue, canMax, max, review, ready, busy = false,
     disabled = false, problem, children }: {
     snapshot: Snapshot; payments: Payments; book: Map<string, Recipient>; unit: Unit;
-    lastRecipient?: string; text: string; amount: string; selected?: Recipient;
+    lastRecipient?: string; text: string; amount: string; selected?: Recipient; checked: string;
     notice?: string | null; issue?: string; canMax: boolean; max: () => void;
     review: () => void; ready: boolean; busy?: boolean; disabled?: boolean;
     problem?: string | null; children?: Snippet;
@@ -20,6 +20,6 @@
 
 <SendFields {unit} bind:amount {notice} {issue} {canMax} {max} {review} {ready} {busy} {disabled} {invalid} {problem} {children}>
   {#snippet destination(focusAmount)}
-    <RecipientField {unit} {lastRecipient} {snapshot} {payments} {book} {focusAmount} bind:text bind:selected/>
+    <RecipientField {unit} {lastRecipient} {snapshot} {payments} {book} {focusAmount} bind:text bind:selected bind:checked/>
   {/snippet}
 </SendFields>

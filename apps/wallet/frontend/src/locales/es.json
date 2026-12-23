@@ -2586,5 +2586,13 @@
   "{0} not done": "{0} sin hacer",
   "Waiting": "En espera",
   "Show details": "Mostrar detalles",
-  "Hide details": "Ocultar detalles"
+  "Hide details": "Ocultar detalles",
+  "Suspicious": "Sospechoso",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Pagos diminutos de direcciones hechas para parecerse a otras que conoces. No copies estas direcciones ni les envíes nada.",
+  "This address was made to look like {0}. Don’t send to it.": "Esta dirección se hizo para parecerse a {0}. No le envíes nada.",
+  "Check this address": "Revisa esta dirección",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Empieza y termina como {0}, pero es otra dirección. Los estafadores crean direcciones parecidas para que envíes a la equivocada.",
+  "This address": "Esta dirección",
+  "The one you know": "La que conoces",
+  "I checked the full address": "He revisado la dirección completa"
 }

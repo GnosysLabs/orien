@@ -2585,5 +2585,13 @@
   "{0} not done": "{0} 件は未実行",
   "Waiting": "待機中",
   "Show details": "詳細を表示",
-  "Hide details": "詳細を隠す"
+  "Hide details": "詳細を隠す",
+  "Suspicious": "不審",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "知っているアドレスに似せて作られたアドレスからのごく少額の支払いです。これらのアドレスをコピーしたり、送金したりしないでください。",
+  "This address was made to look like {0}. Don’t send to it.": "このアドレスは{0}に似せて作られています。送金しないでください。",
+  "Check this address": "このアドレスを確認してください",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "最初と最後は{0}と同じですが、別のアドレスです。詐欺師は、間違った相手に送金させるために似たアドレスを作ります。",
+  "This address": "このアドレス",
+  "The one you know": "知っているアドレス",
+  "I checked the full address": "アドレス全体を確認しました"
 }
