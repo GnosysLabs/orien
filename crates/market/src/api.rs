@@ -637,6 +637,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}/pictures/{name}", axum::routing::delete(remove_listing_picture).post(make_cover))
         .route("/api/market/swaps", get(open_swaps).post(post_swap))
         .route("/api/market/swaps/history", get(swap_history))
+        .route("/api/market/swaps/history/orders", get(order_outcomes))
         .route("/api/market/swaps/goal", get(crate::trades_goal::status).post(crate::trades_goal::claim))
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
@@ -2450,6 +2451,27 @@ async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(pag
     latest.sort_by_key(|v| std::cmp::Reverse(v["at"].as_u64().unwrap_or(0)));
     let last = latest.into_iter().next();
     Ok(([(header::CACHE_CONTROL, "public, max-age=30")], Json(json!({ "last": last, "swaps": swaps, "more": more }))).into_response())
+}
+
+#[derive(Deserialize)]
+struct OutcomesOf {
+    /// "sell-216,buy-21": as offers are named in shared links.
+    of: Option<String>,
+}
+
+/// What became of up to 40 orders, for the cards of offers shared in chats:
+/// each one's state, what it was for, and how much of it traded, when and
+/// for how many dollars. Public like the history, and like it says nothing
+/// of who traded: no name, account, wallet or address of either side.
+/// Orders there are none of are left out.
+async fn order_outcomes(State(app): State<Arc<App>>, Query(asked): Query<OutcomesOf>) -> Answer {
+    let refs = crate::order_outcomes::order_refs(asked.of.as_deref().unwrap_or_default());
+    if !refs.is_empty() {
+        price_finished_swaps(&app).await;
+        price_finished_orders(&app).await;
+    }
+    let orders = app.store.lock().unwrap().order_outcomes(&refs)?;
+    Ok(([(header::CACHE_CONTROL, "public, max-age=10")], Json(json!({ "orders": orders }))).into_response())
 }
 
 async fn finish_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Finish2>) -> Answer {

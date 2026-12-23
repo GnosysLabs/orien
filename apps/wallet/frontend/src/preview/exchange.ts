@@ -159,6 +159,21 @@ export function sampleExchange(open = true): OrienExchange {
       const [page = '', query = ''] = path.split('?');
       if (page === 'swaps' && /sides=sell,buy/.test(query)) return { offers: board(), bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
       if (page === 'swaps') return { offers: sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
+      // Cards of orders that ended, one of each kind (preview/messages.ts shares some).
+      if (page === 'swaps/history/orders') {
+        const past: Record<string, unknown[]> = {
+          'buy-31': ['filled', 1_500, 5.94, 1_500, 520, 70], 'sell-190': ['filled', 75, 0.2925, 75, 25.6, 1500],
+          'buy-32': ['withdrawn', 1_000, 3.9, 400, 137, 86_400], 'sell-191': ['withdrawn', 250, 1, 0, 0, 0], 'buy-33': ['expired', 600, 2.2, 0, 0, 0],
+          'sell-192': ['trading', 320, 1.28, 0, 0, 0], 'sell-193': ['refunded', 90, 0.36, 0, 0, 0], 'sell-194': ['joined', 90, 0.36, 0, 0, 0],
+          'sell-195': ['open', 500, 2, 0, 0, 0], 'sell-205': ['open', 1_500, 6.18, 400, 137, 3600],
+        };
+        return { orders: (/of=(.*)/.exec(query)?.[1] ?? '').split(',').flatMap(name => {
+          const [state, orn, lamports, filled, usd, ago] = past[name] as [string, number, number, number, number, number] ?? [];
+          const [side, id] = name.split('-');
+          return state ? [{ side, id: Number(id), state, orn: orn! * UNIT, lamports: lamports! * UNIT, filled: filled! * UNIT,
+            filled_lamports: Math.round(filled! / orn! * lamports! * UNIT), usd: usd || null, at: ago ? now() - ago : null }] : [];
+        }) };
+      }
       if (page === 'swaps/history') {
         // The sample viewer's own: a few of everyone's.
         if (/mine=1/.test(query)) return { swaps: history.flatMap((x, i) => i % 7 === 1 || i % 7 === 2 ? [{ ...x, mine: i % 7 === 1 ? 'buy' : 'sell' }] : []) };

@@ -1286,7 +1286,7 @@ fn cancel_with(ctx: &Context, owner: &str, id: &str) -> Result<()> {
 /// The few Market pages `exchange_market` may read.
 fn market_page(path: &str) -> bool {
     let (page, query) = path.split_once('?').unwrap_or((path, ""));
-    matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "swaps/goal" | "books/mine")
+    matches!(page, "swaps" | "swaps/history" | "swaps/history/orders" | "swaps/mine" | "swaps/goal" | "books/mine")
         && path.len() <= 300
         && query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c))
 }
@@ -1683,7 +1683,7 @@ mod unlock_tests {
 
     #[test]
     fn only_the_exchange_pages_can_be_read() {
-        for path in ["swaps", "swaps?coins=sol&sides=sell,buy", "swaps/history?before=1797960000", "swaps/mine", "swaps/goal", "books/mine"] {
+        for path in ["swaps", "swaps?coins=sol&sides=sell,buy", "swaps/history?before=1797960000", "swaps/history/orders?of=sell-216,buy-21", "swaps/mine", "swaps/goal", "books/mine"] {
             assert!(market_page(path), "{path}");
         }
         for path in ["", "me", "swaps/goal/", "swaps/goals", "swaps/../me", "/swaps/goal", "swaps/goal#x", "swaps/goal?a=../me", "admin/trades-goal"] {

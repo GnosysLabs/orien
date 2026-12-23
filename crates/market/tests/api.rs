@@ -3132,3 +3132,38 @@ async fn memes_are_posted_remixed_and_read_with_their_parts() {
     let (_, feed) = market.ask("GET", "/api/market/community/feed", Some(&sam), None).await;
     assert_eq!(find(&feed, second)["meme"]["from"], Value::Null);
 }
+
+#[tokio::test]
+async fn anyone_can_ask_what_became_of_orders_but_not_who_traded() {
+    const ORN: u64 = 1_000_000_000;
+    let market = Market::new();
+    sign_in_for_tests(&market.app, "Maya");
+    sign_in_for_tests(&market.app, "Sam");
+    let id = |name: &str| store_for_tests(&market.app, |s| s.account_by_name(name).unwrap().unwrap());
+    let (maya, sam) = (id("Maya"), id("Sam"));
+    let (sold, open) = store_for_tests(&market.app, |s| {
+        let sold = s.swap_done_for_tests(maya, sam, 100 * ORN, "sol", 50_000_000);
+        s.price_swap(sold, 4.5).unwrap();
+        (sold, s.post_offer(maya, "sol", 200 * ORN, 100_000_000, Some("FoEVrwapoHbNbxLaDCGbwnbeoszu6LHB3ps1BvSZyDh1"), None).unwrap().id)
+    });
+    // No sign-in; what isn't an order, or isn't known, is passed over.
+    let path = format!("/api/market/swaps/history/orders?of=sell-{open},sell-{sold},sell-{sold},sell-999,buy-999,sell-0,nonsense");
+    let (status, answer) = market.ask("GET", &path, None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let at = answer["orders"][1]["at"].as_u64().unwrap();
+    assert_eq!(
+        answer,
+        json!({ "orders": [
+            { "side": "sell", "id": open, "state": "open", "orn": 200 * ORN, "lamports": 100_000_000, "filled": 0, "filled_lamports": 0, "usd": null, "at": null },
+            { "side": "sell", "id": sold, "state": "filled", "orn": 100 * ORN, "lamports": 50_000_000, "filled": 100 * ORN, "filled_lamports": 50_000_000, "usd": 4.5, "at": at },
+        ] }),
+        "exactly this: nothing of either side"
+    );
+    for none in ["/api/market/swaps/history/orders?of=", "/api/market/swaps/history/orders"] {
+        let (status, answer) = market.ask("GET", none, None, None).await;
+        assert_eq!((status, answer), (StatusCode::OK, json!({ "orders": [] })));
+    }
+    let request = Request::builder().uri(&path).body(Body::empty()).unwrap();
+    let response = router(market.app.clone()).oneshot(request).await.unwrap();
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "public, max-age=10");
+}

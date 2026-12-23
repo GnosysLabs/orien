@@ -5,7 +5,7 @@
   import VideoCard from '../features/orientube/VideoCard.svelte';
   import type { SharedVideo } from '../features/orientube/share.ts';
   import OfferCard from '../features/exchange/OfferCard.svelte';
-  import { boardPath, type OfferRef } from '../features/exchange/share.ts';
+  import type { OfferRef } from '../features/exchange/share.ts';
   import { setSharing, type Piece, type Sharing } from '../features/collectables/share.ts';
   import { collectablesClient } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
@@ -20,9 +20,9 @@
   const client = untrack(() => collectablesClient({ invoke, viewer, current }));
   setSharing({ client, get viewer() { return viewer; }, open: (at, buy) => { if (current()) open?.(at, buy); }, watch: id => { if (current()) watch?.(id); },
     // The Exchange isn't on phones: no `trade`, so an offer's card says where it can be taken.
-    offers: untrack(() => async () => {
+    offers: untrack(() => async (path: string) => {
       if (!current()) throw 'account-changed';
-      const page = await invoke<unknown>('market_call', { method: 'GET', path: '/' + boardPath, body: null });
+      const page = await invoke<unknown>('market_call', { method: 'GET', path: '/' + path, body: null });
       if (!current()) throw 'account-changed';
       return page;
     }) });

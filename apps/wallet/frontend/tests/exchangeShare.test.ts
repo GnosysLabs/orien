@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { captionOf } from '../src/features/collectables/share.ts';
-import { findOffer, offerLine, offerLink, parseBoard, rowCard, sharedOffer } from '../src/features/exchange/share.ts';
+import { ended, findOffer, offerLine, offerLink, outcomesPath, parseBoard, parseOutcomes, rowCard, sharedOffer, watchBoard, type Outcome } from '../src/features/exchange/share.ts';
 import type { Offer } from '../src/services/exchange.ts';
 import { bookRows } from '../src/services/market.ts';
 
@@ -70,4 +70,65 @@ test('any line of the order book can be shared as its card', () => {
   const book = bookRows([{ id: 7, name: 'Victor', orn: '850', ornTotal: '1000', sol: '0.085', mine: false } as unknown as Offer], []);
   const bid = rowCard(book.bids[0]!, 'buy');
   assert.deepEqual([bid.side, bid.offer, bid.name, bid.orn, bid.filled, bid.total, bid.online], ['buy', 7, 'Victor', 850, 150, 1000, true]);
+});
+
+const told = { side: 'buy', id: 21, state: 'filled', orn: 1000e9, lamports: 4e9, filled: 1000e9, filled_lamports: 4e9, usd: 350, at: 1_797_960_000 };
+
+test('what became of an order is read as the Market says it', () => {
+  assert.equal(outcomesPath([{ side: 'sell', offer: 216 }, { side: 'buy', offer: 21 }]), 'swaps/history/orders?of=sell-216,buy-21');
+  const read = parseOutcomes({ orders: [told, { ...told, id: 22, state: 'expired', filled: 0, filled_lamports: 0, usd: null, at: null },
+    { ...told, state: 'sold' }, { ...told, id: '3' }, { ...told, side: 'swap' }, { ...told, orn: 0 }, null] })!;
+  assert.deepEqual(read, [
+    { side: 'buy', offer: 21, state: 'filled', orn: 1000, sol: 4, filled: 1000, filledSol: 4, usd: 350, at: 1_797_960_000 },
+    { side: 'buy', offer: 22, state: 'expired', orn: 1000, sol: 4, filled: 0, filledSol: 0, usd: null, at: null }]);
+  for (const page of [undefined, null, 'busy', {}, { swaps: [] }, { orders: 'none' }]) assert.equal(parseOutcomes(page), undefined);
+  assert.deepEqual((['open', 'trading', 'filled', 'withdrawn', 'expired', 'refunded', 'joined'] as const).filter(state => ended({ state } as Outcome)),
+    ['filled', 'withdrawn', 'expired', 'refunded', 'joined']);
+});
+
+test('cards on screen ask together, and never again about an order that ended', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  // Lets every answer in hand arrive.
+  const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+  const paths: string[] = [];
+  let old = false;
+  const read = async (path: string) => {
+    paths.push(path);
+    if (!path.includes('/orders')) return { offers: [sell] };
+    if (old) throw 'not found';
+    return { orders: [told, { ...told, side: 'sell', id: 216, state: 'open', filled: 400e9 }] };
+  };
+  const seen: Record<string, Outcome | null | undefined> = {};
+  const watch = (side: 'sell' | 'buy', offer: number) => watchBoard(read, { side, offer }, (board, outcome) => { seen[side + offer] = outcome; assert.ok(board); });
+  const stops = [watch('buy', 21), watch('sell', 216)];
+  t.mock.timers.tick(0); await settle();
+  assert.deepEqual(paths.sort(), ['swaps/history/orders?of=buy-21,sell-216', 'swaps?coins=sol&sides=sell,buy']);
+  assert.deepEqual([seen.buy21?.state, seen.sell216?.state, seen.sell216?.filled], ['filled', 'open', 400]);
+
+  // A card that comes on screen later is told the list at once, and only its own order is asked about.
+  paths.length = 0;
+  stops.push(watch('sell', 999));
+  assert.equal(seen.sell999, undefined);
+  t.mock.timers.tick(0); await settle();
+  assert.deepEqual(paths, ['swaps/history/orders?of=sell-999']);
+  assert.equal(seen.sell999, null, 'the Market has no such order');
+
+  // The filled one isn't asked about again; what was known stays when it can't be read.
+  paths.length = 0; old = true;
+  t.mock.timers.tick(30_000); await settle();
+  assert.deepEqual(paths.sort(), ['swaps/history/orders?of=sell-216,sell-999', 'swaps?coins=sol&sides=sell,buy']);
+  assert.deepEqual([seen.buy21?.state, seen.sell216?.filled, seen.sell999], ['filled', 400, null]);
+  for (const stop of stops) stop();
+});
+
+test('many orders are asked about in paths the app lets through', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const paths: string[] = [];
+  const stops = Array.from({ length: 30 }, (_, i) => watchBoard(async path => { paths.push(path); return { offers: [] }; }, { side: 'sell', offer: 900_000_000_000 + i }, () => {}));
+  t.mock.timers.tick(30_000);
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  const asked = paths.filter(path => path.includes('/orders'));
+  assert.equal(asked.flatMap(path => path.split('=')[1]!.split(',')).length, 30);
+  assert.ok(asked.every(path => path.length <= 300));
+  for (const stop of stops) stop();
 });

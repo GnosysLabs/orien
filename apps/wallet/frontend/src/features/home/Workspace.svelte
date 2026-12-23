@@ -45,7 +45,7 @@
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
   import { NewOrders } from '../exchange/newOrders.svelte.ts';
-  import { boardPath, type BoardOffer } from '../exchange/share.ts';
+  import type { BoardOffer } from '../exchange/share.ts';
   import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
   import MembersPage from './MembersPage.svelte';
@@ -94,7 +94,7 @@
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
     watch: watchVideo,
     creator: visitCreator,
-    get offers() { const market = controls?.exchanges?.orien; return market && (() => market.market(boardPath)); },
+    get offers() { const market = controls?.exchanges?.orien; return market && ((path: string) => market.market(path)); },
     get trade() { return exchangeSession && !phone ? tradeOffer : undefined; },
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
