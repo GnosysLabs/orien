@@ -209,7 +209,6 @@ export const engineTexts = [
   // ai.rs: in Settings
   "Orien Wallet doesn't know that app.",
   "Orien Wallet couldn't save that. Try again.",
-  'Enter an amount, such as 12 or 0.25.',
   // ai/connect.rs: an AI app's own settings file couldn't be changed
   "Orien couldn't tell where it is on this computer.",
   "Orien couldn't find your home folder.",
