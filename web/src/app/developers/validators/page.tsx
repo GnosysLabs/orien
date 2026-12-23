@@ -32,7 +32,7 @@ const FIGURES: [string, React.ReactNode][] = [
 /** The server to get. The sizes are suggestions, with room over what the
  * four launch validators were measured to use on 23 December 2026. */
 const SERVER: [string, string][] = [
-  ['Processor', '4 cores. Ours use 1 to 2 on average, and nearly 3 at moments.'],
+  ['Processor', '4 cores. Ours use 1 to 2 on average, and over 3 at moments.'],
   ['Memory', '4 GB, or 8 GB for comfort. Ours use about 1.1 GB, and 1.5 GB at their highest.'],
   ['Disk', 'A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.'],
   ['Connection', '100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.'],
