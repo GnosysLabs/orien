@@ -1,23 +1,27 @@
 import type { Label } from '../../labels.ts';
 
-/** Where a Cancel button is: first tap asks, second cancels, then the status says "Cancelling…" until it is final. */
+/** Where the Cancel buttons are: first tap asks, second cancels, then the status says "Cancelling…" until it is final. Several orders can be cancelled at once. */
 export interface CancelState {
   /** The order waiting for the second tap. */
   confirming?: string;
-  /** The order being cancelled right now. */
-  working?: string;
+  /** The orders being cancelled right now. */
+  working: string[];
   /** Orders whose cancel was accepted here, until the list says how it ended. */
   done: string[];
 }
 
-export const idle = (): CancelState => ({ done: [] });
+export const idle = (): CancelState => ({ working: [], done: [] });
 
 /** The button for `id`: null once it is cancelled (the status says "Cancelled" instead). */
 export function cancelButton(state: CancelState, id: string, idle: Label): { label: Label; disabled: boolean } | null {
   if (state.done.includes(id)) return null;
-  if (state.working === id) return { label: 'Cancelling…', disabled: true };
-  return { label: state.confirming === id ? 'Tap again to cancel' : idle, disabled: state.working !== undefined };
+  if (state.working.includes(id)) return { label: 'Cancelling…', disabled: true };
+  return { label: state.confirming === id ? 'Tap again to cancel' : idle, disabled: false };
 }
+
+/** `id`'s button lost focus: it asks again from the start, whatever the other orders are doing. */
+export const stopAsking = (state: CancelState, id: string): CancelState =>
+  state.confirming === id ? { ...state, confirming: undefined } : state;
 
 /**
  * What the status column says for `id`, if cancelling here changed it:
@@ -31,21 +35,25 @@ export function cancelStatus(state: CancelState, id: string, stage: string): Lab
 /**
  * A tap on Cancel for `id`. The first asks; the second cancels, showing
  * "Cancelling…" while it runs and after, until the list says "Cancelled". A
- * failure gives the error back and leaves the order as it was.
+ * failure gives the error back and leaves the order as it was. Others may be
+ * cancelled meanwhile, so each change starts from the state as it is then
+ * (`get`), never as it was at the tap.
  */
-export async function tapCancel(state: CancelState, id: string, cancel: () => Promise<unknown>, set: (next: CancelState) => void): Promise<string | null> {
-  if (state.working !== undefined) return null;
+export async function tapCancel(get: () => CancelState, id: string, cancel: () => Promise<unknown>, set: (next: CancelState) => void): Promise<string | null> {
+  const state = get();
+  if (state.working.includes(id) || state.done.includes(id)) return null;
   if (state.confirming !== id) {
     set({ ...state, confirming: id });
     return null;
   }
-  set({ ...state, working: id });
+  set({ ...state, confirming: undefined, working: [...state.working, id] });
+  const ended = () => ({ ...get(), working: get().working.filter(other => other !== id) });
   try {
     await cancel();
-    set({ done: [...state.done, id] });
+    set({ ...ended(), done: [...get().done, id] });
     return null;
   } catch (error) {
-    set({ done: state.done });
+    set(ended());
     return error instanceof Error ? error.message : String(error);
   }
 }

@@ -81,6 +81,10 @@ const RESERVATION_FEES: u64 = 3 * orien_swap::sol::FEE;
 /// The most the relayer spends on new reservations in a day (UTC): 0.05 SOL,
 /// some 3,300 of them. Claims, releases and refunds are never held back.
 const RESERVATION_FEES_A_DAY: u64 = 50_000_000;
+/// How long an order whose buyer says its cancel was just sent is kept off
+/// the board and not sold into. One whose cancel never lands is back by
+/// itself after it; one that landed is closed here well before.
+pub const CANCELLING_SECONDS: u64 = 300;
 /// Said to a seller when an order can't give a part long enough.
 pub const TOO_LITTLE_TIME: &str = "This buy order doesn't have enough time left to sell into.";
 
@@ -658,6 +662,11 @@ impl Store {
             self.db.execute("ALTER TABLE book_orders ADD COLUMN missing_since INTEGER", [])?;
             self.db.execute("ALTER TABLE book_orders ADD COLUMN missing_last INTEGER", [])?;
         }
+        // When the buyer's wallet last said it sent this order's cancel.
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('book_orders') WHERE name = 'cancelling'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE book_orders ADD COLUMN cancelling INTEGER", [])?;
+        }
         // Every SOL claim sent for a part, so it counts done if any landed.
         self.db.execute_batch(
             "CREATE TABLE IF NOT EXISTS book_claims (
@@ -824,11 +833,33 @@ impl Store {
         Ok(self.db.query_row(&format!("{ORDER} WHERE o.id = ?1"), [id], order_row).optional()?)
     }
 
-    /// Open orders with something left to fill, for the board.
+    /// Open orders with something left to fill, for the board: not those
+    /// their buyer is cancelling just now.
     pub fn open_book_orders(&self) -> Result<Vec<BookOrder>> {
-        let mut stmt = self.db.prepare(&format!("{ORDER} WHERE o.state = 'open' AND o.orn_left > 0 ORDER BY o.created DESC LIMIT 200"))?;
-        let rows = stmt.query_map([], order_row)?;
+        let mut stmt = self.db.prepare(&format!(
+            "{ORDER} WHERE o.state = 'open' AND o.orn_left > 0 AND (o.cancelling IS NULL OR o.cancelling + ?1 <= ?2) ORDER BY o.created DESC LIMIT 200"
+        ))?;
+        let rows = stmt.query_map(params![CANCELLING_SECONDS, now()], order_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// `buyer` says the cancel of order `id` was just sent to Solana: it is
+    /// kept off the board and not sold into for `CANCELLING_SECONDS`. Only
+    /// that: whether it closed is still read from Solana alone. Nothing
+    /// changes for an order no longer open.
+    pub fn cancelling_book_order(&self, id: i64, buyer: i64) -> Result<BookOrder> {
+        let order = self.book_order(id)?.ok_or_else(|| anyhow!("there is no such order"))?;
+        if order.buyer != buyer {
+            bail!("that is not your order");
+        }
+        self.db.execute("UPDATE book_orders SET cancelling = ?2 WHERE id = ?1 AND state = 'open'", params![id, now()])?;
+        Ok(order)
+    }
+
+    /// Whether order `id`'s buyer said within `CANCELLING_SECONDS` that its cancel was sent.
+    fn book_order_cancelling(&self, id: i64) -> Result<bool> {
+        let at: Option<u64> = self.db.query_row("SELECT cancelling FROM book_orders WHERE id = ?1", [id], |r| r.get(0))?;
+        Ok(at.is_some_and(|at| at + CANCELLING_SECONDS > now()))
     }
 
     /// An account's orders as buyer, and the parts it's filling as seller.
@@ -1100,6 +1131,9 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
     }
     if order.buyer == seller {
         bail!("this is your own order");
+    }
+    if app.store_lock().book_order_cancelling(id)? {
+        bail!("that order is being cancelled");
     }
     let order_pk = solana::address(&order.order_pubkey)?;
     let acct = chain.read(&order_pk)?.ok_or_else(|| anyhow!("that order is no longer on Solana"))?;
@@ -1789,6 +1823,30 @@ mod stuck_tests {
         assert_eq!(close(&[part(0, "released")], 2000), ("cancelled".into(), 2), "final: not relabelled expired");
         drop(store);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn an_order_being_cancelled_is_off_the_board_five_minutes_and_keeps_its_state() {
+        let store = crate::store::Store::in_memory().unwrap();
+        store.db.execute_batch(
+            "INSERT INTO accounts (id, name, handle, created) VALUES (1, 'B', 'b', 1), (2, 'S', 's', 1);
+             INSERT INTO book_orders (id, buyer, order_pubkey, secrets, buyer_orien, buyer_sol, orn_total, lamports_total, orn_left, lamports_left, expiry, state, created, updated)
+                 VALUES (7, 1, 'pk7', x'00', '', '', 2, 2, 2, 2, 1000, 'open', 1, 1);",
+        ).unwrap();
+        let listed = || !store.open_book_orders().unwrap().is_empty();
+        assert!(listed() && !store.book_order_cancelling(7).unwrap());
+        assert!(store.cancelling_book_order(7, 2).is_err(), "only its buyer");
+        assert!(store.cancelling_book_order(8, 1).is_err(), "no such order");
+        assert!(listed());
+        assert_eq!(store.cancelling_book_order(7, 1).unwrap().state, "open");
+        assert!(!listed() && store.book_order_cancelling(7).unwrap());
+        assert!(store.active_book_ids().unwrap().contains(&7), "still settled");
+        // Its cancel never landed: back by itself.
+        store.db.execute("UPDATE book_orders SET cancelling = ?1 WHERE id = 7", [(now() - CANCELLING_SECONDS) as i64]).unwrap();
+        assert!(listed() && !store.book_order_cancelling(7).unwrap());
+        // No longer open: nothing changes, and that is fine.
+        store.close_book_order(7, "cancelled", 2, 2).unwrap();
+        assert_eq!(store.cancelling_book_order(7, 1).unwrap().state, "cancelled");
     }
 
     #[test]

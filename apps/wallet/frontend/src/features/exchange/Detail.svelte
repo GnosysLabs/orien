@@ -10,7 +10,7 @@
   import { errorText, orderSale, pricePerOrn, shown, validAddress, type Order } from '../../services/exchange.ts';
   import { toUnits } from '../../services/staking.ts';
   import Loading from '../../components/Loading.svelte';
-  import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
+  import { cancelButton, cancelStatus, idle, stopAsking, tapCancel } from './cancelling.ts';
   import { approx, exchangeFailure, LOCKS, moving, saleLine, saleNote, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { heldStatus, isHeld, isSelling } from './held.ts';
@@ -96,7 +96,7 @@
     if (!order) return;
     issue = '';
     const id = order.id;
-    const failed = await tapCancel(cancelling, id, () => session.service.cancel(id), next => cancelling = next);
+    const failed = await tapCancel(() => cancelling, id, () => session.service.cancel(id), next => cancelling = next);
     if (failed !== null) issue = exchangeFailure(errorText(failed), d).text;
     else if (cancelling.done.includes(id)) void session.refresh();
   }
@@ -146,7 +146,7 @@
           {:else}{stageLine(order, d)}{/if}
         </p>
         {#if returned}<p class="fine">{t('Your ORN are back in your balance.')}</p>
-        {:else if sale === 'returning' || (sale && cancelling.confirming === order.id)}{#if !order.problem}<p class="fine">{saleNote(order, d)}</p>{/if}
+        {:else if sale === 'returning' || (sale && (cancelling.confirming === order.id || cancelling.working.includes(order.id)))}{#if !order.problem}<p class="fine">{saleNote(order, d)}</p>{/if}
         {:else if sale}<p class="fine">{t(LOCKS)}</p>{/if}
         {#if !said && !stopped && (isHeld(order) || isSelling(order))}<div class="about"><Held {order}/></div>{/if}
         {#if stopped && order.cancelledWhy}<p class="fine">{engineText(order.cancelledWhy, d)}</p>{/if}
@@ -167,7 +167,7 @@
           {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
           {#if card}<ShareOffer offer={card} solana={session.rates}/>{/if}
           {#if button}
-            <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={cancel} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+            <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working.includes(order.id)} onclick={cancel} onblur={() => cancelling = stopAsking(cancelling, order.id)}>
               {button.label !== 'Cancel' ? t(button.label) : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
           {/if}
           <button class="action" class:primary={order.finished || resting || stopped} onclick={back}>{order.finished || stopped ? t('Done') : t('Back to Exchange')}</button>
