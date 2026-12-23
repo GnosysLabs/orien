@@ -167,12 +167,12 @@ export default function AdvancedPage() {
             <Bot className="h-5 w-5 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 className="block text-lg font-bold text-ink">Connect Your AI Agent</h2>
-              <span className="block text-sm text-muted">Let Claude, ChatGPT or Codex look after your orders.</span>
+              <span className="block text-sm text-muted">Let Claude, ChatGPT or Codex trade and post for you.</span>
             </div>
           </div>
           <div className="space-y-4 border-t border-line p-6 leading-relaxed text-muted sm:p-8">
             <p>
-              Your agent can look after your Exchange orders through Orien Wallet, within limits you set.
+              Your agent can look after your Exchange orders and use Community through Orien Wallet. Nothing is traded or posted without your OK.
             </p>
             <Link
               href="/advanced/ai/"
