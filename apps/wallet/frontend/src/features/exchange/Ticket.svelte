@@ -116,7 +116,7 @@
   const totalWorth = $derived(worth(total));
   const summary = $derived(planSummary(buyPlan));
   // The SOL a market buy pays: what the offers really come to once that is known, which can be less than typed.
-  const paySol = $derived(summary ? summary.sol : spendSol);
+  const paySol = $derived(summary && !overspent ? summary.sol : spendSol);
 
   // The engine says which sell offers a buy would take; ask again a moment after typing stops.
   const planKey = $derived.by(() => {
@@ -420,7 +420,7 @@
     {#if buying && kind === 'market'}
       <label class="field"><span>{format('Spend ({0})', code)}</span>
         <input bind:value={spend} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
-      <p class="hint under"><span>{heldNote}</span><span>{money === 'sol' ? worth(spendSol) : heldWorth}</span></p>
+      <p class="hint under"><span>{money === 'sol' || !heldWorth ? heldNote : heldNote + ' ' + heldWorth}</span>{#if money === 'sol'}<span>{worth(spendSol)}</span>{/if}</p>
       {#if money !== 'sol'}
         <div class="field total"><span>{t('SOL you pay')}</span><output><span>{paySol > 0 ? plainNumber(paySol, 6) : '0'}</span></output></div>
       {/if}
