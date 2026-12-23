@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, reach, shareOf, stacked,
-  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice,
-  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
+  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice, ownSides, parseOwnTrades,
+  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, volumeIn, type Trade,
 } from '../src/services/market.ts';
 
 const buy = (id: number, orn: string, sol: string, mine = false): Offer => ({
@@ -173,6 +173,18 @@ test('buy and sell pressure add up to 100 and are empty without orders', () => {
   assert.deepEqual(pressure({ asks: [row(5)], bids: [] }), { buy: 0, sell: 100 });
 });
 
+test('the 24h volume is in the chosen currency', () => {
+  const rates = parseRates({ usd: 150, idr: 2_500_000 });
+  assert.equal(volumeIn(2.5, 'usd', rates, 'en-US'), '$375.00');
+  assert.equal(volumeIn(1.23, 'usd', rates, 'en-US'), '$184.50');
+  assert.equal(volumeIn(82.345, 'usd', rates, 'en-US'), '$12,352');
+  assert.equal(volumeIn(82.345, 'idr', rates, 'en-US').replace(/\s/g, ' '), 'IDR 205.9M');
+  assert.equal(volumeIn(0, 'usd', rates, 'en-US'), '$0');
+  // SOL when it is chosen, or while the chosen money has no rate; the heading says SOL then.
+  assert.equal(volumeIn(82.345, 'sol', rates, 'en-US'), '82.35');
+  assert.equal(volumeIn(82.345, 'eur', rates, 'en-US'), '82.35');
+});
+
 test('the 24h figures roll back from now, as exchanges count them', () => {
   const day = 86_400;
   const at = (n: number, price: number, orn = 10) => ({ at: n, orn, sol: orn * price, price });
@@ -209,4 +221,14 @@ test('a typed amount lights the quick share it equals, within one step of roundi
   assert.equal(shareOf(12.5, 25, 0.01), 50);
   assert.equal(shareOf(12.49, 25, 0.01), 50);
   assert.equal(shareOf(12.4, 25, 0.01), null);
+});
+
+test("one's own trades are marked only where the Market says so", () => {
+  const row = (at: number, orn: number, sol: number, mine?: unknown) => ({ at, orn: orn * 1e9, coin: 'sol', lamports: sol * 1e9, usd: 1, ...(mine ? { mine } : {}) });
+  const trades = parseTrades([row(400, 100, 0.5), row(300, 100, 0.5), row(200, 50, 0.2), row(200, 50, 0.2), row(100, 7, 0.1)]);
+  // Same size and price at another time is someone else's; of two alike, as many as were made.
+  assert.deepEqual(ownSides(trades, parseOwnTrades([row(300, 100, 0.5, 'buy'), row(200, 50, 0.2, 'sell')])), [undefined, 'buy', 'sell', undefined, undefined]);
+  // A Market from before `mine` answers with everyone's trades: none is taken for one's own.
+  assert.deepEqual(parseOwnTrades([row(400, 100, 0.5), row(300, 100, 0.5, true)]), []);
+  assert.deepEqual(parseOwnTrades('nope'), []);
 });

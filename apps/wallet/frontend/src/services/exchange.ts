@@ -60,6 +60,16 @@ export interface Order {
   fromWallet?: boolean;
   /** SOL to add to this wallet's Solana address for it to pay. */
   shortBy?: string | null;
+  /** The parts of a buy order being sold to this wallet, or the one part a sale is for. */
+  parts?: HeldPart[];
+}
+/** Part of a buy order while someone sells into it: its SOL is held for that seller. */
+export interface HeldPart {
+  orn: string; sol: string;
+  /** When it started, as far as is known; when a seller's wallet stops trying to send; when the SOL is free again. */
+  since: number; sendBy: number; backAt: number;
+  /** The seller's ORN: not sent, sent, here, or never coming as the seller stopped. Null when the Market doesn't say. */
+  state: 'waiting' | 'sent' | 'arrived' | 'dropped' | null;
 }
 export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: string; to: string } | null; problem?: string | null }
 
@@ -82,7 +92,7 @@ export interface OrienExchange {
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string, offer?: number): Promise<BuyPlan>;
   /** Installs the newest Orien Wallet; the app reopens by itself. */
   update(): Promise<void>;
-  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `swaps/goal`, `books/mine`. */
+  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history` (with `mine=1`, only one's own), `swaps/mine`, `swaps/goal`, `books/mine`. */
   market(path: string): Promise<unknown>;
   /** Claims this account's Rays for today's trades goal; answers as `swaps/goal` does (services/goal.ts). */
   claimGoal(): Promise<unknown>;

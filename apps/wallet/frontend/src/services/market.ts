@@ -69,6 +69,16 @@ export function priceIn(sol: number, chosen: Money, rates: Rates, locale?: strin
   const rate = rateOf(rates, chosen);
   return rate ? money(sol * rate, chosen, locale) : bookUnit(sol) + ' SOL';
 }
+/** An amount of SOL changing hands, in the chosen currency: no cents from a thousand up, shortened from ten million. In SOL (a bare number) when there is no rate. */
+export function volumeIn(sol: number, chosen: Money, rates: Rates, locale?: string): string {
+  const rate = rateOf(rates, chosen);
+  if (!rate) return ornText(sol, locale);
+  const value = sol * rate;
+  return value < 1000 ? money(value, chosen, locale) : new Intl.NumberFormat(locale, {
+    style: 'currency', currency: chosen.toUpperCase(),
+    ...(value < 1e7 ? { maximumFractionDigits: 0 } : { notation: 'compact', maximumFractionDigits: 1 }),
+  }).format(value);
+}
 /** A SOL price in the chosen currency, saying which: "$0.00849 USD". Once only, where the money is already written with its code. */
 export function namedPrice(sol: number, chosen: Money, rates: Rates, locale?: string): string {
   const text = priceIn(sol, chosen, rates, locale), code = chosen.toUpperCase();
@@ -112,6 +122,31 @@ export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Tra
   const seen = new Set(have.map(key));
   const added = more.filter(x => !seen.has(key(x)));
   return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
+}
+
+/** One of the person's own trades: a trade as the history lists it, and the side they were on. */
+export interface OwnTrade { at: number; orn: number; sol: number; side: Side }
+/**
+ * The person's own trades out of `swaps/history?mine=1`. A Market that doesn't know `mine` answers
+ * with everyone's: a row that names no side is not taken for theirs.
+ */
+export function parseOwnTrades(rows: unknown): OwnTrade[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap(row => {
+    const side = (row as { mine?: unknown } | null)?.mine;
+    return side === 'buy' || side === 'sell' ? parseTrades([row]).map(({ at, orn, sol }) => ({ at, orn, sol, side })) : [];
+  });
+}
+/**
+ * Which side the person was on in each of `trades`, undefined where it isn't theirs. The history
+ * names nobody, so they are found by exact time, ORN and SOL; of trades alike in all three, only
+ * as many are marked as the person made.
+ */
+export function ownSides(trades: readonly Trade[], own: readonly OwnTrade[]): (Side | undefined)[] {
+  const key = (x: Trade | OwnTrade) => `${x.at}:${x.orn}:${x.sol}`;
+  const left = new Map<string, Side[]>();
+  for (const x of own) left.set(key(x), [...left.get(key(x)) ?? [], x.side]);
+  return trades.map(x => left.get(key(x))?.shift());
 }
 
 export const frames = { '1h': 3600, '4h': 14_400, '1d': 86_400 } as const;
