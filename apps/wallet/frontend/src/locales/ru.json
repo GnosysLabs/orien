@@ -2585,6 +2585,7 @@
   "Waiting": "Ожидает",
   "Show details": "Показать подробности",
   "Hide details": "Скрыть подробности",
+  "Drag to resize. Double-click to reset.": "Перетащите, чтобы изменить размер. Двойной щелчок вернёт прежний.",
   "Suspicious": "Подозрительные",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Крошечные платежи с адресов, похожих на знакомые вам. Не копируйте эти адреса и ничего на них не отправляйте.",
   "This address was made to look like {0}. Don’t send to it.": "Этот адрес создан так, чтобы походить на {0}. Ничего на него не отправляйте.",

@@ -40,6 +40,7 @@ export const CHANGELOG: Entry[] = [
       'After you allow what your AI app asked for, the wallet shows how far it is on every page: what is done, what is being placed, what waits, and why something wasn’t done.',
       'An open order that isn’t on the public order book yet says so, and what it is waiting for.',
       'New buy orders reach the order book sooner, and the book no longer waits for your own orders to load.',
+      'On computers, drag the lines between the Exchange’s panels to make the chart, order book, trade form, recent trades or open orders larger or smaller. The wallet remembers your sizes, and a double-click on a line puts it back.',
     ],
     unreleased: true,
   },

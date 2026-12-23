@@ -2585,6 +2585,7 @@
   "Waiting": "Đang chờ",
   "Show details": "Hiện chi tiết",
   "Hide details": "Ẩn chi tiết",
+  "Drag to resize. Double-click to reset.": "Kéo để đổi kích thước. Nhấp đúp để đặt lại.",
   "Suspicious": "Đáng ngờ",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Các khoản thanh toán rất nhỏ từ những địa chỉ được tạo cho giống địa chỉ bạn biết. Đừng sao chép hay gửi tiền đến các địa chỉ này.",
   "This address was made to look like {0}. Don’t send to it.": "Địa chỉ này được tạo cho giống {0}. Đừng gửi tiền đến đó.",

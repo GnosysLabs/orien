@@ -2585,6 +2585,7 @@
   "Waiting": "等待中",
   "Show details": "显示详情",
   "Hide details": "隐藏详情",
+  "Drag to resize. Double-click to reset.": "拖动可调整大小，双击即可还原。",
   "Suspicious": "可疑",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "来自仿冒地址的极小额付款，这些地址故意做得像您认识的地址。请勿复制这些地址，也不要向其转账。",
   "This address was made to look like {0}. Don’t send to it.": "此地址故意做得像 {0}。请勿向其转账。",
