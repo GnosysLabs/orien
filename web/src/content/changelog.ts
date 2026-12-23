@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
+    products: ['wallet'],
+    title: 'Your SOL and USDC show right away',
+    changes: [
+      'Your SOL and USDC balances no longer wait for your recent Solana activity to load. When Solana’s own service was slow, that could take a minute or more.',
+      'Solana activity loads several times faster.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
     products: ['orien', 'validators', 'network', 'marketplace'],
     version: '1.13.0',
     title: 'ORN in a sell order is locked, steadier validators and a stricter Market',
@@ -56,9 +66,9 @@ export const CHANGELOG: Entry[] = [
       'For you in Community starts with posts you haven’t seen and changes its order each visit, and a dot on Community says there is something new.',
       'The answers of a poll, and posts shared in chats, show in your language.',
       'Message effects no longer play again when you come back to a chat.',
+      'A wallet that was closed for a while asks one validator for the hours it missed instead of all of them, so it catches up with less data.',
       'The Exchange’s price chart and Recent trades start on December 21. Trades from before were tests and said nothing about what ORN is worth.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-23',

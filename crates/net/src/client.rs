@@ -3,7 +3,7 @@
 
 use crate::history::HistoryPage;
 use crate::store::write_replacing;
-use crate::wire::{AccountView, NodeInfo, Request, Response, read_frame, write_frame};
+use crate::wire::{AccountView, CHECKPOINTS_PAGE, NodeInfo, Request, Response, read_frame, write_frame};
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::Hash32;
 use orien_ledger::close::{self, Decided, Share};
@@ -527,7 +527,7 @@ impl Client {
         loop {
             moved += self.follow_one();
             let head = self.head();
-            let request = Request::Checkpoints { from: head.epoch, max: 64 };
+            let request = Request::Checkpoints { from: head.epoch, max: CHECKPOINTS_PAGE };
             let mut answers = self.ask_all(&request);
             // When none of the validators this client knows of answers (a
             // new wallet whose genesis addresses have moved, or one offline
@@ -604,7 +604,7 @@ impl Client {
         const NEAR: u64 = 3;
         /// Checkpoints at a time, about 8 kB each: few enough for a slow
         /// connection to take in before the validator gives up on it.
-        const PAGE: u64 = 32;
+        const PAGE: u64 = CHECKPOINTS_PAGE as u64;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         let far = |head: &Head| now.as_secs().saturating_sub(head.time) / self.epoch_seconds.max(1) > NEAR;
         let mut moved = 0;

@@ -2127,9 +2127,10 @@ fn old_order_beside_a_locked_one(w: &World, c: &mut Checks) -> Result<()> {
     }
     w.settle(&[seller]);
     c.is("only the locked one is on the board", (ask(w, &offers::offer_id(old)), ask(w, &offers::offer_id(all)).is_some()), (None, true));
-    // Off the board, or taken down by the Market: never a problem.
+    // Off the board, or taken down by the Market, which leaves no row when
+    // the wallet hadn't looked at the board before: never a problem.
     let row = state(old);
-    c.is(&format!("nothing is wrong with the old one ({row:?})"), matches!(row, Some(("open" | "cancelled", false, None, false))), true);
+    c.is(&format!("nothing is wrong with the old one ({row:?})"), matches!(row, None | Some(("open" | "cancelled", false, None, false))), true);
     if row.is_some_and(|row| row.0 == "open") {
         seller.cancel(&offers::offer_id(old))?;
     }

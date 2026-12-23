@@ -448,8 +448,21 @@ async fn read_profile(
 }
 
 #[tauri::command]
-async fn read_solana(app: AppHandle, generation: u64, owner: String) -> Result<solana::Assets> {
-    read(app, generation, Some(owner), solana::read).await
+async fn read_solana(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+) -> Result<solana::Assets<solana::Balance>> {
+    read(app, generation, Some(owner), solana::balances).await
+}
+
+#[tauri::command]
+async fn read_solana_activity(
+    app: AppHandle,
+    generation: u64,
+    owner: String,
+) -> Result<solana::Assets<solana::Activity>> {
+    read(app, generation, Some(owner), solana::activity).await
 }
 
 #[tauri::command]
@@ -670,6 +683,7 @@ pub fn run() {
             read_profile,
             wallet_balances,
             read_solana,
+            read_solana_activity,
             #[cfg(target_os = "ios")]
             ios::phone_backdrop,
             #[cfg(target_os = "ios")]

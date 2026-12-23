@@ -27,7 +27,9 @@
   type Profile = Snapshot & {
     hidden: boolean; language?: string; historyLocal: boolean;
   };
-  type Solana = { owner: string; address: string; assets: Asset[] };
+  type Solana<Part extends keyof Asset> = { owner: string; address: string; assets: Pick<Asset, 'unit' | Part>[] };
+  type SolanaBalances = Solana<'balance'>;
+  type SolanaPayments = Solana<'entries' | 'incomplete' | 'next'>;
   type Bridge = {
     core: { Channel: new (handler: (step: Invitation) => void) => unknown; invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
     window?: { getCurrentWindow(): DesktopWindow };
@@ -85,13 +87,16 @@
   let unlocking = $state(false);
   let firstWallet = $state(false);
   let profile = $state.raw<Profile>();
-  let tokens = $state.raw<Solana>();
+  // Solana's balances, and apart from them its activity, which can take far longer.
+  let tokens = $state.raw<SolanaBalances>();
+  let payments = $state.raw<SolanaPayments>();
   let currency = $state<Unit>('ORN');
   let refreshing = $state(false);
   // False from opening a wallet until its first network read is back: until
   // then its activity is the copy saved last time, so a loader shows instead.
   let fresh = $state(false);
   let loadingTokens = $state(false);
+  let loadingPayments = $state(false);
   let issue = $state('');
   // Generation protects the unlock session. Revision also retires requests on A → B → A.
   let revision = 0;
@@ -110,11 +115,18 @@
   });
 
   const otherAssets = $derived.by((): Asset[] => {
-    if (profile && tokens?.owner === profile.overview.address) {
-      return tokens.assets.map(asset => ({
-        ...asset, notice: asset.balance === null ? 'Balance unavailable. Refresh to try again.'
-          : asset.incomplete ? 'Some recent activity is unavailable.' : undefined,
-      }));
+    const mine = profile?.overview.address;
+    if (mine && tokens?.owner === mine) {
+      const activity = payments?.owner === mine ? payments.assets : undefined;
+      return tokens.assets.map(({ unit, balance }) => {
+        const read = activity?.find(asset => asset.unit === unit);
+        const loading = !read && loadingPayments;
+        return {
+          unit, balance, loading, entries: read?.entries ?? [], next: read?.next, incomplete: read?.incomplete,
+          notice: balance === null ? 'Balance unavailable. Refresh to try again.'
+            : !loading && (read?.incomplete ?? true) ? 'Some recent activity is unavailable.' : undefined,
+        };
+      });
     }
     const loading = !!profile?.solanaAddress && loadingTokens;
     // The tab shows the unlock strip in place of this; Activity just stays empty.
@@ -130,11 +142,11 @@
     generation = 0;
     firstWallet = false;
     profile = undefined;
-    tokens = undefined;
+    tokens = payments = undefined;
     currency = 'ORN';
     view.expanded = false;
     issue = '';
-    refreshing = loadingTokens = fresh = false;
+    refreshing = loadingTokens = loadingPayments = fresh = false;
     if (close) void bridge?.core.invoke('lock').catch(() => {});
   }
 
@@ -287,7 +299,7 @@
       request: (owner, request) => payment('chain_request', { owner, request }),
       verifiedSolana(owner, address) {
         if (profile?.overview.address !== owner || profile.solanaAddress === address) return;
-        tokens = undefined;
+        tokens = payments = undefined;
         profile = { ...profile, solanaAddress: address };
       },
       refreshSolana: readTokens,
@@ -423,8 +435,8 @@
       const version = ++revision;
       // Unmount previous wallet data and its QR before beginning the next read.
       profile = undefined;
-      tokens = undefined;
-      refreshing = loadingTokens = fresh = false;
+      tokens = payments = undefined;
+      refreshing = loadingTokens = loadingPayments = fresh = false;
       currency = 'ORN';
       view.expanded = false;
       try {
@@ -466,7 +478,7 @@
       if (version !== revision || request !== readId) return;
       if (result.overview.address !== owner) return ended('changed');
       const newAddress = result.solanaAddress !== profile.solanaAddress;
-      if (newAddress) tokens = undefined;
+      if (newAddress) tokens = payments = undefined;
       profile = result;
       fresh = true;
       if (newAddress && currency !== 'ORN') void readTokens();
@@ -474,22 +486,42 @@
     finally { if (version === revision && request === readId) refreshing = false; }
   }
 
+  /** Whether a Solana read is for the wallet shown; if it isn't, the session starts again. */
+  function current(result: Solana<never>) {
+    if (result.owner === profile?.overview.address && result.address === profile.solanaAddress) return true;
+    ended('changed');
+    return false;
+  }
+
+  // Resolves once the balances are in: the activity fills in by itself after.
   async function readTokens() {
-    if (!bridge || !profile?.solanaAddress || loadingTokens) return;
-    const id = generation;
+    if (!bridge || !profile?.solanaAddress) return;
+    void readPayments();
+    if (loadingTokens) return;
     const version = revision;
     loadingTokens = true;
     try {
-      const result = await bridge.core.invoke<Solana>('read_solana', { generation: id, owner: profile.overview.address });
-      if (version !== revision) return;
-      if (result.owner !== profile?.overview.address) return ended('changed');
-      if (result.address !== profile.solanaAddress) return ended('changed');
-      tokens = result;
+      const result = await bridge.core.invoke<SolanaBalances>('read_solana', { generation, owner: profile.overview.address });
+      if (version === revision && current(result)) tokens = result;
     } catch (error) {
       if (version !== revision) return;
       tokens = undefined;
       if (error === 'locked' || error === 'changed') ended(error);
     } finally { if (version === revision) loadingTokens = false; }
+  }
+
+  async function readPayments() {
+    if (!bridge || !profile?.solanaAddress || loadingPayments) return;
+    const version = revision;
+    loadingPayments = true;
+    try {
+      const result = await bridge.core.invoke<SolanaPayments>('read_solana_activity', { generation, owner: profile.overview.address });
+      if (version === revision && current(result)) payments = result;
+    } catch (error) {
+      if (version !== revision) return;
+      payments = undefined;
+      if (error === 'locked' || error === 'changed') ended(error);
+    } finally { if (version === revision) loadingPayments = false; }
   }
 
   function selectCurrency(unit: Unit) {
