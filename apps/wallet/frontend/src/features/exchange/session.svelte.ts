@@ -127,7 +127,8 @@ export class ExchangeSession {
     this.loading = true;
     let failed: unknown = null;
     let usd: number | null = null;
-    const rate = (page: { solana?: unknown } | null) => { this.rates = parseRates(page?.solana, usd); };
+    // A currency missing from one answer keeps its last rate, so the amounts typed in it keep their money.
+    const rate = (page: { solana?: unknown } | null) => { this.rates = { ...this.rates, ...parseRates(page?.solana, usd) }; };
     try {
       await Promise.allSettled([
         this.service.mine().then(
