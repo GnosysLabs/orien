@@ -23,7 +23,8 @@ use std::time::Instant;
 /// Locks the store. A request that panicked while holding it leaves the
 /// store usable for everyone else: the lock is taken all the same, and
 /// changes it had begun and not finished are undone first.
-pub(crate) fn lock_store(store: &Mutex<Store>) -> std::sync::MutexGuard<'_, Store> {
+#[track_caller]
+pub(crate) fn lock_store(store: &Mutex<Store>) -> HeldStore<'_> {
     let guard = store.lock().unwrap_or_else(|poisoned| {
         store.clear_poison();
         poisoned.into_inner()
@@ -34,7 +35,41 @@ pub(crate) fn lock_store(store: &Mutex<Store>) -> std::sync::MutexGuard<'_, Stor
     {
         eprintln!("marketplace error: cannot undo unfinished changes: {error}");
     }
-    guard
+    HeldStore { guard, since: Instant::now(), by: std::panic::Location::caller() }
+}
+
+/// The store while someone holds it. Everyone else waits meanwhile, so one
+/// held for long is told in the log, with the place in the code.
+pub(crate) struct HeldStore<'a> {
+    guard: std::sync::MutexGuard<'a, Store>,
+    since: Instant,
+    by: &'static std::panic::Location<'static>,
+}
+
+impl HeldStore<'_> {
+    const LONG: std::time::Duration = std::time::Duration::from_secs(2);
+}
+
+impl std::ops::Deref for HeldStore<'_> {
+    type Target = Store;
+    fn deref(&self) -> &Store {
+        &self.guard
+    }
+}
+
+impl std::ops::DerefMut for HeldStore<'_> {
+    fn deref_mut(&mut self) -> &mut Store {
+        &mut self.guard
+    }
+}
+
+impl Drop for HeldStore<'_> {
+    fn drop(&mut self) {
+        let held = self.since.elapsed();
+        if held >= HeldStore::LONG {
+            eprintln!("the database was held for {:.1} s by {}:{}; everything else waited", held.as_secs_f64(), self.by.file(), self.by.line());
+        }
+    }
 }
 
 /// The cookie that keeps a browser signed in.
@@ -343,7 +378,8 @@ impl App {
         self.order_chain.clone()
     }
 
-    pub(crate) fn store_lock(&self) -> std::sync::MutexGuard<'_, Store> {
+    #[track_caller]
+    pub(crate) fn store_lock(&self) -> HeldStore<'_> {
         lock_store(&self.store)
     }
 
@@ -392,7 +428,8 @@ impl App {
         self.images.parent_dir()
     }
 
-    pub(crate) fn store(&self) -> std::sync::MutexGuard<'_, Store> {
+    #[track_caller]
+    pub(crate) fn store(&self) -> HeldStore<'_> {
         lock_store(&self.store)
     }
 
