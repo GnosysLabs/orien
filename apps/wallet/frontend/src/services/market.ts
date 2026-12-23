@@ -160,6 +160,10 @@ export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Tra
   return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
 }
 
+/** The trades that count, by the time the market's history names (`since`): earlier ones were tests. All of them when it names none. */
+export const tradesSince = (trades: readonly Trade[], since: unknown): Trade[] =>
+  typeof since === 'number' ? trades.filter(x => x.at >= since) : trades.slice();
+
 /** One of the person's own trades: a trade as the history lists it, and the side they were on. */
 export interface OwnTrade { at: number; orn: number; sol: number; side: Side }
 /**

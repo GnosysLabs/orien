@@ -35,6 +35,10 @@ pub const PART_SWAP_VERSION: u32 = 5;
 /// Sell offers one buyer may have taken and under way at once.
 pub const MAX_TAKES: i64 = 5;
 const WEEK: u64 = 7 * 24 * 3600;
+/// The first moment whose trades count as ORN's price: 19 December 2026,
+/// midnight Pacific. Those before it were tests of the Exchange. They stay in
+/// the database and among their own traders' trades, and out of the public history.
+pub const TRADES_SINCE: u64 = 1_797_667_200;
 /// The smallest swap, as the wallet allows on a quiet Bitcoin day. On a
 /// busy one the wallet asks for more before anyone pays.
 pub const MIN_SATS: u64 = orien_swap::swap::MIN_SATS;
@@ -215,14 +219,14 @@ impl Store {
 
     /// Swaps finished as done whose dollar value was kept, newest first,
     /// before `before` (seconds since 1970): what ORN traded for, with no
-    /// names or addresses. Up to `limit`.
+    /// names or addresses. None from before `TRADES_SINCE`. Up to `limit`.
     pub fn swap_history(&self, before: Option<u64>, limit: u32) -> Result<Vec<serde_json::Value>> {
         let mut statement = self.db.prepare(
             "SELECT orn, coin, sats, usd, finished FROM swap_offers
-             WHERE state = 'done' AND finished IS NOT NULL AND usd IS NOT NULL AND finished < ?1
+             WHERE state = 'done' AND usd IS NOT NULL AND finished < ?1 AND finished >= ?3
              ORDER BY finished DESC, id DESC LIMIT ?2",
         )?;
-        let rows = statement.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit], |r| {
+        let rows = statement.query_map(params![before.unwrap_or(i64::MAX as u64) as i64, limit, TRADES_SINCE as i64], |r| {
             let coin: String = r.get(1)?;
             let price = r.get::<_, i64>(2)? as u64;
             let mut swap = serde_json::json!({
@@ -1255,6 +1259,12 @@ mod tests {
         assert!(history[0]["usd"] == 650.0 && history[0].get("seller").is_none() && history[0]["at"].as_u64().unwrap() > 0);
         let at = history[0]["at"].as_u64().unwrap();
         assert!(store.swap_history(Some(at), 30).unwrap().is_empty(), "paged by time");
+        // The test trades from before the Exchange opened are kept, and left out of it.
+        let finished = |at: u64| store.db.execute("UPDATE swap_offers SET finished = ?1 WHERE id = ?2", params![at as i64, posted.id]).unwrap();
+        finished(TRADES_SINCE - 1);
+        assert!(store.swap_history(None, 30).unwrap().is_empty(), "a test trade");
+        finished(TRADES_SINCE);
+        assert_eq!(store.swap_history(None, 30).unwrap().len(), 1, "the first that counts");
     }
 
     #[test]

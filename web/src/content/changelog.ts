@@ -27,6 +27,15 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
+    products: ['wallet', 'marketplace'],
+    title: 'The Exchange’s price chart starts on December 19',
+    changes: [
+      'Trades from before December 19 were tests of the Exchange and said nothing about what ORN is worth, so the price chart and Recent trades leave them out.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
     products: ['wallet'],
     title: 'See what your balance is worth',
     changes: [
