@@ -113,8 +113,9 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
         }
         // An offer of this wallet's posted before this app (or on another
         // computer), never approved here: said once, so it doesn't sit
-        // there to be taken while nobody can lock for it.
-        if offer && v.role == "sell" && v.stage == "open" && v.needs_approval && let Some(id) = v.offer {
+        // there to be taken while nobody can lock for it. Never one whose ORN
+        // are locked: the Market sells it with every wallet closed.
+        if offer && v.role == "sell" && v.stage == "open" && v.needs_approval && !v.locked && let Some(id) = v.offer {
             say(told, format!("unapproved:{id}"), format!("Your offer to sell {} ORN needs your approval in Orien Wallet, or a buyer who takes it will wait.", v.orn));
         }
         // A part of a market order: told with the rest of it, below.
@@ -442,6 +443,9 @@ mod tests {
         (part.stage, part.finished) = ("done", true);
         let said = news(&mut told, &[locked("offer-7", "open", 7), part], true, false, 130);
         assert_eq!(said, vec!["Sold 1,000 ORN for 0.5 SOL. It's in your Solana balance.".to_string()]);
+        // Listed, it never waits for the person to lock for a buyer.
+        let listed = View { needs_approval: true, ..locked("offer-8", "open", 8) };
+        assert!(!news(&mut told.clone(), &[listed], true, false, 135).iter().any(|said| said.contains("a buyer who takes it will wait")));
         // One it can't bring back without the person asks for them.
         let waits = View { needs_approval: true, ..locked("offer-7", "returning", 7) };
         assert_eq!(news(&mut told, &[waits], true, false, 140), vec!["Open Orien Wallet and approve: the 1,000 ORN of your sell order wait for it.".to_string()]);
