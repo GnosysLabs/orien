@@ -150,7 +150,7 @@ impl Snapshot {
     }
 }
 
-/// Set only by `scripts/mac.mjs --test`. A test build then keeps its own
+/// Set only by `scripts/mac.mjs --test` and `--live`. Such a build keeps its own
 /// profile folder, command-line wallet and Keychain items, and never adds a
 /// login item or installs updates, so it can never read, change or prompt for
 /// the installed Orien Wallet's. Release builds leave it unset (release.sh
@@ -162,6 +162,9 @@ const REAL_FOLDER: &str = "network.orien.wallet";
 pub const FOLDER: &str = folder_for(TEST_ID);
 const fn folder_for(test: Option<&'static str>) -> &'static str {
     match test {
+        // Inside Live's app folder, whose window and mining settings would
+        // otherwise hide first-wallet setup.
+        Some(_) if cfg!(feature = "live") => "network.orien.wallet2.live/profile",
         Some(id) => id,
         None => REAL_FOLDER,
     }
@@ -176,12 +179,14 @@ fn keychain_for(test: Option<&str>, service: &str) -> String {
         None => service.to_owned(),
     }
 }
-/// Bundle ids that may only run as an isolated test build (`*.test`).
+/// Bundle ids that may only run as an isolated build (`*.test` and Live).
 pub fn is_test_identifier(identifier: &str) -> bool {
-    identifier.ends_with(".test") || identifier.contains(".test.")
+    identifier.ends_with(".test")
+        || identifier.contains(".test.")
+        || identifier == "network.orien.wallet2.live"
 }
 /// Why this copy must not start, if its bundle id and build don't agree:
-/// a test build under any id but its own, or a `*.test` bundle that was
+/// a test build under any id but its own, or a `*.test` or Live bundle
 /// built without ORIEN_TEST_ID (it would read the real wallet).
 pub fn identity_problem(test: Option<&str>, identifier: &str) -> Option<&'static str> {
     match test {
@@ -189,7 +194,7 @@ pub fn identity_problem(test: Option<&str>, identifier: &str) -> Option<&'static
             Some("This test build has the wrong bundle id.")
         }
         None if is_test_identifier(identifier) => Some(
-            "This test copy was built without its own profile. Rebuild it with scripts/mac.mjs --test.",
+            "This test copy was built without its own profile. Rebuild it with scripts/mac.mjs --test or --live.",
         ),
         _ => None,
     }
@@ -681,7 +686,11 @@ mod tests {
     fn bundle_id_and_build_must_agree() {
         let test = Some("network.orien.wallet.test");
         assert!(identity_problem(None, "network.orien.wallet").is_none());
-        assert!(identity_problem(None, "network.orien.wallet2.live").is_none());
+        // Live has its own wallet too, and won't start on the real one.
+        let live = Some("network.orien.wallet2.live");
+        assert!(identity_problem(live, "network.orien.wallet2.live").is_none());
+        assert!(identity_problem(None, "network.orien.wallet2.live").is_some());
+        assert!(identity_problem(live, "network.orien.wallet").is_some());
         assert!(identity_problem(test, "network.orien.wallet.test").is_none());
         // A test build under the real (or any other) id.
         assert!(identity_problem(test, "network.orien.wallet").is_some());
@@ -697,7 +706,7 @@ mod tests {
     #[test]
     fn no_hard_coded_profile_or_keychain_names() {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let mut files = vec![here.join("../../src/biometric.rs")];
+        let mut files = vec![here.join("../../src/biometric.rs"), here.join("../../src/approval.rs")];
         let mut dirs = vec![here.join("src")];
         while let Some(dir) = dirs.pop() {
             for entry in fs::read_dir(dir).unwrap() {
@@ -715,6 +724,7 @@ mod tests {
             "\"network.orien.wallet2.orn\"",
             "join(\".orien\")",
             "SERVICE: &str = \"network.orien.wallet\"",
+            "SERVICE: &str = \"network.orien.wallet.offer\"",
         ];
         for file in files {
             let text = fs::read_to_string(&file).unwrap();

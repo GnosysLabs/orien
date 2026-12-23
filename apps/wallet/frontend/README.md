@@ -32,7 +32,7 @@ pnpm dev
 
 ## Live editing on Mac
 
-Run `pnpm build:live` once, then open `src-tauri/target/release/bundle/macos/Orien Wallet 2.0 Live.app`. Leave it open while editing this checkout. The lock screen says “2.0 Live” when connected. This build uses the same native commands and existing wallet profile as the Mac preview, with its own window and display preferences. `pnpm dev` still serves the sample app separately.
+Run `pnpm build:live` once, then open `src-tauri/target/release/bundle/macos/Orien Wallet 2.0 Live.app`. Leave it open while editing this checkout. The lock screen says “2.0 Live” when connected. This build uses the same native commands as the Mac preview, with its own wallet, Keychain items, window and display preferences. It starts with no wallet and never reads the installed one. `pnpm dev` still serves the sample app separately.
 
 The Live bundle starts its own Vite server on `127.0.0.1:14202` in desktop mode. Quitting the app stops the server. If the port is busy or the checkout or Node executable is unavailable, the bundled interface opens with a notice. Keep the checkout and its installed dependencies in place. This app is local to the development Mac.
 
