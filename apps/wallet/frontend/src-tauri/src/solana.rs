@@ -8,23 +8,38 @@ use crate::{
 use orien_swap::solana::{self, Solana, history::Movement};
 use serde::Serialize;
 
+/// SOL and USDC of the open wallet: their balances, or their activity.
 #[derive(Serialize)]
-pub struct Assets {
+pub struct Assets<T> {
     owner: String,
     address: String,
-    assets: [Asset; 2],
+    assets: [T; 2],
 }
 
 #[derive(Serialize)]
-struct Asset {
+pub struct Balance {
     unit: &'static str,
     balance: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Activity {
+    unit: &'static str,
     entries: Vec<Row>,
     incomplete: bool,
     next: Option<String>,
 }
 
-impl Asset {
+impl Activity {
+    fn new(unit: &'static str) -> Self {
+        Self {
+            unit,
+            entries: vec![],
+            incomplete: true,
+            next: None,
+        }
+    }
+
     fn push(
         &mut self,
         amount: i128,
@@ -52,31 +67,47 @@ impl Asset {
     }
 }
 
-pub fn read(profile: Profile) -> Result<Assets> {
+/// The open wallet's Solana address (as text, and read), the network, and
+/// USDC's mint.
+fn open(profile: &Profile) -> Result<(String, solana::Pubkey, Solana, solana::Pubkey)> {
     let raw = profile.solana_address().ok_or("no-address")?;
     let owner = solana::address(&raw).map_err(|_| "no-address")?;
     let network = Solana::mainnet();
     let mint = solana::address(network.usdc).map_err(|_| "network")?;
-    let mut sol = Asset {
-        unit: "SOL",
-        entries: vec![],
-        incomplete: true,
-        next: None,
-        balance: network
-            .shown_balance(&owner)
-            .ok()
-            .map(|v| money::show(v.into())),
-    };
-    let mut usdc = Asset {
-        unit: "USDC",
-        entries: vec![],
-        incomplete: true,
-        next: None,
-        balance: network
-            .token_balance(&owner, &mint)
-            .ok()
-            .map(|v| money::show(i128::from(v) * 1000)),
-    };
+    Ok((raw, owner, network, mint))
+}
+
+/// The balances alone. Activity is read apart ([`activity`]): it can take a
+/// minute when only Solana's own service answers, and balances never wait
+/// for it.
+pub fn balances(profile: Profile) -> Result<Assets<Balance>> {
+    let (address, owner, network, mint) = open(&profile)?;
+    let (sol, usdc) = std::thread::scope(|scope| {
+        let sol = scope.spawn(|| network.shown_balance(&owner).ok());
+        let usdc = network.token_balance(&owner, &mint).ok();
+        (sol.join().ok().flatten(), usdc)
+    });
+    Ok(Assets {
+        owner: profile.address.to_string(),
+        address,
+        assets: [
+            Balance {
+                unit: "SOL",
+                balance: sol.map(|v| money::show(v.into())),
+            },
+            Balance {
+                unit: "USDC",
+                balance: usdc.map(|v| money::show(i128::from(v) * 1000)),
+            },
+        ],
+    })
+}
+
+/// The latest payments and swaps in SOL and USDC.
+pub fn activity(profile: Profile) -> Result<Assets<Activity>> {
+    let (address, owner, network, mint) = open(&profile)?;
+    let mut sol = Activity::new("SOL");
+    let mut usdc = Activity::new("USDC");
     if let Ok(history) = network.recent_history(&owner, &mint) {
         sol.next = history.next.clone();
         usdc.next = history.next;
@@ -104,7 +135,7 @@ pub fn read(profile: Profile) -> Result<Assets> {
     }
     Ok(Assets {
         owner: profile.address.to_string(),
-        address: raw,
+        address,
         assets: [sol, usdc],
     })
 }
