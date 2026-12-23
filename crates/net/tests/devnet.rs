@@ -1721,6 +1721,8 @@ fn a_newcomer_takes_each_old_checkpoint_from_one_validator() {
     loop {
         let asked = Request::Checkpoints { from: chain.len() as u64, max: 64 };
         let Response::Checkpoints(page) = net.ask(0, &asked) else { panic!("no checkpoints") };
+        // However many are asked for, one page comes.
+        assert!(page.len() <= orien_net::wire::CHECKPOINTS_PAGE as usize);
         if page.is_empty() {
             break;
         }

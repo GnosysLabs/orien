@@ -14,6 +14,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use orien_ledger::{AccountId, Income};
 use orien_net::history::Received;
+use orien_net::wire::CHECKPOINTS_PAGE;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
@@ -425,7 +426,7 @@ impl Explorer {
             if from >= epoch {
                 break;
             }
-            let answers = payments.checkpoints_each(from, 64);
+            let answers = payments.checkpoints_each(from, CHECKPOINTS_PAGE);
             // The chain comes from the first answer that has any; the others
             // only say whether they hold the same checkpoints.
             let Some(found) = answers.iter().flatten().find(|found| !found.is_empty()) else { break };
@@ -493,14 +494,17 @@ impl Explorer {
             kept.values().rev().take(64).filter(|c| c.agreed.len() < c.of).map(|c| c.epoch).min()
         };
         let Some(from) = from else { return };
-        let holds = holdings(&payments.checkpoints_each(from, 64));
-        let mut kept = self.checkpoints.lock().unwrap();
-        for checkpoint in kept.range_mut(from..).map(|(_, c)| c) {
-            let digest = checkpoint.digest_bytes;
-            let of = checkpoint.of;
-            checkpoint.agreed.extend(holders(&holds, checkpoint.epoch, &digest, of));
-            checkpoint.agreed.sort_unstable();
-            checkpoint.agreed.dedup();
+        let until = self.checkpoints.lock().unwrap().last_key_value().map_or(from, |(last, _)| last + 1);
+        for from in (from..until).step_by(CHECKPOINTS_PAGE as usize) {
+            let holds = holdings(&payments.checkpoints_each(from, CHECKPOINTS_PAGE));
+            let mut kept = self.checkpoints.lock().unwrap();
+            for checkpoint in kept.range_mut(from..from + u64::from(CHECKPOINTS_PAGE)).map(|(_, c)| c) {
+                let digest = checkpoint.digest_bytes;
+                let of = checkpoint.of;
+                checkpoint.agreed.extend(holders(&holds, checkpoint.epoch, &digest, of));
+                checkpoint.agreed.sort_unstable();
+                checkpoint.agreed.dedup();
+            }
         }
     }
 
