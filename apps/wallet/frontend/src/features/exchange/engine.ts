@@ -184,7 +184,7 @@ export const engineTexts = [
   'buy {0} ORN from a sell offer',
   'finish your swap on the swap board',
   // ai.rs: Connect your AI. The approval prompt, the notice, and why the log says "Not done."
-  'let your AI use up to {0} SOL and {1} ORN in 24 hours',
+  'let your AI trade with this wallet',
   '{0} wants to change your orders. Open Orien Wallet to answer.',
   '{0} wants to use Community. Open Orien Wallet to answer.',
   'You didn’t allow it.',
@@ -193,11 +193,7 @@ export const engineTexts = [
   'You pressed Stop.',
   'Trading was off.',
   'Community was off for AI apps.',
-  'Trading was waiting for your approval.',
   'Another wallet was open.',
-  'That would go over your limit of {0} SOL in 24 hours.',
-  'That would go over your limit of {0} ORN in 24 hours.',
-  'The price was too far from recent trades.',
   'The wallet was locked or closed.',
   // exchange_cmd/ai.rs: found only while an order was being changed
   'That order was filled or cancelled first.',

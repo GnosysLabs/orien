@@ -214,7 +214,6 @@ pub(super) fn upload(member: &Member, args: &Value) -> Result<Plan> {
     if film.size > MAX_VIDEO && account["unlimited"] != true {
         return Err(format!("{} is too big: 1 GB is the most.", path.display()));
     }
-    lock(&BRAKES).room(Brake::Videos, now())?;
     let files = std::iter::once(path.display().to_string()).chain(thumbnail.iter().map(|picture| picture.path.clone())).collect();
     let act = Act { kind: "upload_video".into(), text: Some(title.clone()), pictures: thumbnail.is_some().then_some(1), files, ..Act::default() };
     let thumbnail = thumbnail.map(|picture| picture.data);
@@ -223,10 +222,8 @@ pub(super) fn upload(member: &Member, args: &Value) -> Result<Plan> {
         if !film.unchanged() {
             return Err("The video file changed since it was checked. Start again.".into());
         }
-        let hold = Hold::take(Brake::Videos)?;
         call.still()?;
         let made = tube(&call.app, "upload", json!({"viewer":me.id,"title":title,"description":about,"language":language}))?;
-        hold.keep();
         let ticket: Ticket = serde_json::from_value(made).ok().filter(Ticket::sound).ok_or("OrienTube's answer couldn't be read, so nothing was uploaded.")?;
         let mut answer = json!({"video":ticket.id,"status":"uploading",
             "note":"It uploads in the background while Orien Wallet stays open. my_videos shows how far it is, and says ready once it can be watched."});

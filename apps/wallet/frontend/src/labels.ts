@@ -1641,20 +1641,16 @@ export const labels = [
   'Let the AI app on this computer look after your orders, and use Community if you switch that on. It never sees your keys, and it can’t send your coins or read your messages.',
   'This is a test version, and AI apps can’t connect to it. Use the regular Orien Wallet app instead.',
   'Your AI can use Orien Wallet', 'Stop', 'Stopped. Your AI can’t do anything here.', 'Start again',
-  'Trading is waiting for you', 'After you press Stop or close Orien Wallet, trading needs your approval again.', 'Approve',
   'Your AI apps', 'Claude app and Claude Code', 'Codex and the ChatGPT app', 'VS Code and Copilot CLI', 'Windsurf and Devin Desktop',
   'Restart {0} to finish', 'Last used {0}', 'Not used yet', 'Not found on this computer',
   'Another app', 'Any app on this computer that works with MCP', 'What to paste into it',
   'If the app asks for a command, paste this', 'Copy command', 'If the app has a settings file, add this to it', 'Copy settings',
   'What it can do', 'Look', 'See your orders, balances and prices.', 'Always on',
-  'Trade', 'Place orders, change their price and cancel them.', 'Off', 'Ask me', 'On',
-  'SOL it can spend in 24 hours', 'ORN it can sell in 24 hours', '{0} of {1} used', 'Trading uses “{0}” and no other wallet.',
-  'You see each trade, or a whole list at once, and press OK. Cancelling an order never needs an OK.',
-  'On means it trades without asking you, up to your limits.', 'Turn on without asking',
-  'Your AI read Community, so each trade asks you first.',
-  'Start a new chat in your AI app before you reset this. The old one still remembers what it read.',
+  'Trade', 'Off', 'On',
+  'The first OK after you open Orien Wallet also asks for your password, or Touch ID on a Mac.',
+  'You press OK for each trade or a whole list. Cancelling never needs an OK.',
   'Read Community, react, reply, post and upload videos. You see everything but reactions before it goes out.',
-  'Other people write what’s there. Posts that try to trick an AI are turned away, but one could still slip through. So once it has read Community, each trade asks you first.',
+  'Other people write what’s there. Posts that try to trick an AI are turned away, but one could still slip through, so read what you allow.',
   'What it did', 'Not done.', 'That didn’t work. Try again.',
   // What it did, a line each: {0} ORN at {1} SOL for each ORN.
   'Placed a buy order: {0} ORN at {1} SOL each', 'Placed a sell order: {0} ORN at {1} SOL each',
@@ -1665,13 +1661,14 @@ export const labels = [
   // What it did in Community, a line each.
   'Posted: “{0}”', 'Replied to {0}: “{1}”', 'Replied to {0}', 'Quoted {0}: “{1}”', 'Reacted {0} to {1}’s post', 'Reposted {0}’s post',
   'Deleted your post: “{0}”', 'Deleted your post', 'Uploaded the video “{0}”', 'Changed the video “{0}”', 'Delete post',
-  // The question, when it is set to "Ask me" (desktop/AiAsk.svelte). {0} is the AI app.
+  // The question before it does something (desktop/AiAsk.svelte). {0} is the AI app.
   '{0} wants to place a buy order', '{0} wants to place a sell order', '{0} wants to buy ORN now', '{0} wants to sell ORN now',
   '{0} wants to cancel a buy order', '{0} wants to cancel a sell order',
   '{0} wants to change the price of a buy order', '{0} wants to change the price of a sell order',
   'Nothing happens unless you allow it.', 'Price now', 'New price', 'Highest price per ORN', 'Lowest price per ORN',
   'You pay at most', 'You get at least', 'Don’t allow',
-  // The question to the person, for one change or a list of them (desktop/AiAsk.svelte). {0} is the AI app, {1} a member.
+  'Far above recent trades, which were about {0}.', 'Far below recent trades, which were about {0}.',
+  // The question for a list of changes, and for Community. {1} is how many, or a member.
   '{0} wants to make {1} changes', 'Change the price of a buy order', 'Change the price of a sell order',
   'You sell at most', 'Allow all {0}', 'Allow {0} of {1}',
   '{0} wants to post to Community', '{0} wants to reply to {1}', '{0} wants to quote {1}', '{0} wants to react to {1}’s post',

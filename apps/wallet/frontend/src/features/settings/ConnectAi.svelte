@@ -21,17 +21,15 @@
   import Tag from '@lucide/svelte/icons/tag';
   import Terminal from '@lucide/svelte/icons/terminal';
   import Trash from '@lucide/svelte/icons/trash-2';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Wind from '@lucide/svelte/icons/wind';
   import X from '@lucide/svelte/icons/x';
   import CopyButton from '../../components/CopyButton.svelte';
   import type { Label } from '../../labels.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { aiProblem, useAi, type Act, type AiApp, type AiRequest, type AiState, type Allowance, type Leave } from '../../services/ai.ts';
-  import { grouped, plain, toUnits } from '../../services/staking.ts';
+  import { aiProblem, useAi, type Act, type AiApp, type AiRequest, type AiState } from '../../services/ai.ts';
   import { ago } from '../exchange/clock.ts';
   import { engineText } from '../exchange/engine.ts';
-  import { commandLine, configText, logLine, needsPerson, readLimit, share, split } from './ai.ts';
+  import { commandLine, configText, logLine, split } from './ai.ts';
 
   /** Settings → Connect your AI (docs/connect-your-ai.md). The wallet decides everything; this only shows and asks. */
   const view = display();
@@ -45,33 +43,20 @@
   let problem = $state<{ where: string; text: string }>();
   /** What is being changed: an app's id, or the name of the row. */
   let busy = $state('');
-  let asking = $state(false);
   /** "Another app" was pressed open. */
   let byHand = $state(false);
   let all = $state(false);
-  /** "On" was pressed under Trade: what that means is said first, and a button of its own turns it on. */
-  let sure = $state(false);
-  let sol = $state('');
-  let orn = $state('');
   // A change since a read began makes that read old news.
   let changes = 0;
   let reading = false;
 
-  const same = (typed: string, saved: string) => readLimit(typed) === toUnits(saved);
-  const edited = $derived(!!now && (!same(sol, now.solDay) || !same(orn, now.ornDay)));
   const apps = $derived(split(now?.apps ?? []));
   // Its line only works while the wallet has it connected, so it is only shown then (or about to be).
   const open = $derived(byHand && (!!apps.other || busy === 'other'));
   // Just opening "Another app" is no news for the top of the page: that waits until the app was there once.
   const connected = $derived(!!now?.apps.some(app =>
-    app.connected && (app.id !== 'other' || app.lastSeen !== null || !now!.running || now!.needsApproval)));
+    app.connected && (app.id !== 'other' || app.lastSeen !== null || !now!.running)));
   const FEW = 12;
-
-  function show(next: AiState) {
-    if (!edited || !now) { sol = tidy(next.solDay); orn = tidy(next.ornDay); }
-    now = next;
-  }
-  const tidy = (amount: string) => { const units = toUnits(amount); return units === null ? amount : grouped(units); };
 
   async function read() {
     if (!ai || reading || busy) return;
@@ -79,7 +64,7 @@
     reading = true;
     try {
       const next = await ai.request({ kind: 'state' });
-      if (began === changes) { show(next); if (problem?.where === 'page') problem = undefined; }
+      if (began === changes) { now = next; if (problem?.where === 'page') problem = undefined; }
     } catch (error) {
       // Once the page is up, a missed look isn't worth a word: the next one is seconds away.
       if (!now) problem = { where: 'page', text: said(error) };
@@ -94,12 +79,12 @@
   });
 
   /** Makes a change and shows what came of it. Stop goes through whatever else is waiting. */
-  async function change(what: string, request: AiRequest, person = false): Promise<boolean> {
+  async function change(what: string, request: AiRequest): Promise<boolean> {
     if (!ai || (busy && what !== 'stop')) return false;
     changes++;
-    busy = what; asking = person; problem = undefined;
+    busy = what; problem = undefined;
     try {
-      show(await ai.request(request));
+      now = await ai.request(request);
       return true;
     } catch (error) {
       const text = said(error);
@@ -107,28 +92,7 @@
       return false;
     } finally {
       changes++;
-      if (busy === what) { busy = ''; asking = false; }
-    }
-  }
-
-  function allow(what: string, next: Partial<Allowance>) {
-    if (!now) return;
-    const { trade, solDay, ornDay } = now;
-    const wanted = { trade, solDay, ornDay, ...next };
-    return change(what, { kind: 'allow', ...wanted }, needsPerson(now, wanted));
-  }
-
-  async function trade(choice: Leave, warned = false) {
-    if (!now) return;
-    if (choice === 'on' && now.trade !== 'on' && !warned) { if (!sure) { sure = true; problem = undefined; } return; }
-    if (choice === now.trade || await allow('trade', { trade: choice })) sure = false;
-  }
-
-  async function saveLimits() {
-    const solDay = readLimit(sol), ornDay = readLimit(orn);
-    if (solDay === null || ornDay === null) { problem = { where: 'limits', text: t('Enter an amount, such as 12 or 0.25.') }; return; }
-    if (await allow('limits', { solDay: plain(solDay), ornDay: plain(ornDay) }) && now) {
-      sol = tidy(now.solDay); orn = tidy(now.ornDay);
+      if (busy === what) busy = '';
     }
   }
 
@@ -141,7 +105,6 @@
     if (await change(app.id, { kind: 'disconnect', app: app.id }) && app.id === 'other') byHand = false;
   }
 
-  const leaves: { id: Leave; label: Label }[] = [{ id: 'off', label: 'Off' }, { id: 'ask', label: 'Ask me' }, { id: 'on', label: 'On' }];
   const icons: Record<Act['kind'], typeof Eye> = {
     buy_order: ArrowDownLeft, buy_now: ArrowDownLeft, sell_order: ArrowUpRight, sell_now: ArrowUpRight, cancel: X, reprice: Tag,
     post: MessageSquare, reply: MessageSquare, quote: MessageSquare, react: Heart, repost: Repeat, delete_post: Trash,
@@ -152,9 +115,6 @@
     claude: Sparkle, codex: SquareTerminal, cursor: MousePointer, vscode: CodeXml, antigravity: Orbit, gemini: Terminal, windsurf: Wind, lmstudio: Cpu,
   };
   const tone = (act: Act) => act.kind.startsWith('buy') ? 'buy' : act.kind.startsWith('sell') ? 'sell' : '';
-  /** What the choice made under Trade means. While each trade asks because of Community, the row below says so. */
-  const trades = $derived<Label>(now?.trade === 'ask' ? 'You see each trade, or a whole list at once, and press OK. Cancelling an order never needs an OK.'
-    : now?.trade === 'on' && !now.guarded ? 'On means it trades without asking you, up to your limits.' : 'Place orders, change their price and cancel them.');
   // Until an app was there, the one set up by hand has no name of its own.
   const unnamed: Label = 'Another app';
   const nameOf = (app: AiApp) => app.name === unnamed ? t(unnamed) : app.name;
@@ -192,14 +152,6 @@
   </div>
 {/snippet}
 
-{#snippet limit(title: Label, used: string, most: string, value: string, set: (text: string) => void)}
-  <label class="limit">
-    <span class="txt"><b>{t(title)}</b><small>{format('{0} of {1} used', tidy(used), tidy(most))}</small></span>
-    <input class="amount" {value} oninput={event => { set(event.currentTarget.value); if (problem?.where === 'limits') problem = undefined; }} disabled={busy === 'limits'} inputmode="decimal" autocomplete="off" spellcheck="false"/>
-    <span class="meter" aria-hidden="true"><i style:width={share(used, most) * 100 + '%'}></i></span>
-  </label>
-{/snippet}
-
 {#snippet code(title: string, text: string, label: string)}
   <div class="row code">
     <span class="txt"><small>{title}</small><code>{text}</code></span>
@@ -224,13 +176,6 @@
         {#if now.running}<button class="action stop" disabled={busy === 'stop'} onclick={() => change('stop', { kind: 'stop' })}>{t('Stop')}</button>
         {:else}<button class="action primary" disabled={!!busy} onclick={() => change('start', { kind: 'start' })}>{t('Start again')}</button>{/if}
       </div>
-      {#if now.running && now.needsApproval}
-        <div class="row">
-          <i class="dot wait" aria-hidden="true"></i>
-          <span class="txt"><b>{t('Trading is waiting for you')}</b><small>{t('After you press Stop or close Orien Wallet, trading needs your approval again.')}</small>{@render trouble('approve')}</span>
-          <button class="action primary" disabled={!!busy} onclick={() => allow('approve', {})}>{t(busy === 'approve' ? 'Waiting for approval…' : 'Approve')}</button>
-        </div>
-      {/if}
     </div>
   {/if}
 
@@ -268,63 +213,33 @@
       <span class="txt"><b>{t('Look')}</b><small>{t('See your orders, balances and prices.')}</small></span>
       <span class="always">{t('Always on')}</span>
     </div>
-    <div class="row choice">
-      <span class="glyph" aria-hidden="true"><ArrowLeftRight size={17}/></span>
-      <span class="txt"><b id="ai-trade">{t('Trade')}</b><small role="status">{t(busy === 'trade' && asking ? 'Waiting for approval…' : trades)}</small>{#if !sure}{@render trouble('trade')}{/if}</span>
-      <span class="chips" role="group" aria-labelledby="ai-trade">
-        {#each leaves as choice}
-          <button class="ui-chip" type="button" aria-pressed={now.trade === choice.id} disabled={!!busy} onclick={() => trade(choice.id)}>{t(choice.label)}</button>
+    {#snippet offOn(what: 'trade' | 'community', set: boolean)}
+      <span class="chips" role="group" aria-labelledby={'ai-' + what}>
+        {#each [false, true] as on}
+          <button class="ui-chip" type="button" aria-pressed={set === on} disabled={!!busy}
+            onclick={() => { if (set !== on) void change(what, { kind: what, on }); }}>{t(on ? 'On' : 'Off')}</button>
         {/each}
       </span>
+    {/snippet}
+    <div class="row choice">
+      <span class="glyph" aria-hidden="true"><ArrowLeftRight size={17}/></span>
+      <span class="txt"><b id="ai-trade">{t('Trade')}</b>
+        <small>{t('You press OK for each trade or a whole list. Cancelling never needs an OK.')}</small>
+        <small>{t('The first OK after you open Orien Wallet also asks for your password, or Touch ID on a Mac.')}</small>
+        {@render trouble('trade')}
+      </span>
+      {@render offOn('trade', now.trade)}
     </div>
-    {#if sure}
-      <div class="row choice" role="alert">
-        <span class="glyph caution" aria-hidden="true"><TriangleAlert size={17}/></span>
-        <span class="txt"><b>{t('On means it trades without asking you, up to your limits.')}</b>{@render trouble('trade')}</span>
-        <span class="pair">
-          <button class="action" disabled={!!busy} onclick={() => trade('ask')}>{t('Ask me')}</button>
-          <button class="action primary" disabled={!!busy} onclick={() => trade('on', true)}>{t(busy === 'trade' ? 'Waiting for approval…' : 'Turn on without asking')}</button>
-        </span>
-      </div>
-    {/if}
-    {#if now.guarded}
-      <div class="row">
-        <span class="glyph caution" aria-hidden="true"><TriangleAlert size={17}/></span>
-        <span class="txt"><b>{t('Your AI read Community, so each trade asks you first.')}</b><small>{t('Start a new chat in your AI app before you reset this. The old one still remembers what it read.')}</small>{@render trouble('reset')}</span>
-        <button class="action" disabled={!!busy} onclick={() => change('reset', { kind: 'reset' }, true)}>{t(busy === 'reset' ? 'Waiting for approval…' : 'Reset')}</button>
-      </div>
-    {/if}
     <div class="row choice">
       <span class="glyph" aria-hidden="true"><MessageSquare size={17}/></span>
       <span class="txt"><b id="ai-community">{t('Community')}</b>
         <small>{t('Read Community, react, reply, post and upload videos. You see everything but reactions before it goes out.')}</small>
-        <small>{t('Other people write what’s there. Posts that try to trick an AI are turned away, but one could still slip through. So once it has read Community, each trade asks you first.')}</small>
+        <small>{t('Other people write what’s there. Posts that try to trick an AI are turned away, but one could still slip through, so read what you allow.')}</small>
         {@render trouble('community')}
       </span>
-      <span class="chips" role="group" aria-labelledby="ai-community">
-        {#each [false, true] as on}
-          <button class="ui-chip" type="button" aria-pressed={now.community === on} disabled={!!busy}
-            onclick={() => { if (now?.community !== on) void change('community', { kind: 'community', on }); }}>{t(on ? 'On' : 'Off')}</button>
-        {/each}
-      </span>
+      {@render offOn('community', now.community)}
     </div>
   </div>
-
-  {#if now.trade !== 'off'}
-    <h3>{t('Limits')}</h3>
-    <form class="group" onsubmit={event => { event.preventDefault(); if (edited) void saveLimits(); }}>
-      <div class="limits">
-        {@render limit('SOL it can spend in 24 hours', now.solUsed, now.solDay, sol, text => sol = text)}
-        {@render limit('ORN it can sell in 24 hours', now.ornUsed, now.ornDay, orn, text => orn = text)}
-      </div>
-      {#if now.wallet || edited}
-        <div class="row">
-          <span class="txt"><small>{now.wallet ? format('Trading uses “{0}” and no other wallet.', now.wallet.name) : ''}</small>{@render trouble('limits')}</span>
-          {#if edited}<button class="action primary" disabled={!!busy}>{t(busy !== 'limits' ? 'Save' : asking ? 'Waiting for approval…' : 'Saving…')}</button>{/if}
-        </div>
-      {/if}
-    </form>
-  {/if}
 
   <h3>{t('What it did')}</h3>
   <div class="group">
@@ -354,6 +269,7 @@
   button.row:hover { color: var(--ink); }
   .row .action { flex: none; max-width: 48%; white-space: normal; height: auto; padding-block: 7px; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .txt small { text-wrap: pretty; }
   .txt small + small { margin-top: 4px; }
   .txt b { color: var(--ink); font-weight: 510; font-size: 13.5px; }
   small { font-size: 12px; color: var(--dim); line-height: 1.45; }
@@ -365,28 +281,15 @@
   .row[aria-expanded=true] > :global(svg:last-child) { transform: rotate(180deg); }
   .dot { flex: none; width: 8px; height: 8px; margin: 0 10px; border-radius: 50%; background: var(--dim); }
   .dot.live { background: var(--good); }
-  .dot.wait { background: none; box-shadow: inset 0 0 0 2px var(--dim); }
   .stop { color: var(--danger, #e5675d); border-color: color-mix(in srgb, var(--danger, #e5675d) 45%, var(--stroke)); }
   .stop.action:enabled:hover { color: var(--danger, #e5675d); background: color-mix(in srgb, var(--danger, #e5675d) 12%, transparent); }
   /* In a narrow window the choice goes below its words instead of squeezing them. */
   .choice { flex-wrap: wrap; }
   .choice .txt { flex-basis: 200px; }
-  .chips, .pair { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 100%; margin-left: auto; }
-  .caution { color: var(--ink); }
-  .pair .action { max-width: 100%; }
+  .chips { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 100%; margin-left: auto; }
   .always { flex: none; max-width: 40%; text-align: right; font-size: 12px; }
   .code { align-items: flex-start; }
   code { display: block; margin-top: 3px; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-  /* Side by side with a line between; one above the other where that would squeeze them. */
-  .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); overflow-x: clip; }
-  .limit { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 66px; padding: 12px var(--gutter, 0px); margin-left: -1px; border: 1px solid var(--stroke); border-width: 0 0 1px 1px; }
-  /* The line below shows what is used, so it never lights up with the field. */
-  .limit.limit:focus-within { border-color: var(--stroke); }
-  .amount { flex: none; width: 104px; text-align: right; font-size: 15px; font-weight: 520; font-variant-numeric: tabular-nums; color: var(--ink);
-    background: var(--background); border: 1px solid var(--stroke); border-radius: 6px; padding: 8px 10px; }
-  /* What is used so far runs along the line below, from its left end. */
-  .meter { position: absolute; inset: auto 0 -1px; height: 2px; }
-  .meter i { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
   .done { align-items: baseline; min-height: 0; padding-block: 12px; }
   .done .glyph { align-self: flex-start; padding-top: 1px; }
   .done .buy { color: var(--good); }

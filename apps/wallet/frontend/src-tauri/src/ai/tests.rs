@@ -1,8 +1,5 @@
 use super::*;
 
-const SOL: u64 = 1_000_000_000;
-const HOUR: u64 = 3600;
-
 fn desk(name: &str) -> Desk {
     let root = std::env::temp_dir().join(format!("orien-ai-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -10,18 +7,9 @@ fn desk(name: &str) -> Desk {
     Desk::open(root)
 }
 
-fn sol(lamports: u64) -> Spend {
-    Spend { lamports, orn: 0 }
-}
-
-fn orn(orn: u64) -> Spend {
-    Spend { lamports: 0, orn }
-}
-
-fn approve(desk: &mut Desk, owner: &str, trade: Leave, limits: Spend) {
-    desk.approval = Some(Approval { owner: owner.into(), password: None, trade, limits });
-    desk.settings.trade = trade;
-    desk.settings.limits = limits;
+fn opened(desk: &mut Desk, owner: &str) {
+    desk.approval = Some(Approval { owner: owner.into(), password: None });
+    desk.settings.trading = true;
 }
 
 fn key(desk: &Desk, id: &str) -> String {
@@ -30,19 +18,53 @@ fn key(desk: &Desk, id: &str) -> String {
 
 /// What an AI can do is what is listed here, and nothing else.
 #[test]
-fn the_tools_read_and_trade_and_nothing_more() {
+fn the_tools_are_these_and_nothing_more() {
     let tools = tools();
-    let names: Vec<_> = tools.iter().map(|tool| tool.name).collect();
-    assert_eq!(names, ["wallet_status", "market", "my_orders", "my_trades", "place_order", "trade_now", "reprice_order", "cancel_order", "check_action"]);
-    let trading: Vec<_> = tools.iter().filter(|tool| tool.needs == Need::Trade).map(|tool| tool.name).collect();
-    assert_eq!(trading, ["place_order", "trade_now", "reprice_order", "cancel_order"]);
+    let of = |needs: Need| tools.iter().filter(|tool| tool.needs == needs).map(|tool| tool.name).collect::<Vec<_>>();
+    assert_eq!(of(Need::Look), ["wallet_status", "market", "my_orders", "my_trades", "check_action"]);
+    assert_eq!(of(Need::Trade), ["place_order", "trade_now", "reprice_order", "cancel_order"]);
+    assert_eq!(of(Need::Community), ["community_feed", "community_post", "community_pictures", "community_search", "community_notices", "my_community_profile", "my_videos"]);
+    assert_eq!(of(Need::Post), ["post_to_community", "reply_to_post", "react_to_post", "repost", "delete_my_post", "upload_video", "edit_video"]);
+    assert_eq!(of(Need::Several), [LIST]);
+    let list = tools.iter().find(|tool| tool.name == LIST).unwrap();
+    assert_eq!(list.input["properties"]["changes"]["items"]["properties"]["tool"]["enum"], json!([of(Need::Trade), of(Need::Post)].concat()));
     for tool in &tools {
         assert_eq!(tool.input["type"], "object", "{}", tool.name);
         assert_eq!(tool.input["additionalProperties"], false, "{}", tool.name);
-        for key in tool.input["required"].as_array().unwrap() {
+        for key in tool.input["required"].as_array().into_iter().flatten() {
             assert!(tool.input["properties"][key.as_str().unwrap()].is_object(), "{} {key}", tool.name);
         }
     }
+}
+
+/// A list is given back whole when one of its changes can't be read.
+#[test]
+fn a_list_is_read_before_anything_is_done() {
+    let tools = tools();
+    let list = tools.iter().find(|tool| tool.name == LIST).unwrap();
+    let read = |changes: Value| steps(list, &json!({ "changes": changes })).map(|steps| steps.iter().map(|step| step.tool).collect::<Vec<_>>());
+    let cancel = |id: &str| json!({ "tool": "cancel_order", "arguments": { "id": id } });
+    let reply = json!({ "tool": "reply_to_post", "arguments": { "post": 7, "text": "Hi" } });
+    assert_eq!(read(json!([cancel("a"), reply, cancel("b")])), Ok(vec!["cancel_order", "reply_to_post", "cancel_order"]));
+    assert_eq!(read(json!([cancel("a"), { "tool": "cancel_order" }])).unwrap_err(), "Nothing in the list was done. Change 2 isn't possible: cancel_order needs \"id\".");
+    assert!(read(json!([cancel("a"), cancel("a")])).unwrap_err().contains("Change 2 isn't possible: an earlier change is about the same order"));
+    // Not one that only reads, nor a list in a list.
+    for tool in ["my_orders", LIST, "send_coins", "check_action"] {
+        assert!(read(json!([{ "tool": tool, "arguments": {} }])).unwrap_err().contains("isn't one that makes a change"), "{tool}");
+    }
+    assert!(read(json!([])).is_err() && read(json!("all")).is_err() && read(json!(vec![reply.clone(); LIST_MOST + 1])).is_err());
+    assert!(read(json!(vec![reply; LIST_MOST])).is_ok());
+    let one = tools.iter().find(|tool| tool.name == "place_order").unwrap();
+    assert_eq!(steps(one, &json!({})).unwrap().len(), 1);
+}
+
+#[test]
+fn only_what_costs_nothing_goes_without_a_yes() {
+    let without: Vec<_> = ["buy_order", "sell_order", "buy_now", "sell_now", "cancel", "reprice", "post", "reply", "quote", "react", "repost", "delete_post", "upload_video", "edit_video", ""]
+        .into_iter()
+        .filter(|kind| !needs_yes(&Act { kind: (*kind).into(), ..Default::default() }))
+        .collect();
+    assert_eq!(without, ["cancel", "react"]);
 }
 
 #[test]
@@ -76,148 +98,43 @@ fn an_app_is_known_by_its_key_until_it_is_disconnected() {
     assert!(!desk.knows("claude", &first));
     let second = key(&desk, "claude");
     // Kept over a restart, unlike an approval.
-    approve(&mut desk, "me", Leave::On, sol(1));
+    opened(&mut desk, "me");
+    desk.settings.community = true;
     desk.save_settings().unwrap();
     let again = Desk::open(desk.root.clone());
     assert!(again.knows("claude", &second) && again.approval.is_none());
-    assert_eq!(again.may_trade("me").unwrap_err().0, WAITING);
-    // The last one gone: trading is off for whoever comes next.
+    assert!(again.settings.trading && again.settings.community);
+    // The last one gone: everything is off for whoever comes next.
     desk.connect("codex").unwrap();
     desk.disconnect("claude").unwrap();
     assert!(!desk.knows("claude", &second) && !desk.key_file("claude").exists());
     assert!(desk.approval.is_some());
     desk.disconnect("codex").unwrap();
-    assert!(desk.approval.is_none() && desk.settings.trade == Leave::Off);
+    assert!(desk.approval.is_none() && !desk.settings.trading && !desk.settings.community);
 }
 
 /// Nothing is allowed by a settings file that can't be read.
 #[test]
 fn an_unreadable_file_allows_nothing() {
     let desk = desk("unreadable");
-    std::fs::write(desk.root.join("ai.json"), b"{ \"trade\": \"on\", \"apps\": ").unwrap();
+    std::fs::write(desk.root.join("ai.json"), b"{ \"trading\": true, \"apps\": ").unwrap();
     let again = Desk::open(desk.root.clone());
-    assert!(again.settings.apps.is_empty() && again.settings.trade == Leave::Off);
+    assert!(again.settings.apps.is_empty() && !again.settings.trading && !again.settings.community);
     assert!(desk.root.join("ai.unreadable").exists());
 }
 
 #[test]
-fn trading_needs_the_person() {
-    let mut desk = desk("trading");
-    assert_eq!(desk.may_trade("me").unwrap_err().0, TRADING_OFF);
-    desk.settings.trade = Leave::On;
-    assert_eq!(desk.may_trade("me").unwrap_err().0, WAITING);
-    approve(&mut desk, "me", Leave::On, sol(1));
-    assert_eq!(desk.may_trade("me"), Ok(Leave::On));
-    assert_eq!(desk.may_trade("my other wallet").unwrap_err().0, OTHER_WALLET);
+fn trading_and_community_are_each_off_until_switched_on() {
+    let mut desk = desk("may");
+    let all = [Need::Look, Need::Trade, Need::Community, Need::Post];
+    let may = |desk: &Desk| all.map(|need| desk.may(need).err().map(|(why, _)| why));
+    assert_eq!(may(&desk), [None, Some(TRADING_OFF), Some(COMMUNITY_OFF), Some(COMMUNITY_OFF)]);
+    desk.settings.trading = true;
+    assert_eq!(may(&desk), [None, None, Some(COMMUNITY_OFF), Some(COMMUNITY_OFF)]);
+    (desk.settings.trading, desk.settings.community) = (false, true);
+    assert_eq!(may(&desk), [None, Some(TRADING_OFF), None, None]);
     desk.settings.running = false;
-    assert_eq!(desk.may_trade("me").unwrap_err().0, STOPPED);
-}
-
-/// Less than was approved is just saved; more is approved again.
-#[test]
-fn only_allowing_more_asks_for_the_password() {
-    let mut desk = desk("needs");
-    let limits = Spend { lamports: 200, orn: 1000 };
-    assert!(!desk.needs_person("me", Leave::Off, limits));
-    assert!(desk.needs_person("me", Leave::Ask, limits) && desk.needs_person("me", Leave::On, limits));
-    approve(&mut desk, "me", Leave::Ask, limits);
-    assert!(!desk.needs_person("me", Leave::Ask, limits) && !desk.needs_person("me", Leave::Off, limits));
-    assert!(!desk.needs_person("me", Leave::Ask, Spend { lamports: 100, orn: 1000 }));
-    assert!(desk.needs_person("me", Leave::Ask, Spend { lamports: 201, orn: 1000 }));
-    assert!(desk.needs_person("me", Leave::Ask, Spend { lamports: 200, orn: 1001 }));
-    assert!(desk.needs_person("me", Leave::On, limits), "no longer asked each time");
-    assert!(desk.needs_person("my other wallet", Leave::Ask, limits));
-    approve(&mut desk, "me", Leave::On, limits);
-    assert!(!desk.needs_person("me", Leave::Ask, limits));
-}
-
-/// Writing a higher limit into the file changes nothing without approval.
-#[test]
-fn the_file_never_raises_what_was_approved() {
-    let mut desk = desk("file");
-    approve(&mut desk, "me", Leave::On, Spend { lamports: 200, orn: 1000 });
-    desk.settings.limits = Spend { lamports: 9000, orn: 10 };
-    assert_eq!(desk.limits(), Spend { lamports: 200, orn: 10 });
-}
-
-#[test]
-fn orders_fit_the_limit_together() {
-    let mut desk = desk("limit");
-    approve(&mut desk, "me", Leave::On, Spend { lamports: SOL / 5, orn: 1000 * SOL });
-    // 0.15 of 0.2 SOL, set aside before it is placed.
-    desk.hold(1, sol(SOL * 15 / 100), None).unwrap();
-    let (why, say) = desk.hold(2, sol(SOL * 6 / 100), None).unwrap_err();
-    assert_eq!(why, "That would go over your limit of 0.2 SOL in 24 hours.");
-    assert!(say.contains("0.2 SOL in 24 hours, of which 0.05 SOL is left"), "{say}");
-    // ORN have a limit of their own.
-    desk.hold(3, orn(1000 * SOL), None).unwrap();
-    assert_eq!(desk.hold(4, orn(1), None).unwrap_err().0, "That would go over your limit of 1,000 ORN in 24 hours.");
-    // Placed: it counts once, not both as held and as placed.
-    desk.count(1, "a", sol(SOL * 15 / 100), false, 100);
-    assert_eq!(desk.held[&1], Spend::default());
-    desk.hold(2, sol(SOL * 5 / 100), None).unwrap();
-    assert!(desk.hold(5, sol(1), None).is_err());
-    // One that came to nothing gives its part back.
-    desk.held.remove(&2);
-    desk.hold(5, sol(SOL * 5 / 100), None).unwrap();
-    // Cancelling spends nothing and always fits.
-    desk.hold(6, Spend::default(), None).unwrap();
-}
-
-/// However it is timed, no 24 hours ever see more than the limit spent: an
-/// order counts while it is open, and for a day once it is over.
-#[test]
-fn an_order_counts_while_open_and_a_day_after() {
-    let mut desk = desk("day");
-    desk.count(1, "a", sol(100), false, 0);
-    desk.recount(30 * HOUR, |_| Became::Open);
-    assert_eq!(desk.used(), sol(100), "still open after a day");
-    // Cancelled with 40 of it bought.
-    desk.recount(31 * HOUR, |_| Became::Ended(sol(40)));
-    assert_eq!(desk.used(), sol(40));
-    // Over is over: it is never asked about again.
-    desk.recount(54 * HOUR, |_| panic!("asked about an order that is over"));
-    assert_eq!(desk.used(), sol(40));
-    desk.recount(55 * HOUR, |_| Became::Unknown);
-    assert_eq!(desk.used(), sol(0));
-    assert!(desk.record.counted.is_empty());
-    // Never more than it was placed for, whatever is said of it.
-    desk.count(2, "b", sol(100), false, 60 * HOUR);
-    desk.recount(60 * HOUR, |_| Became::Ended(sol(500)));
-    assert_eq!(desk.used(), sol(100));
-    // It counts after a restart too.
-    assert_eq!(Desk::open(desk.root.clone()).used(), sol(100));
-}
-
-/// Moving an order to a new price counts what is left of it once.
-#[test]
-fn a_repriced_order_counts_once() {
-    let mut desk = desk("reprice");
-    approve(&mut desk, "me", Leave::On, Spend { lamports: 0, orn: 100 });
-    desk.count(1, "offer-1", orn(100), false, 0);
-    assert!(desk.hold(2, orn(60), None).is_err());
-    // 40 of it sold, 60 left: only those 60 are free to be placed again.
-    let left = ("offer-1".to_string(), orn(60));
-    assert!(desk.hold(2, orn(61), Some(&left)).is_err());
-    desk.hold(2, orn(60), Some(&left)).unwrap();
-    desk.uncount("offer-1", orn(60));
-    desk.count(2, "offer-2", orn(60), false, 0);
-    desk.held.remove(&2);
-    assert_eq!(desk.used(), orn(100));
-    assert!(desk.hold(3, orn(1), None).is_err());
-    // The person's own order, repriced by an AI: it never counted, so it does now.
-    assert!(desk.hold(3, orn(5), Some(&("offer-9".to_string(), orn(5)))).is_err());
-}
-
-/// An AI's order that went into the person's own of the same price can't be
-/// told apart any more: taking that one down frees nothing.
-#[test]
-fn an_order_joined_to_the_persons_own_frees_nothing() {
-    let mut desk = desk("shared");
-    desk.count(1, "offer-1", orn(10), true, 0);
-    assert_eq!(desk.freed_by("offer-1", orn(50)), orn(0));
-    desk.uncount("offer-1", orn(50));
-    assert_eq!(desk.used(), orn(10));
+    assert_eq!(may(&desk), [Some(STOPPED); 4]);
 }
 
 #[test]
@@ -273,14 +190,14 @@ fn a_change_waits_for_the_person_and_tells_only_its_own_app() {
     assert!(going["what_now"].as_str().unwrap().starts_with("Still going."));
     assert!(busy());
     let (reply, answer) = mpsc::sync_channel(1);
-    lock(&QUESTIONS).insert(9002, Question { action: 9001, by: "claude".into(), app: "Claude".into(), act: Act { kind: "cancel".into(), ..Default::default() }, reply });
+    lock(&QUESTIONS).insert(9002, Question { action: 9001, by: "claude".into(), app: "Claude".into(), wallet: None, acts: vec![Act { kind: "reply".into(), ..Default::default() }; 3], reply });
     assert!(outcome("claude", 9001, Duration::ZERO).unwrap()["what_now"].as_str().unwrap().contains("say yes in Orien Wallet"));
     assert_eq!(next_question(0, Duration::ZERO).map(|asked| (asked.id, asked.app)), Some((9002, "Claude".into())));
     assert!(next_question(9002, Duration::ZERO).is_none(), "it was shown already");
     assert_eq!(ai_open(), [9002]);
-    ai_answer(9002, true);
-    ai_answer(9002, false);
-    assert_eq!(answer.recv(), Ok(true), "the first answer counts");
+    ai_answer(9002, true, vec![1], BTreeMap::from([("2".to_string(), "Hello".to_string())]));
+    ai_answer(9002, false, vec![], BTreeMap::new());
+    assert_eq!(answer.recv(), Ok(Some(Yes { skip: [1].into(), words: [(2, "Hello".to_string())].into() })), "the first answer counts");
     assert!(ai_open().is_empty());
 
     assert!(outcome("codex", 9001, Duration::ZERO).is_err(), "another app's action");
@@ -290,9 +207,17 @@ fn a_change_waits_for_the_person_and_tells_only_its_own_app() {
     assert_eq!(waiting.join().unwrap().unwrap()["id"], "offer-7");
     assert!(!busy());
 
+    // A no, and a yes to nothing at all.
+    for (allow, skip) in [(false, vec![]), (true, vec![0, 1])] {
+        let (reply, answer) = mpsc::sync_channel(1);
+        lock(&QUESTIONS).insert(9004, Question { action: 9001, by: "claude".into(), app: "Claude".into(), wallet: None, acts: vec![Act::default(); 2], reply });
+        ai_answer(9004, allow, skip, BTreeMap::new());
+        assert_eq!(answer.recv(), Ok(None));
+    }
+
     // Stop, or a lock: whoever waits for an answer is let go.
     let (reply, answer) = mpsc::sync_channel(1);
-    lock(&QUESTIONS).insert(9003, Question { action: 9001, by: "claude".into(), app: "Claude".into(), act: Act::default(), reply });
+    lock(&QUESTIONS).insert(9003, Question { action: 9001, by: "claude".into(), app: "Claude".into(), wallet: None, acts: vec![Act::default()], reply });
     let before = STOPS.load(Ordering::Acquire);
     end_all();
     assert_eq!(answer.recv_timeout(ANSWER), Err(mpsc::RecvTimeoutError::Disconnected));
@@ -304,7 +229,7 @@ fn a_change_waits_for_the_person_and_tells_only_its_own_app() {
 /// wouldn't tell it what to do.
 #[test]
 fn the_ai_is_told_what_to_do() {
-    for why in [SAID_NO, NO_ANSWER, STOPPED, TRADING_OFF, WAITING, OTHER_WALLET, CLOSED, "signed-out", "locked"] {
+    for why in [SAID_NO, NO_ANSWER, TAKEN_OUT, STOPPED, TRADING_OFF, COMMUNITY_OFF, OTHER_WALLET, CLOSED, "signed-out", "locked"] {
         assert_ne!(told(why.into()), why);
     }
     assert_eq!(told("Order not placed.".into()), "Order not placed.");

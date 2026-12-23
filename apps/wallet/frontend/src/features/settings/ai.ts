@@ -1,6 +1,7 @@
 import type { Label, Template } from '../../labels.ts';
 import type { Display } from '../../preferences.svelte.ts';
-import type { Act, AiApp, AiState, Allowance, Done } from '../../services/ai.ts';
+import type { Act, AiApp, AiState, Done } from '../../services/ai.ts';
+import { priceIn, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { grouped, toUnits } from '../../services/staking.ts';
 import { engineText } from '../exchange/engine.ts';
 
@@ -37,7 +38,19 @@ export function askTitle(app: string, acts: readonly Act[], { format }: Pick<Say
   }
 }
 
-type Line = { label: Label; value: string; strong?: boolean };
+/** `beside`: the same amount in SOL, which is what an order is fixed in, after the person's own money. */
+type Line = { label: Label; value: string; beside?: string; strong?: boolean };
+type Amount = Pick<Line, 'value' | 'beside'>;
+
+/** SOL, in the money the person has the Exchange in when what a SOL is worth in it is known. */
+export type Worth = (sol: string) => Amount;
+export const inSol: Worth = sol => ({ value: sol + ' SOL' });
+export function worthIn(chosen: Money, rates: Rates, locale?: string): Worth {
+  return sol => {
+    const units = toUnits(sol);
+    return units && rateOf(rates, chosen) ? { value: priceIn(Number(units) / 1e9, chosen, rates, locale), beside: sol + ' SOL' } : inSol(sol);
+  };
+}
 
 /** The most a post can hold, counted as the Community page counts it. */
 export const LONGEST = 500;
@@ -51,26 +64,35 @@ export const sendable = (act: Act, text: string) =>
   text.trim() ? lettersIn(text.trim()) <= LONGEST : !!act.pictures && act.kind !== 'quote';
 
 /** The figures of an order, one to a line. One that trades at once only knows the worst it can come to. A post has none but its photos, unless their files are shown. */
-export function askLines(act: Act): Line[] {
+export function askLines(act: Act, worth: Worth = inSol): Line[] {
   const lines: Line[] = [];
   if (act.pictures) return act.files?.length ? [] : [{ label: 'Photos', value: String(act.pictures) }];
   const [price, sum]: Label[] = act.kind === 'buy_now' ? ['Highest price per ORN', 'You pay at most']
     : act.kind === 'sell_now' ? ['Lowest price per ORN', 'You get at least']
     : [act.was ? 'New price' : 'Price per ORN', 'Total'];
   if (act.orn) lines.push({ label: 'Amount', value: act.orn + ' ORN' });
-  if (act.was) lines.push({ label: 'Price now', value: act.was + ' SOL' });
-  if (act.price) lines.push({ label: price!, value: act.price + ' SOL', strong: !!act.was });
+  if (act.was) lines.push({ label: 'Price now', ...worth(act.was) });
+  if (act.price) lines.push({ label: price!, ...worth(act.price), strong: !!act.was });
   const sol = total(act);
-  if (sol) lines.push({ label: sum!, value: sol + ' SOL', strong: !act.was });
+  if (sol) lines.push({ label: sum!, ...worth(sol), strong: !act.was });
   return lines;
 }
 
-/** One change of a list the person allows as a whole: what it is, and the figures its words leave out. */
-export function listLine(act: Act, d: Pick<Say, 't' | 'format'>): { text: string; lines: Line[] } {
-  const selling = act.side === 'sell', lines = askLines(act);
+/** What is said on an order's own line when its price is far from what ORN traded at lately. */
+export function farLine(act: Act, { format }: Pick<Say, 'format'>, worth: Worth = inSol): string | undefined {
+  if (!act.far || !act.recent) return;
+  const { value, beside } = worth(act.recent);
+  // Kept whole: a price never breaks over two lines.
+  const recent = (beside ? `${value} · ${beside}` : value).replaceAll(' ', '\u00a0');
+  return format(act.far === 'above' ? 'Far above recent trades, which were about {0}.' : 'Far below recent trades, which were about {0}.', recent);
+}
+
+/** One change of a list the person allows as a whole: what it is, and its figures. */
+export function listLine(act: Act, d: Pick<Say, 't' | 'format'>, worth: Worth = inSol): { text: string; lines: Line[] } {
+  const selling = act.side === 'sell', lines = askLines(act, worth);
   switch (act.kind) {
-    // Its words have the amount and the sum already.
-    case 'buy_order': case 'buy_now': case 'sell_order': case 'sell_now': return { text: triedLine(act, d), lines: lines.slice(1, -1) };
+    case 'buy_order': case 'buy_now': return { text: d.t('Buy ORN'), lines };
+    case 'sell_order': case 'sell_now': return { text: d.t('Sell ORN'), lines };
     case 'cancel': return { text: d.t(selling ? 'Cancel sell order' : 'Cancel buy order'), lines };
     case 'reprice': return { text: d.t(selling ? 'Change the price of a sell order' : 'Change the price of a buy order'), lines };
     default: return { text: triedLine({ ...act, text: undefined, emoji: undefined }, d), lines };
@@ -140,30 +162,6 @@ export function split(apps: readonly AiApp[]): { here: AiApp[]; missing: AiApp[]
     here: named.filter(app => app.found || app.connected), missing: named.filter(app => !app.found && !app.connected),
     other: apps.find(app => app.id === 'other' && app.connected),
   };
-}
-
-/**
- * A limit as typed, in billionths. "1,000" is a thousand, as the app writes it, but "0,2" is two
- * tenths, as much of the world writes it: read as 2 it would allow ten times what was meant.
- */
-export function readLimit(text: string): bigint | null {
-  const typed = text.trim();
-  if (!typed.includes(',') || /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(typed)) return toUnits(typed);
-  return /^\d*,\d*$/.test(typed) ? toUnits(typed.replace(',', '.')) : null;
-}
-
-/** How much of a limit is used, from 0 to 1. */
-export function share(used: string, limit: string): number {
-  const a = toUnits(used) ?? 0n, b = toUnits(limit) ?? 0n;
-  return a <= 0n ? 0 : b <= 0n || a >= b ? 1 : Number(a * 1000n / b) / 1000;
-}
-
-/** Whether the computer will ask for Touch ID or the password: only for allowing more than now. */
-export function needsPerson(now: AiState, next: Allowance): boolean {
-  if (next.trade === 'off') return false;
-  const more = (a: string, b: string) => (toUnits(a) ?? 0n) > (toUnits(b) ?? 0n);
-  return now.needsApproval || now.trade === 'off' || (now.trade === 'ask' && next.trade === 'on')
-    || more(next.solDay, now.solDay) || more(next.ornDay, now.ornDay);
 }
 
 /** What another app is given to start this wallet's side: one line, and as its settings file has it. */

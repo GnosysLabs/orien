@@ -1,27 +1,31 @@
 //! Connect your AI: lets an AI app on this computer (Claude, Codex, Cursor…)
-//! look after the person's Exchange orders, within what they allowed.
+//! look after the person's Exchange orders, and use Community for them.
 //!
 //! An AI app starts this program with `--mcp <app>` (`stdio`), which speaks
 //! the Model Context Protocol and passes each tool call to the running
 //! wallet over `bridge`'s connection, which only this computer can make.
 //! Everything is decided here, in the wallet, never by the AI:
 //!
-//! - Off until the person connects an app in Settings (`connect`).
-//! - Trading is off, asked every time, or allowed. It is approved like a
-//!   payment, for one wallet and with daily limits. The approval lives in
-//!   memory only, so it ends when the wallet is closed.
+//! - Off until the person connects an app in Settings (`connect`), and then
+//!   trading and Community are each off until switched on.
+//! - The person says yes to every trade, and to everything that goes out in
+//!   their name, in the wallet's own window. A list of changes takes one yes
+//!   (`LIST`). Only what costs nothing goes without: taking an order down,
+//!   and a reaction (`needs_yes`).
+//! - The first trade allowed after the wallet was opened is approved like a
+//!   payment too (`Call::unlock`). That lives in memory only.
 //! - There is no tool that sends coins, shows recovery words, reads messages
-//!   or Community, or changes these settings. Nothing another person wrote
-//!   reaches the AI from here, so nobody can slip it instructions.
+//!   or changes these settings. What other people wrote reaches the AI from
+//!   Community only, checked and marked as theirs (`social`).
 //! - Every change it made or was refused is written down, and Stop ends it
 //!   all at once.
 //!
 //! docs/connect-your-ai.md has the whole design.
-use crate::{alerts, device, exchange, exchange_cmd, money, payments};
+use crate::{alerts, device, exchange, exchange_cmd, payments};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     path::{Path, PathBuf},
     sync::{
         Condvar, Mutex, MutexGuard,
@@ -39,10 +43,6 @@ pub mod stdio;
 
 pub type Result<T> = std::result::Result<T, String>;
 
-/// How far back the limits count.
-const DAY: u64 = 24 * 60 * 60;
-/// What the limits start at.
-const FIRST_LIMITS: Spend = Spend { lamports: 200_000_000, orn: 1_000_000_000_000 };
 /// Lines of the log kept, and shown.
 const LOG_KEPT: usize = 500;
 const LOG_SHOWN: usize = 100;
@@ -55,14 +55,18 @@ const SAME: Duration = Duration::from_secs(120);
 const ANSWER: Duration = Duration::from_secs(10 * 60);
 /// Changes one computer's AI apps may have going at once.
 const AT_ONCE: usize = 6;
+/// The tool that makes several changes with one yes, and how many.
+const LIST: &str = "make_changes";
+const LIST_MOST: usize = 20;
 
 // What the person reads in the log (features/exchange/engine.ts has the
 // same sentences, so they are said in their language).
 const SAID_NO: &str = "You didn’t allow it.";
 const NO_ANSWER: &str = "You didn’t answer in time.";
+const TAKEN_OUT: &str = "You took this out of the list.";
 const STOPPED: &str = "You pressed Stop.";
 const TRADING_OFF: &str = "Trading was off.";
-const WAITING: &str = "Trading was waiting for your approval.";
+const COMMUNITY_OFF: &str = "Community was off for AI apps.";
 const OTHER_WALLET: &str = "Another wallet was open.";
 const CLOSED: &str = "The wallet was locked or closed.";
 
@@ -97,6 +101,21 @@ pub struct Tool {
 /// Every tool, always in the same order.
 pub fn tools() -> Vec<Tool> {
     let mut all = exchange_cmd::ai::tools();
+    all.extend(social::tools());
+    let each: Vec<&str> = all.iter().filter(|tool| matches!(tool.needs, Need::Trade | Need::Post)).map(|tool| tool.name).collect();
+    all.push(Tool {
+        name: LIST,
+        title: "Make several changes",
+        about: "Makes up to 20 changes, one after another, with one yes from the person instead of one for each. Use it whenever what they asked for takes more than one change: moving several orders, or answering several posts. The person sees the whole list and can take changes out or reword a post. SOL or ORN that an earlier change in the list frees counts for the later ones, and the wallet waits until it is back. First everything is checked: if one change isn't possible, nothing is done and the answer says which one. After that, each change stands for itself, and `results` says what became of each.",
+        input: json!({"type":"object","properties":{"changes":{"type":"array","minItems":1,"maxItems":LIST_MOST,"description":"The changes, in the order to make them.","items":{
+            "type":"object","properties":{
+                "tool":{"type":"string","enum":each,"description":"The tool that makes this change."},
+                "arguments":{"type":"object","description":"That tool's own arguments."},
+            },"required":["tool","arguments"],"additionalProperties":false,
+        }}},"required":["changes"],"additionalProperties":false}),
+        needs: Need::Several,
+        undoes: true,
+    });
     all.push(Tool {
         name: "check_action",
         title: "Check an action",
@@ -143,6 +162,12 @@ pub struct Act {
     /// Which kind of order is repriced or cancelled: "buy" or "sell".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<String>,
+    /// "above" or "below": the price is far from what ORN traded at lately,
+    /// `recent` SOL for one. The person is warned of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub far: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recent: Option<String>,
     /// The words posted, or a video's title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
@@ -158,35 +183,20 @@ pub struct Act {
     pub files: Vec<String>,
 }
 
-/// Coins an order puts at stake, in the smallest units.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Spend {
-    #[serde(default)]
+/// Coins of the wallet's, in the smallest units.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Coins {
     pub lamports: u64,
-    #[serde(default)]
     pub orn: u64,
-}
-
-impl Spend {
-    fn plus(self, other: Spend) -> Spend {
-        Spend { lamports: self.lamports.saturating_add(other.lamports), orn: self.orn.saturating_add(other.orn) }
-    }
-    fn less(self, other: Spend) -> Spend {
-        Spend { lamports: self.lamports.saturating_sub(other.lamports), orn: self.orn.saturating_sub(other.orn) }
-    }
-    fn least(self, other: Spend) -> Spend {
-        Spend { lamports: self.lamports.min(other.lamports), orn: self.orn.min(other.orn) }
-    }
 }
 
 /// A change that was checked and is ready to be made, once allowed.
 pub struct Plan {
     pub act: Act,
-    /// What counts against the day's limits.
-    pub spends: Spend,
-    /// The order this one takes the place of, and what is left of it: what
-    /// an AI put there no longer counts once it is gone.
-    pub replaces: Option<(String, Spend)>,
+    /// What it takes from the wallet, and what an order taken down for it
+    /// brings back: for the changes after it in a list.
+    pub takes: Coins,
+    pub frees: Coins,
     /// Makes it, and corrects `act` to what really happened.
     #[allow(clippy::type_complexity)]
     pub run: Box<dyn FnOnce(&Call, &mut Act) -> Result<Value> + Send>,
@@ -214,15 +224,6 @@ impl From<&str> for Refused {
 
 // ---- What is kept -----------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Leave {
-    #[default]
-    Off,
-    Ask,
-    On,
-}
-
 /// An app the person connected.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -239,16 +240,15 @@ struct Connected {
 #[serde(default)]
 struct Settings {
     running: bool,
-    trade: Leave,
-    limits: Spend,
-    /// The wallet trading was last approved for.
-    wallet: Option<String>,
+    /// Whether AI apps may trade, and use Community.
+    trading: bool,
+    community: bool,
     apps: BTreeMap<String, Connected>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { running: true, trade: Leave::Off, limits: FIRST_LIMITS, wallet: None, apps: BTreeMap::new() }
+        Settings { running: true, trading: false, community: false, apps: BTreeMap::new() }
     }
 }
 
@@ -264,50 +264,18 @@ struct Done {
     why: Option<String>,
 }
 
-/// What an AI's order counts towards the limits.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Counted {
-    /// When it was placed, or last seen still open: an order counts for as
-    /// long as it is open and for a day after, so no 24 hours ever see more
-    /// than the limit spent.
-    at: u64,
-    /// The order's id, as the Exchange has it.
-    pub order: String,
-    pub spend: Spend,
-    /// It may still come to less than this.
-    open: bool,
-    /// Joined to an order the person placed by hand: what is left of that
-    /// order says nothing of this part.
-    #[serde(default)]
-    shared: bool,
-}
-
-/// What became of an order an AI placed.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Became {
-    /// Still open or going on.
-    Open,
-    /// Over: this much was spent or sold.
-    Ended(Spend),
-    /// Can't be told now.
-    Unknown,
-}
-
-/// `ai-log.json`: what was done, and what counts towards the limits.
+/// `ai-log.json`: what was done.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Record {
     log: VecDeque<Done>,
-    counted: Vec<Counted>,
 }
 
-/// The person's approval to trade, in memory only.
+/// What the wallet was opened with for the first trade the person allowed,
+/// in memory only. The next ones need only their yes.
 struct Approval {
     owner: String,
     password: Option<Zeroizing<String>>,
-    trade: Leave,
-    /// As approved: what the file says never raises them.
-    limits: Spend,
 }
 
 struct Desk {
@@ -315,8 +283,6 @@ struct Desk {
     settings: Settings,
     record: Record,
     approval: Option<Approval>,
-    /// What changes now being made may spend, by action.
-    held: BTreeMap<u64, Spend>,
 }
 
 static DESK: Mutex<Option<Desk>> = Mutex::new(None);
@@ -355,7 +321,7 @@ impl Desk {
     fn open(root: PathBuf) -> Desk {
         let settings = read_file(&root.join("ai.json"));
         let record = read_file(&root.join("ai-log.json"));
-        Desk { root, settings, record, approval: None, held: BTreeMap::new() }
+        Desk { root, settings, record, approval: None }
     }
 
     fn save_settings(&self) -> Result<()> {
@@ -388,14 +354,15 @@ impl Desk {
         self.save_settings()
     }
 
-    /// Ends an app's access at once. With none left, trading is off again,
-    /// so the next one starts from the beginning.
+    /// Ends an app's access at once. With none left, everything is off
+    /// again, so the next one starts from the beginning.
     fn disconnect(&mut self, id: &str) -> Result<()> {
         let _ = std::fs::remove_file(self.key_file(id));
         self.settings.apps.remove(id);
         if self.settings.apps.is_empty() {
             self.approval = None;
-            self.settings.trade = Leave::Off;
+            self.settings.trading = false;
+            self.settings.community = false;
         }
         self.save_settings()
     }
@@ -417,111 +384,17 @@ impl Desk {
         }
     }
 
-    /// Whether an AI may trade with wallet `owner` now, and whether it has to
-    /// ask; or why not, for the person and for the AI.
-    fn may_trade(&self, owner: &str) -> std::result::Result<Leave, (&'static str, &'static str)> {
-        if !self.settings.running {
-            return Err((STOPPED, STOPPED_SAY));
-        }
-        if self.settings.trade == Leave::Off {
-            return Err((TRADING_OFF, "Trading is off for AI apps. The person can turn it on in Orien Wallet: Settings, Connect your AI."));
-        }
-        match &self.approval {
-            None => Err((WAITING, "Trading waits for the person's approval, which ends when Orien Wallet is closed. They can give it in Orien Wallet: Settings, Connect your AI, Approve.")),
-            Some(approval) if approval.owner != owner => {
-                Err((OTHER_WALLET, "Trading is allowed for another of the person's wallets than the one that is open. Ask them to open that wallet, or to allow trading for this one in Settings, Connect your AI."))
+    /// Whether an AI may do what needs `need` now; or why not, for the person
+    /// and for the AI.
+    fn may(&self, need: Need) -> std::result::Result<(), (&'static str, &'static str)> {
+        match need {
+            _ if !self.settings.running => Err((STOPPED, STOPPED_SAY)),
+            Need::Trade if !self.settings.trading => Err((TRADING_OFF, "Trading is off for AI apps. The person can turn it on in Orien Wallet: Settings, Connect your AI.")),
+            Need::Community | Need::Post if !self.settings.community => {
+                Err((COMMUNITY_OFF, "Community is off for AI apps. The person can turn it on in Orien Wallet: Settings, Connect your AI."))
             }
-            Some(approval) => Ok(approval.trade),
+            _ => Ok(()),
         }
-    }
-
-    /// Brings the orders that count up to date, and drops those over for a day.
-    fn recount(&mut self, now: u64, became: impl Fn(&Counted) -> Became) {
-        let mut ended = false;
-        for one in self.record.counted.iter_mut().filter(|one| one.open) {
-            match became(one) {
-                Became::Open => one.at = now,
-                Became::Ended(spend) => {
-                    one.spend = one.spend.least(spend);
-                    one.open = false;
-                    one.at = now;
-                    ended = true;
-                }
-                Became::Unknown => {}
-            }
-        }
-        let before = self.record.counted.len();
-        self.record.counted.retain(|one| one.spend != Spend::default() && now.saturating_sub(one.at) < DAY);
-        if ended || self.record.counted.len() != before {
-            self.save_record();
-        }
-    }
-
-    fn used(&self) -> Spend {
-        self.record.counted.iter().fold(Spend::default(), |sum, one| sum.plus(one.spend))
-    }
-
-    /// The limits in force: as approved, never more than is set.
-    fn limits(&self) -> Spend {
-        self.approval.as_ref().map_or(self.settings.limits, |approval| approval.limits.least(self.settings.limits))
-    }
-
-    /// How much of order `id` that an AI placed stops counting once what is
-    /// left of it is cancelled.
-    fn freed_by(&self, id: &str, left: Spend) -> Spend {
-        let ours: Vec<_> = self.record.counted.iter().filter(|one| one.order == id).collect();
-        if ours.iter().any(|one| one.shared) {
-            return Spend::default();
-        }
-        ours.iter().fold(Spend::default(), |sum, one| sum.plus(one.spend)).least(left)
-    }
-
-    /// Sets aside what a change may spend, or says which limit it is over.
-    fn hold(&mut self, action: u64, spends: Spend, replaces: Option<&(String, Spend)>) -> std::result::Result<(), (String, String)> {
-        if spends == Spend::default() {
-            return Ok(());
-        }
-        let freed = replaces.map_or(Spend::default(), |(id, left)| self.freed_by(id, *left));
-        let used = self.held.values().fold(self.used(), |sum, held| sum.plus(*held)).less(freed);
-        let (after, limits) = (used.plus(spends), self.limits());
-        let left = limits.less(used);
-        let over = |limit: String, left: String, coin: &str| {
-            let why = format!("That would go over your limit of {limit} {coin} in 24 hours.");
-            let say = format!(
-                "That would go over the person's limit for AI apps: {limit} {coin} in 24 hours, of which {left} {coin} is left. Open orders count too. Only the person can raise it, in Orien Wallet: Settings, Connect your AI."
-            );
-            Err((why, say))
-        };
-        if spends.lamports > 0 && after.lamports > limits.lamports {
-            return over(exchange::show_sol(limits.lamports), exchange::show_sol(left.lamports), "SOL");
-        }
-        if spends.orn > 0 && after.orn > limits.orn {
-            return over(money::show(limits.orn.into()), money::show(left.orn.into()), "ORN");
-        }
-        self.held.insert(action, spends);
-        Ok(())
-    }
-
-    /// An order was placed: it counts from now on.
-    fn count(&mut self, action: u64, order: &str, spend: Spend, shared: bool, now: u64) {
-        if let Some(held) = self.held.get_mut(&action) {
-            *held = held.less(spend);
-        }
-        self.record.counted.push(Counted { at: now, order: order.into(), spend, open: true, shared });
-        self.save_record();
-    }
-
-    /// What was left of sell order `id` was taken off the board.
-    fn uncount(&mut self, id: &str, left: Spend) {
-        let mut freed = self.freed_by(id, left);
-        for one in self.record.counted.iter_mut().rev().filter(|one| one.order == id) {
-            let part = one.spend.least(freed);
-            one.spend = one.spend.less(part);
-            one.open = false;
-            freed = freed.less(part);
-        }
-        self.record.counted.retain(|one| one.spend != Spend::default());
-        self.save_record();
     }
 
     fn note(&mut self, app: &str, act: Act, why: Option<String>, now: u64) {
@@ -530,15 +403,6 @@ impl Desk {
             self.record.log.pop_front();
         }
         self.save_record();
-    }
-
-    /// Whether allowing this needs Touch ID or the wallet's password: only
-    /// for more than is approved now (features/settings/ai.ts, `needsPerson`).
-    fn needs_person(&self, owner: &str, trade: Leave, limits: Spend) -> bool {
-        trade != Leave::Off
-            && self.approval.as_ref().is_none_or(|now| {
-                now.owner != owner || (now.trade == Leave::Ask && trade == Leave::On) || limits.lamports > now.limits.lamports || limits.orn > now.limits.orn
-            })
     }
 
     /// The name to show for an app.
@@ -612,20 +476,27 @@ impl Call {
     pub fn password(&self) -> Result<Option<Zeroizing<String>>> {
         self.still()?;
         with_desk(&self.app, |desk| {
-            desk.may_trade(&self.owner).map_err(|(why, _)| why)?;
-            desk.approval.as_ref().map(|approval| approval.password.clone()).ok_or(WAITING)
+            desk.may(Need::Trade).map_err(|(why, _)| why)?;
+            desk.approval.as_ref().filter(|approval| approval.owner == self.owner).map(|approval| approval.password.clone()).ok_or(CLOSED)
         })?
         .map_err(str::to_string)
     }
 
-    /// Order `order` was placed and counts towards the limits.
-    pub fn count(&self, order: &str, spend: Spend, shared: bool) {
-        let _ = with_desk(&self.app, |desk| desk.count(self.action, order, spend, shared, exchange::now()));
-    }
-
-    /// What was left of sell order `order` is off the board.
-    pub fn uncount(&self, order: &str, left: Spend) {
-        let _ = with_desk(&self.app, |desk| desk.uncount(order, left));
+    /// Opens the wallet for trading, once each time the app was started or
+    /// locked: Touch ID or the password, as for a payment.
+    fn unlock(&self) -> Result<()> {
+        // Two at once would ask twice.
+        static OPENING: Mutex<()> = Mutex::new(());
+        let _one = lock(&OPENING);
+        let generation = self.still()?;
+        if with_desk(&self.app, |desk| desk.approval.as_ref().is_some_and(|approval| approval.owner == self.owner))? {
+            return Ok(());
+        }
+        let password = exchange_cmd::ai::approve(&self.app, generation, &self.owner, "let your AI trade with this wallet")
+            .map_err(|why| if why.to_lowercase().ends_with("approval cancelled.") { SAID_NO.into() } else { why })?;
+        // Not when Stop was pressed or the wallet locked while it asked.
+        self.still()?;
+        with_desk(&self.app, |desk| desk.approval = Some(Approval { owner: self.owner.clone(), password }))
     }
 
     /// A name for this change that no other has.
@@ -635,21 +506,11 @@ impl Call {
 
     /// What the AI may know of its permissions.
     pub fn allowance(&self) -> Result<Value> {
-        recount(&self.app, &self.owner);
         with_desk(&self.app, |desk| {
-            let (limits, used) = (desk.limits(), desk.used());
-            let left = limits.less(used);
-            let mut told = json!({
-                "trading": match desk.may_trade(&self.owner) { Ok(Leave::On) => "allowed", Ok(_) => "allowed, and the person is asked each time", Err(_) => "not allowed now" },
-                "limit_sol_24h": exchange::show_sol(limits.lamports),
-                "limit_orn_24h": money::show(limits.orn.into()),
-                "left_sol": exchange::show_sol(left.lamports),
-                "left_orn": money::show(left.orn.into()),
-            });
-            if let Err((_, say)) = desk.may_trade(&self.owner) {
-                told["why"] = say.into();
-            }
-            told
+            json!({
+                "trading": if desk.may(Need::Trade).is_ok() { "on: the person says yes to each trade first" } else { "off: the person can turn it on in Settings, Connect your AI" },
+                "community": if desk.may(Need::Community).is_ok() { "on" } else { "off: the person can turn it on in Settings, Connect your AI" },
+            })
         })
     }
 }
@@ -663,18 +524,6 @@ fn open_wallet(app: &AppHandle) -> Option<(u64, String)> {
         std::thread::sleep(Duration::from_millis(250));
     }
     None
-}
-
-/// Brings the count up to date with what became of the orders.
-fn recount(app: &AppHandle, owner: &str) {
-    let _ = with_desk(app, |desk| {
-        if desk.record.counted.iter().any(|one| one.open) {
-            let look = exchange_cmd::ai::Ledgers::read(&desk.root, owner);
-            desk.recount(exchange::now(), |one| look.became(one));
-        } else {
-            desk.recount(exchange::now(), |_| Became::Unknown);
-        }
-    });
 }
 
 /// Whether AI apps can be connected to this copy: `bridge` listens only for
@@ -722,7 +571,18 @@ fn answered(app: &AppHandle, by: &str, key: &str, body: &Value) -> Result<Value>
             call.still().map_err(told)?;
             Ok(answer)
         }
-        (_, Need::Trade) => act(call, tool.name, args),
+        (_, Need::Community) => {
+            let may = || with_desk(app, |desk| desk.may(Need::Community).map_err(|(_, say)| say.to_string()))?;
+            may()?;
+            let answer = social::read(&call, tool.name, args).map_err(told)?;
+            call.still().map_err(told)?;
+            may()?;
+            Ok(answer)
+        }
+        (_, Need::Trade | Need::Post | Need::Several) => {
+            let steps = steps(&tool, args)?;
+            act(call, format!("{} {args}", tool.name), tool.needs == Need::Several, steps)
+        }
     }
 }
 
@@ -734,7 +594,9 @@ fn told(why: String) -> String {
         SAID_NO => "The person said no to this in Orien Wallet. Don't ask again unless they tell you to.".into(),
         NO_ANSWER => "The person didn't answer in Orien Wallet within 10 minutes, so nothing was done. Tell them, and don't ask again by yourself.".into(),
         OTHER_WALLET => "The person switched to another wallet, so this was not done.".into(),
-        WAITING | TRADING_OFF => "Trading was turned off or needs the person's approval again, so this was not done. They can see to it in Orien Wallet: Settings, Connect your AI.".into(),
+        TAKEN_OUT => "The person took this out of the list, so it was not done. Don't ask for it again unless they tell you to.".into(),
+        TRADING_OFF => "The person turned trading off for AI apps, so this was not done. They can turn it on in Orien Wallet: Settings, Connect your AI.".into(),
+        COMMUNITY_OFF => "The person turned Community off for AI apps, so this was not done. They can turn it on in Orien Wallet: Settings, Connect your AI.".into(),
         "signed-out" => "Orien Wallet isn't signed in to Orien Network. Ask the person to sign in there first.".into(),
         "locked" => LOCKED_SAY.into(),
         _ => why,
@@ -766,8 +628,42 @@ fn already(actions: &[Action], by: &str, asked: &str) -> Option<u64> {
     actions.iter().rev().filter(same).find(counts).map(|action| action.id)
 }
 
-fn act(mut call: Call, tool: &'static str, args: &Value) -> Result<Value> {
-    let asked = format!("{tool} {args}");
+/// One change: the only one of a call, or one of its list.
+struct Step {
+    tool: &'static str,
+    needs: Need,
+    args: Value,
+}
+
+/// The changes a call is for.
+fn steps(tool: &Tool, args: &Value) -> Result<Vec<Step>> {
+    if tool.needs != Need::Several {
+        return Ok(vec![Step { tool: tool.name, needs: tool.needs, args: args.clone() }]);
+    }
+    let list = args["changes"].as_array().filter(|list| (1..=LIST_MOST).contains(&list.len())).ok_or_else(|| format!("changes is a list of 1 to {LIST_MOST} changes."))?;
+    let (tools, mut orders) = (tools(), Vec::new());
+    let step = |change: &Value| -> Result<Step> {
+        let name = change["tool"].as_str().unwrap_or_default();
+        let tool = tools.iter().find(|tool| tool.name == name && matches!(tool.needs, Need::Trade | Need::Post)).ok_or("its tool isn't one that makes a change.")?;
+        let args = if change["arguments"].is_null() { json!({}) } else { change["arguments"].clone() };
+        check_args(tool, &args)?;
+        if let Some(id) = args["id"].as_str() {
+            if orders.contains(&id.to_string()) {
+                return Err("an earlier change is about the same order. Leave one of them out.".into());
+            }
+            orders.push(id.to_string());
+        }
+        Ok(Step { tool: tool.name, needs: tool.needs, args })
+    };
+    list.iter().map(step).enumerate().map(|(at, step)| step.map_err(|why| nothing_done(at, &why))).collect()
+}
+
+/// Why a list was given back whole.
+fn nothing_done(at: usize, why: &str) -> String {
+    format!("Nothing in the list was done. Change {} isn't possible: {why}", at + 1)
+}
+
+fn act(mut call: Call, asked: String, list: bool, steps: Vec<Step>) -> Result<Value> {
     let by = call.by.clone();
     {
         let mut actions = lock(&ACTIONS);
@@ -786,11 +682,10 @@ fn act(mut call: Call, tool: &'static str, args: &Value) -> Result<Value> {
         call.action = NEXT.fetch_add(1, Ordering::Relaxed);
         actions.push(Action { id: call.action, by: by.clone(), asked, done: None });
     }
-    let (id, args) = (call.action, args.clone());
+    let id = call.action;
     std::thread::spawn(move || {
-        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| carry_out(&call, tool, &args)));
-        let _ = with_desk(&call.app, |desk| desk.held.remove(&call.action));
-        finish(id, made.unwrap_or_else(|_| Err("Something went wrong in Orien Wallet. Look at the orders before you do anything else.".into())));
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| carry_out(&call, list, &steps)));
+        finish(id, made.unwrap_or_else(|_| Err("Something went wrong in Orien Wallet. Look at what is there now before you do anything else.".into())));
     });
     outcome(&by, id, PATIENCE)
 }
@@ -806,7 +701,7 @@ fn finish(id: u64, result: Result<Value>) {
 fn outcome(by: &str, id: u64, patience: Duration) -> Result<Value> {
     let going = |actions: &mut Vec<Action>| actions.iter().any(|action| action.id == id && action.by == by && action.done.is_none());
     let (actions, _) = FINISHED.wait_timeout_while(lock(&ACTIONS), patience, going).unwrap_or_else(|poisoned| poisoned.into_inner());
-    let action = actions.iter().find(|action| action.id == id && action.by == by).ok_or("There is no action with that number, or it was more than an hour ago. Look at the orders instead.")?;
+    let action = actions.iter().find(|action| action.id == id && action.by == by).ok_or("There is no action with that number, or it was more than an hour ago. Look at what is there now instead.")?;
     match &action.done {
         Some((_, result)) => result.clone(),
         None => Ok(json!({
@@ -821,55 +716,123 @@ fn outcome(by: &str, id: u64, patience: Duration) -> Result<Value> {
     }
 }
 
-/// Checks a change, asks the person if they want that, makes it, and writes
-/// it down.
-fn carry_out(call: &Call, tool: &str, args: &Value) -> Result<Value> {
-    // Not allowed at all: still looked at, so the log says what was tried.
-    let allowed = with_desk(&call.app, |desk| desk.may_trade(&call.owner))?;
+/// Whether the person says yes to this first. Only what costs nothing goes
+/// without: taking an order down, which brings their own coins back, and a
+/// reaction.
+fn needs_yes(act: &Act) -> bool {
+    !matches!(act.kind.as_str(), "cancel" | "react")
+}
+
+/// Checks one change and gets it ready. One that isn't allowed at all is
+/// still looked at, so the log says what was tried.
+fn look_at(call: &Call, step: &Step, ahead: &exchange_cmd::ai::Ahead) -> std::result::Result<Plan, Refused> {
+    let allowed = with_desk(&call.app, |desk| desk.may(step.needs))?;
+    let plan = if step.needs == Need::Post { social::prepare(call, step.tool, &step.args) } else { exchange_cmd::ai::prepare(call, step.tool, &step.args, ahead) };
+    match (plan, allowed) {
+        (Ok(plan), Ok(())) => Ok(plan),
+        (Ok(plan), Err((why, say))) => Err(Refused { say: say.into(), log: Some((plan.act, why.into())) }),
+        (Err(refused), Ok(())) => Err(Refused { say: told(refused.say), log: refused.log }),
+        (Err(refused), Err((_, say))) => Err(Refused { say: say.into(), log: refused.log }),
+    }
+}
+
+/// A change that is ready, and why it won't be made after all, once known.
+struct Ready {
+    needs: Need,
+    plan: Plan,
+    not: Option<&'static str>,
+}
+
+/// Checks the changes, asks the person if they want them, makes them in
+/// their order, and writes each down.
+fn carry_out(call: &Call, list: bool, steps: &[Step]) -> Result<Value> {
     let note = |act: Act, why: Option<String>| {
         let _ = with_desk(&call.app, |desk| desk.note(&call.by, act, why, exchange::now()));
     };
-    let plan = match (exchange_cmd::ai::prepare(call, tool, args), allowed) {
-        (Ok(plan), Ok(_)) => plan,
-        (Ok(plan), Err((why, say))) => {
-            note(plan.act, Some(why.into()));
-            return Err(say.into());
-        }
-        (Err(refused), allowed) => {
-            if let Some((act, why)) = refused.log {
-                note(act, Some(why));
+    let given_back = |at: usize, why: String| if list { nothing_done(at, &why) } else { why };
+    // All of them before any is made, or asked about.
+    let mut ahead = exchange_cmd::ai::Ahead::default();
+    let mut ready = Vec::new();
+    for (at, step) in steps.iter().enumerate() {
+        match look_at(call, step, &ahead) {
+            Ok(plan) => {
+                ahead.after(&plan);
+                ready.push(Ready { needs: step.needs, plan, not: None });
             }
-            return Err(allowed.err().map_or_else(|| told(refused.say), |(_, say)| say.into()));
+            Err(refused) => {
+                if let Some((act, why)) = refused.log {
+                    note(act, Some(why));
+                }
+                return Err(given_back(at, refused.say));
+            }
         }
-    };
-    recount(&call.app, &call.owner);
-    let Plan { mut act, spends, replaces, run } = plan;
-    if let Err((why, say)) = with_desk(&call.app, |desk| desk.hold(call.action, spends, replaces.as_ref()))? {
-        note(act, Some(why));
-        return Err(say);
     }
-    let made = (|| {
-        if let Ok(Leave::Ask) = allowed {
-            ask(call, &act)?;
-        }
-        // Also what may have changed while the person was asked: Stop, a lower
-        // limit, trading off.
-        with_desk(&call.app, |desk| {
-            desk.may_trade(&call.owner).map_err(|(why, _)| why.to_string())?;
-            let held = desk.held.remove(&call.action);
-            held.map_or(Ok(()), |_| desk.hold(call.action, spends, replaces.as_ref()).map_err(|(why, _)| why))
-        })??;
-        call.still()?;
-        run(call, &mut act)
-    })();
-    note(act, made.as_ref().err().cloned());
-    made.map_err(told)
+    let whole = agree(call, &mut ready).err();
+    // Not opened for one: the person isn't asked again for each of the rest.
+    let mut shut: Option<String> = None;
+    let mut results = Vec::new();
+    for Ready { needs, plan: Plan { mut act, run, .. }, not } in ready {
+        let made = (|| {
+            // The person's no to all of it, but for what needs no yes.
+            if let Some(why) = whole.as_ref().filter(|_| act.kind != "react") {
+                return Err(why.clone());
+            }
+            if let Some(why) = not {
+                return Err(why.into());
+            }
+            // Also what may have changed while the person was asked, or an
+            // earlier change was made: Stop, or trading off.
+            with_desk(&call.app, |desk| desk.may(needs))?.map_err(|(why, _)| why.to_string())?;
+            if needs == Need::Trade && needs_yes(&act) {
+                if let Some(why) = &shut {
+                    return Err(why.clone());
+                }
+                call.unlock().inspect_err(|why| shut = Some(why.clone()))?;
+            }
+            call.still()?;
+            run(call, &mut act)
+        })();
+        note(act, made.as_ref().err().cloned());
+        results.push(made.map_err(told));
+    }
+    if !list {
+        return results.remove(0);
+    }
+    if let Some(why) = whole.filter(|_| results.iter().all(Result::is_err)) {
+        return Err(told(why));
+    }
+    let shown = |(at, result): (usize, Result<Value>)| match result {
+        Ok(answer) => json!({ "change": at + 1, "done": true, "answer": answer }),
+        Err(why) => json!({ "change": at + 1, "done": false, "why": why }),
+    };
+    Ok(json!({ "results": results.into_iter().enumerate().map(shown).collect::<Vec<_>>() }))
 }
 
-/// Whether a change is being made or waits for the person: the wallet isn't
-/// updated and reopened meanwhile.
+/// Asks the person about the changes that need their yes, takes out what
+/// they took out, and puts in the words they changed. An error is why none
+/// of them is made.
+fn agree(call: &Call, ready: &mut [Ready]) -> Result<()> {
+    if !ready.iter().any(|one| needs_yes(&one.plan.act)) {
+        return Ok(());
+    }
+    // All of it, to be read in one piece. Only a reaction isn't even worth a line.
+    let mut shown: Vec<&mut Ready> = ready.iter_mut().filter(|one| one.plan.act.kind != "react").collect();
+    let answer = ask(call, shown.iter().map(|one| one.plan.act.clone()).collect(), shown.iter().any(|one| one.needs == Need::Trade))?;
+    for (at, one) in shown.iter_mut().enumerate() {
+        if answer.skip.contains(&at) {
+            one.not = Some(TAKEN_OUT);
+        }
+        if let Some(words) = answer.words.get(&at).filter(|_| matches!(one.plan.act.kind.as_str(), "post" | "reply" | "quote")) {
+            one.plan.act.text = Some(words.clone()).filter(|words| !words.is_empty());
+        }
+    }
+    Ok(())
+}
+
+/// Whether a change is being made or waits for the person, or a video is
+/// being sent: the wallet isn't updated and reopened meanwhile.
 pub fn busy() -> bool {
-    lock(&ACTIONS).iter().any(|action| action.done.is_none())
+    lock(&ACTIONS).iter().any(|action| action.done.is_none()) || social::uploading()
 }
 
 // ---- Asking the person ---------------------------------------------------------------------
@@ -879,8 +842,19 @@ struct Question {
     action: u64,
     by: String,
     app: String,
-    act: Act,
-    reply: mpsc::SyncSender<bool>,
+    /// The wallet it trades with, if there are several.
+    wallet: Option<String>,
+    acts: Vec<Act>,
+    /// None is a no.
+    reply: mpsc::SyncSender<Option<Yes>>,
+}
+
+/// The person's yes, by the change's place in the question: those they took
+/// out, and what a post is to say instead.
+#[derive(Debug, Default, PartialEq)]
+struct Yes {
+    skip: BTreeSet<usize>,
+    words: BTreeMap<usize, String>,
 }
 
 static QUESTIONS: Mutex<BTreeMap<u64, Question>> = Mutex::new(BTreeMap::new());
@@ -892,31 +866,41 @@ fn asking(action: u64) -> bool {
 
 /// Asks the person in the window (desktop/AiAsk.svelte) and waits. An error
 /// is why not, in the log's words.
-fn ask(call: &Call, act: &Act) -> Result<()> {
+fn ask(call: &Call, acts: Vec<Act>, trades: bool) -> Result<Yes> {
     let name = with_desk(&call.app, |desk| desk.name(&call.by))?;
+    let wallet = if trades { wallet_name(&call.app, call.still()?, &call.owner) } else { None };
     let (reply, answer) = mpsc::sync_channel(1);
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    lock(&QUESTIONS).insert(id, Question { action: call.action, by: call.by.clone(), app: name.clone(), act: act.clone(), reply });
+    lock(&QUESTIONS).insert(id, Question { action: call.action, by: call.by.clone(), app: name.clone(), wallet, acts, reply });
     ASKED.notify_all();
     if !alerts::watching(&call.app) {
-        alerts::tell(&call.app, &exchange_cmd::ai::in_language(&format!("{name} wants to change your orders. Open Orien Wallet to answer.")));
+        let wants = if trades { "change your orders" } else { "use Community" };
+        alerts::tell(&call.app, &exchange_cmd::ai::in_language(&format!("{name} wants to {wants}. Open Orien Wallet to answer.")));
     }
     let answered = answer.recv_timeout(ANSWER);
     lock(&QUESTIONS).remove(&id);
     match answered {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(SAID_NO.into()),
+        Ok(Some(yes)) => Ok(yes),
+        Ok(None) => Err(SAID_NO.into()),
         Err(mpsc::RecvTimeoutError::Timeout) => Err(NO_ANSWER.into()),
         // Taken away: Stop, a lock or a disconnect.
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(call.ended().into()),
     }
 }
 
+/// What the person calls the wallet `owner`, if they have several.
+fn wallet_name(app: &AppHandle, generation: u64, owner: &str) -> Option<String> {
+    let wallets = payments::current(app, generation, owner).ok()?.wallets;
+    wallets.iter().find(|wallet| wallets.len() > 1 && wallet.address == owner).map(|wallet| wallet.name.clone())
+}
+
 #[derive(Serialize)]
 pub struct Asked {
     id: u64,
     app: String,
-    act: Act,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wallet: Option<String>,
+    acts: Vec<Act>,
 }
 
 /// The oldest question after `after`, if one comes within a short wait. The
@@ -929,7 +913,7 @@ pub async fn ai_ask(after: u64) -> Option<Asked> {
 fn next_question(after: u64, wait: Duration) -> Option<Asked> {
     let none = |questions: &mut BTreeMap<u64, Question>| questions.range(after.saturating_add(1)..).next().is_none();
     let (questions, _) = ASKED.wait_timeout_while(lock(&QUESTIONS), wait, none).unwrap_or_else(|poisoned| poisoned.into_inner());
-    questions.range(after.saturating_add(1)..).next().map(|(id, question)| Asked { id: *id, app: question.app.clone(), act: question.act.clone() })
+    questions.range(after.saturating_add(1)..).next().map(|(id, question)| Asked { id: *id, app: question.app.clone(), wallet: question.wallet.clone(), acts: question.acts.clone() })
 }
 
 /// The questions still waiting, so the window can drop the others.
@@ -939,9 +923,12 @@ pub fn ai_open() -> Vec<u64> {
 }
 
 #[tauri::command]
-pub fn ai_answer(id: u64, allow: bool) {
+pub fn ai_answer(id: u64, allow: bool, skip: Vec<usize>, words: BTreeMap<String, String>) {
     if let Some(question) = lock(&QUESTIONS).remove(&id) {
-        let _ = question.reply.send(allow);
+        let skip: BTreeSet<usize> = skip.into_iter().collect();
+        let any = (0..question.acts.len()).any(|at| !skip.contains(&at));
+        let words = words.into_iter().filter_map(|(at, words)| Some((at.parse().ok()?, words))).collect();
+        let _ = question.reply.send((allow && any).then_some(Yes { skip, words }));
     }
 }
 
@@ -953,7 +940,8 @@ pub enum Request {
     State,
     Connect { app: String },
     Disconnect { app: String },
-    Allow { trade: Leave, sol_day: String, orn_day: String },
+    Trade { on: bool },
+    Community { on: bool },
     Stop,
     Start,
 }
@@ -961,7 +949,7 @@ pub enum Request {
 /// Settings, Connect your AI: does what the person asked there and answers
 /// how things stand.
 #[tauri::command]
-pub async fn ai_request(app: AppHandle, generation: u64, owner: String, request: Request) -> Result<Value> {
+pub async fn ai_request(app: AppHandle, generation: u64, request: Request) -> Result<Value> {
     // Stop never waits for anything.
     if let Request::Stop = request {
         stop(&app)?;
@@ -969,18 +957,18 @@ pub async fn ai_request(app: AppHandle, generation: u64, owner: String, request:
     crate::check_session(app.clone(), generation).map_err(str::to_string)?;
     tauri::async_runtime::spawn_blocking(move || {
         if available(&app) {
-            change(&app, generation, &owner, request)?;
+            change(&app, request)?;
         }
-        state(&app, generation, &owner)
+        state(&app)
     })
     .await
     .map_err(|_| "unavailable".to_string())?
 }
 
-/// Ends everything an AI has going, as far as it can still be ended, and
-/// the approval to trade with it.
+/// Ends everything an AI has going, as far as it can still be ended.
 fn end_all() {
     STOPS.fetch_add(1, Ordering::AcqRel);
+    social::stop_uploads();
     // Dropped unanswered: whoever waits is told.
     lock(&QUESTIONS).clear();
 }
@@ -995,7 +983,7 @@ fn stop(app: &AppHandle) -> Result<()> {
     saved
 }
 
-/// The person locked the wallet: trading waits for a new approval.
+/// The person locked the wallet: it is opened again with the next trade.
 pub fn locked() {
     if let Some(desk) = lock(&DESK).as_mut() {
         desk.approval = None;
@@ -1003,7 +991,7 @@ pub fn locked() {
     end_all();
 }
 
-fn change(app: &AppHandle, generation: u64, owner: &str, request: Request) -> Result<()> {
+fn change(app: &AppHandle, request: Request) -> Result<()> {
     match request {
         Request::State | Request::Stop => Ok(()),
         Request::Start => with_desk(app, |desk| {
@@ -1030,51 +1018,29 @@ fn change(app: &AppHandle, generation: u64, owner: &str, request: Request) -> Re
             lock(&QUESTIONS).retain(|_, question| question.by != id);
             if id == "other" { Ok(()) } else { connect::remove(&id) }
         }
-        Request::Allow { trade, sol_day, orn_day } => {
-            let limits = Spend { lamports: exchange::read_sol(&sol_day.replace(',', ""))?, orn: orien_ledger::parse_coins(&orn_day.replace(',', "")).map_err(|_| "Enter an amount, such as 12 or 0.25.".to_string())? };
-            allow(app, generation, owner, trade, limits)
+        Request::Trade { on } => with_desk(app, |desk| {
+            desk.settings.trading = on;
+            if !on {
+                desk.approval = None;
+            }
+            desk.save_settings()
+        })?,
+        Request::Community { on } => {
+            if !on {
+                social::stop_uploads();
+            }
+            with_desk(app, |desk| {
+                desk.settings.community = on;
+                desk.save_settings()
+            })?
         }
     }
 }
 
-fn allow(app: &AppHandle, generation: u64, owner: &str, trade: Leave, limits: Spend) -> Result<()> {
-    let password = if with_desk(app, |desk| desk.needs_person(owner, trade, limits))? {
-        let stops = STOPS.load(Ordering::Acquire);
-        let prompt = format!("let your AI use up to {} SOL and {} ORN in 24 hours", exchange::show_sol(limits.lamports), money::show(limits.orn.into()));
-        let password = exchange_cmd::ai::approve(app, generation, owner, &prompt).map_err(|why| if why.ends_with("approval cancelled.") || why == "Approval cancelled." { "cancelled".into() } else { why })?;
-        if STOPS.load(Ordering::Acquire) != stops {
-            return Err("cancelled".into());
-        }
-        Some(password)
-    } else {
-        None
-    };
-    with_desk(app, |desk| {
-        match password {
-            Some(password) => {
-                desk.approval = Some(Approval { owner: owner.into(), password, trade, limits });
-                desk.settings.wallet = Some(owner.into());
-            }
-            None if trade == Leave::Off => desk.approval = None,
-            None => {
-                if let Some(approval) = &mut desk.approval {
-                    approval.trade = trade;
-                    approval.limits = limits;
-                }
-            }
-        }
-        desk.settings.trade = trade;
-        desk.settings.limits = limits;
-        desk.save_settings()
-    })?
-}
-
 /// Everything the settings page shows (services/ai.ts, `AiState`).
-fn state(app: &AppHandle, generation: u64, owner: &str) -> Result<Value> {
-    recount(app, owner);
+fn state(app: &AppHandle) -> Result<Value> {
     let found = connect::apps();
     let line = connect::line("other");
-    let wallets = payments::current(app, generation, owner)?.wallets;
     with_desk(app, |desk| {
         let apps = &desk.settings.apps;
         let mut listed: Vec<Value> = found
@@ -1087,18 +1053,11 @@ fn state(app: &AppHandle, generation: u64, owner: &str) -> Result<Value> {
         if let Some(other) = apps.get("other") {
             listed.push(json!({ "id": "other", "name": desk.name("other"), "found": true, "connected": true, "lastSeen": other.seen }));
         }
-        let (limits, used) = (desk.settings.limits, desk.used());
-        let wallet = desk.settings.wallet.as_ref().filter(|_| desk.settings.trade != Leave::Off);
         json!({
             "available": available(app),
             "running": desk.settings.running,
-            "needsApproval": desk.settings.trade != Leave::Off && desk.approval.is_none(),
-            "trade": desk.settings.trade,
-            "solDay": exchange::show_sol(limits.lamports),
-            "ornDay": money::show(limits.orn.into()),
-            "solUsed": exchange::show_sol(used.lamports),
-            "ornUsed": money::show(used.orn.into()),
-            "wallet": wallet.and_then(|address| wallets.iter().find(|known| &known.address == address)).map(|known| json!({ "address": known.address, "name": known.name })),
+            "trade": desk.settings.trading,
+            "community": desk.settings.community,
             "apps": listed,
             "line": { "command": line.0, "args": line.1 },
             "log": desk.record.log.iter().rev().take(LOG_SHOWN).collect::<Vec<_>>(),

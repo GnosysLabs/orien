@@ -5,7 +5,7 @@
 //! the app does; buying, selling and cancelling go through the same code as
 //! the app's commands (`*_with` and `step_core`), less the prompts.
 use super::*;
-use crate::ai::{Became, Spend};
+use crate::ai::Coins;
 use orien_ledger::Genesis;
 use std::{
     collections::BTreeMap,
@@ -405,7 +405,7 @@ impl Party {
         let profile = Profile::for_tests(&self.ctx.profile.root, &self.ctx.profile.file, genesis()).unwrap();
         let market = Local { base: market_url(self.case), cookie: Some(self.local_cookie()) };
         let ctx = Context { profile, market: Box::new(market), sol: local_solana(), cluster: CLUSTER };
-        ai::Trader { ctx, owner: &self.owner, password: Some(Zeroizing::new(self.password.clone())), going }
+        ai::Trader { ctx, owner: &self.owner, password: Some(Zeroizing::new(self.password.clone())), going, ahead: Default::default() }
     }
 }
 
@@ -1339,92 +1339,25 @@ fn case_14(w: &mut World) {
 
 // ---- An AI app's trades ----------------------------------------------------------------------
 
-/// What an AI's trades tell the wallet's limits, kept as they came.
+/// An AI's trades with nobody to stop them.
 #[derive(Default)]
-struct Tally {
-    counted: Mutex<Vec<(String, Spend, bool)>>,
-    uncounted: Mutex<Vec<(String, Spend)>>,
-    /// What each counted order came to, the first time it was over: the
-    /// limits never ask again after that.
-    ended: Mutex<BTreeMap<String, Became>>,
-    asked: std::sync::atomic::AtomicU64,
-}
+struct Alone(std::sync::atomic::AtomicU64);
 
-impl ai::Going for Tally {
+impl ai::Going for Alone {
     fn still(&self) -> Result<u64> {
         Ok(GENERATION)
     }
-    fn count(&self, order: &str, spend: Spend, shared: bool) {
-        self.counted.lock().unwrap().push((order.into(), spend, shared));
-    }
-    fn uncount(&self, order: &str, left: Spend) {
-        self.uncounted.lock().unwrap().push((order.into(), left));
-    }
     fn request(&self) -> String {
-        format!("ai-{}-{}", exchange::now(), self.asked.fetch_add(1, Ordering::Relaxed))
+        format!("ai-{}-{}", exchange::now(), self.0.fetch_add(1, Ordering::Relaxed))
     }
 }
 
-impl Tally {
-    fn counted(&self) -> Vec<(String, Spend, bool)> {
-        self.counted.lock().unwrap().clone()
-    }
-
-    /// Brings the count up to date from `party`'s files, as the app does:
-    /// what each order became, in the order they were counted.
-    fn became(&self, party: &Party) -> Vec<Became> {
-        // What `Ledgers` reads of the last step is kept once per app.
-        static LOOKING: Mutex<()> = Mutex::new(());
-        let _one = LOOKING.lock().unwrap_or_else(|e| e.into_inner());
-        let views = party.views.lock().unwrap().clone();
-        *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = Some((party.owner.clone(), true, views, None));
-        let look = ai::Ledgers::read(&party.ctx.profile.root, &party.owner);
-        let mut ended = self.ended.lock().unwrap();
-        self.counted()
-            .iter()
-            .map(|(order, spend, shared)| {
-                if let Some(over) = ended.get(order) {
-                    return *over;
-                }
-                let one = json!({ "at": exchange::now(), "order": order, "spend": spend, "open": true, "shared": shared });
-                let now = look.became(&serde_json::from_value(one).unwrap());
-                if matches!(now, Became::Ended(_)) {
-                    ended.insert(order.clone(), now);
-                }
-                now
-            })
-            .collect()
-    }
+fn sol(amount: &str) -> Coins {
+    Coins { lamports: lamports(amount), orn: 0 }
 }
 
-/// Brings `tally` up to date every second, as the app may at any moment,
-/// until dropped: an order said to be over too early shows in the end.
-struct Recounting(Arc<AtomicBool>);
-
-impl Drop for Recounting {
-    fn drop(&mut self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-}
-
-fn recounting(party: &Arc<Party>, tally: &Arc<Tally>) -> Recounting {
-    let stop = Arc::new(AtomicBool::new(false));
-    let (party, tally, ended) = (party.clone(), tally.clone(), stop.clone());
-    std::thread::spawn(move || {
-        while !ended.load(Ordering::Relaxed) {
-            tally.became(&party);
-            std::thread::sleep(Duration::from_secs(1));
-        }
-    });
-    Recounting(stop)
-}
-
-fn sol(amount: &str) -> Spend {
-    Spend { lamports: lamports(amount), orn: 0 }
-}
-
-fn orn(amount: &str) -> Spend {
-    Spend { lamports: 0, orn: units(amount) }
+fn orn(amount: &str) -> Coins {
+    Coins { lamports: 0, orn: units(amount) }
 }
 
 /// What a case checks, and what it saw: it goes on past a wrong one, so
@@ -1467,12 +1400,11 @@ impl Checks {
     }
 }
 
-/// What a tool call would do, as the person is asked, and what it counts;
-/// or why it is refused, and whether the log says so.
-#[allow(clippy::type_complexity)]
-fn planned(prepared: std::result::Result<crate::ai::Plan, crate::ai::Refused>) -> std::result::Result<(String, Spend), (String, bool)> {
-    let said = |act: crate::ai::Act| [Some(act.kind), act.side, act.orn, act.sol, act.was, act.price].into_iter().flatten().collect::<Vec<_>>().join(" ");
-    prepared.map(|plan| (said(plan.act), plan.spends)).map_err(|refused| (refused.say, refused.log.is_some()))
+/// What a tool call would do, as the person is asked, and what it takes
+/// from the wallet; or why it is refused.
+fn planned(prepared: std::result::Result<crate::ai::Plan, crate::ai::Refused>) -> Result<(String, Coins)> {
+    let said = |act: crate::ai::Act| [Some(act.kind), act.side, act.orn, act.sol, act.was, act.price, act.far, act.recent].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    prepared.map(|plan| (said(plan.act), plan.takes)).map_err(|refused| refused.say)
 }
 
 /// Waits until `party`'s buy order `id` is open on the book.
@@ -1499,7 +1431,7 @@ fn ask(w: &World, id: &str) -> Option<(u64, u64)> {
 }
 
 /// 15: an AI's buy order repriced before anyone sells into it, then
-/// cancelled: its SOL is back each time, and no longer counts.
+/// cancelled: its SOL is back each time, and can be used at once.
 fn case_15(w: &mut World) {
     let mut checks = Checks::default();
     let ran = ai_reprices_then_cancels(w, &mut checks);
@@ -1508,9 +1440,8 @@ fn case_15(w: &mut World) {
 
 fn ai_reprices_then_cancels(w: &World, c: &mut Checks) -> Result<()> {
     let buyer = &w.buyer;
-    let tally = Arc::new(Tally::default());
-    let _recounting = recounting(buyer, &tally);
-    let ai = buyer.trader(&*tally);
+    let alone = Alone::default();
+    let ai = buyer.trader(&alone);
     let before = snapshot(&w.all());
     let spent = || before.0[5].0 as i128 - buyer.sol_total() as i128;
 
@@ -1529,8 +1460,6 @@ fn ai_reprices_then_cancels(w: &World, c: &mut Checks) -> Result<()> {
     let out = spent();
     c.is(&format!("only the new order's SOL is out ({out} lamports)"), (lamports("0.3") as i128..lamports("0.32") as i128).contains(&out), true);
     c.is("on the book", bids_of(buyer).iter().map(|b| (b.1, b.2)).collect::<Vec<_>>(), vec![(units("10"), lamports("0.3"))]);
-    c.is("counted", tally.counted(), vec![(first.clone(), sol("0.2"), false), (second.clone(), sol("0.3"), false)]);
-    c.is("became", tally.became(buyer), vec![Became::Ended(Spend::default()), Became::Open]);
 
     // More than is free now, less than with the order's SOL back.
     let free = buyer.ctx.sol.balance(&buyer.own).map_err(|e| e.to_string())?;
@@ -1540,17 +1469,18 @@ fn ai_reprices_then_cancels(w: &World, c: &mut Checks) -> Result<()> {
     let started = Instant::now();
     let open = ai.cancel(&second)?;
     c.is("cancelled with", (open.orn, open.lamports), (units("10"), lamports("0.3")));
-    c.is("what was left once closed", ai.closed(&second), Ok(units("10")));
-    c.is(&format!("its SOL is free right after ({} s)", started.elapsed().as_secs()), ai.can_buy(more, 0), Ok(()));
+    c.is("its SOL is on its way back", ai.coming(), lamports("0.3"));
+    let ahead = planned(ai::prepare_place(&ai, &json!({ "side": "buy", "orn": "10", "price": exchange::show_sol(more / 10) }))).map(|(_, takes)| takes.lamports / 10);
+    c.is("a new order with it is taken already", ahead, Ok(more / 10));
     ai.wait_for_sol(more)?;
+    c.is(&format!("and it is there after the wait ({} s)", started.elapsed().as_secs()), ai.can_buy(more, 0), Ok(()));
+    c.is("what was left once closed", (ai.closed(&second), ai.coming()), (Ok(units("10")), 0));
 
     for (id, what) in [(&*first, "repriced"), (&*second, "cancelled"), ("nonsense", "unknown"), ("offer-999999", "unknown sell")] {
         let said = ai.cancel(id).map(|open| format!("{open:?}"));
         c.is(&format!("cancelling the {what} one again fails ({said:?})"), said.is_err(), true);
     }
     c.is("repricing the cancelled one fails", ai.reprice(&second, lamports("0.02")).is_err(), true);
-    c.is("nothing more was counted", (tally.counted().len(), tally.uncounted.lock().unwrap().len()), (2, 0));
-    c.is("became, in the end", tally.became(buyer), vec![Became::Ended(Spend::default()); 2]);
     c.balances(w, &before, &[(0, 0); 6], &[0, 0, 0, 0, 0, 2]);
     Ok(())
 }
@@ -1565,9 +1495,8 @@ fn case_16(w: &mut World) {
 
 fn ai_reprices_the_rest(w: &World, c: &mut Checks) -> Result<()> {
     let buyer = &w.buyer;
-    let tally = Arc::new(Tally::default());
-    let _recounting = recounting(buyer, &tally);
-    let ai = buyer.trader(&*tally);
+    let alone = Alone::default();
+    let ai = buyer.trader(&alone);
     let before = snapshot(&w.all());
     let sell = |seller: usize, orn: &str| -> Result<String> {
         let id = bids_of(buyer).first().ok_or("the buy order is not on the book")?.0;
@@ -1593,10 +1522,8 @@ fn ai_reprices_the_rest(w: &World, c: &mut Checks) -> Result<()> {
     c.is("left of it", (open.orn, open.lamports), (units("8"), lamports("0.16")));
     let (second, left, cost) = ai.reprice(&first, lamports("0.021"))?;
     c.is("placed again for", (left, cost), (units("8"), lamports("0.168")));
-    c.is("counted", tally.counted(), vec![(first.clone(), sol("0.24"), false), (second.clone(), sol("0.168"), false)]);
     opened(buyer, &second)?;
     c.is("on the book", bids_of(buyer).iter().map(|b| (b.1, b.2)).collect::<Vec<_>>(), vec![(units("8"), lamports("0.168"))]);
-    c.is("became", tally.became(buyer), vec![Became::Ended(sol("0.08")), Became::Open]);
 
     // A seller is filling part of it, which the buyer's wallet hasn't seen.
     buyer.online.store(false, Ordering::Relaxed);
@@ -1606,14 +1533,13 @@ fn ai_reprices_the_rest(w: &World, c: &mut Checks) -> Result<()> {
     c.is(&format!("not repriced while being filled ({unseen:?})"), unseen.is_err(), true);
     c.is("that sale", ended(1, sale?), "done".into());
     shows(&second, "3")?;
-    c.is("nothing was placed", tally.counted().len(), 2);
+    c.is("nothing was placed", bids_of(buyer).len(), 1);
     let (third, left, cost) = ai.reprice(&second, lamports("0.022"))?;
     c.is("placed again for", (left, cost), (units("5"), lamports("0.11")));
     opened(buyer, &third)?;
     c.is("the last sale", ended(2, sell(2, "5")?), "done".into());
     c.is("the last order", stages(&wait_finished(buyer, std::slice::from_ref(&third), SWAP_LIMIT)), "done".into());
     c.is("repricing a filled order fails", ai.reprice(&third, lamports("0.02")).is_err(), true);
-    c.is("became, in the end", tally.became(buyer), vec![Became::Ended(sol("0.08")), Became::Ended(sol("0.063")), Became::Ended(sol("0.11"))]);
     let got = |sol: &str, orn: &str| (lamports(sol) as i128, -(units(orn) as i128));
     let expect = [got("0.08", "4"), got("0.063", "3"), got("0.11", "5"), (0, 0), (0, 0), (-(lamports("0.253") as i128), units("12") as i128)];
     c.balances(w, &before, &expect, &[1, 1, 1, 0, 0, 3]);
@@ -1634,15 +1560,13 @@ fn case_17(w: &mut World) {
 
 fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
     let seller = &w.sellers[0];
-    let tally = Arc::new(Tally::default());
-    let _recounting = recounting(seller, &tally);
-    let ai = seller.trader(&*tally);
+    let alone = Alone::default();
+    let ai = seller.trader(&alone);
     let before = snapshot(&w.all());
 
     let first = ai.place(true, units("10"), lamports("0.2"))?;
     w.settle(&[seller]);
     c.is("on the board", ask(w, &first), Some((units("10"), lamports("0.2"))));
-    c.is("became", tally.became(seller), vec![Became::Open]);
     let held = seller.orn();
     c.is("the ORN it offers can't be sold twice", (ai.can_sell(held - units("10"), 0), ai.can_sell(held - units("10") + 1, 0).is_err()), (Ok(()), true));
     c.is("but can when it is replaced", ai.can_sell(held, units("10")), Ok(()));
@@ -1653,16 +1577,13 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
 
     let asked = ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.025" }));
     c.is("the person is asked", planned(asked), Ok(("reprice sell 6 0.15 0.02 0.025".into(), orn("6"))));
-    c.is("and to cancel it", planned(ai::prepare_cancel(&ai, &json!({ "id": first }))), Ok(("cancel sell 6 0.12 0.02".into(), Spend::default())));
+    c.is("and to cancel it", planned(ai::prepare_cancel(&ai, &json!({ "id": first }))), Ok(("cancel sell 6 0.12 0.02".into(), Coins::default())));
     c.is("the same price is refused", planned(ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.02" }))).is_err(), true);
     let (second, left, cost) = ai.reprice(&first, lamports("0.025"))?;
     c.is("a new id", first != second, true);
     c.is("placed again for", (left, cost), (units("6"), lamports("0.15")));
-    c.is("counted", tally.counted(), vec![(first.clone(), orn("10"), false), (second.clone(), orn("6"), false)]);
-    c.is("no longer counted", tally.uncounted.lock().unwrap().clone(), vec![(first.clone(), orn("6"))]);
     w.settle(&[seller]);
     c.is("the board", (ask(w, &first), ask(w, &second)), (None, Some((units("6"), lamports("0.15")))));
-    c.is("became", tally.became(seller).last().copied(), Some(Became::Open));
     let (planned, taken, failed) = w.buyer.market_buy("orn", "6");
     c.is("bought", (planned.parts.iter().map(|p| offers::offer_id(p.offer)).collect::<Vec<_>>(), failed), (vec![second.clone()], vec![]));
     c.is("that buy", stages(&wait_finished(&w.buyer, &taken, SWAP_LIMIT)), "done".into());
@@ -1672,7 +1593,6 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
     let own = offers::offer_id(seller.post("5", "0.15")?);
     let joined = ai.place(true, units("4"), lamports("0.12"))?;
     c.is("it joined the person's order", &joined, &own);
-    c.is("counted as shared", tally.counted().last().cloned(), Some((own.clone(), orn("4"), true)));
     w.settle(&[seller]);
     c.is("one order on the board", ask(w, &own), Some((units("9"), lamports("0.27"))));
     let open = ai.cancel(&own)?;
@@ -1685,8 +1605,8 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
 
 fn ai_reprices_as_it_sells(w: &World, c: &mut Checks) -> Result<()> {
     let seller = &w.sellers[1];
-    let tally = Arc::new(Tally::default());
-    let ai = seller.trader(&*tally);
+    let alone = Alone::default();
+    let ai = seller.trader(&alone);
     let first = ai.place(true, units("10"), lamports("0.2"))?;
     w.settle(&[seller]);
     let before = snapshot(&w.all());
@@ -1696,7 +1616,7 @@ fn ai_reprices_as_it_sells(w: &World, c: &mut Checks) -> Result<()> {
         let step = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
         let repricing = scope.spawn(|| {
             // Its own trader: one is never used from two threads.
-            seller.trader(&*tally).reprice(&first, lamports("0.025"))
+            seller.trader(&alone).reprice(&first, lamports("0.025"))
         });
         std::thread::sleep(Duration::from_secs(4));
         let taken = w.buyer.take(offers::offer_of(&first).unwrap_or_default(), "4", "ai-17b");
@@ -1706,8 +1626,6 @@ fn ai_reprices_as_it_sells(w: &World, c: &mut Checks) -> Result<()> {
     let taken = taken?.id;
     let (second, left, cost) = repriced?;
     c.is("placed again for what was left", (left, cost), (units("6"), lamports("0.15")));
-    c.is("counted", tally.counted(), vec![(first.clone(), orn("10"), false), (second.clone(), orn("6"), false)]);
-    c.is("no longer counted", tally.uncounted.lock().unwrap().clone(), vec![(first, orn("6"))]);
     w.settle(&[seller]);
     c.is("on the board", ask(w, &second), Some((units("6"), lamports("0.15"))));
     // Another part bought, which no step of the wallet's sees before the
@@ -1718,7 +1636,6 @@ fn ai_reprices_as_it_sells(w: &World, c: &mut Checks) -> Result<()> {
     let open = ai.cancel(&second);
     seller.online.store(true, Ordering::Relaxed);
     c.is("cancelled with what was left", open.map(|open| (open.orn, open.lamports)), Ok((units("4"), lamports("0.1"))));
-    c.is("no longer counted", tally.uncounted.lock().unwrap().last().cloned(), Some((second, orn("4"))));
     c.is("the parts bought", stages(&wait_finished(&w.buyer, &[taken, unseen?.id], SWAP_LIMIT)), "done,done".into());
     let expect = [(0, 0), (lamports("0.13") as i128, -(units("6") as i128)), (0, 0), (0, 0), (0, 0), (-(lamports("0.13") as i128), units("6") as i128)];
     c.balances(w, &before, &expect, &[0, 2, 0, 0, 0, 2]);
@@ -1735,9 +1652,8 @@ fn case_18(w: &mut World) {
 
 fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     let buyer = &w.buyer;
-    let tally = Arc::new(Tally::default());
-    let _recounting = recounting(buyer, &tally);
-    let ai = buyer.trader(&*tally);
+    let alone = Alone::default();
+    let ai = buyer.trader(&alone);
     post_all(w, &[(0, "5", "0.1"), (1, "5", "0.105"), (2, "10", "0.22"), (1, "5", "0.2")])?;
     let before = snapshot(&w.all());
     c.is("the best sell order", ai::best(buyer.market(), &buyer.owner, false), Ok(Some(lamports("0.02"))));
@@ -1746,30 +1662,26 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     let place = |side: &str, orn: &str, price: &str| planned(ai::prepare_place(&ai, &json!({ "side": side, "orn": orn, "price": price })));
     c.is("a buy as it is asked", now("buy", "orn", "13", "0.022"), Ok(("buy_now 13 0.271 0.022".into(), sol("0.271"))));
     c.is("a buy by SOL as it is asked", now("buy", "sol", "0.1", "0.02"), Ok(("buy_now 5 0.1 0.02".into(), sol("0.1"))));
-    c.is("nothing at that price", now("buy", "orn", "5", "0.019").is_err_and(|(say, _)| say.contains("The best price now is 0.02 SOL")), true);
-    c.is("nobody buys", now("sell", "orn", "5", "0.001").is_err_and(|(say, _)| say.contains("no buy orders")), true);
+    c.is("nothing at that price", now("buy", "orn", "5", "0.019").is_err_and(|say| say.contains("The best price now is 0.02 SOL")), true);
+    c.is("nobody buys", now("sell", "orn", "5", "0.001").is_err_and(|say| say.contains("no buy orders")), true);
     c.is("an order below the best", place("buy", "5", "0.019"), Ok(("buy_order 5 0.095 0.019".into(), sol("0.095"))));
-    c.is("one that would cost more than taking", place("buy", "5", "0.02").is_err_and(|(say, _)| say.contains("Use trade_now")), true);
-    c.is("more ORN than there are", place("sell", "9000", "0.03").is_err_and(|(say, _)| say.contains("ORN of it is free")), true);
+    c.is("one that would cost more than taking", place("buy", "5", "0.02").is_err_and(|say| say.contains("Use trade_now")), true);
+    c.is("more ORN than there are", place("sell", "9000", "0.03").is_err_and(|say| say.contains("ORN of it is free")), true);
     let none = ai.buy_now("orn", "5", lamports("0.019"), lamports("1"));
     c.is(&format!("nothing to buy below the best ({none:?})"), none.is_err(), true);
 
     let started = Instant::now();
     let bought = ai.buy_now("orn", "13", lamports("0.022"), lamports("1"))?;
     c.note(format!("took 3 orders in {} s", started.elapsed().as_secs()));
-    c.is("bought by ORN", bought, (units("13"), lamports("0.271"), None));
+    c.is("bought by ORN", (bought.orn, bought.sol, &bought.early), (units("13"), lamports("0.271"), &None));
     let by_sol = ai.buy_now("sol", "0.1", lamports("0.022"), lamports("0.1"))?;
-    c.is("bought by SOL", by_sol, (units("4.545454545"), lamports("0.1"), None));
-    let (some, cost, stopped) = ai.buy_now("orn", "5", lamports("0.04"), lamports("0.1"))?;
-    c.is(&format!("stopped at what was allowed ({stopped:?})"), (some, cost, stopped.is_some()), (units("2.454545455"), lamports("0.054"), true));
+    c.is("bought by SOL", (by_sol.orn, by_sol.sol, &by_sol.early), (units("4.545454545"), lamports("0.1"), &None));
+    let some = ai.buy_now("orn", "5", lamports("0.04"), lamports("0.1"))?;
+    c.is(&format!("stopped at what was allowed ({:?})", some.early), (some.orn, some.sol, some.early.is_some()), (units("2.454545455"), lamports("0.054"), true));
     let none = ai.buy_now("orn", "5", lamports("0.04"), lamports("0.1"));
     c.is(&format!("an order that costs more than was allowed is left ({none:?})"), none.is_err(), true);
-    let spends = |tally: &Tally| tally.counted().into_iter().map(|(_, spend, shared)| (spend, shared)).collect::<Vec<_>>();
-    let costs = ["0.1", "0.105", "0.066", "0.1", "0.054"];
-    c.is("counted", spends(&tally), costs.map(|cost| (sol(cost), false)).to_vec());
-    let takes: Vec<String> = tally.counted().into_iter().map(|(id, ..)| id).collect();
+    let takes = [bought.ids, by_sol.ids, some.ids].concat();
     c.is("the buys", stages(&wait_finished(buyer, &takes, SWAP_LIMIT)), "done,done,done,done,done".into());
-    c.is("became", tally.became(buyer), costs.map(|cost| Became::Ended(sol(cost))).to_vec());
 
     let bids = [(3, "4", "0.1"), (4, "6", "0.12")];
     let mut orders = Vec::new();
@@ -1784,27 +1696,24 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     c.is("the best buy order", ai::best(buyer.market(), &buyer.owner, true), Ok(Some(lamports("0.025"))));
     c.is("the best but one's own", ai::best(buyer.market(), &w.sellers[3].owner, true), Ok(Some(lamports("0.02"))));
     c.is("a sale as it is asked", now("sell", "orn", "7", "0.02"), Ok(("sell_now 7 0.16 0.02".into(), orn("7"))));
-    c.is("one that would get less than selling now", place("sell", "5", "0.025").is_err_and(|(say, _)| say.contains("Use trade_now")), true);
+    c.is("one that would get less than selling now", place("sell", "5", "0.025").is_err_and(|say| say.contains("Use trade_now")), true);
     // It traded at 0.02 to 0.022 just now. The Market lists a trade once it
     // knows SOL's price in dollars, which it asks Coinbase for.
     if ai::trades_at(buyer.market())?.is_some() {
-        c.is("too low to sell", place("sell", "5", "0.009").is_err_and(|(say, logged)| logged && say.contains("too far below")), true);
-        c.is("too high to buy", now("buy", "orn", "5", "0.04").is_err_and(|(say, logged)| logged && say.contains("too far above")), true);
+        c.is("warned of a low price", now("sell", "orn", "5", "0.009").is_ok_and(|(act, _)| act.contains(" below 0.02")), true);
+        c.is("warned of a high price", now("buy", "orn", "5", "0.04").is_ok_and(|(act, _)| act.contains(" above 0.02")), true);
     } else {
         c.note("NOT CHECKED: prices too far from recent trades, as the Market can't reach Coinbase here".into());
     }
     let none = ai.sell_now(units("5"), lamports("0.026"));
     c.is(&format!("nobody to sell to above the best ({none:?})"), none.is_err(), true);
     let sold = ai.sell_now(units("7"), lamports("0.02"))?;
-    c.is("sold", sold, (units("7"), lamports("0.16"), None));
-    c.is("counted", spends(&tally)[5..].to_vec(), vec![(orn("4"), false), (orn("3"), false)]);
-    let sales: Vec<String> = tally.counted()[5..].iter().map(|(id, ..)| id.clone()).collect();
-    c.is("the sales", stages(&wait_finished(buyer, &sales, SWAP_LIMIT)), "done,done".into());
-    c.is("became", tally.became(buyer)[5..].to_vec(), vec![Became::Ended(orn("4")), Became::Ended(orn("3"))]);
+    c.is("sold", (sold.orn, sold.sol, &sold.early), (units("7"), lamports("0.16"), &None));
+    c.is("the sales", stages(&wait_finished(buyer, &sold.ids, SWAP_LIMIT)), "done,done".into());
     c.note(format!("ORN trades at {:?}", ai::trades_at(buyer.market())));
 
     // What is left of the second buy order comes back to its owner.
-    let other = Tally::default();
+    let other = Alone::default();
     let theirs = w.sellers[4].trader(&other);
     for _ in 0..60 {
         if w.sellers[4].view(&orders[1]).is_some_and(|v| v.stage == "open" && v.orn_bought.as_deref() == Some("3")) {

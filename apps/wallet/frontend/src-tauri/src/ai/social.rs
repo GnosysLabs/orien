@@ -16,7 +16,7 @@
 //!
 //! There is deliberately nothing here for following, blocking, reporting,
 //! tipping, Rays, crews or private messages.
-use super::{Act, Call, Need, Plan, Refused, Result, Spend, Tool};
+use super::{Act, Call, Coins, Need, Plan, Refused, Result, Tool};
 use crate::{
     community::{self, Post, Request},
     messages::{self, Network, name_part, still_current, validate_text},
@@ -688,7 +688,7 @@ fn shared_video(body: &str) -> Option<(&str, &str)> {
 // ---- Changing ----
 
 fn plan(act: Act, run: impl FnOnce(&Call) -> Result<Value> + Send + 'static) -> Plan {
-    Plan { act, spends: Spend::default(), replaces: None, run: Box::new(move |call, _| run(call)) }
+    Plan { act, takes: Coins::default(), frees: Coins::default(), run: Box::new(move |call, _| run(call)) }
 }
 
 fn new_post(member: &Member, args: &Value) -> Result<Plan> {
@@ -706,7 +706,6 @@ fn new_post(member: &Member, args: &Value) -> Result<Plan> {
     if quoted.as_ref().is_some_and(|post| post.parent.is_some()) {
         return Err("Replies can't be quoted, only posts.".into());
     }
-    lock(&BRAKES).room(Brake::Posts, now())?;
     Ok(posting(if quoted.is_some() { "quote" } else { "post" }, quoted.map(|post| post.name), me, draft, pictures))
 }
 
@@ -721,7 +720,6 @@ fn reply(member: &Member, args: &Value) -> Result<Plan> {
     let thread = member.thread(parent)?;
     let answered = found(&thread, to.unwrap_or(parent), to.and_then(seen).filter(|reply| reply.parent == Some(parent)))
         .ok_or("That reply isn't under that post. Read the post with community_post for the ids of its replies.")?;
-    lock(&BRAKES).room(Brake::Posts, now())?;
     Ok(posting("reply", Some(answered.name), me, draft, pictures))
 }
 
@@ -736,7 +734,7 @@ fn posting(kind: &str, name: Option<String>, me: Me, draft: Value, pictures: Vec
         files: pictures.iter().map(|picture| picture.path.clone()).collect(),
         ..Act::default()
     };
-    Plan { act, spends: Spend::default(), replaces: None, run: Box::new(move |call, act| publish(call, &me, draft, pictures, act)) }
+    Plan { act, takes: Coins::default(), frees: Coins::default(), run: Box::new(move |call, act| publish(call, &me, draft, pictures, act)) }
 }
 
 /// Where a reply goes: the post it is under, and the reply it answers. The
@@ -781,13 +779,12 @@ fn publish(call: &Call, me: &Me, mut draft: Value, pictures: Vec<Attached>, act:
     let body = draft["body"].as_str().unwrap_or("").to_owned();
     act.text = Some(body.clone()).filter(|text| !text.is_empty());
     let member = Member::open(call)?;
-    let hold = Hold::take(Brake::Posts)?;
     let mut names = Vec::new();
     for picture in pictures {
         let saved = member.ask(Some(me.id), json!({"kind":"upload","data":picture.data})).map_err(|code| match code {
             // Lost on the way: an uploaded picture alone shows nowhere.
             "unconfirmed" | "unavailable" => "A picture couldn't be sent, so nothing was posted. Try again.".into(),
-            "moderated" => "Community's content check refused a picture, so nothing was posted.".into(),
+            "moderated" | "ai-trick" => "Community's content check refused a picture, so nothing was posted.".into(),
             "refused" => format!("Community couldn't take a picture, so nothing was posted. {VERIFY}"),
             _ => said(code),
         })?;
@@ -796,11 +793,7 @@ fn publish(call: &Call, me: &Me, mut draft: Value, pictures: Vec<Attached>, act:
     draft["pictures"] = json!(names);
     member.current()?;
     let parent = draft["parent"].as_u64();
-    let sent = member.ask(Some(me.id), json!({"kind":"publish","post":draft}));
-    if matches!(sent, Ok(_) | Err("unconfirmed")) {
-        hold.keep();
-    }
-    let sent = sent.map_err(said)?;
+    let sent = member.ask(Some(me.id), json!({"kind":"publish","post":draft})).map_err(said)?;
     let id = sent["id"].as_u64().ok_or_else(|| said("unconfirmed"))?;
     let mut answer = json!({"id":id,"posted":true});
     let mut notes = Vec::new();
@@ -832,7 +825,7 @@ fn react(member: &Member, args: &Value) -> Result<Plan> {
     }
     let on = !post.reactions.iter().any(|kept| kept == emoji);
     if on {
-        lock(&BRAKES).room(Brake::Reactions, now())?;
+        room(&mut lock(&REACTED), now())?;
     }
     let act = Act { kind: "react".into(), name: Some(post.name), emoji: Some(emoji.into()), ..Act::default() };
     Ok(plan(act, move |call| {
@@ -842,11 +835,10 @@ fn react(member: &Member, args: &Value) -> Result<Plan> {
         if member.find(id)?.reactions.iter().any(|kept| kept == emoji) == on {
             return Ok(answer(on));
         }
-        let hold = on.then(|| Hold::take(Brake::Reactions)).transpose()?;
         member.current()?;
         let sent = member.ask(Some(me.id), json!({"kind":"react","id":id,"emoji":emoji}));
-        if let Some(hold) = hold.filter(|_| matches!(sent, Ok(_) | Err("unconfirmed"))) {
-            hold.keep();
+        if on && matches!(sent, Ok(_) | Err("unconfirmed")) {
+            lock(&REACTED).push(now());
         }
         match sent {
             Ok(sent) => Ok(answer(sent["on"].as_bool().unwrap_or(on))),
@@ -872,9 +864,6 @@ fn repost(member: &Member, args: &Value) -> Result<Plan> {
         return Err("Replies can't be reposted, only posts.".into());
     }
     let on = !post.reposted;
-    if on {
-        lock(&BRAKES).room(Brake::Posts, now())?;
-    }
     let act = Act { kind: "repost".into(), name: Some(post.name), ..Act::default() };
     Ok(plan(act, move |call| {
         let member = Member::open(call)?;
@@ -882,12 +871,8 @@ fn repost(member: &Member, args: &Value) -> Result<Plan> {
         if member.find(id)?.reposted == on {
             return Ok(answer(on));
         }
-        let hold = on.then(|| Hold::take(Brake::Posts)).transpose()?;
         member.current()?;
         let sent = member.ask(Some(me.id), json!({"kind":"repost","id":id}));
-        if let Some(hold) = hold.filter(|_| matches!(sent, Ok(_) | Err("unconfirmed"))) {
-            hold.keep();
-        }
         Ok(answer(sent.map_err(said)?["reposted"].as_bool().unwrap_or(on)))
     }))
 }
@@ -910,68 +895,16 @@ fn delete(member: &Member, args: &Value) -> Result<Plan> {
     }))
 }
 
-// ---- What the person's AI may do in a day ----
+// ---- Reactions go out without a yes ----
 
-/// What an AI adds in the person's name is braked here, whatever was allowed:
-/// one that runs away must not flood Community. Taking back is always open.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Brake {
-    Posts,
-    Reactions,
-    Videos,
-}
+/// When the AI reacted, in Unix seconds. Nobody is asked about a reaction, so
+/// one that runs away must not flood other people's posts with them.
+static REACTED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+const REACTIONS_A_DAY: usize = 200;
 
-/// When each was done, in Unix seconds. In memory: a day starts over with the app.
-struct Brakes([Vec<u64>; 3]);
-static BRAKES: Mutex<Brakes> = Mutex::new(Brakes([Vec::new(), Vec::new(), Vec::new()]));
-
-impl Brakes {
-    fn room(&mut self, brake: Brake, now: u64) -> Result<()> {
-        let (most, what) = match brake {
-            Brake::Posts => (30, "30 posts, replies and reposts"),
-            Brake::Reactions => (100, "100 reactions"),
-            Brake::Videos => (5, "5 videos"),
-        };
-        let done = &mut self.0[brake as usize];
-        done.retain(|at| at + 86_400 > now);
-        if done.len() < most {
-            return Ok(());
-        }
-        Err(format!("An AI can make {what} in 24 hours here, and that is reached. Wait, or let the person do it in the wallet."))
-    }
-
-    fn give_back(&mut self, brake: Brake, at: u64) {
-        let done = &mut self.0[brake as usize];
-        if let Some(i) = done.iter().rposition(|then| *then == at) {
-            done.remove(i);
-        }
-    }
-}
-
-/// A place in the day's count, taken before the change so that two at once
-/// can't both have the last one. Given back unless the change was made.
-struct Hold(Brake, Option<u64>);
-
-impl Hold {
-    fn take(brake: Brake) -> Result<Self> {
-        let at = now();
-        let mut brakes = lock(&BRAKES);
-        brakes.room(brake, at)?;
-        brakes.0[brake as usize].push(at);
-        Ok(Self(brake, Some(at)))
-    }
-
-    fn keep(mut self) {
-        self.1 = None;
-    }
-}
-
-impl Drop for Hold {
-    fn drop(&mut self) {
-        if let Some(at) = self.1 {
-            lock(&BRAKES).give_back(self.0, at);
-        }
-    }
+fn room(reacted: &mut Vec<u64>, now: u64) -> Result<()> {
+    reacted.retain(|at| at + 86_400 > now);
+    if reacted.len() < REACTIONS_A_DAY { Ok(()) } else { Err(format!("An AI can add {REACTIONS_A_DAY} reactions in 24 hours, and that is reached. The person can go on in the wallet.")) }
 }
 
 // ---- Arguments and files ----
@@ -1162,7 +1095,8 @@ fn said(code: &str) -> String {
         "unconfirmed" => "The answer was lost, so it may have been posted already. Look before trying again.",
         "slow-down" => "That was a lot at once. Wait a few minutes, then try again.",
         "checks-down" => "Community's content check isn't working right now, so nothing was posted. Try again in a few minutes.",
-        "moderated" => "Community's content check refused that, so it wasn't posted. It turns away spam, abuse and text meant to trick an AI.",
+        "moderated" => "Community's content check refused that, so it wasn't posted. It turns away spam and abuse.",
+        "ai-trick" => "Community's content check refused that, so it wasn't posted: it reads like orders to someone's AI. Talking about AI is fine.",
         "recovery" => "That looks like a wallet's recovery words, so it wasn't sent. They must never be shared with anyone.",
         "blocked" => "One of them has blocked the other, so that isn't possible.",
         "invalid" => "Community can't take that. Leave out unusual characters and try again.",
@@ -1526,35 +1460,16 @@ mod tests {
     }
 
     #[test]
-    fn a_day_has_its_limits() {
-        let mut brakes = Brakes([vec![], vec![], vec![]]);
-        for n in 0..5 {
-            assert!(brakes.room(Brake::Videos, 1000 + n).is_ok());
-            brakes.0[Brake::Videos as usize].push(1000 + n);
-        }
-        assert!(brakes.room(Brake::Videos, 2000).unwrap_err().contains("5 videos in 24 hours"));
-        // Each kind has its own count, and one given back or a day old is free.
-        assert!(brakes.room(Brake::Posts, 2000).is_ok() && brakes.room(Brake::Reactions, 2000).is_ok());
-        brakes.give_back(Brake::Videos, 1003);
-        assert!(brakes.room(Brake::Videos, 2000).is_ok());
-        brakes.0[Brake::Videos as usize].push(1003);
-        assert!(brakes.room(Brake::Videos, 1000 + 86_399).is_err());
-        assert!(brakes.room(Brake::Videos, 1000 + 86_400).is_ok());
-
-        // What wasn't done doesn't count, and what was does.
-        let count = || lock(&BRAKES).0[Brake::Videos as usize].len();
-        drop(Hold::take(Brake::Videos).unwrap());
-        assert_eq!(count(), 0);
-        for _ in 0..5 {
-            Hold::take(Brake::Videos).unwrap().keep();
-        }
-        assert!(Hold::take(Brake::Videos).is_err());
-        lock(&BRAKES).0[Brake::Videos as usize].clear();
+    fn reactions_never_flood_community() {
+        let mut reacted: Vec<u64> = (1000..1000 + REACTIONS_A_DAY as u64).collect();
+        assert!(room(&mut reacted, 2000).unwrap_err().contains("200 reactions in 24 hours"));
+        assert!(room(&mut reacted, 1000 + 86_399).is_err());
+        assert!(room(&mut reacted, 1000 + 86_400).is_ok(), "the first is a day old");
     }
 
     #[test]
     fn every_refusal_is_a_sentence() {
-        for code in ["signed-out", "account-changed", "locked", "profile", "not-found", "unavailable", "unconfirmed", "slow-down", "checks-down", "moderated", "recovery",
+        for code in ["signed-out", "account-changed", "locked", "profile", "not-found", "unavailable", "unconfirmed", "slow-down", "checks-down", "moderated", "ai-trick", "recovery",
             "blocked", "invalid", "posting-repeat", "posting-turn", "posting-feed", "posting-minute", "posting-five", "posting-thirty", "posting-day", "super-stays", "refused"] {
             let sentence = said(code);
             assert!(sentence.ends_with('.') && sentence.contains(' ') && !(code.contains('-') && sentence.contains(code)), "{code}: {sentence}");
@@ -1562,7 +1477,7 @@ mod tests {
         }
         assert_eq!(said("signed-out"), "Sign in to Orien Network in the wallet first.");
         assert!(said("unconfirmed").contains("may have been posted"));
-        assert!(said("moderated").contains("trick an AI"));
+        assert!(said("ai-trick").contains("orders to someone's AI"));
         // One the Market adds later still says what to make of it.
         assert_eq!(said("not-known-yet"), said("refused"));
         assert_eq!((cut("héllo", 2), cut("hé", 2)), ("hé…".into(), "hé".into()));

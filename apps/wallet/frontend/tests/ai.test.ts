@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readPacks } from '../scripts/packs.ts';
-import type { Act, AiApp, AiState } from '../src/services/ai.ts';
+import type { Act, AiApp } from '../src/services/ai.ts';
 import { aiProblem } from '../src/services/ai.ts';
 import { labels, type Label } from '../src/labels.ts';
 import { pending } from '../src/labels-pending.ts';
 import { engineText, engineTexts } from '../src/features/exchange/engine.ts';
-import { askLines, askTitle, commandLine, configText, didLine, listLine, listTotals, logLine, needsPerson, readLimit, rewordable, sendable, share, split, total, triedLine } from '../src/features/settings/ai.ts';
+import { askLines, askTitle, commandLine, configText, didLine, farLine, listLine, listTotals, logLine, rewordable, sendable, split, total, triedLine, worthIn } from '../src/features/settings/ai.ts';
 
 const known = new Set<string>([...labels, ...pending]);
 const t = (key: string) => { assert.ok(known.has(key), 'not a label: ' + key); return key; };
@@ -46,8 +46,8 @@ test('everything an AI does has a sentence, with every value in it', () => {
 test('a list is one question, with every change and its figures in it', () => {
   assert.equal(askTitle('Claude', acts, d), `Claude wants to make ${acts.length} changes`);
   const shown = (act: Act) => { const { text, lines } = listLine(act, d); return [text, ...lines.map(line => `${t(line.label)} ${line.value}`)]; };
-  assert.deepEqual(shown(acts[0]!), ['Buy 1,250.5 ORN for 5 SOL', 'Price per ORN 0.004 SOL']);
-  assert.deepEqual(shown(acts[3]!), ['Sell 100 ORN for 0.38 SOL', 'Lowest price per ORN 0.0038 SOL']);
+  assert.deepEqual(shown(acts[0]!), ['Buy ORN', 'Amount 1,250.5 ORN', 'Price per ORN 0.004 SOL', 'Total 5 SOL']);
+  assert.deepEqual(shown(acts[3]!), ['Sell ORN', 'Amount 100 ORN', 'Lowest price per ORN 0.0038 SOL', 'You get at least 0.38 SOL']);
   assert.deepEqual(shown(acts[4]!), ['Cancel buy order', 'Amount 500 ORN', 'Price per ORN 0.0037 SOL', 'Total 1.85 SOL']);
   assert.deepEqual(shown(acts[7]!), ['Change the price of a sell order', 'Amount 500 ORN', 'Price now 0.0041 SOL', 'New price 0.004 SOL', 'Total 2 SOL']);
   // The words themselves are shown below, whole, so they aren't said twice.
@@ -73,8 +73,8 @@ test('a list’s totals are its new orders, and nothing that is taken out', () =
 });
 
 test('what was not done never reads as if it had been', () => {
-  const failed = logLine({ act: acts[0]!, ok: false, why: 'That would go over your limit.' }, d);
-  assert.deepEqual(failed, { text: 'Buy 1,250.5 ORN for 5 SOL', why: 'Not done. That would go over your limit.' });
+  const failed = logLine({ act: acts[0]!, ok: false, why: 'Could not find that order.' }, d);
+  assert.deepEqual(failed, { text: 'Buy 1,250.5 ORN for 5 SOL', why: 'Not done. Could not find that order.' });
   assert.deepEqual(logLine({ act: acts[7]!, ok: false }, d), { text: 'Change price · 500 ORN · 0.004 SOL', why: 'Not done.' });
   assert.deepEqual(logLine({ act: acts[2]!, ok: true }, d), { text: 'Bought 100 ORN for 0.39 SOL' });
   for (const act of acts) assert.ok(!/placed|sold|bought|cancelled|changed|posted|replied|quoted|reacted|deleted|uploaded/i.test(triedLine(act, d)), act.kind);
@@ -84,7 +84,8 @@ test('why something was not done is said in the person’s language, with its am
   const packs = readPacks();
   const de = { ...d, t: (key: string) => packs.de!.labels[key as Label] ?? key, pack: packs.de! } as typeof d;
   const why = (text: string) => logLine({ act: acts[0]!, ok: false, why: text }, de).why;
-  assert.equal(why('That would go over your limit of 0.2 SOL in 24 hours.'), 'Nicht ausgeführt. Damit wäre deine Grenze von 0.2 SOL in 24 Stunden überschritten.');
+  assert.equal(why('This wallet has 0.02 SOL free. That order needs about 0.0541 SOL: 0.05 SOL for the ORN, and a deposit and fees, most of which come back.'),
+    'Nicht ausgeführt. Diese Wallet hat 0.02 SOL frei. Diese Order braucht etwa 0.0541 SOL: 0.05 SOL für die ORN sowie eine Kaution und Gebühren, die größtenteils zurückkommen.');
   assert.equal(why('You didn’t allow it.'), 'Nicht ausgeführt. Du hast es nicht zugelassen.');
   // What the Exchange itself says goes the same way, and what nobody knows stays as it came.
   assert.equal(why('Could not find that order.'), 'Nicht ausgeführt. ' + packs.de!.labels['Could not find that order.']);
@@ -122,37 +123,28 @@ test('the question shows an order’s amount, price and total', () => {
   assert.equal(total({ kind: 'cancel', orn: '1,000' }), undefined);
 });
 
-test('limits: a decimal comma is never read as ten times more', () => {
-  const units = (text: string) => { const n = readLimit(text); return n === null ? null : Number(n) / 1e9; };
-  assert.equal(units('0.2'), 0.2);
-  assert.equal(units('0,2'), 0.2);
-  assert.equal(units('0,200'), 0.2);
-  assert.equal(units('1,5'), 1.5);
-  assert.equal(units('1,000'), 1000);
-  assert.equal(units('12,345.5'), 12345.5);
-  assert.equal(units(' 1000 '), 1000);
-  assert.equal(units('0'), 0);
-  for (const bad of ['', 'abc', '1,2,3', '1.2,3', '-1', ',']) assert.equal(units(bad), null, bad);
-  assert.equal(share('0.05', '0.2'), 0.25);
-  assert.equal(share('1,200', '1,000'), 1);
-  assert.equal(share('0', '0'), 0);
+test('amounts come in the person’s own money, with the SOL beside them', () => {
+  const rates = { usd: 141.2, jpy: 21_950 };
+  const usd = worthIn('usd', rates, 'en');
+  assert.deepEqual(askLines(acts[0]!, usd).map(line => [line.value, line.beside]), [['1,250.5 ORN', undefined], ['$0.565', '0.004 SOL'], ['$706.00', '5 SOL']]);
+  assert.deepEqual(listLine(acts[7]!, d, usd).lines.map(line => line.beside), [undefined, '0.0041 SOL', '0.004 SOL', '2 SOL']);
+  // SOL is said to the last digit, thousands and all, and a tiny price never comes to nothing.
+  assert.deepEqual(usd('1,234.000000001'), { value: '$174,240.80', beside: '1,234.000000001 SOL' });
+  assert.deepEqual(usd('0.000000001'), { value: '$0.000000141', beside: '0.000000001 SOL' });
+  assert.equal(worthIn('jpy', rates, 'en')('0.05').value, '¥1,097.5');
+  // SOL alone where it is what prices are shown in, or its worth isn't known.
+  for (const worth of [worthIn('sol', rates, 'en'), worthIn('eur', rates, 'en'), worthIn('usd', {}, 'en')]) assert.deepEqual(worth('0.05'), { value: '0.05 SOL' });
 });
 
-const state: AiState = {
-  available: true, running: true, needsApproval: false, trade: 'ask', guarded: false, community: false, solDay: '0.2', ornDay: '1,000', solUsed: '0', ornUsed: '0',
-  wallet: { name: 'Main wallet', address: 'a' }, apps: [], line: { command: '/Applications/Orien Wallet.app/orien-wallet', args: ['--mcp', 'other'] }, log: [],
-};
-
-test('the approval wait is said only when more is being allowed', () => {
-  const next = { trade: state.trade, solDay: '0.2', ornDay: '1000' };
-  assert.equal(needsPerson(state, next), false);
-  assert.equal(needsPerson(state, { ...next, trade: 'on' }), true);
-  assert.equal(needsPerson(state, { ...next, solDay: '0.3' }), true);
-  assert.equal(needsPerson(state, { ...next, ornDay: '900' }), false);
-  assert.equal(needsPerson(state, { ...next, trade: 'off', solDay: '9' }), false);
-  assert.equal(needsPerson({ ...state, trade: 'off' }, next), true);
-  assert.equal(needsPerson({ ...state, trade: 'on' }, next), false);
-  assert.equal(needsPerson({ ...state, needsApproval: true }, next), true);
+test('a price far from recent trades is said on its line, and never in the log', () => {
+  const usd = worthIn('usd', { usd: 141.2 }, 'en');
+  const above: Act = { ...acts[0]!, far: 'above', recent: '0.0039' }, below: Act = { ...acts[7]!, far: 'below', recent: '1,250.5' };
+  const said = (...rest: Parameters<typeof farLine>) => farLine(...rest)?.replaceAll('\u00a0', ' ');
+  assert.equal(said(above, d), 'Far above recent trades, which were about 0.0039 SOL.');
+  assert.equal(said(above, d, usd), 'Far above recent trades, which were about $0.551 · 0.0039 SOL.');
+  assert.equal(said(below, d), 'Far below recent trades, which were about 1,250.5 SOL.');
+  for (const act of acts) assert.equal(farLine(act, d), undefined);
+  for (const [act, plain] of [[above, acts[0]!], [below, acts[7]!]] as const) for (const ok of [true, false]) assert.deepEqual(logLine({ act, ok }, d), logLine({ act: plain, ok }, d));
 });
 
 test('apps this computer has are told from the ones it lacks', () => {
@@ -166,7 +158,7 @@ test('apps this computer has are told from the ones it lacks', () => {
 });
 
 test('the line for another app survives a space in the path, and its settings are JSON', () => {
-  assert.equal(commandLine(state.line), '"/Applications/Orien Wallet.app/orien-wallet" --mcp other');
+  assert.equal(commandLine({ command: '/Applications/Orien Wallet.app/orien-wallet', args: ['--mcp', 'other'] }), '"/Applications/Orien Wallet.app/orien-wallet" --mcp other');
   const line = { command: 'C:\\Program Files\\Orien Wallet\\orien-wallet.exe', args: ['--mcp', 'other'] };
   assert.deepEqual(JSON.parse(configText(line)), { mcpServers: { orien: line } });
 });

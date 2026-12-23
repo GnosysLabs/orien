@@ -22,6 +22,8 @@ export type Act = {
   price?: string; was?: string;
   /** Which kind of order is repriced or cancelled. */
   side?: 'buy' | 'sell';
+  /** The price is far from what ORN traded at lately: `recent` SOL for one ORN. Said on its line when the person is asked. */
+  far?: 'above' | 'below'; recent?: string;
   /** The words posted, or a video's title. */
   text?: string;
   /** Whose post it is. */
@@ -39,7 +41,6 @@ export type AiState = {
   trade: boolean;
   /** It may read Community, and post there: the person sees everything but reactions before it goes out. */
   community: boolean;
-  solDay: string; ornDay: string; solUsed: string; ornUsed: string;
   apps: AiApp[];
   /** What another app needs to start this wallet's side of the connection. */
   line: { command: string; args: string[] };
@@ -50,7 +51,6 @@ export type AiRequest =
   | { kind: 'state' }
   | { kind: 'connect' | 'disconnect'; app: string }
   | { kind: 'trade' | 'community'; on: boolean }
-  | { kind: 'limits'; solDay: string; ornDay: string }
   | { kind: 'stop' }
   | { kind: 'start' };
 export interface AiClient { request(request: AiRequest): Promise<AiState> }

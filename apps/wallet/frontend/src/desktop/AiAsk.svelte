@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount, tick as settled } from 'svelte';
   import Bot from '@lucide/svelte/icons/bot';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { autoGrow } from '../components/autoGrow.ts';
   import Modal, { LEAVE } from '../components/Modal.svelte';
-  import { askLines, askTitle, lettersIn, listLine, listTotals, LONGEST, rewordable, sendable } from '../features/settings/ai.ts';
+  import { askLines, askTitle, farLine, inSol, lettersIn, listLine, listTotals, LONGEST, rewordable, sendable, worthIn } from '../features/settings/ai.ts';
   import { display } from '../preferences.svelte.ts';
   import type { Act, Ask, AskHost } from '../services/ai.ts';
+  import { isMoney, parseRates, type Money, type Rates } from '../services/market.ts';
 
   /**
-   * An AI app set to "Ask me" wants to do something (src-tauri/src/ai.rs):
+   * An AI app wants to do something the person allows first (src-tauri/src/ai.rs):
    * what it is, in full, and the person's yes or no. A list of changes is one
    * question: each can be taken out of it, and one yes does the rest. What a
    * post, reply or quote says can be changed right here before it goes out.
@@ -19,9 +21,15 @@
    * does nothing there, and for the first moment a click does nothing. In the
    * words being changed, Enter is a new line and Escape only leaves them.
    */
-  let { host, wait = false }: { host: AskHost; /** A password is being typed: the question holds until that is over. */ wait?: boolean } = $props();
+  let { host, prices, wait = false }: {
+    host: AskHost;
+    /** What a SOL is worth in each currency, as the Market lists it. */
+    prices?: () => Promise<unknown>;
+    /** A password is being typed: the question holds until that is over. */
+    wait?: boolean;
+  } = $props();
   const view = display();
-  const { t, tr, format } = view;
+  const { t, tr, format, settings } = view;
   const SETTLE = 450;
 
   let queue = $state.raw<Ask[]>([]);
@@ -43,6 +51,13 @@
   const writes = $derived(writing && writing.from === ask?.id && !out.includes(writing.place) ? writing.place : -1);
   const says = (act: Act, place: number) => reworded[place] ?? act.text ?? '';
   const stuck = $derived(!!ask?.acts.some((act, i) => rewordable(act) && !out.includes(i) && !sendable(act, says(act, i))));
+  // Amounts in the money the person has the Exchange in, with the SOL beside them.
+  let rates = $state.raw<Rates>({});
+  let money = $state<Money>('usd');
+  let readAt = 0;
+  // Questions that came up before the price was known: they stay in SOL, so nothing moves under the pointer.
+  let unpriced = $state.raw<readonly number[]>([]);
+  const worth = $derived(ask && !unpriced.includes(ask.id) ? worthIn(money, rates, settings.language) : inSol);
   let shownAt = 0;
   // Only a question that wasn't up yet: one that comes in behind it changes nothing here.
   $effect(() => { if (current && !wait) shownAt = performance.now(); });
@@ -57,21 +72,40 @@
     setTimeout(() => { held = undefined; }, LEAVE);
   }
 
+  const trades = (item: Ask) => item.acts.some(act => act.price || act.sol);
+  const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
+  async function price() {
+    if (!prices || performance.now() - readAt < 60_000 && readAt) return;
+    readAt = performance.now();
+    try { rates = parseRates(await prices()); } catch { /* SOL alone, or as last read */ }
+  }
+  /** The price first, then the question; it doesn't wait long for it. */
+  async function priced(item: Ask) {
+    try { const saved = localStorage.getItem('ex-cur'); money = isMoney(saved) ? saved : 'usd'; } catch { /* dollars */ }
+    if (money === 'sol') return;
+    await Promise.race([price(), pause(1500)]);
+    if (!rates[money]) { unpriced = [...unpriced, item.id]; readAt = 0; }
+  }
+
   onMount(() => {
     let alive = true;
-    const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
     void (async () => {
       let after = 0;
       while (alive) {
         const next = await host.next(after).catch(() => undefined);
         if (!alive) break;
         if (next === undefined) await pause(1500);
-        else if (next) { after = next.id; queue = [...queue, next]; }
+        else if (next) {
+          after = next.id;
+          if (trades(next)) await priced(next);
+          if (alive) queue = [...queue, next];
+        }
       }
     })();
     const watch = setInterval(async () => {
       if (!queue.length || sending) return;
       const seen = queue;
+      if (queue.some(trades) && money !== 'sol') void price();
       const open = await host.open().catch(() => null);
       // Only those that were there before the look: a newer one isn't in its answer.
       if (open && alive) drop(item => seen.includes(item) && !open.includes(item.id));
@@ -142,7 +176,14 @@
 <svelte:window onkeydowncapture={keys}/>
 
 {#snippet figures(lines: ReturnType<typeof askLines>)}
-  {#each lines as line}<div class:strong={line.strong}><dt>{t(line.label)}</dt><dd>{line.value}</dd></div>{/each}
+  {#each lines as line}<div class:strong={line.strong}><dt>{t(line.label)}</dt><dd>{@render amount(line)}</dd></div>{/each}
+{/snippet}
+
+{#snippet amount({ value, beside }: ReturnType<typeof worth>)}<span>{value}</span>{#if beside}<small><i>·</i>{beside}</small>{/if}{/snippet}
+
+{#snippet far(act: Act)}
+  {@const text = farLine(act, view, worth)}
+  {#if text}<span class="far"><TriangleAlert size={15} aria-hidden="true"/><span>{text}</span></span>{/if}
 {/snippet}
 
 {#snippet edit(act: Act, place: number)}
@@ -191,10 +232,11 @@
           <p>{t('Nothing happens unless you allow it.')}</p>
         </div>
       </header>
+      {#if ask.wallet}<dl><div><dt>{t('Wallet')}</dt><dd>{ask.wallet}</dd></div></dl>{/if}
       {#if many}
         <ul>
           {#each ask.acts as act, i}
-            {@const line = listLine(act, view)}
+            {@const line = listLine(act, view, worth)}
             <li class:out={out.includes(i)}>
               <div class="head">
                 <label>
@@ -202,6 +244,7 @@
                   <span class="change">
                     <b>{line.text}</b>
                     {#if line.lines.length}<dl class="along">{@render figures(line.lines)}</dl>{/if}
+                    {@render far(act)}
                   </span>
                 </label>
                 {@render edit(act, i)}
@@ -214,7 +257,7 @@
         </ul>
         {#if totals.sol || totals.orn}
           <dl class="totals">
-            {#if totals.sol}<div class="strong"><dt>{t('You pay at most')}</dt><dd>{totals.sol} SOL</dd></div>{/if}
+            {#if totals.sol}<div class="strong"><dt>{t('You pay at most')}</dt><dd>{@render amount(worth(totals.sol))}</dd></div>{/if}
             {#if totals.orn}<div class="strong"><dt>{t('You sell at most')}</dt><dd>{totals.orn} ORN</dd></div>{/if}
           </dl>
         {/if}
@@ -228,7 +271,8 @@
             {@render files(act)}
           </div>
         {/if}
-        <dl>{@render figures(askLines(act))}</dl>
+        <dl>{@render figures(askLines(act, worth))}</dl>
+        {@render far(act)}
       {/if}
       <footer>
         <button type="button" class="no" disabled={sending} onclick={() => click(false)}>{t('Don’t allow')}</button>
@@ -253,6 +297,16 @@
   dt { color: var(--dim); font-size: 13px; }
   dd { margin-left: auto; text-align: right; font-size: 14.5px; font-weight: 520; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .strong dd { font-size: 17px; font-weight: 640; letter-spacing: -.01em; }
+  /* The SOL beside it: the same amount, said more quietly. Each stays whole when they don't fit on one line. */
+  dd span, dd small { display: inline-block; }
+  dd small { color: var(--quiet); font-size: 13px; font-weight: 480; letter-spacing: 0; }
+  dd i { margin: 0 .4em; font-style: normal; color: var(--dim); }
+  /* A price far from recent trades: a band of its own in a single question, under the figures in a list. */
+  .far { flex: none; display: flex; align-items: flex-start; gap: 9px; padding: 13px 24px; border-top: 1px solid var(--divider); color: var(--danger, #e5675d); font-size: 13.5px; line-height: 1.45; font-weight: 520; }
+  .far :global(svg) { flex: none; margin-top: .15em; }
+  .far span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+  .change .far { gap: 7px; padding: 0; border: 0; font-size: 12.5px; }
+  .change .far :global(svg) { margin-top: .1em; }
   .words { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 14px; padding: 17px 24px; border-top: 1px solid var(--divider); }
   .said { display: flex; align-items: baseline; gap: 14px; }
   .text { flex: 1; min-width: 0; }
@@ -292,6 +346,7 @@
   .along div { gap: 6px; justify-content: flex-start; padding: 0; border: 0; }
   .along dt { font-size: 12.5px; }
   .along dd, .along .strong dd { margin: 0; text-align: left; font-size: 12.5px; font-weight: 520; letter-spacing: 0; }
+  .along dd small { font-size: 12.5px; }
   .out .change, .out .body { opacity: .45; }
   .out b { text-decoration: line-through; }
   footer { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--divider); }

@@ -3,14 +3,11 @@ import type { AiClient, AiState, Ask, AskHost } from '../services/ai.ts';
 const ago = (minutes: number) => Math.floor(Date.now() / 1000) - minutes * 60;
 
 // Sample data for Settings → Connect your AI. Nothing here reaches an AI app, an order or a post.
-// ?ai=none|stopped|approve|unavailable|ask|guarded opens it in another state; ?ask=buy|sell|buy-now|sell-now|reprice|cancel|post|reply|quote|repost|react|delete|video|list|list-posts asks.
+// ?ai=none|stopped|unavailable opens it in another state; ?ask=buy|sell|buy-now|sell-now|reprice|cancel|post|reply|quote|repost|react|delete|video|far|list|list-far|list-replies|list-posts asks.
 export function sampleAi(kind: string | null): AiClient {
   const none = kind === 'none';
   let state: AiState = {
-    available: kind !== 'unavailable', running: kind !== 'stopped', needsApproval: kind === 'approve',
-    trade: none ? 'off' : kind === 'ask' ? 'ask' : 'on', guarded: kind === 'guarded', community: !none,
-    solDay: '0.2', ornDay: '1,000', solUsed: none ? '0' : '0.05', ornUsed: none ? '0' : '620',
-    wallet: { name: 'Main wallet', address: 'sample-main-only' },
+    available: kind !== 'unavailable', running: kind !== 'stopped', trade: !none, community: !none,
     apps: [
       { id: 'claude', name: 'Claude', note: 'Claude app and Claude Code', found: true, connected: !none, lastSeen: none ? null : ago(4) },
       { id: 'codex', name: 'Codex', note: 'Codex and the ChatGPT app', found: true, connected: !none, lastSeen: null },
@@ -28,9 +25,9 @@ export function sampleAi(kind: string | null): AiClient {
       { at: ago(58), app: 'claude', ok: true, act: { kind: 'buy_now', orn: '25', sol: '0.0985' } },
       { at: ago(72), app: 'claude', ok: true, act: { kind: 'reply', name: 'Mira', text: 'Congrats on the first checkpoint! What are you mining with?' } },
       { at: ago(73), app: 'claude', ok: true, act: { kind: 'react', name: 'Mira', emoji: '🎉' } },
-      { at: ago(130), app: 'claude', ok: false, why: 'That would go over your limit of 0.2 SOL in 24 hours.', act: { kind: 'buy_order', orn: '200', sol: '0.74', price: '0.0037' } },
+      { at: ago(130), app: 'claude', ok: false, why: 'The sell orders at that price were gone.', act: { kind: 'buy_now', orn: '200', sol: '0.74', price: '0.0037' } },
       { at: ago(135), app: 'claude', ok: true, act: { kind: 'buy_order', orn: '13.5', sol: '0.05', price: '0.0037' } },
-      { at: ago(60 * 5), app: 'claude', ok: false, why: 'You didn’t allow it.', act: { kind: 'cancel', side: 'sell', orn: '500', sol: '2.05', price: '0.0041' } },
+      { at: ago(60 * 5), app: 'claude', ok: false, why: 'You didn’t allow it.', act: { kind: 'sell_order', orn: '500', sol: '2.05', price: '0.0041' } },
       { at: ago(60 * 26), app: 'claude', ok: true, act: { kind: 'upload_video', text: 'My first month of mining, in two minutes' } },
       { at: ago(60 * 27), app: 'claude', ok: true, act: { kind: 'cancel', side: 'buy', orn: '500', sol: '1.825', price: '0.00365' } },
     ],
@@ -48,16 +45,8 @@ export function sampleAi(kind: string | null): AiClient {
             : connected ? [...apps, { id: 'other', name: 'Another app', found: true, connected, lastSeen: null }] : apps };
           break;
         }
-        case 'allow': {
-          const { trade, solDay, ornDay } = request;
-          // As long as a fingerprint takes.
-          if (trade !== 'off' && (trade !== state.trade || solDay !== state.solDay || ornDay !== state.ornDay || state.needsApproval)) await wait(1400);
-          state = { ...state, trade, solDay, ornDay, needsApproval: false,
-            guarded: state.guarded && trade === 'on' && state.trade === 'on' };
-          break;
-        }
+        case 'trade': state = { ...state, trade: request.on }; break;
         case 'community': state = { ...state, community: request.on }; break;
-        case 'reset': await wait(1400); state = { ...state, guarded: false }; break;
         case 'stop': case 'start': state = { ...state, running: request.kind === 'start' }; break;
         case 'state': break;
       }
@@ -70,6 +59,7 @@ const asks: Record<string, Ask['acts'][number]> = {
   buy: { kind: 'buy_order', orn: '13.5', sol: '0.05', price: '0.0037' },
   sell: { kind: 'sell_order', orn: '620', sol: '2.542', price: '0.0041' },
   'buy-now': { kind: 'buy_now', orn: '100', sol: '0.405', price: '0.00405' },
+  far: { kind: 'buy_order', orn: '13.5', sol: '0.0945', price: '0.007', far: 'above', recent: '0.0039' },
   'sell-now': { kind: 'sell_now', orn: '100', sol: '0.38', price: '0.0038' },
   reprice: { kind: 'reprice', side: 'sell', orn: '620', was: '0.0041', price: '0.00395' },
   cancel: { kind: 'cancel', side: 'buy', orn: '500', sol: '1.825', price: '0.00365' },
@@ -90,6 +80,11 @@ const lists: Record<string, Ask['acts']> = {
     { kind: 'buy_order', orn: '20', sol: '0.076', price: '0.0038' },
     { kind: 'sell_order', orn: '80', sol: '0.336', price: '0.0042' },
   ],
+  'list-far': [
+    { kind: 'cancel', side: 'sell', orn: '120', sol: '0.528', price: '0.0044' },
+    { kind: 'sell_order', orn: '120', sol: '0.24', price: '0.002', far: 'below', recent: '0.0039' },
+    { kind: 'buy_order', orn: '20', sol: '0.076', price: '0.0038' },
+  ],
   'list-replies': [
     asks.reply!,
     { kind: 'reply', name: 'Tomas', text: 'Same here since the update. Restarting the miner fixed it for me, and my shares came back within a few minutes.' },
@@ -98,11 +93,14 @@ const lists: Record<string, Ask['acts']> = {
   ],
   'list-posts': [asks.reply!, asks.post!, asks.repost!, asks['buy-now']!],
 };
+/** What a SOL is worth, as the Market lists it: ?price=none leaves it unknown. */
+export const samplePrices = (kind: string | null) => async () => kind === 'none' ? null : { usd: 141.2, eur: 120.6, jpy: 21_950, mxn: 2542 };
 /** ?ask=buy asks once; ?ask=buy,cancel asks one after the other; ?ask=list asks for six changes at once. */
 export function sampleAsk(names: string | null): AskHost | undefined {
   let waiting: Ask[] = (names ?? '').split(',').flatMap((name, i) => {
     const acts = lists[name] ?? (asks[name] && [asks[name]]);
-    return acts ? [{ id: i + 1, app: 'Claude', acts }] : [];
+    // Its name comes with trades, when there are several wallets.
+    return acts ? [{ id: i + 1, app: 'Claude', wallet: acts.some(act => act.price) ? 'Main wallet' : undefined, acts }] : [];
   });
   if (!waiting.length) return;
   return {
