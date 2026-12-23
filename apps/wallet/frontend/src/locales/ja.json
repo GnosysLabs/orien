@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "最初と最後は{0}と同じですが、別のアドレスです。詐欺師は、間違った相手に送金させるために似たアドレスを作ります。",
   "This address": "このアドレス",
   "The one you know": "知っているアドレス",
-  "I checked the full address": "アドレス全体を確認しました"
+  "I checked the full address": "アドレス全体を確認しました",
+  "Earnings calculator": "収益計算",
+  "What you earn now": "現在の収益",
+  "Per day": "1日あたり",
+  "Per week": "1週間あたり",
+  "Per month": "1か月あたり",
+  "After the validator's {0}% commission.": "バリデーターのコミッション {0}% を差し引いた額です。",
+  "Added to the {0} ORN you already have there.": "すでにそこにある {0} ORN に追加する場合の額です。",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "このバリデーターで収益を得られる上限を超えています。そのため、後ろにステークしている全員の ORN あたりの収益が減ります。",
+  "Commission on {0} ORN staked behind you": "あなたの後ろにステークされた {0} ORN のコミッション",
+  "{0} ORN of your own stake": "自己ステーク {0} ORN",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "今日のレートでの計算です。ステークする人が増えると下がるため、約束するものではありません。",
+  "Earnings can't be worked out right now. Try again in a moment.": "現在、収益を計算できません。しばらくしてからもう一度お試しください。",
+  "Couldn’t read {0}, so the total leaves it out.": "{0} を読み込めなかったため、合計に含まれていません。",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "プロフィールにリンクしたウォレットを読み込めなかったため、合計に含まれていないものがある可能性があります。"
 }

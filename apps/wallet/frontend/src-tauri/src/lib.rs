@@ -661,6 +661,7 @@ pub fn run() {
             exchange_cmd::exchange_update,
             exchange_cmd::exchange_alert_language,
             stake::staking_now,
+            stake::staking_positions,
             stake::staking_validators,
             stake::staking_check,
             stake::staking_send,

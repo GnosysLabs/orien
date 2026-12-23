@@ -2595,5 +2595,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Empieza y termina como {0}, pero es otra dirección. Los estafadores crean direcciones parecidas para que envíes a la equivocada.",
   "This address": "Esta dirección",
   "The one you know": "La que conoces",
-  "I checked the full address": "He revisado la dirección completa"
+  "I checked the full address": "He revisado la dirección completa",
+  "Earnings calculator": "Calculadora de ganancias",
+  "What you earn now": "Lo que ganas ahora",
+  "Per day": "Por día",
+  "Per week": "Por semana",
+  "Per month": "Por mes",
+  "After the validator's {0}% commission.": "Después de la comisión del {0} % del validador.",
+  "Added to the {0} ORN you already have there.": "Se suma a los {0} ORN que ya tienes ahí.",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "Es más de lo que puede rendir con este validador, así que todos los que están detrás de él reciben menos por ORN.",
+  "Commission on {0} ORN staked behind you": "Comisión sobre {0} ORN en staking detrás de ti",
+  "{0} ORN of your own stake": "{0} ORN de tu propio stake",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "A la tasa de hoy. Baja cuando más gente hace staking, así que no es una promesa.",
+  "Earnings can't be worked out right now. Try again in a moment.": "No se pueden calcular las ganancias en este momento. Inténtalo de nuevo en un momento.",
+  "Couldn’t read {0}, so the total leaves it out.": "No se pudo leer {0}, así que no está en el total.",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "No se pudieron cargar las billeteras vinculadas a tu perfil, así que puede que falten algunas en el total."
 }

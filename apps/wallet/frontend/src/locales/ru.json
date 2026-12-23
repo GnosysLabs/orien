@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Он начинается и заканчивается как {0}, но это другой адрес. Мошенники создают похожие адреса, чтобы вы отправили не туда.",
   "This address": "Этот адрес",
   "The one you know": "Знакомый вам адрес",
-  "I checked the full address": "Я проверил(а) адрес целиком"
+  "I checked the full address": "Я проверил(а) адрес целиком",
+  "Earnings calculator": "Калькулятор дохода",
+  "What you earn now": "Сколько вы зарабатываете сейчас",
+  "Per day": "В день",
+  "Per week": "В неделю",
+  "Per month": "В месяц",
+  "After the validator's {0}% commission.": "После комиссии валидатора {0}%.",
+  "Added to the {0} ORN you already have there.": "В дополнение к {0} ORN, которые у вас там уже есть.",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "Это больше, чем может приносить доход у этого валидатора, поэтому все, кто стоит за ним, получают меньше на каждый ORN.",
+  "Commission on {0} ORN staked behind you": "Комиссия с {0} ORN в стейкинге за вами",
+  "{0} ORN of your own stake": "{0} ORN вашего собственного стейка",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "По сегодняшней ставке. Она снижается, когда в стейкинг приходит больше людей, поэтому это не обещание.",
+  "Earnings can't be worked out right now. Try again in a moment.": "Сейчас не удаётся рассчитать доход. Повторите попытку чуть позже.",
+  "Couldn’t read {0}, so the total leaves it out.": "Не удалось прочитать {0}, поэтому в сумме этого нет.",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Не удалось загрузить кошельки, привязанные к вашему профилю, поэтому в сумме могут быть не все."
 }

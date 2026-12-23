@@ -2594,5 +2594,19 @@
   "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "इसकी शुरुआत और अंत {0} जैसे हैं, लेकिन यह अलग पता है। ठग मिलते-जुलते पते बनाते हैं ताकि आप गलत पते पर भेज दें।",
   "This address": "यह पता",
   "The one you know": "जिसे आप जानते हैं",
-  "I checked the full address": "मैंने पूरा पता जाँच लिया है"
+  "I checked the full address": "मैंने पूरा पता जाँच लिया है",
+  "Earnings calculator": "कमाई कैलकुलेटर",
+  "What you earn now": "अभी आपकी कमाई",
+  "Per day": "प्रति दिन",
+  "Per week": "प्रति सप्ताह",
+  "Per month": "प्रति माह",
+  "After the validator's {0}% commission.": "वैलिडेटर का {0}% कमीशन घटाने के बाद।",
+  "Added to the {0} ORN you already have there.": "वहाँ पहले से मौजूद आपके {0} ORN के अलावा।",
+  "That's more than this validator can earn on, so everyone behind it gets less per ORN.": "यह उससे ज़्यादा है जितने पर यह वैलिडेटर कमा सकता है, इसलिए इसके पीछे स्टेक करने वाले सभी को प्रति ORN कम मिलता है।",
+  "Commission on {0} ORN staked behind you": "आपके पीछे स्टेक किए गए {0} ORN पर कमीशन",
+  "{0} ORN of your own stake": "आपके अपने स्टेक के {0} ORN",
+  "At today's rate. It goes down as more people stake, so it isn't a promise.": "आज की दर पर। ज़्यादा लोगों के स्टेक करने पर यह घटती है, इसलिए यह कोई वादा नहीं है।",
+  "Earnings can't be worked out right now. Try again in a moment.": "अभी कमाई का हिसाब नहीं लगाया जा सकता। थोड़ी देर में फिर कोशिश करें।",
+  "Couldn’t read {0}, so the total leaves it out.": "{0} को पढ़ा नहीं जा सका, इसलिए वह कुल में शामिल नहीं है।",
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "आपकी प्रोफ़ाइल से लिंक किए गए वॉलेट लोड नहीं हुए, इसलिए कुल में कुछ छूट सकते हैं।"
 }
