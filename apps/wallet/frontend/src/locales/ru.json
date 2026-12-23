@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "Число изменений цены этого ордера: {0}. Больше для одного ордера нельзя. Отмените его и выставьте ORN снова.",
   "That was asked a lot just now. Try again in a moment.": "Это только что запрашивали слишком часто. Попробуйте ещё раз чуть позже.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "У вас уже есть неоплаченные части этого ордера: {0}. Дождитесь их завершения, прежде чем брать ещё.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Ваши последние ордера на продажу ({0}) всё ещё ждут свои ORN. Попробуйте снова через час."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Ваши последние ордера на продажу ({0}) всё ещё ждут свои ORN. Попробуйте снова через час.",
+  "Suspicious": "Подозрительные",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Крошечные платежи с адресов, похожих на знакомые вам. Не копируйте эти адреса и ничего на них не отправляйте.",
+  "This address was made to look like {0}. Don’t send to it.": "Этот адрес создан так, чтобы походить на {0}. Ничего на него не отправляйте.",
+  "Check this address": "Проверьте этот адрес",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Он начинается и заканчивается как {0}, но это другой адрес. Мошенники создают похожие адреса, чтобы вы отправили не туда.",
+  "This address": "Этот адрес",
+  "The one you know": "Знакомый вам адрес",
+  "I checked the full address": "Я проверил(а) адрес целиком"
 }

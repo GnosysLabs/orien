@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "この注文の価格は {0} 回変更され、1 件の注文の上限に達しました。キャンセルして、ORN をもう一度出品してください。",
   "That was asked a lot just now. Try again in a moment.": "短い間に何度も問い合わせがありました。しばらくしてからもう一度お試しください。",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "この注文のうち、まだ支払いが済んでいない分をすでに {0} 件取っています。それらが終わってから追加で購入してください。",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "直近の売り注文 {0} 件がまだ ORN を待っています。1 時間後にもう一度お試しください。"
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "直近の売り注文 {0} 件がまだ ORN を待っています。1 時間後にもう一度お試しください。",
+  "Suspicious": "不審",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "知っているアドレスに似せて作られたアドレスからのごく少額の支払いです。これらのアドレスをコピーしたり、送金したりしないでください。",
+  "This address was made to look like {0}. Don’t send to it.": "このアドレスは{0}に似せて作られています。送金しないでください。",
+  "Check this address": "このアドレスを確認してください",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "最初と最後は{0}と同じですが、別のアドレスです。詐欺師は、間違った相手に送金させるために似たアドレスを作ります。",
+  "This address": "このアドレス",
+  "The one you know": "知っているアドレス",
+  "I checked the full address": "アドレス全体を確認しました"
 }

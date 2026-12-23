@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "De prijs van deze order is {0} keer veranderd, meer kan niet bij één order. Annuleer hem en zet de ORN opnieuw te koop.",
   "That was asked a lot just now. Try again in a moment.": "Dat is net heel vaak gevraagd. Probeer het zo weer.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Je hebt al {0} delen van deze order genomen die nog niet zijn betaald. Laat ze eerst klaar zijn voordat je er meer van neemt.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Je laatste {0} verkooporders wachten nog op hun ORN. Probeer het over een uur opnieuw."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Je laatste {0} verkooporders wachten nog op hun ORN. Probeer het over een uur opnieuw.",
+  "Suspicious": "Verdacht",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Piepkleine betalingen van adressen die zijn gemaakt om te lijken op adressen die je kent. Kopieer deze adressen niet en stuur er niets naartoe.",
+  "This address was made to look like {0}. Don’t send to it.": "Dit adres is gemaakt om op {0} te lijken. Stuur er niets naartoe.",
+  "Check this address": "Controleer dit adres",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Het begint en eindigt als {0}, maar het is een ander adres. Oplichters maken adressen die erop lijken, zodat je naar het verkeerde stuurt.",
+  "This address": "Dit adres",
+  "The one you know": "Het adres dat je kent",
+  "I checked the full address": "Ik heb het volledige adres gecontroleerd"
 }

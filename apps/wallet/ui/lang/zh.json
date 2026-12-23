@@ -2745,8 +2745,8 @@
       "无法检查上一次兑换。{0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ 这看起来像 {0} 的地址，但并不相同。请检查你是从哪里复制的。"
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "它的开头和结尾与 {0} 相同，但却是另一个地址。骗子会制作相似的地址，让您转错。"
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "枢纽",
   "OrienTube": "Orien 视频",
   "Orienverse": "Orien 宇宙",
-  "Shared an Exchange offer": "分享了一笔交易所挂单"
+  "Shared an Exchange offer": "分享了一笔交易所挂单",
+  "Suspicious": "可疑",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "来自仿冒地址的极小额付款，这些地址故意做得像您认识的地址。请勿复制这些地址，也不要向其转账。",
+  "Check this address": "请核对此地址",
+  "This address": "此地址",
+  "The one you know": "您认识的地址",
+  "I checked the full address": "我已核对完整地址"
 }

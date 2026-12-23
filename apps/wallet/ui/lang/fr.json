@@ -2745,8 +2745,8 @@
       "Impossible de vérifier l'échange précédent. {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ Cela ressemble à l'adresse de {0}, mais ce n'est pas la même. Vérifiez d'où vous l'avez copiée."
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "Elle commence et se termine comme {0}, mais c’est une autre adresse. Des escrocs créent des adresses ressemblantes pour que vous envoyiez à la mauvaise."
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "Nexus",
   "OrienTube": "OrienTube",
   "Orienverse": "Orienvers",
-  "Shared an Exchange offer": "A partagé une offre de l’Échange"
+  "Shared an Exchange offer": "A partagé une offre de l’Échange",
+  "Suspicious": "Suspect",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "Paiements minuscules provenant d’adresses conçues pour ressembler à celles que vous connaissez. Ne copiez pas ces adresses et ne leur envoyez rien.",
+  "Check this address": "Vérifiez cette adresse",
+  "This address": "Cette adresse",
+  "The one you know": "Celle que vous connaissez",
+  "I checked the full address": "J’ai vérifié l’adresse complète"
 }

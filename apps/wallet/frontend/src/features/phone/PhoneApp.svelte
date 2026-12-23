@@ -32,12 +32,13 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import { haptic } from '../../platform.ts';
-  import { refreshPeople, type SwapUnit } from '../../services/payments.ts';
+  import { flagLookalikes, refreshPeople, type SwapUnit } from '../../services/payments.ts';
   import { setupRobots } from '../../services/robots.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { briefAmount, formatAmount } from '../../services/amount.ts';
   import { toUnits } from '../../services/staking.ts';
   import { ActivityProfiles, provideProfiles } from '../activity/profiles.ts';
+  import Suspicious from '../activity/Suspicious.svelte';
   import { indexActivity, matches, type Filter, type Row } from '../activity/activity.ts';
   import ActivityRow from '../activity/ActivityRow.svelte';
   import { watching } from '../looks/known.svelte.ts';
@@ -133,10 +134,12 @@
   const cursor = $derived(asset.next);
   const activeUnit = $derived(asset.unit);
   const older = $derived(new SolanaPages(owner, activeUnit, cursor));
-  const rows = $derived(indexActivity(older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, settings.hidden ? undefined : snapshot.contacts));
+  const rows = $derived(indexActivity(flagLookalikes(
+    older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, snapshot, asset.unit), settings.hidden ? undefined : snapshot.contacts));
   let filter = $state<Filter>('All');
   let party = $state<string>();
-  const filtered = $derived(settings.hidden ? [] : rows.filter(row =>
+  const suspicious = $derived(rows.filter(row => row.imitates));
+  const filtered = $derived(settings.hidden ? [] : rows.filter(row => !row.imitates &&
     matches(row, asset.unit === 'ORN' ? filter : 'All') && (!party || row.counterparty === party)));
   const partyName = $derived(party ? snapshot.contacts?.[party] : undefined);
   let selectedKey = $state<string>();
@@ -508,7 +511,15 @@
           {/if}
           {#if settings.hidden}
             <div class="empty"><EyeOff size={23}/><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
-          {:else if visible.length}
+          {:else if visible.length || suspicious.length}
+            {#if suspicious.length}
+              <Suspicious count={suspicious.length}>
+                {#each suspicious as entry (entry.key)}
+                  <ActivityRow {entry} {clock} unit={asset.unit} {select}
+                    selected={shown === 'Payment details' && entry.key === selectedKey}/>
+                {/each}
+              </Suspicious>
+            {/if}
             {#each visible as entry (entry.key)}
               <ActivityRow entry={profiles.identify(entry)} {clock} unit={asset.unit} {select}
                 selected={shown === 'Payment details' && entry.key === selectedKey}/>

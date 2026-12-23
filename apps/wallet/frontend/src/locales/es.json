@@ -2576,5 +2576,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "El precio de esta orden cambió {0} veces, el máximo para una orden. Cancélala y vuelve a poner los ORN a la venta.",
   "That was asked a lot just now. Try again in a moment.": "Eso se consultó muchas veces hace un momento. Vuelve a intentarlo enseguida.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Ya tomaste {0} partes de esta orden que aún no están pagadas. Deja que terminen antes de tomar más.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Tus últimas {0} órdenes de venta aún esperan sus ORN. Vuelve a intentarlo en una hora."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Tus últimas {0} órdenes de venta aún esperan sus ORN. Vuelve a intentarlo en una hora.",
+  "Suspicious": "Sospechoso",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Pagos diminutos de direcciones hechas para parecerse a otras que conoces. No copies estas direcciones ni les envíes nada.",
+  "This address was made to look like {0}. Don’t send to it.": "Esta dirección se hizo para parecerse a {0}. No le envíes nada.",
+  "Check this address": "Revisa esta dirección",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Empieza y termina como {0}, pero es otra dirección. Los estafadores crean direcciones parecidas para que envíes a la equivocada.",
+  "This address": "Esta dirección",
+  "The one you know": "La que conoces",
+  "I checked the full address": "He revisado la dirección completa"
 }

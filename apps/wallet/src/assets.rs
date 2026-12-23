@@ -88,7 +88,7 @@ fn activity_row(entry: solana::history::HistoryEntry) -> ActivityRow {
     use solana::history::Movement;
     let (units, asset, peer, received) = match entry.movement {
         Some(Movement::Sol { units, peer }) => (units, Some("SOL"), Some(peer), None),
-        Some(Movement::Token { units }) => (units * 1000, Some("USDC"), None, None),
+        Some(Movement::Token { units, peer }) => (units * 1000, Some("USDC"), peer, None),
         Some(Movement::PoolSwap { sol, token }) if sol > 0 => (token * 1000, Some("USDC"), None, Some(format!("{} SOL", crate::money::show(sol)))),
         Some(Movement::PoolSwap { sol, token }) => (sol, Some("SOL"), None, Some(format!("{} USDC", crate::money::show(token * 1000)))),
         None => (0, None, None, None),

@@ -127,8 +127,8 @@ pub fn activity(profile: Profile) -> Result<Assets<Activity>> {
                 Some(Movement::Sol { units, peer }) => {
                     sol.push(units, Some(peer), time, item.finalized, &item.signature)
                 }
-                Some(Movement::Token { units }) => {
-                    usdc.push(units * 1000, None, time, item.finalized, &item.signature)
+                Some(Movement::Token { units, peer }) => {
+                    usdc.push(units * 1000, peer, time, item.finalized, &item.signature)
                 }
                 Some(Movement::PoolSwap { sol: units, token }) => {
                     sol.push(units, None, time, item.finalized, &item.signature);

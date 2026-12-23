@@ -35,6 +35,8 @@ export const CHANGELOG: Entry[] = [
       'After you send or swap on Solana, your balance changes as soon as Solana confirms it, even if you close the window.',
       'A cancelled buy order says so as soon as its SOL is back in your wallet, and leaves the public order book right away.',
       'You can cancel several orders at once.',
+      'Tiny payments from scam addresses made to look like ones you know are tucked away in Activity as Suspicious, so you don’t copy the wrong address.',
+      'Sending to an address that looks like one you know, but isn’t it, asks you to check the full address first.',
     ],
     unreleased: true,
   },

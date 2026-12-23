@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "Harga order ini sudah berubah {0} kali, batas untuk satu order. Batalkan, lalu jual ORN-nya lagi.",
   "That was asked a lot just now. Try again in a moment.": "Itu baru saja terlalu sering diminta. Coba lagi sebentar lagi.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Anda sudah mengambil {0} bagian order ini yang belum dibayar. Tunggu sampai selesai sebelum mengambil lagi.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "{0} order jual terakhir Anda masih menunggu ORN-nya. Coba lagi dalam satu jam."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "{0} order jual terakhir Anda masih menunggu ORN-nya. Coba lagi dalam satu jam.",
+  "Suspicious": "Mencurigakan",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Pembayaran sangat kecil dari alamat yang dibuat mirip dengan alamat yang Anda kenal. Jangan salin alamat ini atau mengirim ke sana.",
+  "This address was made to look like {0}. Don’t send to it.": "Alamat ini dibuat agar mirip {0}. Jangan mengirim ke sana.",
+  "Check this address": "Periksa alamat ini",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Awal dan akhirnya seperti {0}, tetapi ini alamat yang berbeda. Penipu membuat alamat mirip agar Anda mengirim ke alamat yang salah.",
+  "This address": "Alamat ini",
+  "The one you know": "Yang Anda kenal",
+  "I checked the full address": "Saya sudah memeriksa alamat lengkapnya"
 }

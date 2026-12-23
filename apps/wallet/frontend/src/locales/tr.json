@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "Bu emrin fiyatı {0} kez değişti; bir emir için en fazla bu kadar olur. İptal edin ve ORN'leri yeniden satışa koyun.",
   "That was asked a lot just now. Try again in a moment.": "Bu az önce çok sık istendi. Birazdan tekrar deneyin.",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "Bu emrin henüz ödenmemiş {0} parçasını zaten aldınız. Daha fazlasını almadan önce bitmelerini bekleyin.",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Son {0} satış emriniz hâlâ ORN'lerini bekliyor. Bir saat sonra tekrar deneyin."
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "Son {0} satış emriniz hâlâ ORN'lerini bekliyor. Bir saat sonra tekrar deneyin.",
+  "Suspicious": "Şüpheli",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Tanıdığınız adreslere benzesin diye oluşturulmuş adreslerden gelen çok küçük ödemeler. Bu adresleri kopyalamayın ve onlara bir şey göndermeyin.",
+  "This address was made to look like {0}. Don’t send to it.": "Bu adres {0} gibi görünsün diye oluşturuldu. Ona bir şey göndermeyin.",
+  "Check this address": "Bu adresi kontrol edin",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Başı ve sonu {0} ile aynı, ama farklı bir adres. Dolandırıcılar yanlış adrese göndermeniz için benzer adresler oluşturur.",
+  "This address": "Bu adres",
+  "The one you know": "Tanıdığınız adres",
+  "I checked the full address": "Adresin tamamını kontrol ettim"
 }

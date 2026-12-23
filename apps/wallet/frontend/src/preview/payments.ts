@@ -87,7 +87,7 @@ export function samplePayments(accounts: Snapshot[], selected: () => Snapshot, p
       try {
         await new Promise(resolve => setTimeout(resolve, 650));
         const account = check(owner);
-        if (!stillCurrent(review, account) || addressProblem(review.to, account, destinations(account))) throw 'Check Activity and review again.';
+        if (!stillCurrent(review, account) || typeof addressProblem(review.to, account, destinations(account)) === 'string') throw 'Check Activity and review again.';
         const { amount, fee, total, after, problem } = sampleQuote(review.amount, account.overview.balance);
         if (problem || !amount || !fee || !total || after === null || fee !== review.fee) throw problem || 'Invalid payment.';
         const payment = { to: review.to, amount, fee, total };

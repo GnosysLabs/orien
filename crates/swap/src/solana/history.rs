@@ -3,7 +3,7 @@ use super::{FRESH, Pubkey, Rpc, SYSTEM_PROGRAM, Solana, devnet_pool, text};
 use anyhow::{Result, anyhow};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
 const RECENT: usize = 8;
@@ -29,7 +29,8 @@ pub struct HistoryEntry {
 
 pub enum Movement {
     Sol { units: i128, peer: String },
-    Token { units: i128 },
+    /// `peer` is the other wallet of a plain payment, None for anything else.
+    Token { units: i128, peer: Option<String> },
     PoolSwap { sol: i128, token: i128 },
 }
 
@@ -270,7 +271,7 @@ fn transfer(tx: &Value, owner: &str, mint: &str, accounts: &[String]) -> Option<
         {
             return Some(Movement::PoolSwap { sol, token });
         }
-        return Some(Movement::Token { units: token });
+        return Some(Movement::Token { units: token, peer: token_peer(tx, owner, mint, token) });
     }
     // SOL a program paid back to this wallet, in a transaction someone else
     // paid for: an Orien buy order's refund, a swap lock's leftovers. Shown
@@ -307,6 +308,28 @@ fn transfer(tx: &Value, owner: &str, mint: &str, accounts: &[String]) -> Option<
         units,
         peer: peer.to_owned(),
     })
+}
+
+/// Who sent `owner` these tokens, or got them from it. Only for a payment: a
+/// swap moves another token of the owner's too, or is paid for by whoever
+/// receives. One payer may pay many at once, as senders of dust do.
+fn token_peer(tx: &Value, owner: &str, mint: &str, units: i128) -> Option<String> {
+    let mut moved: BTreeMap<(&str, &str), i128> = BTreeMap::new();
+    for (side, sign) in [("preTokenBalances", -1), ("postTokenBalances", 1)] {
+        for balance in tx["meta"][side].as_array()? {
+            let amount = balance["uiTokenAmount"]["amount"].as_str()?.parse::<u64>().ok()?;
+            *moved.entry((balance["mint"].as_str()?, balance["owner"].as_str()?)).or_default() += sign * i128::from(amount);
+        }
+    }
+    moved.retain(|_, units| *units != 0);
+    let payer = tx["transaction"]["message"]["accountKeys"][0]["pubkey"].as_str()?;
+    if (units > 0 && payer == owner) || moved.keys().any(|(of, _)| *of != mint) {
+        return None;
+    }
+    let mut others = moved.iter().filter(|((_, who), change)| *who != owner && (**change < 0) == (units > 0));
+    let ((_, peer), change) = others.next()?;
+    let whole = if units > 0 { -change >= units } else { *change == -units };
+    (others.next().is_none() && whole).then(|| (*peer).to_owned())
 }
 
 fn returned_sol(tx: &Value, owner: &str) -> Option<Movement> {
@@ -529,12 +552,32 @@ mod tests {
             "postTokenBalances":[{"owner":"bob","mint":"mint","accountIndex":1,"uiTokenAmount":{"amount":"9200000"}}]}});
         assert!(matches!(
             transfer(&tx, "alice", "mint", &[]),
-            Some(Movement::Token { units: -9200000 })
+            Some(Movement::Token { units: -9200000, peer: Some(peer) }) if peer == "bob"
         ));
         assert!(matches!(
             transfer(&tx, "bob", "mint", &[]),
-            Some(Movement::Token { units: 9200000 })
+            Some(Movement::Token { units: 9200000, peer: Some(peer) }) if peer == "alice"
         ));
         assert!(transfer(&tx, "alice", "other", &[]).is_none());
+    }
+
+    #[test]
+    fn a_token_payment_names_who_sent_it_but_a_swap_names_nobody() {
+        let held = |who: &str, mint: &str, amount: u64| json!({"owner":who,"mint":mint,"accountIndex":0,"uiTokenAmount":{"amount":amount.to_string()}});
+        let tx = |payer: &str, pre: Vec<Value>, post: Vec<Value>| json!({"transaction":{"message":{"accountKeys":[{"pubkey":payer}]}},
+            "meta":{"preTokenBalances":pre,"postTokenBalances":post}});
+        let peer = |tx: &Value, units| token_peer(tx, "alice", "usdc", units);
+        // Dust goes to many wallets at once.
+        let dust = tx("scam", vec![held("scam", "usdc", 900)],
+            vec![held("scam", "usdc", 700), held("alice", "usdc", 100), held("carol", "usdc", 100)]);
+        assert_eq!(peer(&dust, 100).as_deref(), Some("scam"));
+        let swap = tx("relayer", vec![held("pool", "usdc", 900), held("pool", "sol", 5)],
+            vec![held("pool", "usdc", 800), held("pool", "sol", 6), held("alice", "usdc", 100)]);
+        assert_eq!(peer(&swap, 100), None);
+        let bought = tx("alice", vec![held("pool", "usdc", 900)], vec![held("pool", "usdc", 800), held("alice", "usdc", 100)]);
+        assert_eq!(peer(&bought, 100), None);
+        // Several were paid: no single one to name.
+        let split = tx("alice", vec![held("alice", "usdc", 200)], vec![held("bob", "usdc", 100), held("carol", "usdc", 100)]);
+        assert_eq!(peer(&split, -200), None);
     }
 }

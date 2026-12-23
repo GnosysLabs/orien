@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "这笔订单的价格已更改 {0} 次，达到单笔订单的上限。请取消它，再重新挂卖 ORN。",
   "That was asked a lot just now. Try again in a moment.": "刚刚请求得太频繁了。请稍后再试。",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "你已经接下这笔订单的 {0} 个部分，但尚未付款。请等它们完成后再接更多。",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 笔卖单仍在等待 ORN。请一小时后再试。"
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 笔卖单仍在等待 ORN。请一小时后再试。",
+  "Suspicious": "可疑",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "来自仿冒地址的极小额付款，这些地址故意做得像您认识的地址。请勿复制这些地址，也不要向其转账。",
+  "This address was made to look like {0}. Don’t send to it.": "此地址故意做得像 {0}。请勿向其转账。",
+  "Check this address": "请核对此地址",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "它的开头和结尾与 {0} 相同，但却是另一个地址。骗子会制作相似的地址，让您转错。",
+  "This address": "此地址",
+  "The one you know": "您认识的地址",
+  "I checked the full address": "我已核对完整地址"
 }

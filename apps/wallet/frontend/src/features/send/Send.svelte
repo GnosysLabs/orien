@@ -40,7 +40,10 @@
   let saving = $state(false);
   let refreshing = $state(false);
   const available = $derived(balance !== null && paymentState.most !== '0' && !!paymentState.most);
-  const ready = $derived(available && !addressProblem(address, snapshot, book) && !invalid &&
+  // The lookalike address the person has checked and still wants to pay.
+  let checked = $state('');
+  const problem = $derived(addressProblem(address, snapshot, book));
+  const ready = $derived(available && (!problem || (typeof problem === 'object' && checked === address)) && !invalid &&
     !quoting && quote?.amount && quote.fee && !quote.problem && !paymentState.blocked);
 
   $effect(() => {
@@ -165,7 +168,7 @@
       <button class="action primary" disabled={refreshing} onclick={begin}>{t('Review pending payment')}</button>
     {/if}
   {:else}
-    <SendForm {snapshot} {payments} {book} unit="ORN" bind:text bind:selected bind:amount
+    <SendForm {snapshot} {payments} {book} unit="ORN" bind:text bind:selected bind:checked bind:amount
       notice={paymentState.notice} {issue} ready={!!ready} busy={refreshing} review={begin}
       max={() => amount = paymentState.most ?? ''} canMax={available} problem={quote?.problem}>
       {#if quoting}

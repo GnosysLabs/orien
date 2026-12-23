@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "इस ऑर्डर की कीमत {0} बार बदली है, एक ऑर्डर में इससे ज़्यादा नहीं हो सकती। इसे रद्द करें और ORN फिर से बिक्री पर लगाएँ।",
   "That was asked a lot just now. Try again in a moment.": "यह अभी बहुत बार पूछा गया है। थोड़ी देर में फिर से कोशिश करें।",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "आप इस ऑर्डर के {0} हिस्से पहले ही ले चुके हैं जिनका भुगतान अभी नहीं हुआ है। और लेने से पहले उन्हें पूरा होने दें।",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "आपके पिछले {0} बिक्री ऑर्डर अभी भी अपने ORN का इंतज़ार कर रहे हैं। एक घंटे में फिर से कोशिश करें।"
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "आपके पिछले {0} बिक्री ऑर्डर अभी भी अपने ORN का इंतज़ार कर रहे हैं। एक घंटे में फिर से कोशिश करें।",
+  "Suspicious": "संदिग्ध",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "ऐसे पतों से आए बहुत छोटे भुगतान जो आपके जाने-पहचाने पतों जैसे दिखने के लिए बनाए गए हैं। इन पतों को कॉपी न करें और इन पर कुछ न भेजें।",
+  "This address was made to look like {0}. Don’t send to it.": "यह पता {0} जैसा दिखने के लिए बनाया गया है। इस पर कुछ न भेजें।",
+  "Check this address": "यह पता जाँचें",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "इसकी शुरुआत और अंत {0} जैसे हैं, लेकिन यह अलग पता है। ठग मिलते-जुलते पते बनाते हैं ताकि आप गलत पते पर भेज दें।",
+  "This address": "यह पता",
+  "The one you know": "जिसे आप जानते हैं",
+  "I checked the full address": "मैंने पूरा पता जाँच लिया है"
 }

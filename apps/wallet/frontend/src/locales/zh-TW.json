@@ -2575,5 +2575,13 @@
   "The price of this order changed {0} times, the most one order can. Cancel it and list the ORN again.": "這筆訂單的價格已變更 {0} 次，達到單筆訂單的上限。請取消它，再重新掛賣 ORN。",
   "That was asked a lot just now. Try again in a moment.": "剛剛請求得太頻繁了。請稍後再試。",
   "You already took {0} parts of this order that aren't paid yet. Let them finish before you take more of it.": "你已經接下這筆訂單的 {0} 個部分，但尚未付款。請等它們完成後再接更多。",
-  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 筆賣單仍在等待 ORN。請一小時後再試。"
+  "Your last {0} sell orders are still waiting for their ORN. Try again in an hour.": "你最近的 {0} 筆賣單仍在等待 ORN。請一小時後再試。",
+  "Suspicious": "可疑",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "來自仿冒地址的極小額付款，這些地址刻意做得像您認識的地址。請勿複製這些地址，也不要向其轉帳。",
+  "This address was made to look like {0}. Don’t send to it.": "此地址刻意做得像 {0}。請勿向其轉帳。",
+  "Check this address": "請核對此地址",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "它的開頭和結尾與 {0} 相同，但卻是另一個地址。詐騙者會製作相似的地址，讓您轉錯。",
+  "This address": "此地址",
+  "The one you know": "您認識的地址",
+  "I checked the full address": "我已核對完整地址"
 }
