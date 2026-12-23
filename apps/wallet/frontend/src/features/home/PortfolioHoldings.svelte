@@ -3,8 +3,8 @@
   import { display } from '../../preferences.svelte.ts';
   import { groupHoldings, key, quantity, type Holding } from '../../services/portfolio.ts';
 
-  let { rows, prices, dollars, loading, editing, hidden, choose }: {
-    rows: Holding[]; prices: Record<string, number | null>; dollars: Intl.NumberFormat;
+  let { rows, prices, cash, loading, editing, hidden, choose }: {
+    rows: Holding[]; prices: Record<string, number | null>; cash: Intl.NumberFormat;
     loading: boolean; editing: boolean; hidden: string[]; choose: (row: Holding) => void;
   } = $props();
   const { t, settings } = display();
@@ -53,7 +53,7 @@
                   <span class="mobile-unit">{unit}</span>
                   <span class="figure">
                     {editing ? visibility : balance}{#if unit === group.unit}<span class="native-unit">{unit}</span>{/if}
-                    {#if !editing && amount !== null && amount > 0 && price}<small>{dollars.format(amount * price)}</small>{/if}
+                    {#if !editing && amount !== null && amount > 0 && price}<small>{cash.format(amount * price)}</small>{/if}
                   </span>
                 </button>
               {:else}

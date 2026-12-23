@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
+    products: ['wallet'],
+    title: 'See what your balance is worth',
+    changes: [
+      'The wallet shows what your balance is worth under it, in the currency you choose. ORN goes by its latest trade on the Exchange.',
+      'Portfolio shows its values in that currency too, instead of always in dollars.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-23',
     products: ['wallet', 'marketplace'],
     version: '2.6.0',
     title: 'Let your AI work in Orien Wallet, and see what every trade is waiting for',

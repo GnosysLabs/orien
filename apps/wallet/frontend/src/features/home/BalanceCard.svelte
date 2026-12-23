@@ -9,9 +9,12 @@
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Panel } from './panels.ts';
+  import type { Snippet } from 'svelte';
   import Skeleton from '../../components/Skeleton.svelte';
 
-  let { asset, staked, open, togglePrivacy, canSend, canReceive = true, pending, swap }: {
+  let { worth, asset, staked, open, togglePrivacy, canSend, canReceive = true, pending, swap }: {
+    /** What the balance comes to in the person's own currency. */
+    worth?: Snippet;
     swap?: () => void;
     canSend: boolean; canReceive?: boolean; pending: boolean;
     asset: { unit: string; balance: string | null; loading?: boolean }; staked: string | null;
@@ -40,6 +43,7 @@
       aria-pressed={view.expanded} aria-busy={reading} onclick={() => view.expanded = !view.expanded}>
       {#if reading}<span class="reading"><Skeleton width="100%" height="30px"/></span>{:else}{balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}{/if}<small>{asset.unit}</small>
     </button>
+    {#if !settings.hidden && asset.balance !== null}{@render worth?.()}{/if}
     {#if !settings.hidden && asset.unit === 'ORN' && staked}
       <button class="stake" onclick={() => open('Staking')}>
         <Layers size={14}/>{view.expanded ? formatAmount(staked, true) : staked} {t('ORN staked')}<ChevronRight size={13}/>

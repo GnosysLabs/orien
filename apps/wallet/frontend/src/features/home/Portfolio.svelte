@@ -9,6 +9,8 @@
   import type { PhoneTransfers, TransferTarget } from '../../services/portfolio.ts';
   import PortfolioHoldings from './PortfolioHoldings.svelte';
   import BalanceCard from './BalanceCard.svelte';
+  import Worth from './Worth.svelte';
+  import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import SolanaSwapAction from './SolanaSwapAction.svelte';
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
@@ -23,13 +25,15 @@
   import Mark from '../../components/Mark.svelte';
   import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { parseTrades } from '../../services/market.ts';
+  import { ornPrice, parseTrades, perDollar } from '../../services/market.ts';
   import { key, networkTabs, quantity, valuation, visible, type Balances, type Catalog, type Holding, type PortfolioClient, type Receipt, type Review } from '../../services/portfolio.ts';
   import type { TransferQuote, TransferReceipt } from '../../services/payments.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
 
-  let { snapshot, client, close, select, tab, privacy, present, phoneTransfers, swap, inspect = false,
+  let { market, snapshot, client, close, select, tab, privacy, present, phoneTransfers, swap, inspect = false,
     sending = $bindable(false), launch, start = $bindable() }: {
+    /** Where the person's currency and its rate come from; dollars without it. */
+    market?: ExchangeSession;
     phoneTransfers?: PhoneTransfers; inspect?: boolean; sending?: boolean;
     swap?: () => void;
     launch?: (target: TransferTarget) => void; start?: TransferTarget;
@@ -40,11 +44,14 @@
   } = $props();
   const { settings, t } = display();
   const owner = $derived(snapshot.overview.address);
-  const dollars = $derived(new Intl.NumberFormat(settings.language, { style: 'currency', currency: 'USD' }));
+  const currency = $derived(perDollar(market?.money ?? 'usd', market?.rates ?? {}));
+  const cash = $derived(new Intl.NumberFormat(settings.language, { style: 'currency', currency: currency.code.toUpperCase() }));
   const solana = -1;
   let catalog = $state.raw<Catalog>();
   let balances = $state<Record<number, Balances>>({});
-  let prices = $state.raw<Record<string, number | null>>({});
+  let dollars = $state.raw<Record<string, number | null>>({});
+  /** Each coin's price in the person's currency. */
+  const prices = $derived(Object.fromEntries(Object.entries(dollars).map(([unit, price]) => [unit, price && price * currency.rate])));
   let hideEmpty = $state(false);
   let hidden = $state<string[]>([]);
   let mode = $state<'list' | 'edit' | 'all' | 'asset' | 'send' | 'receive' | 'review'>('list');
@@ -128,13 +135,13 @@
         else if (mode === 'asset') void status(initial);
       } else if (mode === 'asset' && asset) void status(asset);
       balances = {};
-      prices = {};
-      const rates = tab !== undefined ? Promise.resolve<Record<string, number | null>>({}) : client.request<Record<string, number | null>>(owner, { kind: 'prices' });
-      const history = tab !== undefined ? undefined : client.history().then(r => parseTrades(r.swaps)[0]).catch(() => undefined);
-      const usd = Promise.all([rates, history]).then(([p, trade]) => {
+      dollars = {};
+      const rates = tab !== undefined && (!market || tab === solana) ? Promise.resolve<Record<string, number | null>>({}) : client.request<Record<string, number | null>>(owner, { kind: 'prices' });
+      const history = tab !== undefined ? undefined : client.history().then(r => ornPrice(parseTrades(r.swaps))).catch(() => undefined);
+      const usd = Promise.all([rates, history]).then(([p, orn]) => {
         if (id !== revision) return;
-        if (p.SOL && trade && trade.at >= Date.now() / 1000 - 86400) p.ORN = p.SOL * trade.price;
-        prices = p;
+        if (p.SOL && orn) p.ORN = p.SOL * orn;
+        dollars = p;
       });
       const jobs: Promise<void>[] = [];
       if (info.addresses && network !== undefined) {
@@ -425,7 +432,9 @@
       {@const fallback = networkTabs.find(n => n.id === tab)}
       <BalanceCard asset={{ unit: asset?.unit ?? (tab === solana ? 'USDT' : fallback?.unit ?? ''), balance: asset?.balance ?? null, loading }}
         staked={null} {open} togglePrivacy={privacy ?? close} canSend={canSend || (locked && !!catalog?.canSend && !busy)} {pending}
-        canReceive={(!!asset?.address || locked) && !busy}/>
+        canReceive={(!!asset?.address || locked) && !busy}>
+        {#snippet worth()}{#if market && asset}<Worth {market} unit={asset.unit} balance={asset.balance} dollars={dollars[asset.unit]}/>{/if}{/snippet}
+      </BalanceCard>
       {#if tokens.length > 1}
         <div class="tokens" role="group" aria-label={asset?.name + ' · ' + t('Currency')}>
           {#each tokens as token (key(token))}
@@ -518,8 +527,8 @@
       {/if}
       {#if !asset}
         <div class="total">
-          <small>{!settings.hidden && value.partial ? 'Priced assets' : 'Portfolio value'} · USD</small>
-          <strong>{settings.hidden ? '••••' : value.total === null ? '—' : dollars.format(value.total)}</strong>
+          <small>{!settings.hidden && value.partial ? 'Priced assets' : 'Portfolio value'} · {currency.code.toUpperCase()}</small>
+          <strong>{settings.hidden ? '••••' : value.total === null ? '—' : cash.format(value.total)}</strong>
         </div>
         <div class="tools">
           <button class="action" disabled={loading} onclick={refresh}>
@@ -542,13 +551,13 @@
           <small class="network-name"><Mark unit={networkTabs.find(n => n.id === asset?.chain)?.logo ?? (asset.chain === -1 ? 'SOL' : 'ORN')} size={17}/>{asset.name} · {t('Available balance')}</small>
           <strong>{settings.hidden ? '••••' : asset.balance ?? (loading ? '…' : '—')} <span>{asset.unit}</span></strong>
           {#if !settings.hidden && prices[asset.unit] && quantity(asset.balance) !== null}
-            <small>{dollars.format(quantity(asset.balance)! * prices[asset.unit]!)} USD</small>
+            <small>{cash.format(quantity(asset.balance)! * prices[asset.unit]!)} {currency.code.toUpperCase()}</small>
           {/if}
         </div>
       {/if}
     </div>
     {#if !asset}
-      <PortfolioHoldings rows={shown} {prices} {dollars} {loading} editing={mode === 'edit'} {hidden}
+      <PortfolioHoldings rows={shown} {prices} {cash} {loading} editing={mode === 'edit'} {hidden}
         choose={row => {
           if (mode !== 'edit') return choose(row);
           hidden = hidden.includes(key(row)) ? hidden.filter(k => k !== key(row)) : [...hidden, key(row)];

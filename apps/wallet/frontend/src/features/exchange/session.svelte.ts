@@ -9,6 +9,8 @@ const save = (key: string, value: string) => { try { localStorage.setItem(key, v
 export type BookView = 'all' | 'buy' | 'sell';
 const isBookView = (text: unknown): text is BookView => text === 'all' || text === 'buy' || text === 'sell';
 
+/** How often the prices behind the wallet's balances are read; the market renews its own every five minutes. */
+const pricesEvery = 120_000;
 type HistoryPage = { swaps?: unknown; more?: unknown };
 /** When the oldest row of a history page finished, whatever its coin: where the next page starts. */
 function oldestAt(rows: unknown): number | null {
@@ -126,37 +128,53 @@ export class ExchangeSession {
   private async read() {
     this.loading = true;
     let failed: unknown = null;
-    let usd: number | null = null;
-    // A currency missing from one answer keeps its last rate, so the amounts typed in it keep their money.
-    const rate = (page: { solana?: unknown } | null) => { this.rates = { ...this.rates, ...parseRates(page?.solana, usd) }; };
     try {
       await Promise.allSettled([
         this.service.mine().then(
           mine => { this.mine = mine; this.goalMoved(); if (mine.recovered) this.recovered = mine.recovered; },
           reason => { failed ??= reason; }),
         this.service.book().then(
-          book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); if (this.mine) this.goalMoved(); },
+          book => { this.book = book; if (!this.marketKnown && book.solUsd) this.rates = parseRates(null, book.solUsd); if (this.mine) this.goalMoved(); },
           reason => { failed = reason; }),
         this.service.offers().then(
           offers => { this.offers = Array.isArray(offers) ? offers : []; this.offersKnown = true; },
           () => {}),
-        this.service.market('swaps?coins=sol&sides=sell').then(
-          value => {
-            const page = value as { offers?: unknown; solana?: unknown } | null;
-            this.sales = parseSales(page?.offers);
-            rate(page);
-            this.marketKnown = true;
-          }, () => {}),
-        this.latestTrades().catch(() => {}),
+        this.readMarket(),
         this.service.market('swaps/history?mine=1').then(
           page => { this.own = parseOwnTrades((page as HistoryPage | null)?.swaps); },
           // Signed out, nobody's trades are the person's; otherwise those known stay marked.
           reason => { if (errorText(reason) === 'signed-out') this.own = []; }),
       ]);
-      if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
       // The orders and the book matter most: say what failed of them.
       this.problem = failed !== null ? errorText(failed) : (this.mine?.problem ? errorText(this.mine.problem) : '');
     } finally { this.loading = false; }
+  }
+
+  /** The market's own half: its sell offers, SOL's price in every currency, and the latest trades. */
+  private async readMarket() {
+    this.marketAt = Date.now();
+    await Promise.allSettled([
+      this.service.market('swaps?coins=sol&sides=sell').then(value => {
+        const page = value as { offers?: unknown; solana?: unknown } | null;
+        this.sales = parseSales(page?.offers);
+        // A currency missing from one answer keeps its last rate, so the amounts typed in it keep their money.
+        this.rates = { ...this.rates, ...parseRates(page?.solana, this.book?.solUsd) };
+        this.marketKnown = true;
+      }),
+      this.latestTrades(),
+    ]);
+    if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
+  }
+  private marketAt = 0;
+  /** Keeps the prices the wallet's balances are valued at, while they are on screen and the Exchange isn't. */
+  watchPrices() {
+    const poller = new Poller(async () => {
+      if (Date.now() - this.marketAt >= pricesEvery - 1_000) await this.readMarket();
+    }, pricesEvery, () => document.hidden);
+    const again = () => { void poller.tick(); };
+    poller.start();
+    document.addEventListener('visibilitychange', again);
+    return () => { poller.stop(); document.removeEventListener('visibilitychange', again); };
   }
 
   /**
