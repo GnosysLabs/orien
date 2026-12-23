@@ -10,12 +10,14 @@
   import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import Chart from './Chart.svelte';
+  import Grip from './Grip.svelte';
   import Detail from './Detail.svelte';
   import OrderBook from './OrderBook.svelte';
   import Orders, { type Tab } from './Orders.svelte';
   import Others from './Others.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
   import type { BoardOffer } from './share.ts';
+  import { lines, track } from './sizes.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
   import TradesGoal from './TradesGoal.svelte';
@@ -75,6 +77,10 @@
   const options = $derived(moneyMenu(session.rates).map(code => ({
     value: code, label: code === 'sol' ? 'SOL' : `${moneyName(code, settings.language)} · ${code.toUpperCase()}`,
   })));
+
+  // The lines the person moved; the others keep the page's own layout.
+  const moved = $derived(lines.filter(line => session.sizes[line] !== undefined));
+  const tracks = $derived(moved.map(line => `--${line}: ${track(line, session.sizes[line]!)}`).join('; '));
 
   export function refresh() { void session.refresh(); }
   /** The Buy side of the form, as after a swap into SOL. */
@@ -141,17 +147,21 @@
           {#if others}<button class="action" onclick={() => more = true}>{t('Other exchanges')}</button>{/if}
         </div>
       </div>
-      <div class="trade">
+      <div class="trade {moved.map(line => 'own-' + line).join(' ')}" style={tracks}>
         <div class="left">
           <div class="upper">
             <div class="cell chart"><Chart {session}/></div>
+            <Grip line="book" {session}/>
             <div class="cell book"><OrderBook {session} {pick} own={() => tab = 'open'}/></div>
           </div>
+          <Grip line="orders" {session}/>
           <div class="cell panel"><Orders {session} bind:tab open={id => detail = id} orn={snapshot.overview.balance} {sol}/></div>
         </div>
+        <Grip line="side" {session}/>
         <div class="right">
           <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}
             {coins} {swap}/></div>
+          <Grip line="ticket" {session}/>
           <div class="cell trades"><Trades {session}/></div>
         </div>
       </div>
@@ -188,11 +198,15 @@
   .tools .action { min-height: 30px; white-space: nowrap; }
 
   .trade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 73fr) minmax(300px, 27fr); }
+  /* The lines between the panels lie over these grids (Grip.svelte). */
+  .trade, .left, .upper, .right { position: relative; }
   .left, .right { display: grid; min-height: 0; min-width: 0; }
   .left { grid-template-rows: minmax(0, 1fr) clamp(180px, 31%, 300px); border-right: 1px solid var(--stroke); }
   .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(252px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
   .right { grid-template-rows: auto minmax(0, 1fr); }
   .cell { min-height: 0; min-width: 0; overflow: hidden; }
+  /* Its table goes by the room it has, which the lines change. */
+  .panel { container-type: inline-size; }
   .chart { border-right: 1px solid var(--stroke); }
   .ticket { overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--stroke); }
   .problem { margin: 0; padding: 12px var(--gx); color: var(--quiet); }
@@ -209,6 +223,13 @@
   @container (max-width: 1029px) {
     .trade { grid-template-columns: minmax(0, 1fr) 268px; }
     .upper { grid-template-columns: minmax(0, 1fr) 246px; }
+  }
+  /* Where the person dragged the lines (sizes.ts). */
+  @container (min-width: 760.02px) {
+    .own-side { grid-template-columns: minmax(0, 1fr) var(--side); }
+    .own-book .upper { grid-template-columns: minmax(0, 1fr) var(--book); }
+    .own-orders .left { grid-template-rows: minmax(0, 1fr) var(--orders); }
+    .own-ticket .right { grid-template-rows: var(--ticket) minmax(0, 1fr); }
   }
   /* Narrower still: the chart takes the full width, with the order book and the ticket
      side by side right under it. */

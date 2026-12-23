@@ -3,7 +3,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
-  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, type Reach, type Row, type Side } from '../../services/market.ts';
+  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, volumeIn, type Reach, type Row, type Side } from '../../services/market.ts';
   import { sharing } from '../collectables/share.ts';
   import OfferSheet from './OfferSheet.svelte';
   import { reveal, rowKey } from './openOrders.ts';
@@ -28,7 +28,12 @@
   const code = $derived(shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase());
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const unit = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : price(sol);
-  const total = (sol: number) => shownMoney === 'sol' ? bookTotal(sol) : price(sol);
+  // A long total goes without its cents, so it never runs into the size beside it.
+  const total = (sol: number) => {
+    if (shownMoney === 'sol') return bookTotal(sol);
+    const text = price(sol);
+    return text.length > 10 ? volumeIn(sol, shownMoney, session.rates, settings.language) : text;
+  };
   const levels = $derived(stacked(book));
   /** What a click on an order would trade, as its hover text says it: the total of every order
    *  down to it at its own price, and the worst of those prices. */
@@ -50,6 +55,17 @@
   const views = [['all', 'Buy and sell orders'], ['buy', 'Buy orders only'], ['sell', 'Sell orders only']] as const;
   // The cheapest sell order shows, beside the price.
   $effect(() => { void book; void session.bookView; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; untrack(find); }); });
+  // And it stays there while the book gets shorter or taller.
+  let lowest = true;
+  $effect(() => {
+    const list = asksList;
+    if (!list) return;
+    const scrolled = () => lowest = list.scrollTop + list.clientHeight > list.scrollHeight - 2;
+    const watch = new ResizeObserver(() => { if (lowest) list.scrollTop = list.scrollHeight; });
+    list.addEventListener('scroll', scrolled, { passive: true });
+    watch.observe(list);
+    return () => { watch.disconnect(); list.removeEventListener('scroll', scrolled); };
+  });
   /** The row of the order pointed at under Open orders comes into view. */
   function find() {
     if (session.linked?.from !== 'orders') return;
@@ -120,7 +136,7 @@
 {#if sharingNow}<OfferSheet offer={sharingNow} solana={session.rates} close={() => sharingNow = undefined}/>{/if}
 
 <style>
-  section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  section { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px var(--gx) 5px; }
   /* Which orders show: both sides, only buys, only sells. Each button is a small book in that view. */
   .views { flex: none; display: flex; gap: 2px; margin-inline-end: -7px; }
@@ -136,7 +152,8 @@
   .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
   .cols span { white-space: nowrap; }
   .cols span:nth-child(n+2), .num { text-align: right; }
-  @container (max-width: 1000px) { .cols, .row, header, .middle, .pressure { gap: 6px; padding-inline: 14px; font-size: 12px; } header { font-size: 13px; } }
+  @container (max-width: 251px) { .cols, .row, header, .middle, .pressure, .none { --gx: 14px; gap: 6px; font-size: 12px; } header { font-size: 13px; }
+    .cols, .row { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr) minmax(0, 1.1fr); } .cols { align-items: end; } .cols span { white-space: normal; } .num { justify-self: end; } }
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
@@ -145,7 +162,7 @@
   /* Each order's share button sits past its numbers, over the row's own background. */
   .shares .cols, .shares .row { padding-inline-end: 34px; }
   .share { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 2; display: grid; place-items: center; width: 32px; color: var(--dim); opacity: .6; }
-  @container (max-width: 1000px) { .shares .cols, .shares .row { padding-inline-end: 28px; } .share { width: 27px; } }
+  @container (max-width: 251px) { .shares .cols, .shares .row { padding-inline-end: 28px; } .share { width: 27px; } }
   .line:hover .share { opacity: 1; }
   .share:hover, .share:focus-visible { color: var(--ink); opacity: 1; }
   .row > span { position: relative; z-index: 1; white-space: nowrap; }

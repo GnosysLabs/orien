@@ -2586,6 +2586,7 @@
   "Waiting": "待機中",
   "Show details": "詳細を表示",
   "Hide details": "詳細を隠す",
+  "Drag to resize. Double-click to reset.": "ドラッグしてサイズを変更。ダブルクリックで元に戻ります。",
   "Suspicious": "不審",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "知っているアドレスに似せて作られたアドレスからのごく少額の支払いです。これらのアドレスをコピーしたり、送金したりしないでください。",
   "This address was made to look like {0}. Don’t send to it.": "このアドレスは{0}に似せて作られています。送金しないでください。",

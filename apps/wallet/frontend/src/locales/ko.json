@@ -2586,6 +2586,7 @@
   "Waiting": "대기 중",
   "Show details": "자세히 보기",
   "Hide details": "자세히 숨기기",
+  "Drag to resize. Double-click to reset.": "드래그해서 크기를 조절하세요. 두 번 클릭하면 원래대로 돌아갑니다.",
   "Suspicious": "의심스러움",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "아는 주소와 비슷하게 만든 주소에서 온 아주 적은 금액의 결제입니다. 이 주소를 복사하거나 이 주소로 보내지 마세요.",
   "This address was made to look like {0}. Don’t send to it.": "이 주소는 {0}와(과) 비슷해 보이도록 만들어졌습니다. 이 주소로 보내지 마세요.",

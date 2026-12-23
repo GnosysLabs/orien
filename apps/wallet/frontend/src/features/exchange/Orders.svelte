@@ -207,7 +207,7 @@
   .note { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px var(--gx); color: var(--quiet); font-size: 12.5px; border-bottom: 1px solid var(--divider); }
   .note button { color: var(--dim); }
   /* Narrower, an order's status shows under its figures, and only when it is not simply waiting on the book. */
-  @container (max-width: 1200px) {
+  @container (max-width: 876px) {
     .line:not(.bal) { grid-template-columns: 66px 15% 13% 18% minmax(0, 1fr) 14px; column-gap: 12px; row-gap: 3px; }
     .line .status { grid-area: 2 / 2 / auto / 5; padding: 0; font-size: 12px; }
     .line.head .status, .line.live .status { display: none; }
@@ -217,5 +217,11 @@
     .acts :global(.action > span) { display: none; }
     .line > :global(:last-child) { grid-column: 6; grid-row: 1 / span 2; }
     .line.live .acts, .line.live > :global(:last-child) { grid-row: 1; }
+  }
+  /* Narrower still, what an order waits for and its longer buttons share the line under the figures. */
+  @container (max-width: 640px) {
+    .line:not(.bal) { grid-template-columns: 66px 17% 12% 17% minmax(0, 1fr) 14px; column-gap: 10px; }
+    .line:not(.live) .status { grid-column-end: 4; }
+    .line:not(.live) .acts { grid-area: 2 / 4 / auto / 6; }
   }
 </style>

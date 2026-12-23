@@ -1,6 +1,7 @@
 import { errorText, findOrder, OneRead, parseOffers, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type Sellable, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
 import { listingOf, Opened } from './listing.ts';
+import { readSizes, type Line, type Sizes } from './sizes.ts';
 import { DAY, isFrame, isMoney, mergeTrades, parseOwnTrades, parseRates, parseSales, parseTrades, tradesSince, unitsOf, type Frame, type Money, type OwnTrade, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -59,6 +60,8 @@ export class ExchangeSession {
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
   /** Which side of the order book shows, kept on this device. */
   bookView = $state<BookView>(isBookView(saved('ex-book-view')) ? saved('ex-book-view') as BookView : 'all');
+  /** Where the person dragged the lines between the panels, kept on this device. */
+  sizes = $state.raw<Sizes>(readSizes(saved('ex-sizes')));
   /** The order pointed at, by its row in the book (openOrders.ts): it lights up there and under
    *  Open orders, and the list that isn't pointed at scrolls to it. */
   linked = $state.raw<{ row: string; from: 'book' | 'orders' }>();
@@ -89,6 +92,9 @@ export class ExchangeSession {
   setMoney(money: Money) { this.money = money; save('ex-cur', money); }
   setFrame(frame: Frame) { this.frame = frame; save('ex-chart-tf', frame); }
   setBookView(view: BookView) { this.bookView = view; save('ex-book-view', view); }
+  /** Without a share, the line goes back to its usual place. */
+  resize(line: Line, share: number | undefined) { this.sizes = { ...this.sizes, [line]: share }; }
+  keepSizes() { save('ex-sizes', JSON.stringify(this.sizes)); }
   link(row: string | undefined, from: 'book' | 'orders') { this.linked = row ? { row, from } : undefined; }
   dismissRecovered() { this.recovered = undefined; }
   private quick: ReturnType<typeof setInterval> | undefined;

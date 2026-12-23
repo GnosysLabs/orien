@@ -2587,6 +2587,7 @@
   "Waiting": "En espera",
   "Show details": "Mostrar detalles",
   "Hide details": "Ocultar detalles",
+  "Drag to resize. Double-click to reset.": "Arrastra para cambiar el tamaño. Doble clic para restablecerlo.",
   "Suspicious": "Sospechoso",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Pagos diminutos de direcciones hechas para parecerse a otras que conoces. No copies estas direcciones ni les envíes nada.",
   "This address was made to look like {0}. Don’t send to it.": "Esta dirección se hizo para parecerse a {0}. No le envíes nada.",

@@ -2586,6 +2586,7 @@
   "Waiting": "Menunggu",
   "Show details": "Tampilkan detail",
   "Hide details": "Sembunyikan detail",
+  "Drag to resize. Double-click to reset.": "Seret untuk mengubah ukuran. Klik dua kali untuk mengembalikan.",
   "Suspicious": "Mencurigakan",
   "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Pembayaran sangat kecil dari alamat yang dibuat mirip dengan alamat yang Anda kenal. Jangan salin alamat ini atau mengirim ke sana.",
   "This address was made to look like {0}. Don’t send to it.": "Alamat ini dibuat agar mirip {0}. Jangan mengirim ke sana.",
