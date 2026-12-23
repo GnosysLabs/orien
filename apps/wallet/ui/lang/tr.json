@@ -2745,8 +2745,8 @@
       "Önceki takas kontrol edilemedi. {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ Bu, {0} adlı kişinin adresine benziyor ama aynı değil. Nereden kopyaladığını kontrol et."
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "Başı ve sonu {0} ile aynı, ama farklı bir adres. Dolandırıcılar yanlış adrese göndermeniz için benzer adresler oluşturur."
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "Neksus",
   "OrienTube": "OrienTube",
   "Orienverse": "Orien Evreni",
-  "Shared an Exchange offer": "Bir Borsa teklifi paylaştı"
+  "Shared an Exchange offer": "Bir Borsa teklifi paylaştı",
+  "Suspicious": "Şüpheli",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "Tanıdığınız adreslere benzesin diye oluşturulmuş adreslerden gelen çok küçük ödemeler. Bu adresleri kopyalamayın ve onlara bir şey göndermeyin.",
+  "Check this address": "Bu adresi kontrol edin",
+  "This address": "Bu adres",
+  "The one you know": "Tanıdığınız adres",
+  "I checked the full address": "Adresin tamamını kontrol ettim"
 }

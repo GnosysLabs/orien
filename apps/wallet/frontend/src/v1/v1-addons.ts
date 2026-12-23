@@ -8,6 +8,8 @@ import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { photoGestures } from '../components/photoGestures.ts';
 export { matchesMessage } from '../services/messages.ts';
+// Lookalike addresses: the same rule for what is one, in Activity and on Send.
+export { imitated, markSuspicious, resembles, shared } from '../services/lookalike.ts';
 // Super reactions: the same prismatic burst and chip as Wallet 2.0.
 export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
 // Send with effect: the same canvas effects 2.0 plays over a chat

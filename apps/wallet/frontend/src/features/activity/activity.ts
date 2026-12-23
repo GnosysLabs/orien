@@ -1,5 +1,6 @@
 import type { Label } from '../../labels.ts';
 import type { Messenger } from '../../services/messages.ts';
+import type { Known } from '../../services/lookalike.ts';
 import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
 
 export const directions = ['All', 'Sent', 'Received'] as const;
@@ -81,7 +82,7 @@ export function groupDays<T extends ActivityEntry>(entries: readonly T[]) {
 
 // An open order can get a new timestamp when it settles. For older history
 // without a reference, use immutable fields and distinguish identical siblings.
-export function indexActivity(entries: readonly ActivityEntry[], contacts?: Snapshot['contacts']) {
+export function indexActivity(entries: readonly (ActivityEntry & { imitates?: Known })[], contacts?: Snapshot['contacts']) {
   const seen = new Map<string, number>();
   return entries.map(entry => {
     const identity = entry.reference ? JSON.stringify([entry.direction, entry.reference])

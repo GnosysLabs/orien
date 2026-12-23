@@ -2584,5 +2584,13 @@
   "{0} not done": "{0} नहीं हुए",
   "Waiting": "इंतज़ार में",
   "Show details": "विवरण दिखाएं",
-  "Hide details": "विवरण छिपाएं"
+  "Hide details": "विवरण छिपाएं",
+  "Suspicious": "संदिग्ध",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "ऐसे पतों से आए बहुत छोटे भुगतान जो आपके जाने-पहचाने पतों जैसे दिखने के लिए बनाए गए हैं। इन पतों को कॉपी न करें और इन पर कुछ न भेजें।",
+  "This address was made to look like {0}. Don’t send to it.": "यह पता {0} जैसा दिखने के लिए बनाया गया है। इस पर कुछ न भेजें।",
+  "Check this address": "यह पता जाँचें",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "इसकी शुरुआत और अंत {0} जैसे हैं, लेकिन यह अलग पता है। ठग मिलते-जुलते पते बनाते हैं ताकि आप गलत पते पर भेज दें।",
+  "This address": "यह पता",
+  "The one you know": "जिसे आप जानते हैं",
+  "I checked the full address": "मैंने पूरा पता जाँच लिया है"
 }

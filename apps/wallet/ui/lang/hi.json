@@ -2745,8 +2745,8 @@
       "पिछला स्वैप जाँचा नहीं जा सका। {0}"
     ],
     [
-      "^⚠ This looks like (.+)'s address but is not the same\\. Check where you copied it from\\.$",
-      "⚠ यह {0} के पते जैसा दिखता है, पर वही नहीं है। देखें कि आपने इसे कहाँ से कॉपी किया।"
+      "^It starts and ends like (.+), but it's a different address\\. Scammers make lookalikes so you send to the wrong one\\.$",
+      "इसकी शुरुआत और अंत {0} जैसे हैं, लेकिन यह अलग पता है। ठग मिलते-जुलते पते बनाते हैं ताकि आप गलत पते पर भेज दें।"
     ],
     [
       "^An earlier payment of ([0-9.,]+) ORN to (.+) was still waiting and is now final\\. Check this one and send it again\\.$",
@@ -4163,5 +4163,11 @@
   "Nexus": "नेक्सस",
   "OrienTube": "Orien ट्यूब",
   "Orienverse": "Orien ब्रह्मांड",
-  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया"
+  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया",
+  "Suspicious": "संदिग्ध",
+  "Tiny payments from addresses made to look like ones you know. Don't copy these addresses or send to them.": "ऐसे पतों से आए बहुत छोटे भुगतान जो आपके जाने-पहचाने पतों जैसे दिखने के लिए बनाए गए हैं। इन पतों को कॉपी न करें और इन पर कुछ न भेजें।",
+  "Check this address": "यह पता जाँचें",
+  "This address": "यह पता",
+  "The one you know": "जिसे आप जानते हैं",
+  "I checked the full address": "मैंने पूरा पता जाँच लिया है"
 }

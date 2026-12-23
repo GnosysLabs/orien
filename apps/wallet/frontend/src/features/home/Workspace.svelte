@@ -13,7 +13,7 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { refreshPeople, type SwapCoin, type SwapUnit } from '../../services/payments.ts';
+  import { flagLookalikes, refreshPeople, type SwapCoin, type SwapUnit } from '../../services/payments.ts';
   import SolanaSwap from './SolanaSwap.svelte';
   import SolanaAssets from './SolanaAssets.svelte';
   import { networkOf } from './panels.ts';
@@ -372,7 +372,8 @@
   const cursor = $derived(asset.next);
   const activeUnit = $derived(asset.unit);
   const older = $derived(new SolanaPages(owner, activeUnit, cursor));
-  const rows = $derived(indexActivity(older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, snapshot.contacts));
+  const rows = $derived(indexActivity(flagLookalikes(
+    older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, snapshot, asset.unit), snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
     if (settings.hidden) return [];
@@ -503,7 +504,7 @@
     const fromMorePage = phone && page === 'More';
     if (page) void leavePage();
     if (next === 'Payment details') {
-      const row = selected ?? filtered[0];
+      const row = selected ?? filtered.find(row => !row.imitates);
       if (row) select(row);
       return;
     }

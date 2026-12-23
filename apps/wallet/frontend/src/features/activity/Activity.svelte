@@ -10,10 +10,11 @@
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
+  import Suspicious from './Suspicious.svelte';
   import Loading from '../../components/Loading.svelte';
   import { phone } from '../../platform.ts';
 
-  let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
+  let { entries: all, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false, loading = false, footer, emptyText }: {
     entries: Row[]; profiles?: ActivityProfiles; unit: string; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
@@ -23,6 +24,8 @@
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
   } = $props();
   const { t, settings } = display();
+  const entries = $derived(all.filter(entry => !entry.imitates));
+  const suspicious = $derived(all.filter(entry => entry.imitates));
   const pageSize = 30;
   let limit = $state(pageSize);
   let oldest = $state(false);
@@ -79,6 +82,13 @@
   {:else if loading}
     <div class="empty"><Loading/></div>
   {:else}
+    {#if suspicious.length}
+      <Suspicious count={suspicious.length}>
+        {#each suspicious as entry (entry.key)}
+          <ActivityRow {entry} {clock} {unit} {select} selected={entry.key === selected} />
+        {/each}
+      </Suspicious>
+    {/if}
     {#each days as day (day.date.getTime())}
       <div class="day">
         <h3>{dayName(day.date)} <span>{day.date.toLocaleDateString(settings.language, {

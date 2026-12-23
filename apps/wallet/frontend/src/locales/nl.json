@@ -2584,5 +2584,13 @@
   "{0} not done": "{0} niet gedaan",
   "Waiting": "Wacht",
   "Show details": "Details tonen",
-  "Hide details": "Details verbergen"
+  "Hide details": "Details verbergen",
+  "Suspicious": "Verdacht",
+  "Tiny payments from addresses made to look like ones you know. Don’t copy these addresses or send to them.": "Piepkleine betalingen van adressen die zijn gemaakt om te lijken op adressen die je kent. Kopieer deze adressen niet en stuur er niets naartoe.",
+  "This address was made to look like {0}. Don’t send to it.": "Dit adres is gemaakt om op {0} te lijken. Stuur er niets naartoe.",
+  "Check this address": "Controleer dit adres",
+  "It starts and ends like {0}, but it’s a different address. Scammers make lookalikes so you send to the wrong one.": "Het begint en eindigt als {0}, maar het is een ander adres. Oplichters maken adressen die erop lijken, zodat je naar het verkeerde stuurt.",
+  "This address": "Dit adres",
+  "The one you know": "Het adres dat je kent",
+  "I checked the full address": "Ik heb het volledige adres gecontroleerd"
 }
