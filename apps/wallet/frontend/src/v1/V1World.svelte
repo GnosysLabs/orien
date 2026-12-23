@@ -3,6 +3,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import { setupRobots } from '../services/robots.ts';
+  import { tricksAi } from '../services/posting.ts';
   import Orienverse from '../features/orienverse/Orienverse.svelte';
   import type { PhoneVillage } from '../features/orienverse/phone.ts';
   import { petActions } from './pets.ts';
@@ -28,6 +29,7 @@
       return reply;
     } catch (err) {
       if (/sign in|signin|signed-out/i.test(String(err))) throw 'signed-out';
+      if (tricksAi(err)) throw 'ai-trick';
       throw err;
     }
   }

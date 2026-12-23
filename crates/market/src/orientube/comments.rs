@@ -247,7 +247,7 @@ pub(super) async fn handle(
         _writer = app.writers.lock(viewer).await;
         discussion(&app.store(), library, &input.id, viewer)?.may_post(*parent, body)?;
         let text = body.clone();
-        screened(&app, "comment", move |s| s.message(&text)).await?;
+        screened(&app, "comment", move |s| s.post(&text)).await?;
         // Screening can take seconds. Recheck both the session and the thread.
         member(&app, &headers, viewer)?;
     }

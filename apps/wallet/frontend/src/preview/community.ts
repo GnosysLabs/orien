@@ -106,8 +106,7 @@ export function sampleCommunity(
   });
   const posts: Post[] = [
     // Feed pages run by id, so a newer sample still has the higher id.
-    make(107,4,'Looking for more ORN before the weekend\n' + offerLine('buy', 1_500, 5.94) + '\n' + offerLink({ side: 'buy', offer: 31 }), {created:now-140}),
-    make(106,2,'First time selling, be gentle. #mining\n' + offerLine('sell', 800, 3.224) + '\n' + offerLink({ side: 'sell', offer: 203 }), {created:now-150}),
+    make(106,2,'Looking for more ORN before the weekend\n' + offerLine('buy', 1_500, 5.94) + '\n' + offerLink({ side: 'buy', offer: 31 }), {created:now-150}),
     make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
     make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700,

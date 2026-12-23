@@ -31,6 +31,7 @@
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { Tip } from '../community/tips.ts';
   import type { CommunityClient, MessageTarget } from '../../services/community.ts';
+  import { aiTrick, tricksAi } from '../../services/posting.ts';
   import { display, packs } from '../../preferences.svelte.ts';
   import Comments from './Comments.svelte';
   import Dropdown from '../../components/Dropdown.svelte';
@@ -189,6 +190,7 @@
 
   function reason(e: unknown) {
     if (String(e) === 'route not allowed') return t('This version of Orien Wallet can’t open OrienTube. Quit and reopen the updated app.');
+    if (tricksAi(e)) return t(aiTrick);
     return e instanceof Error ? tr(e.message) : String(e) === 'unavailable' ? t('Open OrienTube inside Orien Wallet.') : tr(String(e));
   }
 
