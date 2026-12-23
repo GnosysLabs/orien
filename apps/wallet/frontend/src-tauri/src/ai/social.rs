@@ -121,13 +121,13 @@ pub fn tools() -> Vec<Tool> {
                 "to": id("The id of the reply being answered, from community_post."),
             }), &["post"])),
         tool("react_to_post", "React to a post", Need::Post,
-            "Puts one emoji from the person on a Community post or reply. The same emoji again takes it off, so look at your_reactions first. `on` in the answer says whether it is there now. This goes without asking the person.",
+            "Puts one emoji from the person on a Community post or reply. One that is already there (your_reactions) stays; only the person can take it off, in the wallet. This goes without asking the person.",
             object(json!({
                 "post": id("The id of the post, or of a reply read with community_post."),
                 "emoji": text("One emoji, such as 🔥 or ❤️."),
             }), &["post", "emoji"])),
         tool("repost", "Repost", Need::Post,
-            shown_first!("Shares a Community post with the person's followers, without words (to add some, use post_to_community with quote). Doing it again takes the repost back, so look at you_reposted first. `reposted` in the answer says how it is now. Replies can't be reposted."),
+            shown_first!("Shares a Community post with the person's followers, without words (to add some, use post_to_community with quote). Replies can't be reposted, nor a post they reposted before (you_reposted). Only the person can take a repost back, in the wallet."),
             object(json!({"post": id("The post's id.")}), &["post"])),
         tool("delete_my_post", "Delete my post", Need::Post,
             shown_first!("Deletes one of the person's own posts or replies from Community, for good. Only when they asked for it."),
@@ -823,25 +823,22 @@ fn react(member: &Member, args: &Value) -> Result<Plan> {
     if post.supers.iter().any(|kept| kept == emoji) {
         return Err(said("super-stays"));
     }
-    let on = !post.reactions.iter().any(|kept| kept == emoji);
-    if on {
-        room(&mut lock(&REACTED), now())?;
-    }
+    room(&mut lock(&REACTED), now())?;
     let act = Act { kind: "react".into(), name: Some(post.name), emoji: Some(emoji.into()), ..Act::default() };
     Ok(plan(act, move |call| {
         let member = Member::open(call)?;
-        let answer = |on: bool| json!({"post":id,"emoji":emoji,"on":on,"now":if on { format!("Their {emoji} is on it.") } else { format!("Their {emoji} is off it.") }});
-        // Sending it twice undoes it: if the person was faster, it's done.
-        if member.find(id)?.reactions.iter().any(|kept| kept == emoji) == on {
-            return Ok(answer(on));
+        let there = json!({"post":id,"emoji":emoji,"now":format!("Their {emoji} is on it.")});
+        // Sending it again would take it off.
+        if member.find(id)?.reactions.iter().any(|kept| kept == emoji) {
+            return Ok(there);
         }
         member.current()?;
         let sent = member.ask(Some(me.id), json!({"kind":"react","id":id,"emoji":emoji}));
-        if on && matches!(sent, Ok(_) | Err("unconfirmed")) {
+        if matches!(sent, Ok(_) | Err("unconfirmed")) {
             lock(&REACTED).push(now());
         }
         match sent {
-            Ok(sent) => Ok(answer(sent["on"].as_bool().unwrap_or(on))),
+            Ok(_) => Ok(there),
             Err("refused") => Err("Community refused that reaction. A post takes at most 20 different emoji: use one that is already on it.".into()),
             Err(code) => Err(said(code)),
         }
@@ -863,17 +860,20 @@ fn repost(member: &Member, args: &Value) -> Result<Plan> {
     if post.parent.is_some() {
         return Err("Replies can't be reposted, only posts.".into());
     }
-    let on = !post.reposted;
+    if post.reposted {
+        return Err("They reposted that one before. Taking it back is for the person, in the wallet.".into());
+    }
     let act = Act { kind: "repost".into(), name: Some(post.name), ..Act::default() };
     Ok(plan(act, move |call| {
         let member = Member::open(call)?;
-        let answer = |on: bool| json!({"post":id,"reposted":on,"now":if on { "It is reposted." } else { "The repost is taken back." }});
-        if member.find(id)?.reposted == on {
-            return Ok(answer(on));
+        let there = json!({"post":id,"reposted":true});
+        // Sending it again would take it back.
+        if member.find(id)?.reposted {
+            return Ok(there);
         }
         member.current()?;
-        let sent = member.ask(Some(me.id), json!({"kind":"repost","id":id}));
-        Ok(answer(sent.map_err(said)?["reposted"].as_bool().unwrap_or(on)))
+        member.ask(Some(me.id), json!({"kind":"repost","id":id})).map_err(said)?;
+        Ok(there)
     }))
 }
 

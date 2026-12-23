@@ -5,7 +5,7 @@
 //! the app does; buying, selling and cancelling go through the same code as
 //! the app's commands (`*_with` and `step_core`), less the prompts.
 use super::*;
-use crate::ai::Coins;
+use crate::ai::{Act, Coins, Plan};
 use orien_ledger::Genesis;
 use std::{
     collections::BTreeMap,
@@ -1470,8 +1470,12 @@ fn ai_reprices_then_cancels(w: &World, c: &mut Checks) -> Result<()> {
     let open = ai.cancel(&second)?;
     c.is("cancelled with", (open.orn, open.lamports), (units("10"), lamports("0.3")));
     c.is("its SOL is on its way back", ai.coming(), lamports("0.3"));
-    let ahead = planned(ai::prepare_place(&ai, &json!({ "side": "buy", "orn": "10", "price": exchange::show_sol(more / 10) }))).map(|(_, takes)| takes.lamports / 10);
-    c.is("a new order with it is taken already", ahead, Ok(more / 10));
+    // The last one of a list whose earlier changes use up all but 5 SOL of it.
+    let mut last = buyer.trader(&alone);
+    last.ahead.after(&Plan { act: Act::default(), takes: Coins { lamports: more - lamports("5"), orn: 0 }, frees: Coins::default(), run: Box::new(|_, _| Ok(Value::Null)) });
+    c.is("which a list counts with", (last.can_buy(lamports("5"), 0).is_err(), last.can_buy(lamports("5"), last.coming())), (true, Ok(())));
+    let ahead = planned(ai::prepare_place(&last, &json!({ "side": "buy", "orn": "10", "price": "0.5" }))).map(|(_, takes)| takes);
+    c.is("a new order with it is taken already", ahead, Ok(sol("5")));
     ai.wait_for_sol(more)?;
     c.is(&format!("and it is there after the wait ({} s)", started.elapsed().as_secs()), ai.can_buy(more, 0), Ok(()));
     c.is("what was left once closed", (ai.closed(&second), ai.coming()), (Ok(units("10")), 0));

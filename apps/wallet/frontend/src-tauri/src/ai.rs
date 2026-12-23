@@ -592,7 +592,7 @@ fn told(why: String) -> String {
         STOPPED => STOPPED_SAY.into(),
         CLOSED => LOCKED_SAY.into(),
         SAID_NO => "The person said no to this in Orien Wallet. Don't ask again unless they tell you to.".into(),
-        NO_ANSWER => "The person didn't answer in Orien Wallet within 10 minutes, so nothing was done. Tell them, and don't ask again by yourself.".into(),
+        NO_ANSWER => "The person didn't answer in Orien Wallet within 10 minutes, so this was not done. Tell them, and don't ask again by yourself.".into(),
         OTHER_WALLET => "The person switched to another wallet, so this was not done.".into(),
         TAKEN_OUT => "The person took this out of the list, so it was not done. Don't ask for it again unless they tell you to.".into(),
         TRADING_OFF => "The person turned trading off for AI apps, so this was not done. They can turn it on in Orien Wallet: Settings, Connect your AI.".into(),
@@ -798,8 +798,9 @@ fn carry_out(call: &Call, list: bool, steps: &[Step]) -> Result<Value> {
     if !list {
         return results.remove(0);
     }
-    if let Some(why) = whole.filter(|_| results.iter().all(Result::is_err)) {
-        return Err(told(why));
+    if let Some(why) = whole {
+        let also = if results.iter().any(Result::is_ok) { " Only the reactions in the list were made." } else { "" };
+        return Err(told(why) + also);
     }
     let shown = |(at, result): (usize, Result<Value>)| match result {
         Ok(answer) => json!({ "change": at + 1, "done": true, "answer": answer }),
