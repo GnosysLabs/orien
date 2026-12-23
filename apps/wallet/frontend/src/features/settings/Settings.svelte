@@ -16,6 +16,7 @@
   import HandHeart from '@lucide/svelte/icons/hand-heart';
   import Monitor from '@lucide/svelte/icons/monitor';
   import Puzzle from '@lucide/svelte/icons/puzzle';
+  import Bot from '@lucide/svelte/icons/bot';
   import Code from '@lucide/svelte/icons/code-xml';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Bug from '@lucide/svelte/icons/bug';
@@ -29,6 +30,7 @@
   import Blocks from './Blocks.svelte';
   import type { CommunityClient } from '../../services/community.ts';
   import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
+  import ConnectAi from './ConnectAi.svelte';
   import Referrals from './Referrals.svelte';
   import Report from './Report.svelte';
   import Guide from './Guide.svelte';
@@ -51,11 +53,11 @@
   const { settings, t, format } = view;
 
   type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
-    | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
-  // iPhone: nothing about this computer, browser extensions or mini apps.
-  const desktopOnly: Page[] = ['computer', 'extensions', 'developers'];
+    | 'extensions' | 'ai' | 'developers' | 'guide' | 'report' | 'about';
+  // iPhone: nothing about this computer, browser extensions, AI apps or mini apps.
+  const desktopOnly: Page[] = ['computer', 'extensions', 'ai', 'developers'];
   // In a browser: nothing about a wallet, this computer or the app itself.
-  const appOnly: Page[] = ['wallets', 'link', 'notify', 'computer', 'extensions', 'developers', 'guide'];
+  const appOnly: Page[] = ['wallets', 'link', 'notify', 'computer', 'extensions', 'ai', 'developers', 'guide'];
   const sections: { id: Page; title: Label; icon: typeof Palette }[] = ([
     { id: 'profile', title: 'Edit Profile', icon: UserRound },
     { id: 'wallets', title: 'Wallets', icon: Wallet },
@@ -67,6 +69,7 @@
     { id: 'referrals', title: 'Referrals', icon: HandHeart },
     { id: 'computer', title: 'This computer', icon: Monitor },
     { id: 'extensions', title: 'Browser Extensions', icon: Puzzle },
+    { id: 'ai', title: 'Connect your AI', icon: Bot },
     { id: 'developers', title: 'Developers', icon: Code },
     { id: 'guide', title: 'User Guide', icon: BookOpen },
     { id: 'report', title: 'Report a Problem', icon: Bug },
@@ -84,6 +87,7 @@
 
   let main = $state<HTMLElement>();
   let walletPanel = $state<Wallets>();
+  let aiPanel = $state<ConnectAi>();
   let reload = $state(0);
   let problem = $state('');
   let device = $state.raw<Device>();
@@ -203,6 +207,7 @@
     if (page === 'wallets') { void walletPanel?.refresh(); void refreshWallet(); }
     if (page === 'profile' || page === 'referrals') reload++;
     if (page === 'language') void loadTranslation();
+    if (page === 'ai') aiPanel?.refresh();
     void loadDevice();
   }
 
@@ -452,6 +457,9 @@
               </button>
             {/each}
           </div>
+
+        {:else if page === 'ai'}
+          <ConnectAi bind:this={aiPanel}/>
 
         {:else if page === 'developers'}
           <p class="lede">{t('Build mini apps for Orien Wallet and try them here before you submit them.')} {t('Developer Mode is shared with Wallet 1.x.')}</p>

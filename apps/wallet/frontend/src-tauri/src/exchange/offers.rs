@@ -189,6 +189,18 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// Once it is over: whether the ORN and the SOL changed hands. None
+    /// while it goes on.
+    #[cfg(desktop)]
+    pub fn ended(&self) -> Option<bool> {
+        match (&self.swap.stage, self.swap.role) {
+            (SolStage::Done, Role::Buyer) => Some(self.swap.orn_claimed),
+            (SolStage::Done, Role::Seller) => Some(true),
+            (SolStage::Cancelled { .. }, _) => Some(false),
+            _ => None,
+        }
+    }
+
     pub fn belongs_to(&self, owner: &str, wallet_file: &Path) -> bool {
         match &self.owner {
             Some(o) => o == owner,
@@ -895,6 +907,24 @@ pub fn owed(dir: &Path, owner: &str, cluster: &str) -> u64 {
     takes + orders
 }
 
+/// Whether a take of `offer` waits to hear if the board has it: it may
+/// have gone through.
+#[cfg(desktop)]
+pub fn waiting_take(dir: &Path, owner: &str, offer: i64) -> bool {
+    with_lists(dir, |lists| Ok(lists.links.links.iter().any(|l| l.pending && !l.finished && l.offer == offer && l.owner == owner))).unwrap_or(true)
+}
+
+/// Offers this wallet took that came to nothing before a swap was made: any
+/// SOL sent for them came back.
+#[cfg(desktop)]
+pub fn lapsed_takes(dir: &Path, owner: &str) -> Vec<i64> {
+    with_lists(dir, |lists| {
+        let over = |l: &&Link| l.owner == owner && !l.selling && l.swap.is_none() && l.finished && !l.pending && l.taken.is_some();
+        Ok(lists.links.links.iter().filter(over).map(|l| l.offer).collect())
+    })
+    .unwrap_or_default()
+}
+
 pub fn pay_link(address: &str, lamports: u64) -> String {
     format!("solana:{address}?amount={}", show_sol(lamports))
 }
@@ -1327,12 +1357,28 @@ pub fn cancel_offer(env: &Env, owner: &str, wallet_file: &Path, offer: i64) -> R
             Ok(())
         });
     }
+    let approved = approval::approved(env.dir, offer, 1, wallet_file);
     env.market.board_post(&format!("swaps/{offer}/close"), json!({}))?;
-    approval::forget(env.dir, offer, Some(wallet_file));
+    if keep_parts_approved(env, wallet_file, offer, approved) {
+        approval::forget(env.dir, offer, Some(wallet_file));
+    }
     with_lists(env.dir, |lists| {
         lists.links.links.retain(|l| !(l.offer == offer && l.owner == owner && l.swap.is_none()));
         Ok(())
     })
+}
+
+/// A part someone bought of an offer just before it was taken down, which no
+/// step has seen yet, is sold on the offer's approval: it gets one of its
+/// own before that one goes. False when the board can't say if there is one:
+/// the offer's approval then stays until a step reads the board.
+fn keep_parts_approved(env: &Env, wallet_file: &Path, offer: i64, approved: Option<Option<String>>) -> bool {
+    let Some(password) = approved else { return true };
+    let Ok(mine) = fetch_mine(env.market) else { return false };
+    let held = mine.as_array().into_iter().flatten().map(|item| &item["offer"]).filter(|part| part["parent"].as_i64() == Some(offer) && part["state"] == "held");
+    held.filter_map(|part| Some((part["id"].as_i64()?, part["orn"].as_u64()?)))
+        .filter(|(id, orn)| approval::approved(env.dir, *id, *orn, wallet_file).is_none())
+        .all(|(id, orn)| approval::approve(env.dir, id, orn, wallet_file, password.as_deref()).is_ok())
 }
 
 /// Makes this wallet's open SOL sell orders at one price, paid to one

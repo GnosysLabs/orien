@@ -68,10 +68,16 @@ pub fn share(address: &str, balance: Option<String>, most: Option<String>) {
     *WALLET.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Seen { address: address.to_string(), balance, most, at: Instant::now() });
 }
 
-/// Answers the extension, for as long as the app runs. Not from a preview or
-/// development copy: those must never take the real wallet's place.
+/// Whether this copy answers. A preview or development copy never does:
+/// those must never take the real wallet's place.
+pub fn listens(app: &AppHandle) -> bool {
+    !tauri::is_dev() && app.config().identifier == "network.orien.wallet"
+}
+
+/// Answers the extension, and the AI apps the person connected (`ai`), for
+/// as long as the app runs.
 pub fn serve(app: AppHandle) {
-    if tauri::is_dev() || app.config().identifier != "network.orien.wallet" {
+    if !listens(&app) {
         return;
     }
     std::thread::spawn(move || {
@@ -83,8 +89,15 @@ pub fn serve(app: AppHandle) {
     });
 }
 
-/// One question: its path and body, or None if it isn't the extension's.
-fn read(stream: &mut TcpStream) -> Option<(String, Vec<u8>)> {
+/// What was asked: by the extension, or by an AI app (its name and key).
+struct Asked {
+    path: String,
+    body: Vec<u8>,
+    ai: Option<(String, String)>,
+}
+
+/// One question, or None if it comes from neither.
+fn read(stream: &mut TcpStream) -> Option<Asked> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let mut data = Vec::new();
     let mut buffer = [0u8; 4096];
@@ -103,22 +116,28 @@ fn read(stream: &mut TcpStream) -> Option<(String, Vec<u8>)> {
     let header = |name: &str| {
         lines.iter().find_map(|l| l.split_once(':').filter(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()))
     };
-    // Only the extensions: they say so, and a web page can neither add that
-    // header to another site nor hide where it comes from. Chrome's comes
-    // from its own extension origin, Safari's from none.
-    let origin_ok = header("Origin").is_none_or(|origin| CHROME.contains(&origin.as_str()));
-    if header("X-Orien-Extension").as_deref() != Some("1") || !origin_ok {
-        return None;
-    }
     let mut parts = lines.first()?.split(' ');
     let (method, path) = (parts.next()?, parts.next()?.to_string());
-    let length: usize = header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0).min(64 * 1024);
+    let path = format!("{method} {path}");
+    // An AI app says which it is and shows its key (`ai::answer` checks it).
+    // It is a program on this computer, never a web page: one that names an
+    // origin is refused.
+    let ai = if path == "POST /ai" { Some((header("X-Orien-AI")?, header("X-Orien-AI-Key")?)) } else { None };
+    // Otherwise only the extensions: they say so, and a web page can neither
+    // add that header to another site nor hide where it comes from. Chrome's
+    // comes from its own extension origin, Safari's from none.
+    let origin_ok = header("Origin").is_none_or(|origin| ai.is_none() && CHROME.contains(&origin.as_str()));
+    if (ai.is_none() && header("X-Orien-Extension").as_deref() != Some("1")) || !origin_ok {
+        return None;
+    }
+    let most = if ai.is_some() { 1024 * 1024 } else { 64 * 1024 };
+    let length: usize = header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0).min(most);
     let mut body = data[head_end..].to_vec();
     while body.len() < length {
         let read = stream.read(&mut buffer).ok().filter(|&n| n > 0)?;
         body.extend_from_slice(&buffer[..read]);
     }
-    Some((format!("{method} {path}"), body))
+    Some(Asked { path, body, ai })
 }
 
 fn problem(error: impl std::fmt::Display) -> Value {
@@ -128,7 +147,8 @@ fn problem(error: impl std::fmt::Display) -> Value {
 fn answer(app: &AppHandle, mut stream: TcpStream) {
     let (status, body) = match read(&mut stream) {
         None => ("403 Forbidden", json!({})),
-        Some((asked, body)) => {
+        Some(Asked { body, ai: Some((by, key)), .. }) => ("200 OK", crate::ai::answer(app, &by, &key, &serde_json::from_slice(&body).unwrap_or_default())),
+        Some(Asked { path: asked, body, ai: None }) => {
             let body: Value = serde_json::from_slice(&body).unwrap_or_default();
             let text = |key: &str| body.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let reply = match asked.as_str() {
@@ -394,4 +414,39 @@ fn sign_in(app: &AppHandle) -> Result<String, String> {
     }
     let answer = crate::messages::decode(network.request("POST", "oidc/pass").send_json(json!({})), true).map_err(|reason| if reason == "signed-out" { FIRST.to_string() } else { reason.to_string() })?;
     answer["pass"].as_str().filter(|p| p.starts_with("ornp_")).map(str::to_string).ok_or_else(|| "Orien Network gave no sign-in pass.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    fn asked(request: &str) -> Option<Asked> {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.write_all(request.as_bytes()).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+        read(&mut listener.accept().unwrap().0)
+    }
+
+    /// An AI app shows its name and key, and never comes from a web page. The
+    /// extension's own header opens nothing for it, nor its key the rest.
+    #[test]
+    fn only_the_extension_and_ai_apps_are_answered() {
+        let ai = asked("POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nx-orien-ai-key: ab12\r\nContent-Length: 2\r\n\r\n{}").unwrap();
+        assert_eq!((ai.ai, ai.body), (Some(("claude".into(), "ab12".into())), b"{}".to_vec()));
+        for refused in [
+            "POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\n\r\n",
+            "POST /ai HTTP/1.1\r\nX-Orien-Extension: 1\r\n\r\n",
+            "POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\nOrigin: https://example.com\r\n\r\n",
+            &format!("POST /ai HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\nOrigin: {}\r\n\r\n", CHROME[0]),
+            "GET /wallet HTTP/1.1\r\nX-Orien-AI: claude\r\nX-Orien-AI-Key: ab12\r\n\r\n",
+            "GET /wallet HTTP/1.1\r\nX-Orien-Extension: 1\r\nOrigin: https://example.com\r\n\r\n",
+            "GET /wallet HTTP/1.1\r\n\r\n",
+        ] {
+            assert!(asked(refused).is_none(), "{refused}");
+        }
+        let extension = asked("GET /wallet HTTP/1.1\r\nX-Orien-Extension: 1\r\n\r\n").unwrap();
+        assert_eq!((extension.path.as_str(), extension.ai), ("GET /wallet", None));
+    }
 }

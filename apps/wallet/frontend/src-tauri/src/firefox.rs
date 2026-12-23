@@ -101,7 +101,7 @@ pub fn register() {
 
 /// The program Firefox should start: the AppImage itself on Linux (the
 /// program inside it moves on each start), this program elsewhere.
-fn program() -> Option<String> {
+pub(crate) fn program() -> Option<String> {
     #[cfg(target_os = "linux")]
     if let Some(appimage) = std::env::var_os("APPIMAGE") {
         return Some(PathBuf::from(appimage).to_string_lossy().into_owned());

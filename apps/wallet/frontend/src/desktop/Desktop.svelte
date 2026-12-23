@@ -2,7 +2,9 @@
   import { onMount, type Snippet } from 'svelte';
   import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
-  import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
+  import PasswordPrompt, { type Prompt, type PromptHost } from './PasswordPrompt.svelte';
+  import AiAsk from './AiAsk.svelte';
+  import { provideAi, type AskHost } from '../services/ai.ts';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
@@ -39,11 +41,34 @@
   let frameless = $state(false);
   // Native code asks for wallet passwords and recovery words through this.
   const prompts: PromptHost | undefined = bridge && {
-    next: after => bridge.core.invoke('password_prompt', { after }),
-    waiting: () => bridge.core.invoke('password_waiting'),
+    async next(after) {
+      const prompt = await bridge.core.invoke<Prompt | null>('password_prompt', { after });
+      if (prompt) typing = [...typing, prompt.id];
+      return prompt;
+    },
+    async waiting() {
+      const open = await bridge.core.invoke<number[]>('password_waiting');
+      typing = typing.filter((id, i) => !i || open.includes(id));
+      return open;
+    },
     saveBackup: id => bridge.core.invoke('save_backup', { id }),
-    answer: (id, reply) => bridge.core.invoke('password_answer', { id, reply }),
+    async answer(id, reply) {
+      // The next step of the same thing (confirm it, write it down) opens within this time.
+      setTimeout(() => { typing = typing.filter(open => open !== id); }, 700);
+      await bridge.core.invoke('password_answer', { id, reply });
+    },
   };
+  // The password prompts on screen. An AI's question waits for them: it would take the keys being typed.
+  let typing = $state.raw<number[]>([]);
+  // An AI app set to "Ask me" waits for a yes or no here (Settings, Connect your AI).
+  const asks: AskHost | undefined = phone ? undefined : bridge && {
+    next: after => bridge.core.invoke('ai_ask', { after }),
+    open: () => bridge.core.invoke('ai_open'),
+    answer: (id, allow) => bridge.core.invoke('ai_answer', { id, allow }),
+  };
+  provideAi(phone || !bridge ? undefined : {
+    request: request => network('ai_request', { owner: profile?.overview.address, request }),
+  });
   const displayKey = 'orien-wallet-2-appearance';
   function preferences(): Partial<Preferences> {
     try { return JSON.parse(localStorage.getItem(displayKey) ?? '{}') ?? {}; }
@@ -173,7 +198,7 @@
   }
 
   async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
-    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request' | 'ai_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -554,6 +579,7 @@
   {#if !profile && !phone}<div class="drag" data-tauri-drag-region></div>{/if}
   {#if veiled}<div class="veil" aria-hidden="true"><Mark size={46}/></div>{/if}
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
+  {#if asks}<AiAsk host={asks} wait={typing.length > 0}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}

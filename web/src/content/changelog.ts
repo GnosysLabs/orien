@@ -25,6 +25,22 @@ export const PRODUCTS: Record<Product, string> = {
 }
 
 export const CHANGELOG: Entry[] = [
+  // When this goes out with its Orien Wallet release, make AI_AGENT_LIVE true
+  // in lib/brand.ts too: it puts up the page that explains it.
+  {
+    date: '2026-12-23',
+    products: ['wallet'],
+    title: 'Let your AI look after your Exchange orders',
+    changes: [
+      'Connect the AI app on your computer to Orien Wallet in Settings, under Connect your AI. Claude, Codex, Cursor, VS Code, Antigravity, Gemini CLI, Windsurf and LM Studio connect in one click, and any other app that works with MCP can be added by hand.',
+      'Ask it what your orders are doing, or have it place an order, change its price, cancel it, or buy and sell at once.',
+      'You decide how far it goes: it can only look, ask you before each order, or trade by itself. You approve that once with Touch ID or your wallet password, and again after Orien Wallet was closed or locked.',
+      'Orien Wallet itself holds it to your limits: 0.2 SOL to spend and 1,000 ORN to sell in 24 hours, unless you change them. It also refuses prices far from recent trades.',
+      'Your AI never sees your keys or recovery words. It can’t send your coins, read your messages or use Community. Everything it did is listed, and one button stops it.',
+      'A part of a sell order that someone bought just before you cancelled the order now finishes by itself, instead of waiting for your approval.',
+    ],
+    unreleased: true,
+  },
   {
     date: '2026-12-22',
     products: ['wallet', 'marketplace'],
