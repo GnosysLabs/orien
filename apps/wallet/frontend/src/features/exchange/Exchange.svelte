@@ -161,7 +161,6 @@
         <div class="right">
           <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}
             {coins} {swap}/></div>
-          <Grip line="ticket" {session}/>
           <div class="cell trades"><Trades {session}/></div>
         </div>
       </div>
@@ -203,12 +202,14 @@
   .left, .right { display: grid; min-height: 0; min-width: 0; }
   .left { grid-template-rows: minmax(0, 1fr) clamp(180px, 31%, 300px); border-right: 1px solid var(--stroke); }
   .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(252px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
-  .right { grid-template-rows: auto minmax(0, 1fr); }
+  /* The form always shows in full and the trades take the rest. In a short window they keep
+     a few rows, and the column scrolls. */
+  .right { grid-template-rows: max-content minmax(150px, 1fr); overflow-y: auto; }
   .cell { min-height: 0; min-width: 0; overflow: hidden; }
   /* Its table goes by the room it has, which the lines change. */
   .panel { container-type: inline-size; }
   .chart { border-right: 1px solid var(--stroke); }
-  .ticket { overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--stroke); }
+  .ticket { overflow: visible; border-bottom: 1px solid var(--stroke); }
   .problem { margin: 0; padding: 12px var(--gx); color: var(--quiet); }
 
   @container (max-width: 1000px) {
@@ -229,7 +230,6 @@
     .own-side { grid-template-columns: minmax(0, 1fr) var(--side); }
     .own-book .upper { grid-template-columns: minmax(0, 1fr) var(--book); }
     .own-orders .left { grid-template-rows: minmax(0, 1fr) var(--orders); }
-    .own-ticket .right { grid-template-rows: var(--ticket) minmax(0, 1fr); }
   }
   /* Narrower still: the chart takes the full width, with the order book and the ticket
      side by side right under it. */
@@ -244,7 +244,7 @@
     .left, .right, .upper { display: contents; }
     .chart { order: 1; grid-column: 1 / -1; height: 300px; border-right: 0; border-bottom: 1px solid var(--stroke); }
     .book { order: 2; height: 440px; border-right: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); }
-    .ticket { order: 3; height: 440px; }
+    .ticket { order: 3; height: 440px; overflow-y: auto; overscroll-behavior: contain; }
     .trades { order: 4; grid-column: 1 / -1; height: 380px; border-bottom: 1px solid var(--stroke); }
     .panel { order: 5; grid-column: 1 / -1; height: 340px; }
   }

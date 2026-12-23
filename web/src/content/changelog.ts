@@ -34,6 +34,7 @@ export const CHANGELOG: Entry[] = [
       'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
       'Every validator shows its room at full pay: how much more ORN can be staked there and still earn in full. It now counts both limits, 20 times the validator’s own stake and an eighth of the vote.',
       'The wallet no longer lets you stake more than that, because the extra would only lower what everyone behind that validator earns. You can always unstake.',
+      'On the Exchange, the trade form always shows in full: the line between it and the recent trades no longer moves. The other lines still do.',
     ],
     unreleased: true,
   },
