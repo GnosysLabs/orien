@@ -48,6 +48,8 @@ pub const SYSTEM_PROGRAM: Pubkey = [0; 32];
 /// How long a read is reused: a Solana slot is 400 ms, but nothing a wallet
 /// shows needs to be fresher than this.
 const FRESH: Duration = Duration::from_secs(10);
+/// That an account isn't there is reused only this long.
+const MISSING_FRESH: Duration = Duration::from_secs(1);
 /// Balances, though, are reused only briefly, so money that just arrived
 /// shows within seconds.
 const BALANCE_FRESH: Duration = Duration::from_secs(2);
@@ -91,6 +93,24 @@ pub fn one_says_missing(error: &anyhow::Error) -> bool {
     error.chain().any(|cause| cause.is::<OneSaysMissing>())
 }
 
+/// The service answers, but not this kind of request (403): a free plan
+/// without Solana's history, say. It says nothing about what was asked for.
+#[derive(Debug)]
+pub struct NotOffered(String);
+
+impl std::fmt::Display for NotOffered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NotOffered {}
+
+/// Whether `error` is a [`NotOffered`].
+pub fn not_offered(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| cause.is::<NotOffered>())
+}
+
 /// A read where a wrong "missing" can do no harm: one service's word for it
 /// is enough.
 pub fn or_missing<T>(read: Result<Option<T>>) -> Result<Option<T>> {
@@ -108,9 +128,37 @@ fn unreachable(error: &anyhow::Error) -> bool {
     })
 }
 
-/// `text` with the value of any `api-key=` in it hidden: a service's address
-/// can hold a key, which mustn't reach a log or a message.
+/// `text` with any key a service's address holds hidden, as it mustn't reach
+/// a log or a message: the value of an `api-key=`, and a long word that is a
+/// part of the address's path.
 pub fn hidden(text: &str) -> String {
+    let key = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    let mut shown = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let (before, after) = rest.split_at(at + 3);
+        shown.push_str(before);
+        let end = after.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | ',')).unwrap_or(after.len());
+        let (address, next) = after.split_at(end);
+        for (n, part) in address.split('/').enumerate() {
+            if n > 0 {
+                shown.push('/');
+            }
+            let word = part.find(|c| !key(c)).unwrap_or(part.len());
+            if n > 0 && word >= 20 {
+                shown.push('…');
+                shown.push_str(&part[word..]);
+            } else {
+                shown.push_str(part);
+            }
+        }
+        rest = next;
+    }
+    shown.push_str(rest);
+    hidden_api_key(&shown)
+}
+
+fn hidden_api_key(text: &str) -> String {
     const NAME: &str = "api-key=";
     let mut shown = String::with_capacity(text.len());
     let mut rest = text;
@@ -210,6 +258,7 @@ impl Rpc {
                 rest_but_ask_after(&self.base, Duration::from_secs(length), BUSY_NEEDED);
                 bail!("{} is busy ({code}); asking the other services", self.shown)
             }
+            Err(ureq::Error::Status(403, _)) => return Err(anyhow::Error::new(NotOffered(format!("{} refuses {method} (403)", self.shown)))),
             // ureq's own text names the address, which can hold a key: told again without it. Failing on the way stays an
             // io::Error, so `unreachable` still knows it.
             Err(ureq::Error::Transport(failed)) => {
@@ -236,20 +285,39 @@ impl Rpc {
 
     /// `who`'s account, finalized, and the slot this is from.
     fn account(&self, who: &Pubkey) -> Result<(u64, Option<Account>)> {
-        let found = self.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(FRESH))?;
-        let value = &found["value"];
+        let ask = |fresh| self.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(fresh));
+        let mut found = ask(FRESH)?;
+        if found["value"].is_null() {
+            // One that isn't there yet may be any moment: a new order waits
+            // for this.
+            found = ask(MISSING_FRESH)?;
+        }
+        Ok((slot_of(&found), self.account_in(&found["value"])?))
+    }
+
+    /// The account an answer holds, if it holds one.
+    fn account_in(&self, value: &Value) -> Result<Option<Account>> {
         if value.is_null() {
-            return Ok((slot_of(&found), None));
+            return Ok(None);
         }
         use base64::Engine;
         let data = value["data"][0].as_str().ok_or_else(|| anyhow!("{} gave no account data", self.shown))?;
-        let account = Account {
+        Ok(Some(Account {
             lamports: value["lamports"].as_u64().ok_or_else(|| anyhow!("no lamports"))?,
             owner: address(value["owner"].as_str().ok_or_else(|| anyhow!("no owner"))?)?,
             data: base64::engine::general_purpose::STANDARD.decode(data)?,
             executable: value["executable"].as_bool().ok_or_else(|| anyhow!("no executable flag"))?,
-        };
-        Ok((slot_of(&found), Some(account)))
+        }))
+    }
+
+    /// Solana's time and up to 99 accounts, finalized, in one request.
+    fn look(&self, who: &[Pubkey]) -> Result<(i64, Vec<Option<Account>>)> {
+        let names: Vec<String> = std::iter::once(CLOCK.to_string()).chain(who.iter().map(|k| text(k))).collect();
+        let found = self.call("getMultipleAccounts", json!([names, { "commitment": "finalized", "encoding": "base64" }]), None)?;
+        let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no accounts", self.shown))?;
+        let clock = self.account_in(&values[0])?;
+        let time = clock.as_ref().and_then(|clock| Some(i64::from_le_bytes(clock.data.get(32..40)?.try_into().ok()?))).ok_or_else(|| anyhow!("{} gave no clock", self.shown))?;
+        Ok((time, values[1..].iter().map(|value| self.account_in(value)).collect::<Result<_>>()?))
     }
 
     /// How many seconds an answer of this service's from `slot` is behind
@@ -676,6 +744,13 @@ impl Solana {
     /// weighs each service's answer itself.
     pub fn account_seen(&self, who: &Pubkey) -> Result<(u64, Option<Account>)> {
         self.first(|rpc| rpc.account(who))
+    }
+
+    /// Solana's finalized time and up to 99 accounts as they are then, by one
+    /// request to the first service that answers.
+    pub fn look(&self, who: &[Pubkey]) -> Result<(i64, Vec<Option<Account>>)> {
+        anyhow::ensure!(who.len() < 100, "ask for at most 99 accounts at a time");
+        self.first(|rpc| rpc.look(who))
     }
 
     /// How many seconds an answer from `slot` is behind this computer's
@@ -1116,6 +1191,10 @@ mod tests {
     #[test]
     fn a_key_in_a_service_address_never_reaches_a_message() {
         assert_eq!(hidden("https://solana.example/?api-key=0a1b-2c3d_4e"), "https://solana.example/?api-key=…");
+        // A key that is a part of the path, wherever the address stands.
+        let key = "0123456789abcdef0123456789abcdef";
+        assert_eq!(hidden(&format!("cannot reach https://solana.example/{key}: https://solana.example/{key}?a=1 (busy)")), "cannot reach https://solana.example/…: https://solana.example/…?a=1 (busy)");
+        assert_eq!(hidden("https://orien.network/api/market/solana is busy"), "https://orien.network/api/market/solana is busy");
         assert_eq!(hidden("https://x.io/?api-key=abc&cluster=main: Connection Failed"), "https://x.io/?api-key=…&cluster=main: Connection Failed");
         assert_eq!(hidden("a: https://a/?api-key=k1 then https://b/?api-key=k2."), "a: https://a/?api-key=… then https://b/?api-key=….");
         assert_eq!(hidden("https://api.mainnet-beta.solana.com"), "https://api.mainnet-beta.solana.com");
