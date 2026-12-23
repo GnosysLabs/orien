@@ -66,7 +66,7 @@ export async function source(from: Source): Promise<unknown> {
 }
 
 const mine = new Set<CommunityRequest['kind']>(['blocked', 'notices', 'rays', 'nexus_board', 'nexus_save', 'shop', 'gift_for', 'spotlight',
-  'collectables', 'collectable_price', 'collectable_feature', 'preference', 'gifs', 'crew', 'seen', 'buy', 'wear', 'spotlight_buy',
+  'collectables', 'collectable_price', 'collectable_feature', 'preference', 'gifs', 'crew', 'seen', 'saw', 'buy', 'wear', 'spotlight_buy',
   'set_translation', 'upload', 'publish', 'delete', 'vote', 'react', 'repost', 'share', 'follow', 'block', 'report',
   'crew_start', 'crew_join', 'crew_edit', 'crew_leave', 'crew_member']);
 
@@ -86,8 +86,9 @@ export async function request(viewer: number | null, r: CommunityRequest): Promi
   const text = (value: string | undefined, limit: number) => { if (value) check(value, limit); };
   switch (r.kind) {
     case 'feed': return get('community/feed?' + query({ only: r.only, kinds: 'swap,supply,validator,repost', before: r.before, at: r.at,
-      skip: r.skip, tag: r.tag, about: r.about }).replaceAll('%2C', ','));
+      skip: r.skip, mix: r.mix, tag: r.tag, about: r.about }).replaceAll('%2C', ','));
     case 'thread': return get('community/posts/' + r.id);
+    case 'saw': return post('community/seen', { posts: r.ids });
     case 'tags': case 'suggested': return get('community/' + r.kind);
     case 'validators': return get('validators');
     case 'search': case 'members': check(r.term, 100); return get(`community/${r.kind}?` + query({ q: r.term }));

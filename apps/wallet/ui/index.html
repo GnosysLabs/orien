@@ -17965,7 +17965,7 @@
     }
     document.addEventListener("scroll", (e) => { if (!chatRefreshScroll(e)) hide(); }, true);
   }
-  const cm = { only: "foryou", at: 0, skip: 0, noForYou: false, open: new Set(), repliesOf: new Map(), posts: [], spot: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
+  const cm = { only: "foryou", at: 0, mix: 0, skip: 0, noForYou: false, open: new Set(), repliesOf: new Map(), posts: [], spot: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
     // Posts and replies in the reader's language, as in the group chat (by
     // language, then post id): made once on the server and kept there for
     // everyone reading in that language.
@@ -18563,14 +18563,16 @@
     }
   }
   // One page of the feed. For you is ranked, so it pages by how many posts
-  // are already here, all ranked as at the moment its first page came.
-  function cmFeedQuery(more) {
+  // are already here, all ranked as at the moment its first page came, and
+  // in the order (`mix`) this visit drew: a new visit draws another.
+  function cmFeedQuery(more, visit) {
     const query = new URLSearchParams(), only = cmOnly();
     if (only) query.set("only", only);
     if (cm.tag) query.set("tag", cm.tag);
     query.set("kinds", CM_KINDS);
     if (only === "foryou") {
-      query.set("at", String(cm.at));
+      query.set("mix", String(visit.mix));
+      if (visit.at) query.set("at", String(visit.at));
       if (more) query.set("skip", String(cm.skip));
     } else if (more && cm.posts.length) query.set("before", cm.posts[cm.posts.length - 1].feed_id || cm.posts[cm.posts.length - 1].id);
     return cmCall("GET", "/feed?" + query);
@@ -18585,32 +18587,48 @@
     }
     return out;
   }
-  async function cmLoad(more) {
+  const cmMix = () => crypto.getRandomValues(new Uint32Array(1))[0];
+  // `keep` asks for the first page again as it was ranked, only to bring the
+  // posts already here up to date: their order and the later pages stay.
+  async function cmLoad(more, keep) {
     try {
-      if (!more) { cmFreshHide(); cm.at = Math.floor(Date.now() / 1000); }
+      if (!more && !keep) {
+        cmFreshHide();
+        // What was on screen until now goes below what's new to the reader.
+        await cmSeenSend(true);
+      }
+      const visit = more || keep ? { at: cm.at, mix: cm.mix } : { at: 0, mix: cmMix() };
       const ranked = cmOnly() === "foryou", forYou = cm.only === "foryou" && !cm.tag;
       let page;
-      try { page = await cmFeedQuery(more); }
+      try { page = await cmFeedQuery(more, visit); }
       catch (e) {
         // A Market from before For you: People instead, without a word.
         if (!ranked) throw e;
         cm.noForYou = true;
-        try { page = await cmFeedQuery(false); } catch { cm.noForYou = false; throw e; }
+        try { page = await cmFeedQuery(false, visit); } catch { cm.noForYou = false; throw e; }
         more = false;
       }
       // "before" above is the last regular post: the spotlight is kept apart.
       // For you never shows the network's posts, nor one person twice in a row;
       // a Market from before For you (no "ranked") answers People's order instead.
-      if (ranked && !page.ranked && !cm.noForYou) { cm.noForYou = true; page = await cmFeedQuery(false); more = false; }
+      if (ranked && !page.ranked && !cm.noForYou) { cm.noForYou = true; page = await cmFeedQuery(false, visit); more = false; }
       const got = forYou ? cmSpread((page.posts || []).filter((p) => p.kind === "post")) : page.posts || [];
       if (more) {
         // A ranked list can move a little between pages: each post once.
         const have = new Set(cm.posts.map(cmKey));
         cm.posts = cm.posts.concat(got.filter((p) => !have.has(cmKey(p))));
         cm.skip += got.length;
-      } else { cm.posts = got; cm.skip = got.length; }
+      } else if (keep) {
+        const now = new Map(got.map((p) => [cmKey(p), p]));
+        cm.posts = cm.posts.map((p) => now.get(cmKey(p)) || p);
+      } else {
+        cm.posts = got; cm.skip = got.length;
+        // A Market that says when it ranked also takes what's been seen.
+        if (page.at) cmSeen.on = true;
+        cm.mix = visit.mix; cm.at = page.at || Math.floor(Date.now() / 1000);
+      }
       if (!more) cmTakeSpot(page);
-      cm.more = !!page.more;
+      if (!keep) cm.more = !!page.more;
       if (page.reactions) cm.reactions = page.reactions;
       if (page.max) cm.max = page.max;
       // The pinned post too, so its reactions and comments stay current.
@@ -18630,8 +18648,45 @@
     const waiting = cm.posts.slice(0, 20).some((p) => !p.link && p.body && /https?:\/\//.test(p.body) && !/youtube\.com|youtu\.be/.test(p.body) && Date.now() / 1000 - (p.created || 0) < 180);
     if (!waiting) { cmPreviewTries = 0; return; }
     if (++cmPreviewTries > 15) return;
-    cmPreviewTimer = setTimeout(() => { if (!$("community").hidden) cmLoad(false); }, 3000);
+    cmPreviewTimer = setTimeout(() => { if (!$("community").hidden) cmLoad(false, true); }, 3000);
   }
+  // Which posts have been on screen: For you shows what's new to the reader
+  // first. A post counts once at least half of it, or enough of it to fill
+  // much of the screen, has stayed in view for a second. Kept for one
+  // account: another one signing in starts over.
+  const cmSeen = { on: false, who: 0, noted: new Set(), near: new Set(), wait: [], ticks: 0 };
+  // The account whose reading this is, 0 when nobody's.
+  function cmSeenWho() {
+    const who = cm.you && board.me && cm.you.id === board.me.id ? cm.you.id : 0;
+    if (who !== cmSeen.who) Object.assign(cmSeen, { who, noted: new Set(), near: new Set(), wait: [] });
+    return who;
+  }
+  function cmSeenLook() {
+    if (!cmSeen.on || $("community").hidden || document.hidden || !cmSeenWho()) { cmSeen.near.clear(); return; }
+    const box = $("community").getBoundingClientRect();
+    const top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom), near = new Set();
+    for (const card of $("cm-feed").querySelectorAll(":scope > .cm-card:not(.network)")) {
+      const id = Number(card.dataset.post);
+      if (!id || cmSeen.noted.has(id)) continue;
+      const at = card.getBoundingClientRect();
+      if (at.top >= bottom) break;
+      const shown = Math.min(at.bottom, bottom) - Math.max(at.top, top);
+      if (shown <= 0 || (shown < at.height / 2 && shown < (bottom - top) * 0.4)) continue;
+      if (cmSeen.near.has(id)) { cmSeen.noted.add(id); cmSeen.wait.push(id); } else near.add(id);
+    }
+    cmSeen.near = near;
+    if (++cmSeen.ticks % 4 === 0) cmSeenSend();
+  }
+  // Tells the Market, quietly. `hold` waits for it, though never for long:
+  // the feed comes either way.
+  async function cmSeenSend(hold) {
+    if (!cmSeenWho() || !cmSeen.on || !cmSeen.wait.length) return;
+    const sent = cmCall("POST", "/seen", { posts: cmSeen.wait.splice(0, 200) })
+      .catch((e) => { if (/not found|404/i.test(String(e))) cmSeen.on = false; });
+    if (hold) await Promise.race([sent, new Promise((done) => setTimeout(done, 1500))]);
+  }
+  setInterval(cmSeenLook, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) cmSeenSend(); });
   async function cmLoadYou(feed) {
     try { const found = await cmCall("GET", "/board"); cm.you = found.you || null; cm.board = found.board || null; } catch { cm.you = null; }
     // Feed and account reads start together. Sidebar suggestions can wait.
@@ -19985,7 +20040,7 @@
     if (cm.tag) query.set("tag", cm.tag);
     query.set("kinds", CM_KINDS);
     // For you ranks as of now; the list on screen keeps its order.
-    if (only === "foryou") query.set("at", String(Math.floor(Date.now() / 1000)));
+    if (only === "foryou") { query.set("mix", String(cm.mix)); query.set("at", String(Math.floor(Date.now() / 1000))); }
     let page;
     try { page = await cmCall("GET", `/feed?${query}`); } catch { return; }
     const top = Math.max(...cm.posts.map(cmKey)), here = new Set(cm.posts.map(cmKey));

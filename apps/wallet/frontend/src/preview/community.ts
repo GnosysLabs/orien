@@ -225,6 +225,7 @@ export function sampleCommunity(
         return {blocked:r.block};
       case 'notices': return {notices:notices.map(n => ({...n}))};
       case 'sign_out': signedOut = true; return {};
+      case 'saw': return {};
       case 'seen': notices.forEach(n => n.unseen=false); return {};
       case 'shop': return shop();
       case 'gift_for': return { owned: [...(given.get(r.id) ?? [])] };

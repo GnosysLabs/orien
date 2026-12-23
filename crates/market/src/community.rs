@@ -1598,6 +1598,7 @@ pub fn watch(app: Arc<App>) {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/community/feed", get(feed))
+        .route("/api/market/community/seen", post(saw))
         .route("/api/market/community/board", get(board_answer))
         .route("/api/market/community/posts", post(new_post))
         .route("/api/market/community/posts/{id}", get(replies).delete(remove_post))
@@ -1633,6 +1634,22 @@ pub struct Before {
     at: Option<u64>,
     /// For you: how many posts of the ranking to skip.
     skip: Option<usize>,
+    /// For you: a number the app picks for each visit, so visits differ and
+    /// one visit's pages don't. Without it, the plain order.
+    mix: Option<u32>,
+}
+
+/// Posts that were on the reader's screen.
+#[derive(Deserialize)]
+struct Saw {
+    posts: Vec<i64>,
+}
+
+/// Notes what the reader has seen, so For you starts with the rest.
+async fn saw(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<Saw>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    app.store().saw_posts(account, &given.posts, now())?;
+    Ok(Json(json!({})).into_response())
 }
 
 #[derive(Deserialize)]
@@ -1654,10 +1671,11 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Quer
         let now = now();
         let at = page.at.unwrap_or(now).min(now).max(now.saturating_sub(86_400));
         let skip = page.skip.unwrap_or(0);
-        let (posts, more) = store.for_you(me, at, skip, &page.kinds)?;
+        let (posts, more) = store.for_you(me, at, page.mix, skip, &page.kinds)?;
         // `ranked` tells apps this Market knows For you; an older one
-        // answers with every kind of post, network ones included.
-        let mut answer = json!({ "posts": posts, "more": more, "ranked": true, "reactions": REACTIONS, "max": MAX_POST });
+        // answers with every kind of post, network ones included. `at` is for
+        // the later pages: this clock's, not the app's.
+        let mut answer = json!({ "posts": posts, "more": more, "ranked": true, "at": at, "reactions": REACTIONS, "max": MAX_POST });
         if skip == 0 {
             answer["spotlight"] = json!(store.spotlit(me, now)?);
         }

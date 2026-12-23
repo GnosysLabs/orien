@@ -102,6 +102,10 @@ export default function PrivacyPage() {
             verify a wallet.
           </li>
           <li>
+            <strong>Which Community posts were on your screen in the last week,</strong> so For you can start with the
+            ones you haven&apos;t seen. Nobody else sees it, and it is deleted after about a week.
+          </li>
+          <li>
             <strong>Reports you make,</strong> and what we did about them.
           </li>
           <li>

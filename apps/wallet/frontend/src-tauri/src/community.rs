@@ -171,6 +171,8 @@ pub enum Request {
         at: Option<u64>,
         /// For you: how many of its rows are already loaded.
         skip: Option<u32>,
+        /// For you: this visit's number, so no two visits read the same.
+        mix: Option<u32>,
     },
     Thread {
         id: Id,
@@ -197,6 +199,10 @@ pub enum Request {
     Blocked {},
     Notices {},
     Seen {},
+    /// Community posts that were on screen.
+    Saw {
+        ids: Vec<Id>,
+    },
     Rays {},
     Shop {},
     /// What someone already owns, while picking a gift for them.
@@ -376,6 +382,7 @@ fn feed_path(
     about: Option<String>,
     at: Option<u64>,
     skip: Option<u32>,
+    mix: Option<u32>,
 ) -> Result<String> {
     if !matches!(only, "foryou" | "people" | "network" | "following") {
         return Err("invalid");
@@ -395,6 +402,9 @@ fn feed_path(
             return Err("invalid");
         }
         path.push_str(&format!("&skip={skip}"));
+    }
+    if let Some(mix) = mix {
+        path.push_str(&format!("&mix={mix}"));
     }
     if let Some(tag) = tag {
         if tag.is_empty()
@@ -610,7 +620,8 @@ impl Request {
                 about,
                 at,
                 skip,
-            } => return network.get(&feed_path(&only, before, tag, about, at, skip)?),
+                mix,
+            } => return network.get(&feed_path(&only, before, tag, about, at, skip, mix)?),
             Thread { id } => return network.get(&format!("community/posts/{id}")),
             Tags {} => return network.get("community/tags"),
             Suggested {} => return network.get("community/suggested"),
@@ -675,6 +686,7 @@ impl Request {
             CrewInvite { code } if crew_code(&code) => return network.get(&format!("crews/invite/{code}")),
             _ if viewer.is_none() => return Err("signed-out"),
             Seen {} => ("POST", "notices/seen".into(), json!({})),
+            Saw { ids } if (1..=200).contains(&ids.len()) => ("POST", "community/seen".into(), json!({"posts":ids})),
             CollectablePrice { collection, n, orn } if crew_word(&collection) && (1..=999).contains(&n) => {
                 ("POST", format!("collectables/{collection}/{n}/price"), json!({"orn":orn}))
             }
@@ -902,18 +914,19 @@ mod tests {
                 Some("new_tag".into()),
                 Some("alice".into()),
                 None,
+                None,
                 None
             )
             .unwrap(),
             "community/feed?only=people&kinds=swap,supply,validator,repost&before=123&tag=new_tag&about=alice"
         );
         assert_eq!(
-            feed_path("foryou", None, None, None, Some(1_700_000_000), Some(20)).unwrap(),
-            "community/feed?only=foryou&kinds=swap,supply,validator,repost&at=1700000000&skip=20"
+            feed_path("foryou", None, None, None, Some(1_700_000_000), Some(20), Some(7)).unwrap(),
+            "community/feed?only=foryou&kinds=swap,supply,validator,repost&at=1700000000&skip=20&mix=7"
         );
-        assert!(feed_path("people", None, Some("x&only=network".into()), None, None, None).is_err());
-        assert!(feed_path("network", None, None, Some("../me".into()), None, None).is_err());
-        assert!(feed_path("forme", None, None, None, None, None).is_err());
+        assert!(feed_path("people", None, Some("x&only=network".into()), None, None, None, None).is_err());
+        assert!(feed_path("network", None, None, Some("../me".into()), None, None, None).is_err());
+        assert!(feed_path("forme", None, None, None, None, None, None).is_err());
         assert!(
             serde_json::from_value::<Request>(json!({"kind":"feed","only":"foryou","skip":"1&x=2"}))
                 .is_err()

@@ -16,9 +16,17 @@
 //! the first page carries it on top. Once the week's posts run out, older
 //! posts follow, newest first, in the same pages.
 //!
+//! No two visits read the same. The app tells which posts were on screen,
+//! and those come after every post the viewer hasn't seen yet. Each visit
+//! also brings its own number (`mix`), which moves posts of about the same
+//! score around: a little among the new ones, more among those already
+//! seen, so someone who has read everything still finds a full, different
+//! page. Apps that send no `mix` get the plain order.
+//!
 //! The whole order is worked out on each request, from a few queries over
-//! the week's posts, at a time the app keeps (`at`) so the pages it asks
-//! for after the first stay the same order.
+//! the week's posts, at a time and a mix the app keeps (`at`, `mix`) so the
+//! pages it asks for after the first stay the same order: what is seen
+//! after `at` counts from the next visit on.
 
 use std::collections::{HashMap, HashSet};
 
@@ -48,6 +56,12 @@ const REPEAT: [f64; 4] = [1.0, 0.6, 0.35, 0.2];
 /// Where new posts are moved to (fourth and eighth), and how new they are.
 const FRESH_SLOTS: [usize; 2] = [3, 7];
 const FRESH_SECS: i64 = 3 * 3600;
+/// How far a visit's mix moves a score, up or down, in halvings: a post not
+/// seen yet by up to half of one (9 hours of age), a seen one by up to 1.5.
+const MIX_NEW: f64 = 0.5;
+const MIX_SEEN: f64 = 1.5;
+/// The most posts one report of what was on screen may name.
+pub const SEEN_MOST: usize = 200;
 
 /// The posts For you may show, at `?1`, for viewer `?2`: top-level people
 /// posts that are up, not plain reposts, from no one suspended or blocked
@@ -68,6 +82,8 @@ struct Candidate {
     created: i64,
     score: f64,
     fresh: bool,
+    /// The viewer has had it on screen, answered it or wrote it.
+    seen: bool,
 }
 
 /// Who engaged with the candidates, each person once per kind per post,
@@ -83,11 +99,48 @@ struct Engagement {
 }
 
 impl Store {
-    /// A page of For you as `viewer` sees it, at `at`: the posts from
-    /// `skip` on, and whether more follow.
-    pub fn for_you(&self, viewer: Option<i64>, at: u64, skip: usize, kinds: &str) -> Result<(Vec<Value>, bool)> {
+    pub(crate) fn create_for_you_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "-- The week's posts each account has had on screen, so For you puts
+             -- the others first. Shown to no one, and gone with the week.
+             CREATE TABLE IF NOT EXISTS seen_posts (
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 post INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                 -- When it was first on screen.
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (account, post)
+             ) WITHOUT ROWID;
+             CREATE INDEX IF NOT EXISTS seen_posts_by_post ON seen_posts(post);",
+        )?;
+        Ok(())
+    }
+
+    /// Notes that `account` had `posts` on screen at `at`. Only the week's
+    /// top-level people posts are kept, each once; older rows go.
+    pub fn saw_posts(&self, account: i64, posts: &[i64], at: u64) -> Result<()> {
         let at = at as i64;
-        let ranked = self.for_you_order(viewer, at)?;
+        let ids = json!(&posts[..posts.len().min(SEEN_MOST)]).to_string();
+        self.db.execute(
+            &format!(
+                "INSERT OR IGNORE INTO seen_posts (account, post, at)
+                 SELECT ?1, p.id, ?3 FROM json_each(?2) j JOIN posts p ON p.id = j.value
+                 WHERE p.parent IS NULL AND p.kind = 'post' AND p.created > ?3 - {WINDOW}"
+            ),
+            params![account, ids, at],
+        )?;
+        // Posts are numbered in time: everything before the week's first.
+        self.db.execute(
+            &format!("DELETE FROM seen_posts WHERE post < (SELECT MIN(id) FROM posts WHERE parent IS NULL AND created > ?1 - {WINDOW})"),
+            [at],
+        )?;
+        Ok(())
+    }
+
+    /// A page of For you as `viewer` sees it, at `at`: the posts from
+    /// `skip` on, and whether more follow. `mix` is the visit's number.
+    pub fn for_you(&self, viewer: Option<i64>, at: u64, mix: Option<u32>, skip: usize, kinds: &str) -> Result<(Vec<Value>, bool)> {
+        let at = at as i64;
+        let ranked = self.for_you_order(viewer, at, mix)?;
         let page = PAGE as usize;
         let end = skip + page;
         let mut picked: Vec<(i64, bool)> = ranked.iter().skip(skip).take(page).map(|c| (c.id, c.fresh)).collect();
@@ -143,26 +196,55 @@ impl Store {
     }
 
     /// The week's posts at `at` in For you's order.
-    fn for_you_order(&self, viewer: Option<i64>, at: i64) -> Result<Vec<Candidate>> {
-        let mut candidates = self.for_you_scored(viewer, at)?;
+    fn for_you_order(&self, viewer: Option<i64>, at: i64, mix: Option<u32>) -> Result<Vec<Candidate>> {
+        let mut candidates = self.for_you_scored(viewer, at, mix.is_none())?;
+        if let Some(mix) = mix {
+            self.mark_seen(&mut candidates, viewer, at)?;
+            shuffle(&mut candidates, mix);
+        }
         rank(&mut candidates, at);
         Ok(candidates)
     }
 
+    /// Marks what `viewer` had seen by `at`: on screen, answered, or their own.
+    fn mark_seen(&self, candidates: &mut [Candidate], viewer: Option<i64>, at: i64) -> Result<()> {
+        let Some(viewer) = viewer else { return Ok(()) };
+        let mut query = self.db.prepare_cached(
+            "SELECT post FROM seen_posts WHERE account = ?1 AND at <= ?2
+             -- Reactions carry no time: one given on this visit waits, as its post does.
+             UNION SELECT r.post FROM reactions r WHERE r.account = ?1
+               AND NOT EXISTS (SELECT 1 FROM seen_posts s WHERE s.account = ?1 AND s.post = r.post AND s.at > ?2)
+             UNION SELECT parent FROM posts WHERE author = ?1 AND parent IS NOT NULL AND removed = 0 AND created <= ?2",
+        )?;
+        let seen: HashSet<i64> = query.query_map([viewer, at], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        for c in candidates {
+            c.seen = c.author == viewer || seen.contains(&c.id);
+        }
+        Ok(())
+    }
+
     /// The week's posts at `at`, each with its score, not yet ranked.
-    fn for_you_scored(&self, viewer: Option<i64>, at: i64) -> Result<Vec<Candidate>> {
+    /// `answers`: the viewer's own reactions and replies count, and lower a
+    /// post for them. Not with a mix: what they answered comes after the
+    /// unseen posts anyway, and reacting mustn't move a page being read.
+    fn for_you_scored(&self, viewer: Option<i64>, at: i64, answers: bool) -> Result<Vec<Candidate>> {
         let mut query = self.db.prepare(&format!(
             "SELECT p.id, p.author, p.created FROM posts p WHERE {SHOWN} AND p.created > ?1 - {WINDOW}"
         ))?;
         let mut candidates: Vec<Candidate> = query
             .query_map(params![at, viewer.unwrap_or(-1)], |r| {
-                Ok(Candidate { id: r.get(0)?, author: r.get(1)?, created: r.get(2)?, score: 0.0, fresh: false })
+                Ok(Candidate { id: r.get(0)?, author: r.get(1)?, created: r.get(2)?, score: 0.0, fresh: false, seen: false })
             })?
             .collect::<rusqlite::Result<_>>()?;
         if candidates.is_empty() {
             return Ok(candidates);
         }
-        let engagement = self.engagement(&candidates, at)?;
+        let mut engagement = self.engagement(&candidates, at)?;
+        if let Some(viewer) = viewer.filter(|_| !answers) {
+            for list in [&mut engagement.reactions, &mut engagement.replies, &mut engagement.reposts, &mut engagement.tips] {
+                list.retain(|&(_, who)| who != viewer);
+            }
+        }
         let follows: HashSet<i64> = match viewer {
             Some(viewer) => {
                 let mut query = self.db.prepare_cached("SELECT followed FROM follows WHERE follower = ?1")?;
@@ -289,9 +371,23 @@ fn score(candidates: &mut [Candidate], engagement: &Engagement, viewer: Option<i
     }
 }
 
-/// Highest first; a tie goes to the newer post.
+/// Moves each score by the visit's mix: the same for the same visit and post.
+fn shuffle(candidates: &mut [Candidate], mix: u32) {
+    for c in candidates {
+        // SplitMix64: neighbouring posts and mixes land far apart.
+        let mut x = (u64::from(mix) << 32 ^ c.id as u64).wrapping_add(0x9e37_79b9_7f4a_7c15);
+        x = (x ^ x >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ x >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+        x ^= x >> 31;
+        let turn = x as f64 / u64::MAX as f64 * 2.0 - 1.0;
+        c.score *= 2f64.powf(turn * if c.seen { MIX_SEEN } else { MIX_NEW });
+    }
+}
+
+/// What the viewer hasn't seen first, then highest first; a tie goes to the
+/// newer post.
 fn sort(candidates: &mut [Candidate]) {
-    candidates.sort_by(|a, b| b.score.total_cmp(&a.score).then(b.created.cmp(&a.created)).then(b.id.cmp(&a.id)));
+    candidates.sort_by(|a, b| a.seen.cmp(&b.seen).then(b.score.total_cmp(&a.score)).then(b.created.cmp(&a.created)).then(b.id.cmp(&a.id)));
 }
 
 /// Sorts by score, lets each author's later posts count for less, and
@@ -314,7 +410,7 @@ fn rank(candidates: &mut Vec<Candidate>, at: i64) {
             .iter()
             .enumerate()
             .skip(slot + 1)
-            .filter(|(_, c)| at - c.created < FRESH_SECS && !above.contains(&c.author))
+            .filter(|(_, c)| !c.seen && at - c.created < FRESH_SECS && !above.contains(&c.author))
             .max_by(|(_, a), (_, b)| a.created.cmp(&b.created).then(a.id.cmp(&b.id)))
             .map(|(i, _)| i);
         if let Some(i) = newest {
@@ -347,7 +443,7 @@ mod tests {
 
     #[test]
     fn one_author_never_twice_in_a_row() {
-        let c = |id: i64, author: i64, score: f64| Candidate { id, author, created: 0, score, fresh: false };
+        let c = |id: i64, author: i64, score: f64| Candidate { id, author, created: 0, score, fresh: false, seen: false };
         // Seven posts by one person on top, then two others.
         let mut list: Vec<Candidate> = (1..=7).map(|i| c(i, 1, 100.0 - i as f64)).chain([c(8, 2, 5.0), c(9, 3, 4.0)]).collect();
         spread(&mut list);
@@ -397,11 +493,11 @@ mod tests {
     }
 
     fn order(store: &Store, viewer: Option<i64>) -> Vec<i64> {
-        store.for_you_order(viewer, AT).unwrap().iter().map(|c| c.id).collect()
+        store.for_you_order(viewer, AT, None).unwrap().iter().map(|c| c.id).collect()
     }
 
     fn scores(store: &Store, viewer: Option<i64>) -> HashMap<i64, f64> {
-        store.for_you_scored(viewer, AT).unwrap().iter().map(|c| (c.id, c.score)).collect()
+        store.for_you_scored(viewer, AT, true).unwrap().iter().map(|c| (c.id, c.score)).collect()
     }
 
     #[test]
@@ -468,7 +564,7 @@ mod tests {
         }
         assert!((reaction_points(100) - 0.5).abs() < 1e-9);
         assert_eq!(reaction_points(10), 1.0);
-        let n = store.engagement(&store.for_you_order(None, AT).unwrap(), AT).unwrap().reacted_to[&sam];
+        let n = store.engagement(&store.for_you_order(None, AT, None).unwrap(), AT).unwrap().reacted_to[&sam];
         assert_eq!(n, 100);
     }
 
@@ -517,7 +613,7 @@ mod tests {
         engage(second);
         // A new post, unengaged, by someone else: it would rank last.
         let newest = post(&store, fan, 10 * 60);
-        let ranked = store.for_you_order(None, AT).unwrap();
+        let ranked = store.for_you_order(None, AT, None).unwrap();
         let at: Vec<i64> = ranked.iter().map(|c| c.id).collect();
         assert_eq!(at[3], newest, "{at:?}");
         assert!(ranked[3].fresh);
@@ -525,7 +621,7 @@ mod tests {
         assert_eq!(ranked.last().unwrap().author, ids[0]);
         assert!(at.contains(&second));
         // The page marks it.
-        let (page, more) = store.for_you(None, AT as u64, 0, "").unwrap();
+        let (page, more) = store.for_you(None, AT as u64, None, 0, "").unwrap();
         assert!(!more);
         assert_eq!(page[3]["rank"], "fresh");
         assert!(page[0].get("rank").is_none());
@@ -544,7 +640,7 @@ mod tests {
         let mut all = Vec::new();
         let mut skip = 0;
         loop {
-            let (page, more) = store.for_you(Some(maya), AT as u64, skip, "").unwrap();
+            let (page, more) = store.for_you(Some(maya), AT as u64, None, skip, "").unwrap();
             assert!(page.len() <= PAGE as usize);
             all.extend(page.iter().map(|p| p["id"].as_i64().unwrap()));
             skip += page.len();
@@ -559,8 +655,97 @@ mod tests {
         assert!(all[..40].iter().all(|id| recent.contains(id)));
         assert_eq!(&all[40..], &older[..]);
         // The same `at`, the same pages.
-        let (again, _) = store.for_you(Some(maya), AT as u64, 30, "").unwrap();
+        let (again, _) = store.for_you(Some(maya), AT as u64, None, 30, "").unwrap();
         assert_eq!(again.iter().map(|p| p["id"].as_i64().unwrap()).collect::<Vec<_>>(), all[30..60].to_vec());
+    }
+
+    fn visit(store: &Store, viewer: Option<i64>, at: i64, mix: u32) -> Vec<i64> {
+        store.for_you_order(viewer, at, Some(mix)).unwrap().iter().map(|c| c.id).collect()
+    }
+
+    /// Eleven people, a post each from the last ten hours by all but the first.
+    fn busy() -> (Store, i64, Vec<i64>) {
+        let names: Vec<String> = (0..11).map(|i| format!("Person{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let (store, ids) = store_with(&refs);
+        let posts = ids[1..].iter().enumerate().map(|(i, &a)| post(&store, a, (i as i64 + 4) * HOUR)).collect();
+        (store, ids[0], posts)
+    }
+
+    #[test]
+    fn unseen_posts_come_before_seen_ones() {
+        let (store, reader, posts) = busy();
+        // The best of all, but seen; and an old quiet one, not seen.
+        for &a in &[2, 3, 4] {
+            reply(&store, a, posts[0]);
+        }
+        let quiet = post(&store, 5, 6 * 86_400);
+        store.saw_posts(reader, &posts[..4], (AT - 60) as u64).unwrap();
+        for mix in 0..50 {
+            let order = visit(&store, Some(reader), AT, mix);
+            assert_eq!(order.len(), 11);
+            assert!(order[..7].iter().all(|id| !posts[..4].contains(id)), "{order:?}");
+            assert!(order[..7].contains(&quiet));
+        }
+        // Someone else hasn't seen them, and an app without `mix` keeps the plain order.
+        assert!((0..50).all(|mix| visit(&store, Some(9), AT, mix)[0] == posts[0]));
+        assert_eq!(order(&store, Some(reader))[0], posts[0]);
+        // What you answered or wrote yourself isn't new to you either.
+        react(&store, reader, posts[8], "🔥");
+        reply(&store, reader, posts[9]);
+        let own = post(&store, reader, 60);
+        let order = visit(&store, Some(reader), AT, 1);
+        for id in [posts[8], posts[9], own] {
+            assert!(order.iter().position(|&o| o == id).unwrap() >= 5, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn each_visit_reads_differently_and_holds_still() {
+        let (store, reader, posts) = busy();
+        let orders: HashSet<Vec<i64>> = (0..20).map(|mix| visit(&store, Some(reader), AT, mix)).collect();
+        assert!(orders.len() > 15, "{}", orders.len());
+        assert_eq!(visit(&store, Some(reader), AT, 7), visit(&store, Some(reader), AT, 7));
+        // Read while scrolling: the visit's later pages keep their order.
+        let before = visit(&store, Some(reader), AT, 7);
+        store.saw_posts(reader, &before[..5], AT as u64 + 5).unwrap();
+        react(&store, reader, before[2], "🔥");
+        assert_eq!(visit(&store, Some(reader), AT, 7), before);
+        // The next visit starts with the rest.
+        let next = visit(&store, Some(reader), AT + 60, 8);
+        assert!(next[..5].iter().all(|id| !before[..5].contains(id)));
+        // All of it read: still everything, in another order each time, and
+        // not always the same post on top.
+        store.saw_posts(reader, &posts, AT as u64 + 90).unwrap();
+        let tops: HashSet<i64> = (0..20)
+            .map(|mix| {
+                let order = visit(&store, Some(reader), AT + 120, mix);
+                assert_eq!(order.len(), posts.len());
+                order[0]
+            })
+            .collect();
+        assert!(tops.len() > 3, "{tops:?}");
+    }
+
+    #[test]
+    fn seen_posts_are_kept_for_the_week_only() {
+        let (store, ids) = store_with(&["Maya", "Sam"]);
+        let (maya, sam) = (ids[0], ids[1]);
+        let count = || store.db.query_row("SELECT COUNT(*) FROM seen_posts", [], |r| r.get::<_, i64>(0)).unwrap();
+        let old = post(&store, sam, 8 * 86_400);
+        let p = post(&store, sam, 6 * 86_400);
+        reply(&store, sam, p);
+        let answer = store.db.last_insert_rowid();
+        // Not one from before the week, a reply, or a post that isn't there; the rest once.
+        store.saw_posts(maya, &[old, p, p, answer, 999], AT as u64).unwrap();
+        store.saw_posts(maya, &[p], AT as u64 + 9).unwrap();
+        assert_eq!(count(), 1);
+        // Two days on, its week is over.
+        let q = post(&store, sam, 0);
+        store.saw_posts(maya, &[q], AT as u64 + 2 * 86_400).unwrap();
+        assert_eq!(count(), 1);
+        store.db.execute("DELETE FROM posts WHERE id = ?1", [q]).unwrap();
+        assert_eq!(count(), 0);
     }
 
     #[test]

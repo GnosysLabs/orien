@@ -172,6 +172,33 @@ async fn verified_accounts_post_reply_and_react_and_screening_holds() {
 }
 
 #[tokio::test]
+async fn for_you_starts_with_what_the_reader_has_not_seen() {
+    let app = market();
+    let alice = sign_in_for_tests(&app, "Alice");
+    let bob = sign_in_for_tests(&app, "Bob");
+    let reader = sign_in_without_wallet_for_tests(&app, "Reader");
+    let mut posts = Vec::new();
+    for (who, words) in [(&alice, "First"), (&bob, "Second")] {
+        let (status, posted) = ask(&app, "POST", "/api/market/community/posts", Some(who), Some(json!({ "body": words }))).await;
+        assert_eq!(status, StatusCode::OK, "{posted}");
+        posts.push(posted["id"].as_i64().unwrap());
+    }
+    // Signed in only.
+    assert_eq!(ask(&app, "POST", "/api/market/community/seen", None, Some(json!({ "posts": posts }))).await.0, StatusCode::UNAUTHORIZED);
+    // Two readers, each with the other post seen: it comes second, in any mix.
+    let other = sign_in_without_wallet_for_tests(&app, "Other");
+    for (who, seen) in [(&reader, posts[0]), (&other, posts[1])] {
+        let (status, _) = ask(&app, "POST", "/api/market/community/seen", Some(who), Some(json!({ "posts": [seen] }))).await;
+        assert_eq!(status, StatusCode::OK);
+        for mix in 0..10 {
+            let (_, feed) = ask(&app, "GET", &format!("/api/market/community/feed?only=foryou&mix={mix}"), Some(who), None).await;
+            assert!(feed["at"].as_u64().is_some());
+            assert_eq!(feed["posts"][1]["id"], seen, "{mix}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_networks_story_is_backfilled_and_dated_at_its_checkpoints() {
     let app = market();
     let alice = sign_in_for_tests(&app, "Alice");
