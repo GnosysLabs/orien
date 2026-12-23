@@ -15,8 +15,14 @@
 //! matter: the launch seats, and those other people have staked behind.
 //! One that holds only its operator's own stake is its operator's business,
 //! however long it stays down.
+//!
+//! A payout that is stuck is said once ever, and once more when it is paid.
+//! Unlike the rest, that is kept in the database, so a restart says nothing
+//! again, and an alert the bot couldn't take waits until it can.
 
+use crate::store::Store;
 use orien_ledger::{AccountId, Member};
+use rusqlite::{OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -177,13 +183,20 @@ pub fn watch(app: Arc<crate::api::App>, openrouter_key: Option<String>) {
     if let Some(url) = app.alerts().url.clone() {
         let app = app.clone();
         std::thread::spawn(move || loop {
-            match deliver_referral_alert(&app, &url) {
-                Ok(true) => continue,
-                Ok(false) => std::thread::sleep(Duration::from_secs(5)),
-                Err(error) => {
-                    eprintln!("could not deliver referral alert, retrying: {error:#}");
-                    std::thread::sleep(Duration::from_secs(30));
+            let (mut more, mut failed) = (false, false);
+            for (what, delivered) in [("referral", deliver_referral_alert(&app, &url)), ("payout", deliver_payout_alert(&app, &url))] {
+                match delivered {
+                    Ok(sent) => more |= sent,
+                    Err(error) => {
+                        eprintln!("could not deliver {what} alert, retrying: {error:#}");
+                        failed = true;
+                    }
                 }
+            }
+            if failed {
+                std::thread::sleep(Duration::from_secs(30));
+            } else if !more {
+                std::thread::sleep(Duration::from_secs(5));
             }
         });
     }
@@ -219,14 +232,90 @@ pub fn watch(app: Arc<crate::api::App>, openrouter_key: Option<String>) {
 fn deliver_referral_alert(app: &crate::api::App, url: &str) -> anyhow::Result<bool> {
     let pending = app.store().next_referral_alert()?;
     let Some(alert) = pending else { return Ok(false) };
+    deliver(url, &alert.message(), &alert.nonce())?;
+    app.store().referral_alert_sent(&alert)?;
+    Ok(true)
+}
+
+/// As `deliver_referral_alert`, for the next payout alert.
+fn deliver_payout_alert(app: &crate::api::App, url: &str) -> anyhow::Result<bool> {
+    let pending = app.store().next_payout_alert()?;
+    let Some((id, text)) = pending else { return Ok(false) };
+    deliver(url, &text, &format!("payout-{id}"))?;
+    app.store().payout_alert_sent(id)?;
+    Ok(true)
+}
+
+/// Posts one alert and waits for the bot to confirm it. Discord drops a
+/// repeat of the same `nonce`, so trying again soon is safe.
+fn deliver(url: &str, text: &str, nonce: &str) -> anyhow::Result<()> {
     let response = ureq::post(url)
         .config()
         .timeout_global(Some(Duration::from_secs(20)))
         .build()
-        .send_json(serde_json::json!({ "text": alert.message(), "nonce": alert.nonce() }))?;
+        .send_json(serde_json::json!({ "text": text, "nonce": nonce }))?;
     anyhow::ensure!(response.status().is_success(), "bot returned {}", response.status());
-    app.store().referral_alert_sent(&alert)?;
-    Ok(true)
+    Ok(())
+}
+
+impl Store {
+    pub(crate) fn create_payout_alert_table(&self) -> anyhow::Result<()> {
+        // One row per payout for being stuck, and one for being paid after
+        // that. Rows stay for good: they are what keeps it to one alert.
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS payout_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                payout TEXT NOT NULL,
+                paid INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                sent INTEGER,
+                UNIQUE (payout, paid)
+             );",
+        )?;
+        Ok(())
+    }
+
+    /// Queues the alert that `payout` is stuck, unless it ever was before.
+    pub(crate) fn payout_stuck(&self, payout: &str, text: &str) -> anyhow::Result<()> {
+        self.queue_payout_alert(payout, false, &format!("🔴 {text}"))
+    }
+
+    /// Queues the alert that `payout` is paid, if it was said to be stuck.
+    pub(crate) fn payout_unstuck(&self, payout: &str, text: &str) -> anyhow::Result<()> {
+        if !self.payout_said_stuck(payout)? {
+            return Ok(());
+        }
+        self.queue_payout_alert(payout, true, &format!("🟢 {text}"))
+    }
+
+    pub(crate) fn payout_said_stuck(&self, payout: &str) -> anyhow::Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM payout_alerts WHERE payout = ?1 AND paid = 0)", [payout], |r| r.get(0))?)
+    }
+
+    fn queue_payout_alert(&self, payout: &str, paid: bool, text: &str) -> anyhow::Result<()> {
+        let new = self.db.execute(
+            "INSERT INTO payout_alerts (payout, paid, text, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
+            params![payout, paid, text, now() as i64],
+        )?;
+        if new > 0 {
+            eprintln!("alert: {text}");
+        }
+        Ok(())
+    }
+
+    /// The oldest payout alert the bot hasn't taken yet: its id and words.
+    pub(crate) fn next_payout_alert(&self) -> anyhow::Result<Option<(i64, String)>> {
+        Ok(self
+            .db
+            .query_row("SELECT id, text FROM payout_alerts WHERE sent IS NULL ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?)
+    }
+
+    pub(crate) fn payout_alert_sent(&self, id: i64) -> anyhow::Result<()> {
+        self.db.execute("UPDATE payout_alerts SET sent = ?2 WHERE id = ?1", params![id, now() as i64])?;
+        Ok(())
+    }
 }
 
 /// Counts a bad look at `kind`, or clears it; gives whether it has now been
@@ -466,6 +555,41 @@ mod tests {
         assert!(!alerts.in_trouble("behind v"));
         alerts.trouble_once("behind v", "behind".into());
         assert_ne!(alerts.troubles.lock().unwrap()["behind v"], long_ago, "said again once it starts again");
+    }
+
+    #[test]
+    fn a_stuck_payout_is_said_once_ever_also_across_restarts() {
+        let file = std::env::temp_dir().join(format!("payout-alerts-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let store = Store::open(&file).unwrap();
+        store.payout_unstuck("envelope payout 1", "paid").unwrap();
+        assert!(store.next_payout_alert().unwrap().is_none(), "nothing to say when nothing was stuck");
+        store.payout_stuck("envelope payout 1", "stuck").unwrap();
+        // Not taken by the bot yet: still waiting after a restart.
+        drop(store);
+        let store = Store::open(&file).unwrap();
+        let (id, text) = store.next_payout_alert().unwrap().unwrap();
+        assert_eq!(text, "🔴 stuck");
+        store.payout_alert_sent(id).unwrap();
+        // Said: never again, however often it's found stuck or restarted.
+        drop(store);
+        let store = Store::open(&file).unwrap();
+        store.payout_stuck("envelope payout 1", "stuck").unwrap();
+        assert!(store.next_payout_alert().unwrap().is_none());
+        // Another payout is said on its own.
+        store.payout_stuck("envelope payout 2", "also stuck").unwrap();
+        let (id, text) = store.next_payout_alert().unwrap().unwrap();
+        assert_eq!(text, "🔴 also stuck");
+        store.payout_alert_sent(id).unwrap();
+        // Paid in the end: said once too.
+        store.payout_unstuck("envelope payout 1", "paid").unwrap();
+        store.payout_unstuck("envelope payout 1", "paid").unwrap();
+        let (id, text) = store.next_payout_alert().unwrap().unwrap();
+        assert_eq!(text, "🟢 paid");
+        store.payout_alert_sent(id).unwrap();
+        assert!(store.next_payout_alert().unwrap().is_none());
+        drop(store);
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

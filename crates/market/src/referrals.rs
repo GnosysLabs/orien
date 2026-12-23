@@ -624,7 +624,7 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
         let history = crate::envelopes::payment_history(from, REWARD, reward.epoch, |start| network.earnings(&to, start));
         if let Some(sequence) = history.sequences.into_iter().find(|s| !used.contains(s)) {
             app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
-            app.alerts().fine(&crate::rays::stuck_kind(&what), &format!("The {what} is paid."));
+            crate::rays::tell_if_unstuck(app, &what);
             used.insert(sequence);
             println!("referrals: referral {} {} paid with payment {sequence}", reward.id, reward.recipient);
             continue;
@@ -659,7 +659,7 @@ fn pay_round(app: &App, payer: &Payer, from: &AccountId) -> Result<()> {
             match crate::rays::look_again(from, REWARD, since, outcome, &used, |start| network.earnings(&to, start)) {
                 Again::Paid(sequence) => {
                     app.store().record_referral_payment(reward.id, &reward.recipient, &[sequence])?;
-                    app.alerts().fine(&crate::rays::stuck_kind(&what), &format!("The {what} is paid."));
+                    crate::rays::tell_if_unstuck(app, &what);
                     used.insert(sequence);
                     continue;
                 }
@@ -851,7 +851,7 @@ mod tests {
         app.store().db.execute("UPDATE referral_tries SET tried = tried - 90000", []).unwrap();
         pay_round(&app, &payer, &from).unwrap();
         assert_eq!(outcome().as_deref(), Some("sent"), "left for the founder to check");
-        assert!(app.alerts().in_trouble(&crate::rays::stuck_kind(&format!("referral reward {} invitee", reward.id))));
+        assert!(app.store().payout_said_stuck(&format!("referral reward {} invitee", reward.id)).unwrap());
         app.store().db.execute("UPDATE referral_tries SET outcome = 'failed'", []).unwrap();
         pay_round(&app, &payer, &from).unwrap();
         pay_round(&app, &payer, &from).unwrap();

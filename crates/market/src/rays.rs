@@ -972,8 +972,8 @@ pub(crate) fn look_again(
     }
 }
 
-/// Tells the founder of a payout stuck for a day, once a day: `outcome` is
-/// how its last try went, `elapsed` seconds ago. While it waits, so does
+/// Tells the founder of a payout stuck for a day, once ever, restarts
+/// included: `outcome` is how its last try went, `elapsed` seconds ago. While it waits, so does
 /// every later one of the same amount to the same wallet.
 pub(crate) fn tell_if_stuck(app: &App, what: &str, wallet: &str, amount: u64, outcome: Option<&str>, elapsed: u64) {
     if elapsed < SENT_LOST_AFTER {
@@ -984,11 +984,18 @@ pub(crate) fn tell_if_stuck(app: &App, what: &str, wallet: &str, amount: u64, ou
         Some(state) if state.starts_with("resumed:") => "still waits for complete network history to show whether it was paid. Check it by hand",
         _ => return,
     };
-    app.alerts().trouble_every(&stuck_kind(what), format!("The {what} of {} ORN to {wallet} {text}.", orn(amount)), std::time::Duration::from_secs(DAY));
+    let said = app.store().payout_stuck(what, &format!("The {what} of {} ORN to {wallet} {text}.", orn(amount)));
+    if let Err(error) = said {
+        eprintln!("cannot tell that the {what} is stuck: {error:#}");
+    }
 }
 
-pub(crate) fn stuck_kind(what: &str) -> String {
-    format!("payout-{what}")
+/// `what` is paid: tells the founder, if they were told it was stuck.
+pub(crate) fn tell_if_unstuck(app: &App, what: &str) {
+    let said = app.store().payout_unstuck(what, &format!("The {what} is paid."));
+    if let Err(error) = said {
+        eprintln!("cannot tell that the {what} is paid: {error:#}");
+    }
 }
 
 /// One payment owed from the Rays wallet: id, wallet, amount, the epoch
@@ -1047,7 +1054,7 @@ pub(crate) fn pay_owed(app: &App, payer: &crate::earn::Payer, from: &orien_ledge
         let history = crate::envelopes::payment_history(from, amount, epoch, |start| network.earnings(&to, start));
         if let Some(sequence) = history.sequences.into_iter().find(|s| !used.contains(s)) {
             (book.paid)(&app.store(), id, sequence)?;
-            app.alerts().fine(&stuck_kind(&format!("{} {id}", book.what)), &format!("The {} {id} is paid.", book.what));
+            tell_if_unstuck(app, &format!("{} {id}", book.what));
             used.insert(sequence);
             continue;
         }
@@ -1076,7 +1083,7 @@ pub(crate) fn pay_owed(app: &App, payer: &crate::earn::Payer, from: &orien_ledge
             match look_again(from, amount, since, outcome, &used, |start| network.earnings(&to, start)) {
                 Again::Paid(sequence) => {
                     (book.paid)(&app.store(), id, sequence)?;
-                    app.alerts().fine(&stuck_kind(&format!("{} {id}", book.what)), &format!("The {} {id} is paid.", book.what));
+                    tell_if_unstuck(app, &format!("{} {id}", book.what));
                     used.insert(sequence);
                     continue;
                 }
@@ -1257,13 +1264,17 @@ mod tests {
             p.round();
             assert_eq!((p.row(lost), p.row(later)), ((Some("sent".into()), None), (None, None)), "epoch {epoch}");
         }
-        let kind = stuck_kind(&format!("payout {lost}"));
-        assert!(p.app.alerts().in_trouble(&kind), "the founder is told");
+        let next = || p.app.store().next_payout_alert().unwrap();
+        let (told, text) = next().expect("the founder is told");
+        assert!(text.starts_with(&format!("🔴 The payout {lost} of 1 ORN")), "{text}");
+        p.app.store().payout_alert_sent(told).unwrap();
+        p.round();
+        assert!(next().is_none(), "once");
         // It shows after all: settled, and the next one goes.
         p.landed(&[(6, 12), (7, 21)]);
         p.round();
         assert_eq!((p.row(lost).1, p.row(later).0.as_deref()), (Some(7), Some("sent")));
-        assert!(!p.app.alerts().in_trouble(&kind));
+        assert_eq!(next().unwrap().1, format!("🟢 The payout {lost} is paid."));
     }
 
     #[test]
