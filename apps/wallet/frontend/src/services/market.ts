@@ -69,6 +69,16 @@ export function priceIn(sol: number, chosen: Money, rates: Rates, locale?: strin
   const rate = rateOf(rates, chosen);
   return rate ? money(sol * rate, chosen, locale) : bookUnit(sol) + ' SOL';
 }
+/** An amount of SOL changing hands, in the chosen currency: no cents from a thousand up, shortened from ten million. In SOL (a bare number) when there is no rate. */
+export function volumeIn(sol: number, chosen: Money, rates: Rates, locale?: string): string {
+  const rate = rateOf(rates, chosen);
+  if (!rate) return ornText(sol, locale);
+  const value = sol * rate;
+  return value < 1000 ? money(value, chosen, locale) : new Intl.NumberFormat(locale, {
+    style: 'currency', currency: chosen.toUpperCase(),
+    ...(value < 1e7 ? { maximumFractionDigits: 0 } : { notation: 'compact', maximumFractionDigits: 1 }),
+  }).format(value);
+}
 /** A SOL price in the chosen currency, saying which: "$0.00849 USD". Once only, where the money is already written with its code. */
 export function namedPrice(sol: number, chosen: Money, rates: Rates, locale?: string): string {
   const text = priceIn(sol, chosen, rates, locale), code = chosen.toUpperCase();
