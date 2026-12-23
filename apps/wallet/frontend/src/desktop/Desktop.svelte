@@ -20,6 +20,8 @@
   import type { Sellable } from '../services/exchange.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
+  import type { TransferReceipt } from '../services/payments.ts';
+  import { followTransfer, newerBalances, type SolanaBalance } from '../services/solanaReads.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
   import '../styles/base.css';
   import { phone } from '../platform.ts';
@@ -27,9 +29,9 @@
   type Profile = Snapshot & {
     hidden: boolean; language?: string; historyLocal: boolean;
   };
-  type Solana<Part extends keyof Asset> = { owner: string; address: string; assets: Pick<Asset, 'unit' | Part>[] };
-  type SolanaBalances = Solana<'balance'>;
-  type SolanaPayments = Solana<'entries' | 'incomplete' | 'next'>;
+  type Solana<Part> = { owner: string; address: string; assets: Part[] };
+  type SolanaBalances = Solana<SolanaBalance>;
+  type SolanaPayments = Solana<Pick<Asset, 'unit' | 'entries' | 'incomplete' | 'next'>>;
   type Bridge = {
     core: { Channel: new (handler: (step: Invitation) => void) => unknown; invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
     window?: { getCurrentWindow(): DesktopWindow };
@@ -359,12 +361,20 @@
         swap: {
           max: (owner, asset, to) => payment('transfer', { owner, request: { kind: 'swap_max', asset, ...(to ? { to } : {}) } }),
           quote: (owner, asset, amount, to) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount, ...(to ? { to } : {}) } }),
-          approve: (owner, id) => payment('transfer', { owner, request: { kind: 'swap_approve', id } }),
+          approve: async (owner, id) => {
+            const sent = await payment<TransferReceipt>('transfer', { owner, request: { kind: 'swap_approve', id } });
+            follow(owner, sent, 'swap_status');
+            return sent;
+          },
           status: owner => payment('transfer', { owner, request: { kind: 'swap_status' } }),
         },
         setup: owner => payment('transfer', { owner, request: { kind: 'setup' } }),
         quote: (owner, asset, to, amount) => payment('transfer', { owner, request: { kind: 'quote', asset, to, amount } }),
-        send: (owner, id) => payment('transfer', { owner, request: { kind: 'send', id } }),
+        send: async (owner, id) => {
+          const sent = await payment<TransferReceipt>('transfer', { owner, request: { kind: 'send', id } });
+          follow(owner, sent, 'receipt');
+          return sent;
+        },
         receipt: owner => payment('transfer', { owner, request: { kind: 'receipt' } }),
       },
       quote: (amount, balance) => payment('payment_quote', { amount, balance }),
@@ -487,22 +497,31 @@
   }
 
   /** Whether a Solana read is for the wallet shown; if it isn't, the session starts again. */
-  function current(result: Solana<never>) {
+  function current(result: Solana<unknown>) {
     if (result.owner === profile?.overview.address && result.address === profile.solanaAddress) return true;
     ended('changed');
     return false;
   }
 
+  // Asked again while a read runs: what it is reading may be from before
+  // whatever changed, so it reads once more.
+  let tokensAgain = false;
+  let paymentsAgain = false;
+
   // Resolves once the balances are in: the activity fills in by itself after.
   async function readTokens() {
     if (!bridge || !profile?.solanaAddress) return;
     void readPayments();
-    if (loadingTokens) return;
+    if (loadingTokens) { tokensAgain = true; return; }
     const version = revision;
     loadingTokens = true;
     try {
-      const result = await bridge.core.invoke<SolanaBalances>('read_solana', { generation, owner: profile.overview.address });
-      if (version === revision && current(result)) tokens = result;
+      do {
+        tokensAgain = false;
+        const result = await bridge.core.invoke<SolanaBalances>('read_solana', { generation, owner: profile.overview.address });
+        if (version !== revision || !current(result)) return;
+        tokens = { ...result, assets: newerBalances(tokens?.address === result.address ? tokens.assets : undefined, result.assets) };
+      } while (tokensAgain);
     } catch (error) {
       if (version !== revision) return;
       tokens = undefined;
@@ -511,17 +530,31 @@
   }
 
   async function readPayments() {
-    if (!bridge || !profile?.solanaAddress || loadingPayments) return;
+    if (!bridge || !profile?.solanaAddress) return;
+    if (loadingPayments) { paymentsAgain = true; return; }
     const version = revision;
     loadingPayments = true;
     try {
-      const result = await bridge.core.invoke<SolanaPayments>('read_solana_activity', { generation, owner: profile.overview.address });
-      if (version === revision && current(result)) payments = result;
+      do {
+        paymentsAgain = false;
+        const result = await bridge.core.invoke<SolanaPayments>('read_solana_activity', { generation, owner: profile.overview.address });
+        if (version !== revision || !current(result)) return;
+        payments = result;
+      } while (paymentsAgain);
     } catch (error) {
       if (version !== revision) return;
       payments = undefined;
       if (error === 'locked' || error === 'changed') ended(error);
     } finally { if (version === revision) loadingPayments = false; }
+  }
+
+  /** After a Solana payment or swap: its balances are read again as soon as Solana confirms it. */
+  let following = 0;
+  function follow(owner: string, sent: TransferReceipt, kind: 'receipt' | 'swap_status') {
+    const id = ++following;
+    const version = revision;
+    void followTransfer(sent, () => bridge!.core.invoke('transfer', { generation, owner, request: { kind } }),
+      () => void readTokens(), () => id === following && version === revision);
   }
 
   function selectCurrency(unit: Unit) {

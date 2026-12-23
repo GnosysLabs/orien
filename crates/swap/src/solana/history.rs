@@ -97,7 +97,7 @@ impl Solana {
         // made history slower.
         let mut last = None;
         for rpc in &self.rpcs {
-            match recent(rpc, &owner, &mint, &addresses, incomplete, before) {
+            match recent(self, rpc, &owner, &mint, &addresses, incomplete, before) {
                 Ok(history) => return Ok(history),
                 Err(error) => last = Some(error),
             }
@@ -146,8 +146,10 @@ fn transaction_params(signature: &str) -> Value {
     json!([signature, {"encoding":"jsonParsed","commitment":"confirmed","maxSupportedTransactionVersion":1}])
 }
 
-/// `addresses` is the owner, then their token accounts for `mint`.
+/// `addresses` is the owner, then their token accounts for `mint`. `rpc`
+/// lists what happened; a transaction it can't show is asked of the others.
 fn recent(
+    network: &Solana,
     rpc: &Rpc,
     owner: &str,
     mint: &str,
@@ -188,23 +190,20 @@ fn recent(
     // None for a failed transaction: it moved nothing, so it isn't read.
     let transactions = at_once(&signatures, |sig| {
         sig.err.is_none().then(|| {
-            rpc.call(
-                "getTransaction",
-                transaction_params(&sig.signature),
-                Some(if finalized(sig) {
-                    Duration::from_secs(300)
-                } else {
-                    FRESH
-                }),
-            )
+            let fresh = if finalized(sig) { Duration::from_secs(300) } else { FRESH };
+            let ask = |rpc: &Rpc| {
+                let tx = rpc.call("getTransaction", transaction_params(&sig.signature), Some(fresh)).ok()?;
+                tx["meta"].is_object().then_some(tx)
+            };
+            ask(rpc).or_else(|| network.rpcs.iter().filter(|other| other.base != rpc.base).find_map(ask))
         })
     });
     let mut entries = Vec::new();
     for (sig, tx) in signatures.into_iter().zip(transactions) {
         let movement = match &tx {
             None => None,
-            Some(Ok(tx)) if tx["meta"].is_object() => transfer(tx, owner, mint, &addresses[1..]),
-            Some(_) => {
+            Some(Some(tx)) => transfer(tx, owner, mint, &addresses[1..]),
+            Some(None) => {
                 incomplete = true;
                 None
             }
@@ -417,7 +416,8 @@ mod tests {
 
     /// A pretend service that takes `slow` over every answer: eight payments
     /// of 1 to 8 lamports to "alice", newest first, the third one failed.
-    fn slow_service(slow: Duration) -> String {
+    /// With `lists_only` it has no transactions to show.
+    fn slow_service(slow: Duration, lists_only: bool) -> String {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let at = format!("http://{}", listener.local_addr().unwrap());
@@ -444,6 +444,8 @@ mod tests {
                             .map(|n| json!({"signature": n.to_string(), "slot": 100 - n, "blockTime": 1_000 - n,
                                 "err": if n == 3 { json!("failed") } else { Value::Null }, "confirmationStatus": "finalized"}))
                             .collect()
+                    } else if lists_only {
+                        Value::Null
                     } else {
                         let lamports: u64 = asked["params"][0].as_str().unwrap().parse().unwrap();
                         json!({"transaction":{"message":{"accountKeys":[{"pubkey":"bob"},{"pubkey":"alice"}],
@@ -462,9 +464,9 @@ mod tests {
     #[test]
     fn a_slow_service_is_asked_for_every_transaction_at_once() {
         let slow = Duration::from_millis(400);
-        let rpc = Rpc::at(&slow_service(slow));
+        let network = Solana::with(&[&slow_service(slow, false)], None);
         let began = std::time::Instant::now();
-        let history = recent(&rpc, "alice", "mint", &["alice".into(), "tokens".into()], false, None).unwrap();
+        let history = recent(&network, &network.rpcs[0], "alice", "mint", &["alice".into(), "tokens".into()], false, None).unwrap();
         // Two answers' time (the lists, then the transactions), not nine.
         assert!(began.elapsed() < slow * 5, "took {:?}", began.elapsed());
         assert!(!history.incomplete);
@@ -474,6 +476,16 @@ mod tests {
             .collect();
         assert_eq!(shown, [("1", false, 1), ("2", false, 2), ("3", true, 0), ("4", false, 4),
             ("5", false, 5), ("6", false, 6), ("7", false, 7), ("8", false, 8)]);
+    }
+
+    #[test]
+    fn a_transaction_one_service_cannot_show_is_asked_of_another() {
+        let (lists, whole) = (slow_service(Duration::ZERO, true), slow_service(Duration::ZERO, false));
+        let read = |network: &Solana| recent(network, &network.rpcs[0], "alice", "mint", &["alice".into()], false, None).unwrap();
+        let history = read(&Solana::with(&[&lists, &whole], None));
+        assert!(!history.incomplete);
+        assert!(history.entries.iter().all(|e| e.failed || e.movement.is_some()));
+        assert!(read(&Solana::with(&[&lists], None)).incomplete);
     }
 
     #[test]

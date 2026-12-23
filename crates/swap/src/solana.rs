@@ -227,7 +227,8 @@ impl Rpc {
             bail!("{}: {}", self.shown, error["message"].as_str().unwrap_or("an error"));
         }
         let result = parsed["result"].clone();
-        if fresh.is_some() {
+        // Nothing found (a transaction it doesn't have yet) is asked again.
+        if fresh.is_some() && !result.is_null() {
             remember(&key, &result.to_string());
         }
         Ok(result)
@@ -599,15 +600,27 @@ impl Solana {
     /// An address's SOL for showing in the wallet: the first service that
     /// answers, so one busy service never blanks or slows the balance.
     pub fn shown_balance(&self, who: &Pubkey) -> Result<u64> {
+        self.shown_balance_at(who).map(|(_, held)| held)
+    }
+
+    /// [`Solana::shown_balance`], after the slot it is from (0 when the
+    /// service doesn't say): the next answer can come from a service that is
+    /// further behind.
+    pub fn shown_balance_at(&self, who: &Pubkey) -> Result<(u64, u64)> {
         self.first(|rpc| {
             let found = rpc.call("getBalance", json!([text(who), { "commitment": "confirmed" }]), Some(BALANCE_FRESH))?;
-            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))
+            Ok((slot_of(&found), found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))?))
         })
     }
 
     /// The total owned across token accounts for a mint, in its smallest
     /// units, for showing: the first service that answers.
     pub fn token_balance(&self, owner: &Pubkey, mint: &Pubkey) -> Result<u64> {
+        self.token_balance_at(owner, mint).map(|(_, held)| held)
+    }
+
+    /// [`Solana::token_balance`], after the slot it is from.
+    pub fn token_balance_at(&self, owner: &Pubkey, mint: &Pubkey) -> Result<(u64, u64)> {
         self.first(|rpc| {
             let found = rpc.call(
                 "getTokenAccountsByOwner",
@@ -615,13 +628,14 @@ impl Solana {
                 Some(BALANCE_FRESH),
             )?;
             let accounts = found["value"].as_array().ok_or_else(|| anyhow!("{} gave no token accounts", rpc.shown))?;
-            accounts.iter().try_fold(0_u64, |total, account| {
+            let held = accounts.iter().try_fold(0_u64, |total, account| {
                 let amount = account.pointer("/account/data/parsed/info/tokenAmount/amount")
                     .and_then(Value::as_str)
                     .and_then(|amount| amount.parse::<u64>().ok())
                     .ok_or_else(|| anyhow!("{} gave an invalid token balance", rpc.shown))?;
                 total.checked_add(amount).ok_or_else(|| anyhow!("token balance is too large"))
-            })
+            })?;
+            Ok((slot_of(&found), held))
         })
     }
 
