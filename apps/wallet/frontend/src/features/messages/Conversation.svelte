@@ -789,7 +789,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {piece} {tube} {offer} {linked} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {piece} {tube} {offer} {linked} chat={targetOf(message.id)} {message} {members} {viewer} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}
                     spoken={message.post && spoken?.(message.post.id)} {translating}/>
                   {#if !hasByline}
