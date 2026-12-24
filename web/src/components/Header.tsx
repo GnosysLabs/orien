@@ -35,7 +35,8 @@ import { SIDEBAR } from "@/lib/nav";
 import { Wordmark } from "./Wordmark";
 import { LanguagePicker } from "./LanguagePicker";
 import { DeveloperAccount, onAccountPages } from "./DeveloperAccount";
-import { ANDROID_APK, AndroidInstall } from "./AndroidDownload";
+import { AndroidInstall } from "./AndroidDownload";
+import { useWalletFile, type WalletFile } from "@/lib/useWalletFile";
 
 type NavItem = {
   href: string;
@@ -75,25 +76,27 @@ const ITEMS: NavItem[] = [
 
 /** What can be downloaded. Add each app here as it is published. */
 const DOWNLOADS: {
-  href: string;
+  /** One of the wallet's files, or else a page. */
+  file?: WalletFile;
+  href?: string;
   label: string;
   detail: string;
   icon: LucideIcon;
 }[] = [
   {
-    href: "/wallet/Orien-Wallet.dmg",
+    file: "Orien-Wallet.dmg",
     label: "Orien Wallet for Mac",
     detail: "Desktop wallet, for Macs with Apple chips",
     icon: Monitor,
   },
   {
-    href: "/wallet/Orien-Wallet-setup.exe",
+    file: "Orien-Wallet-setup.exe",
     label: "Orien Wallet for Windows",
     detail: "Desktop wallet",
     icon: Monitor,
   },
   {
-    href: "/wallet/Orien-Wallet.AppImage",
+    file: "Orien-Wallet.AppImage",
     label: "Orien Wallet for Linux",
     detail: "Desktop wallet, as an AppImage",
     icon: Monitor,
@@ -105,7 +108,7 @@ const DOWNLOADS: {
     icon: Smartphone,
   },
   {
-    href: ANDROID_APK,
+    file: "Orien-Wallet.apk",
     label: "Orien Wallet for Android",
     detail: "Phone wallet, as an APK",
     icon: Smartphone,
@@ -117,6 +120,7 @@ function DownloadsMenu() {
   // Android installs apps from outside the Play Store only once allowed: its
   // download first explains what to tap.
   const [android, setAndroid] = useState(false);
+  const walletFile = useWalletFile(open);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -165,18 +169,18 @@ function DownloadsMenu() {
         >
           {DOWNLOADS.map((item) => {
             const Icon = item.icon;
+            const apk = item.file === "Orien-Wallet.apk";
             return (
               <a
-                key={item.href}
-                href={item.href}
-                {...(item.href.startsWith("https://")
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
+                key={item.label}
+                {...(item.file
+                  ? walletFile(item.file)
+                  : { href: item.href, target: "_blank", rel: "noopener noreferrer" })}
                 role="menuitem"
-                {...(item.href === ANDROID_APK ? { "data-explains": "" } : {})}
+                {...(apk ? { "data-explains": "" } : {})}
                 onClick={(event) => {
                   setOpen(false);
-                  if (item.href === ANDROID_APK) {
+                  if (apk) {
                     event.preventDefault();
                     setAndroid(true);
                   }
