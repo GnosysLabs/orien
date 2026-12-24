@@ -35,7 +35,7 @@ export const CHANGELOG: Entry[] = [
       'The wallet no longer lets you stake more than that. You can always unstake.',
       'The Staking page has an earnings calculator, on a tab of its own on phones. Type an amount and pick a validator to see what it would earn per day, week and month, after the validator’s commission, in ORN and in your currency.',
       'It also shows what you earn now across all your wallets, including those linked to your profile, and, if you run a validator, your own stake and your commission.',
-      'The Staking page now adds up all your linked wallets, and lists your stakes wallet by wallet.',
+      'The Staking page now adds up all your linked wallets and lists all your stakes in one place.',
       'On the Exchange, the trade form always shows in full: the line between it and the recent trades no longer moves. The other lines still do.',
       'A chat message that arrived is never sent a second time. Before, leaving Messages while one was on its way could post it again later.',
       'On phones, a seller’s payment request is never paid twice, even if the connection drops right after you pay.',
