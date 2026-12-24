@@ -1756,7 +1756,7 @@ dependencies = [
 
 [[package]]
 name = "orien-cli"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "anyhow",
  "borsh",
@@ -1776,7 +1776,7 @@ dependencies = [
 
 [[package]]
 name = "orien-crypto"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "blake3",
  "borsh",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "orien-ledger"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "borsh",
  "orien-crypto",
@@ -1798,7 +1798,7 @@ dependencies = [
 
 [[package]]
 name = "orien-market"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1833,7 +1833,7 @@ dependencies = [
 
 [[package]]
 name = "orien-net"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1853,7 +1853,7 @@ dependencies = [
 
 [[package]]
 name = "orien-swap"
-version = "1.13.0"
+version = "1.13.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
