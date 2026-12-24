@@ -42,6 +42,7 @@ export function sampleManager(): WalletManager {
     wallets: [
       { address: 'sample-main-only', name: 'Main wallet', solanaAddress: 'sample-sol-main', bitcoin: 'sample-btc-main', evm: 'sample-evm-main', verified: true },
       { address: 'sample-savings-only', name: 'Savings', verified: false },
+      { address: 'sample-laptop-only', name: 'Laptop', verified: true },
     ],
   };
   return {

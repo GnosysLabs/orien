@@ -32,6 +32,8 @@ export function sampleStakes(wallet = () => 'sample-main-only', operator = false
       returning: [{ validator: id(2), units: String(100n * unit), hours: 118 }], earned: String(148n * unit / 100n) },
     'sample-savings-only': { ...none, behind: [{ validator: id(2), units: String(4800n * unit) }, { validator: id(1), units: String(600n * unit) }],
       returning: [{ validator: id(1), units: String(250n * unit), hours: 30 }], earned: String(312n * unit) },
+    'sample-laptop-only': { ...none, behind: [{ validator: id(2), units: String(21_000n * unit) }], earned: String(95n * unit) },
+    ...operator && { [mining]: { ...none, own: String(12_000n * unit), earned: String(640n * unit) } },
   };
   const now = (): Staking => {
     const mine = held[wallet()] ?? none, total = (list: { units: string }[]) => grouped(list.reduce((sum, x) => sum + BigInt(x.units), 0n));
