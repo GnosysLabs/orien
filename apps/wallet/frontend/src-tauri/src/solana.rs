@@ -50,6 +50,7 @@ impl Activity {
         time: u64,
         finalized: bool,
         signature: &str,
+        note: Option<&str>,
     ) {
         self.entries.push(Row {
             direction: if amount < 0 {
@@ -64,7 +65,7 @@ impl Activity {
             fee: None,
             reference: Some(signature.to_owned()),
             total: None,
-            note: None,
+            note: note.map(str::to_owned),
             finalized: Some(finalized),
         });
     }
@@ -118,6 +119,7 @@ pub fn activity(profile: Profile) -> Result<Assets<Activity>> {
         usdc.next = history.next;
         sol.incomplete = history.incomplete;
         usdc.incomplete = history.incomplete;
+        let paid = crate::exchange::pay_addresses(&profile.root, &profile.address.to_string());
         for item in history.entries {
             if item.failed {
                 continue;
@@ -125,14 +127,15 @@ pub fn activity(profile: Profile) -> Result<Assets<Activity>> {
             let Some(time) = item.time else { continue };
             match item.movement {
                 Some(Movement::Sol { units, peer }) => {
-                    sol.push(units, Some(peer), time, item.finalized, &item.signature)
+                    let note = solana::history::trade(&peer, units < 0, &paid);
+                    sol.push(units, Some(peer), time, item.finalized, &item.signature, note)
                 }
                 Some(Movement::Token { units, peer }) => {
-                    usdc.push(units * 1000, peer, time, item.finalized, &item.signature)
+                    usdc.push(units * 1000, peer, time, item.finalized, &item.signature, None)
                 }
                 Some(Movement::PoolSwap { sol: units, token }) => {
-                    sol.push(units, None, time, item.finalized, &item.signature);
-                    usdc.push(token * 1000, None, time, item.finalized, &item.signature);
+                    sol.push(units, None, time, item.finalized, &item.signature, None);
+                    usdc.push(token * 1000, None, time, item.finalized, &item.signature, None);
                 }
                 None => {}
             }

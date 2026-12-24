@@ -12,7 +12,7 @@ use orien_swap::profile::{Challenge as ProfileChallenge, Publication};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
     sync::{
@@ -399,6 +399,11 @@ pub trait Host {
         Err("ORN payments unavailable.".into())
     }
     fn available(&self) -> Result<()>;
+    /// The one-time Solana addresses the open wallet paid its trades on the
+    /// Exchange through.
+    fn exchange_addresses(&self) -> HashSet<String> {
+        HashSet::new()
+    }
 }
 
 pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> Result<Value> {

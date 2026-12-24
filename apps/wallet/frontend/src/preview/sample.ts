@@ -40,8 +40,11 @@ export function sampleSnapshot(scenario: Scenario, now = new Date()): Snapshot {
     add(1470, '12.75', { direction: 'sent', fee: '0.01275', total: '12.76275', counterparty: 'sample-orn-mira-39fa7322' });
     add(1530, '0.09786', { kind: 'fees' });
     add(1650, '2,500', { direction: 'sent', note: 'staked', fee: '0.000001', total: '2,500.000001', counterparty: 'sample-orn-northstar-e74a1ba8' });
-    add(1700, '0.000000001', { kind: 'claim', counterparty: 'sample-orn-escrow-dd1e4ba1' });
-    add(1760, '10', { kind: 'refund' });
+    add(1690, '120', { kind: 'claim', counterparty: 'sample-orn-agent-dd1e4ba1', reference: 'sample-orn-agent-dd1e4ba1/0' });
+    add(1700, '40.5', { direction: 'sent', note: 'sold', fee: '0.0405', total: '40.5405', counterparty: 'sample-orn-buyer-5b0c77e2', reference: 'sample-main-only/126' });
+    add(1755, '500.499999', { kind: 'refund', counterparty: 'sample-orn-agent-37bc39c9', reference: 'sample-main-only/125' });
+    for (const [i, agent] of ['ed32b726', 'e2f0ecf4', '37bc39c9'].entries()) add(1760, '500.5', { direction: 'sent', note: 'sell',
+      fee: '0.000001', total: '500.500001', counterparty: 'sample-orn-agent-' + agent, reference: 'sample-main-only/' + (123 + i) });
     add(3010, '40', { kind: 'unstaked' });
     add(3130, '40', { direction: 'sent', note: 'unstake', fee: '0.000001', counterparty: 'sample-orn-northstar-e74a1ba8' });
   }

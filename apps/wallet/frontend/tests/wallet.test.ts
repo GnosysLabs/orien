@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { includesAddress, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { describe, includesAddress, displayedAmount, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
 import { stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
@@ -99,7 +99,7 @@ test('staking uses the validator page while payments to its operator keep the pe
   assert.equal(pending.avatar, undefined);
   assert.equal(pending.counterparty, address);
   await setImmediate();
-  for (const row of [reward, ownFees, ...rows.filter(r => r.note)]) {
+  for (const row of [reward, ownFees, ...rows.filter(r => r.note && !isTrade(r))]) {
     const display = profiles.identify(row);
     assert.equal(display.name, 'Northstar Node');
     assert.equal(display.avatar?.file, 'validator.png');
@@ -108,6 +108,30 @@ test('staking uses the validator page while payments to its operator keep the pe
   assert.equal(profiles.identify(payment).name, 'Operator – Main');
   assert.equal(profiles.identify(payment).avatar?.name, 'Operator');
   assert.equal(profiles.identify(rows.find(row => row.kind === 'mining')!).avatar, undefined);
+});
+
+test('a trade on the Exchange says what it was, never the one-off account behind it', () => {
+  const row = (fields: object) => ({ direction: 'sent', kind: null, note: null, amount: '500.5', fee: null, time: 1,
+    counterparty: 'ab'.repeat(32), reference: 'cd'.repeat(32) + '/7', ...fields }) as Parameters<typeof describe>[0];
+  const trades = [
+    [row({ note: 'sell' }), 'Sell order'], [row({ note: 'sold' }), 'Sold ORN'],
+    [row({ direction: 'received', kind: 'claim' }), 'Bought ORN'],
+    [row({ direction: 'received', kind: 'refund' }), 'Returned from sell order'],
+    [row({ kind: 'payment', note: 'buy' }), 'Buy order'],
+    [row({ direction: 'received', kind: 'payment', note: 'exchange' }), 'Received'],
+  ] as const;
+  const profiles = new ActivityProfiles('ef'.repeat(32));
+  for (const [entry, title] of trades) {
+    assert.deepEqual(describe(entry), { title, subtitle: 'Exchange' });
+    assert.equal(shortName(entry), undefined);
+    assert.deepEqual((['Exchange', 'Staking', 'Payments'] as const).map(f => matches(entry, f)), [true, false, true]);
+    const shown = profiles.identify({ ...entry, name: 'Someone', key: '1' });
+    assert.equal(shown.name ?? shown.avatar, undefined);
+  }
+  assert(!isTrade(row({})) && !isTrade(row({ note: 'staked' })));
+  // What comes back bears its sell order's number, and is a line of its own.
+  const keys = indexActivity([trades[0][0], trades[3][0]]).map(r => r.key);
+  assert.notEqual(keys[0], keys[1]);
 });
 
 test('contact address matching respects the currency’s case rules', () => {

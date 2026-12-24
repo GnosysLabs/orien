@@ -30,7 +30,7 @@ export interface Receipt {
 }
 export interface Payment {
   hash: string; time: number; sent: boolean; amount: string; peer: string | null;
-  fee: string | null; finalized: boolean;
+  fee: string | null; finalized: boolean; note?: 'buy' | 'exchange';
 }
 export interface HistoryPage {
   entries: Payment[]; next: string | null; incomplete: boolean; since: number | null; through: number | null;

@@ -36,7 +36,9 @@ export interface ActivityEntry {
   fee: string | null;
   counterparty: string | null;
   time: number;
-  note: 'staked' | 'unstake' | 'commission' | null;
+  /** A staking order; ORN locked in a sell order ('sell') or sold into a buy order ('sold'); SOL
+   *  that paid for ORN on the Exchange ('buy') or came from it ('exchange'). */
+  note: 'staked' | 'unstake' | 'commission' | 'sell' | 'sold' | 'buy' | 'exchange' | null;
 }
 
 export type Unit = 'ORN' | 'SOL' | 'USDC';

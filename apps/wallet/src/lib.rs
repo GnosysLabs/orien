@@ -1649,7 +1649,9 @@ async fn overview_now(app: AppHandle) -> Result<Overview, String> {
             let fees = money::fees(GENESIS);
             let fee_of = |amount: u64| fees.on(&orien_ledger::Kind::Payment, amount);
             if let Some((epoch, unknown, received)) = history(&client, &dir, &address) {
-                activity::heard(&dir, &view.address, epoch, &unknown, received, &fee_of);
+                // Sell orders placed on a computer, still on the Exchange.
+                let sales = || Some(client.sales(&address).ok()?.sales.iter().map(|(_, sale, _)| sale.agent.to_string()).collect());
+                activity::heard(&dir, &view.address, epoch, &unknown, received, &fee_of, &sales);
             }
             // Once: a record started before 1.6.0 gets the wallet's past.
             if activity::needs_past(&dir, &view.address)
@@ -2051,7 +2053,8 @@ struct ActivityView {
     fee: Option<String>,
     counterparty: Option<String>,
     time: u64,
-    /// "staked", "unstake" or "commission" for a staking order.
+    /// "staked", "unstake" or "commission" for a staking order, "sell" or
+    /// "sold" for a trade on the Exchange.
     note: Option<String>,
 }
 

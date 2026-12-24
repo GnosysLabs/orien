@@ -35,7 +35,6 @@
     if (panel === 'Receive') return t('Receive') + ' ' + unit;
     if (panel === 'Send') return t('Send') + ' ' + unit;
     if (panel === 'Payment details' && selected?.name) {
-      if (selected.kind === 'claim') return t('Locked payment');
       if (selected.note || selected.kind === 'fees') return t(describe(selected).title);
     }
     return t(panel);

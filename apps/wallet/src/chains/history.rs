@@ -2,7 +2,6 @@
 //! settling a pending send. The host supplies the open wallet's addresses.
 use super::*;
 use orien_swap::solana::{self, Solana, history::Movement};
-use std::collections::HashSet;
 
 #[derive(Serialize, Default)]
 pub(super) struct Page {
@@ -22,6 +21,9 @@ struct Transfer {
     peer: Option<String>,
     fee: Option<String>,
     finalized: bool,
+    /// SOL of a trade on the Exchange: "buy" or "exchange" (`solana::history::trade`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'static str>,
 }
 
 pub(super) fn read(
@@ -57,6 +59,7 @@ pub(super) fn read(
             next: history.next,
             ..Page::default()
         };
+        let paid = if unit == "SOL" { host.exchange_addresses() } else { HashSet::new() };
         for item in history.entries {
             if item.failed {
                 continue;
@@ -76,6 +79,7 @@ pub(super) fn read(
                 hash: item.signature,
                 time,
                 sent: units < 0,
+                note: peer.as_deref().filter(|_| unit == "SOL").and_then(|peer| solana::history::trade(peer, units < 0, &paid)),
                 amount: show(units.unsigned_abs(), if unit == "SOL" { 9 } else { 6 }),
                 peer,
                 fee: None,
@@ -194,6 +198,7 @@ fn bitcoin_payment(row: &Value, owner: &str) -> Result<Option<Transfer>> {
         None
     };
     Ok(Some(Transfer {
+        note: None,
         hash: txid(&row["txid"], false)?,
         time: timestamp(row["status"]["block_time"].as_u64())?,
         sent,
@@ -448,6 +453,7 @@ impl Payments {
                 continue;
             }
             page.entries.push(Transfer {
+                note: None,
                 hash,
                 sent: net.sent > net.received,
                 time: net.time,

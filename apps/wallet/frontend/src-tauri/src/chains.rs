@@ -49,6 +49,9 @@ impl engine::Host for Desktop<'_> {
     fn solana_address(&self) -> Option<String> {
         self.profile.solana_address()
     }
+    fn exchange_addresses(&self) -> std::collections::HashSet<String> {
+        crate::exchange::pay_addresses(&self.profile.root, &self.profile.address.to_string())
+    }
     fn can_send(&self) -> bool {
         payments::CAN_SEND_ORN || self.mobile_dapp
     }

@@ -1486,6 +1486,17 @@ fn short_of_orn(problem: Option<&String>) -> bool {
     problem.is_some_and(|p| crate::send::short_of_funds(p))
 }
 
+/// The accounts `owner`'s sell orders lock their ORN to, and the orders that
+/// locked ORN for one buyer. The files are only ever replaced whole, so this
+/// reads them without the lock a step may hold for long.
+pub fn trades(dir: &Path, owner: &str) -> crate::activity::Trades {
+    let Ok(lists) = Lists::load(dir) else { return Default::default() };
+    let sales = lists.links.links.iter().filter(|l| l.owner == owner).filter_map(|l| Some(l.sale.as_ref()?.agent.clone()));
+    let followed = lists.links.orders.iter().filter(|o| o.owner == owner).map(|o| o.agent.clone());
+    let sold = lists.kept.iter().filter(|k| k.swap.role == Role::Seller).filter_map(|k| k.swap.lock.as_ref()).filter(|lock| lock.from.to_string() == owner);
+    crate::activity::Trades { agents: sales.chain(followed).filter(|agent| !agent.is_empty()).collect(), sold: sold.map(|lock| format!("{owner}/{}", lock.seq)).collect() }
+}
+
 /// ORN of `owner`'s cancelled sell orders that are still on their way back.
 pub fn orn_coming(dir: &Path, owner: &str, network: &orien_net::client::Selling, fees: &orien_ledger::Fees) -> u64 {
     with_lists(dir, |lists| Ok(lists.links.links.iter().filter(|l| l.owner == owner && !l.finished).map(|l| sales::coming(l, network, fees)).sum())).unwrap_or(0)

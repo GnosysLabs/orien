@@ -1,5 +1,6 @@
 //! Recent transactions mentioning the owner or one of their accounts for the selected mint.
-use super::{FRESH, Pubkey, Rpc, SYSTEM_PROGRAM, Solana, devnet_pool, text};
+use super::{FRESH, MAINNET_LOCK_PROGRAM, Pubkey, Rpc, SYSTEM_PROGRAM, Solana, devnet_pool, text};
+use crate::{book::MAINNET_BOOK_PROGRAM, order::MAINNET_ORDER_PROGRAM};
 use anyhow::{Result, anyhow};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -32,6 +33,17 @@ pub enum Movement {
     /// `peer` is the other wallet of a plain payment, None for anything else.
     Token { units: i128, peer: Option<String> },
     PoolSwap { sol: i128, token: i128 },
+}
+
+/// What SOL was for when it moved to or from the Exchange: "buy" went out to
+/// pay for ORN, "exchange" came in (for ORN sold, or back from an order).
+/// `paid` are the one-time addresses this wallet paid its orders through.
+pub fn trade(peer: &str, sent: bool, paid: &HashSet<String>) -> Option<&'static str> {
+    let programs = [Some(MAINNET_LOCK_PROGRAM), MAINNET_ORDER_PROGRAM, MAINNET_BOOK_PROGRAM];
+    match sent {
+        true => paid.contains(peer).then_some("buy"),
+        false => (paid.contains(peer) || programs.contains(&Some(peer))).then_some("exchange"),
+    }
 }
 
 pub struct History {
@@ -482,6 +494,17 @@ mod tests {
             }
         });
         at
+    }
+
+    #[test]
+    fn sol_of_a_trade_is_told_from_a_payment() {
+        let paid = HashSet::from(["one-time".to_owned()]);
+        assert_eq!(trade("one-time", true, &paid), Some("buy"));
+        assert_eq!(trade("one-time", false, &paid), Some("exchange"));
+        assert_eq!(trade(MAINNET_LOCK_PROGRAM, false, &paid), Some("exchange"));
+        assert_eq!(trade(MAINNET_BOOK_PROGRAM.unwrap(), false, &paid), Some("exchange"));
+        assert_eq!(trade("alice", false, &paid), None);
+        assert_eq!(trade("alice", true, &paid), None);
     }
 
     #[test]

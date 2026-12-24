@@ -3,15 +3,16 @@ use crate::{Result, activity, money, payments, staking};
 use orien_ledger::{AccountId, Genesis, Kind};
 use orien_net::{
     client::Client,
-    history::MAX_ENTRIES,
+    history::{MAX_ENTRIES, Received},
     keys::Wallet,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 pub(crate) const GENESIS: &str = include_str!("../../../../../web/public/network/genesis.json");
@@ -542,6 +543,30 @@ impl Profile {
         })
     }
 
+    /// What is known of this wallet's sell orders: from this computer's own
+    /// files, and from the network when an order it sent may be one placed on
+    /// another device. The network is asked once about each order.
+    fn trades(&self, client: &Client, received: &[Received]) -> activity::Trades {
+        /// By wallet: the accounts the network named, and how far it was asked.
+        static HEARD: Mutex<BTreeMap<String, (BTreeSet<String>, u64)>> = Mutex::new(BTreeMap::new());
+        let owner = self.address.to_string();
+        let heard = || HEARD.lock().unwrap_or_else(|e| e.into_inner());
+        let mut trades = crate::exchange::trades(&self.root, &owner);
+        let (agents, asked) = heard().get(&owner).cloned().unwrap_or_default();
+        trades.agents.extend(agents);
+        if activity::unexplained(received, &trades, asked)
+            && let Ok(selling) = client.sales(&self.address)
+        {
+            let found: Vec<String> = selling.sales.iter().map(|(_, sale, _)| sale.agent.to_string()).collect();
+            trades.agents.extend(found.iter().cloned());
+            let mut heard = heard();
+            let known = heard.entry(owner).or_default();
+            known.0.extend(found);
+            known.1 = known.1.max(activity::asked_to(received));
+        }
+        trades
+    }
+
     // Only merge a complete reply. Never call the 1.x persistence routines.
     fn update_history(&self, client: &Client, account: &mut activity::Account) -> Option<()> {
         let mut from = account.history.unwrap_or(0);
@@ -558,9 +583,15 @@ impl Profile {
                 Some(next) if next > from => from = next,
                 Some(_) => return None,
                 None => {
-                    activity::merge_history(account, page.epoch, &unknown, received, &|amount| {
-                        self.genesis.fee.on(&Kind::Payment, amount)
-                    });
+                    let trades = self.trades(client, &received);
+                    activity::merge_history(
+                        account,
+                        page.epoch,
+                        &unknown,
+                        received,
+                        &|amount| self.genesis.fee.on(&Kind::Payment, amount),
+                        &trades,
+                    );
                     return Some(());
                 }
             }
