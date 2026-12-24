@@ -35,6 +35,8 @@
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
   const rated = $derived(session.rateSet(account));
   const room = $derived(session.room(account));
+  // Greyed out when nothing more can go behind it, whichever reading says so.
+  const off = $derived(!yours && !!session.dir && (!listed?.stakeable || room === 0n));
   const reasons = $derived.by(() => {
     const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
       const label = checkLabel(c, rated);
@@ -62,7 +64,7 @@
 
 <!-- The calculator's own menu picks a validator too, so the keyboard needs nothing here. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article data-validator={account} class:off={!yours && !!session.dir && !listed?.stakeable} class:pick={!!pick} class:picked={!!pick && picked}
+<article data-validator={account} class:off class:pick={!!pick} class:picked={!!pick && picked}
   onclick={pick && (event => { if (!(event.target as Element).closest('button, a, .dropdown')) pick(); })}>
   <div class="who">
     <div class="face">
@@ -105,7 +107,7 @@
     <div class="nums">
       <span>{t('Commission')} <b>{rated === false ? t('Not set') : rated && rate != null ? rate + '%' : '—'}</b></span>
       {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>
-        {#if room !== undefined && (listed.stakeable || yours)}<span>{t('Room left')} <b>{brief(grouped(room))}</b></span>{/if}{/if}
+        {#if room !== undefined && !off}<span>{t('Room left')} <b>{brief(grouped(room))}</b></span>{/if}{/if}
       {#if earned > 0n}<span>{t('Earned')} <b>{brief(grouped(earned))}</b></span>{/if}
       {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>
