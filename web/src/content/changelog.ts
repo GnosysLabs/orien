@@ -27,6 +27,23 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-24',
+    products: ['wallet'],
+    version: '2.9.1',
+    title: 'Candles in Nexus, in your currency',
+    changes: [
+      'The ORN market in Nexus has the same candle chart as the Exchange, with 1 hour, 4 hour and 1 day candles.',
+      'Its prices, orders and trades are in your currency instead of SOL or USDT. On phones, the coins in Nexus follow your currency too.',
+      'Activity says what each Exchange payment was, such as a sell order, ORN that came back, or ORN bought or sold.',
+      'On computers, a person you mention with @ shows as a pill with their face and name, as on phones.',
+      'OrienBot has the Orien logo, and is marked as official in direct messages.',
+      'Opening your notifications in Nexus no longer blanks the window.',
+      'Long notifications no longer run off the edge, and names show in full.',
+      'View profile opens the person’s profile, not just Community.',
+      'A validator that is full is always greyed out.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     products: ['orien', 'validators'],
     version: '1.13.1',
     title: 'Validators send far less old history',
@@ -37,16 +54,6 @@ export const CHANGELOG: Entry[] = [
       '`orien validators` counts both limits when it says how much more ORN fits behind a validator: 20 times the validator’s own stake, and an eighth of the vote.',
       'The rules of the network stay the same. Validators that update themselves need do nothing; others can update with `orien update` when it suits them.',
     ],
-  },
-  {
-    date: '2026-12-24',
-    products: ['wallet'],
-    title: 'Candles in Nexus, in your currency',
-    changes: [
-      'The ORN market in Nexus has the same candle chart as the Exchange, with 1 hour, 4 hour and 1 day candles.',
-      'Its prices, orders and trades are in your currency instead of SOL or USDT. On phones, the coins in Nexus follow your currency too.',
-    ],
-    unreleased: true,
   },
   {
     date: '2026-12-24',
