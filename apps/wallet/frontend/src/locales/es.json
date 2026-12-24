@@ -2611,5 +2611,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "A la tasa de hoy. Baja cuando más gente hace staking, así que no es una promesa.",
   "Earnings can't be worked out right now. Try again in a moment.": "No se pueden calcular las ganancias en este momento. Inténtalo de nuevo en un momento.",
   "Couldn’t read {0}, so the total leaves it out.": "No se pudo leer {0}, así que no está en el total.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "No se pudieron cargar las billeteras vinculadas a tu perfil, así que puede que falten algunas en el total."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "No se pudieron cargar las billeteras vinculadas a tu perfil, así que puede que falten algunas en el total.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "Así queda muy poco SOL en tu billetera. Pulsa Máx para enviarlo todo o envía {0} SOL o menos.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "Así queda muy poco SOL en tu billetera. Pulsa Máx para enviarlo todo.",
+  "That wallet is empty. Send it at least {0} SOL.": "Esa billetera está vacía. Envíale al menos {0} SOL."
 }

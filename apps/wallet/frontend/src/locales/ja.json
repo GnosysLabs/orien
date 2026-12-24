@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "今日のレートでの計算です。ステークする人が増えると下がるため、約束するものではありません。",
   "Earnings can't be worked out right now. Try again in a moment.": "現在、収益を計算できません。しばらくしてからもう一度お試しください。",
   "Couldn’t read {0}, so the total leaves it out.": "{0} を読み込めなかったため、合計に含まれていません。",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "プロフィールにリンクしたウォレットを読み込めなかったため、合計に含まれていないものがある可能性があります。"
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "プロフィールにリンクしたウォレットを読み込めなかったため、合計に含まれていないものがある可能性があります。",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "ウォレットに残る SOL が少なすぎます。「最大」を押してすべて送るか、{0} SOL 以下を送ってください。",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "ウォレットに残る SOL が少なすぎます。「最大」を押してすべて送ってください。",
+  "That wallet is empty. Send it at least {0} SOL.": "そのウォレットは空です。{0} SOL 以上を送ってください。"
 }

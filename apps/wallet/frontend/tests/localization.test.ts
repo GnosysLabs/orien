@@ -8,6 +8,7 @@ import { pending } from '../src/labels-pending.ts';
 import { marketMessage, marketTemplates } from '../src/features/pets/copy.ts';
 import { byId, lookWords, signDates } from '../src/features/looks/looks.ts';
 import { stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
+import { sendMessage } from '../src/features/send/copy.ts';
 import { callDetails, say } from '../src/features/walletconnect/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
 
@@ -64,6 +65,30 @@ test('staking time and native warnings keep the values in each language', () => 
     if (code !== 'en') assert.ok(!miners.includes('could not reach') && !reports.includes('could not reach'), code);
     assert.equal(stakingMessage('Unknown diagnostic', t, format), 'Unknown diagnostic');
   }
+});
+
+test('a SOL send that is sure to fail says why in each language, on computers and phones', () => {
+  const rust = readFileSync(new URL('../../src/solana_send/transfer.rs', import.meta.url), 'utf8').replaceAll('{TOO_LITTLE_LEFT}', 'This leaves too little SOL in your wallet.');
+  for (const [said, source] of [
+    ['This leaves too little SOL in your wallet. Press Max to send it all, or send 1.06821767 SOL or less.', 'Press Max to send it all, or send {} SOL or less.'],
+    ['This leaves too little SOL in your wallet. Press Max to send it all.', 'Press Max to send it all.")'],
+    ['That wallet is empty. Send it at least 0.00089088 SOL.', 'That wallet is empty. Send it at least {} SOL.'],
+  ] as const) {
+    assert.ok(rust.includes(source), source);
+    const amount = /\d+\.\d+/.exec(said)?.[0] ?? '';
+    for (const [code, pack] of Object.entries(readPacks())) {
+      const t: Display['t'] = key => pack.labels[key] ?? key;
+      const format: Display['format'] = (key, ...values) => t(key).replace(/\{(\d+)\}/g, (_, i) => String(values[i]));
+      const shown = sendMessage(said, t, format);
+      assert.ok(shown.includes(amount), code);
+      if (code === 'en') { assert.equal(shown, said); continue; }
+      assert.notEqual(shown, said, code);
+      const phone = JSON.parse(readFileSync(new URL(`../../ui/lang/${code}.json`, import.meta.url), 'utf8'));
+      const pattern = phone._patterns.find(([source]: string[]) => new RegExp(source!).test(said));
+      assert.equal(phone[said] ?? pattern[1].replace('{0}', amount), shown, code);
+    }
+  }
+  assert.equal(sendMessage('Enter a Solana wallet address.', k => k, k => k), 'Enter a Solana wallet address.');
 });
 
 test('the Rays shop speaks every language: items, groups, tabs and star sign dates', () => {

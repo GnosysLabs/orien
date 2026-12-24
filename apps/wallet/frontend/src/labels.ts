@@ -205,6 +205,10 @@ export const labels = [
   'Not an Orien address', '✓ Valid address', "That is this wallet's own address",
   "That is not this wallet's password.", 'Enter an amount, such as 12 or 0.25.',
   'Safe to share: an address can only receive ORN.',
+  // A SOL send Solana is sure to refuse (src/solana_send/transfer.rs).
+  'This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.',
+  'This leaves too little SOL in your wallet. Press Max to send it all.',
+  'That wallet is empty. Send it at least {0} SOL.',
   'Pick a conversation to read it.', 'Chat text size', 'Translate messages', 'Translated', 'Show original', 'Show translation', 'New group', 'Group name',
   'Add people by name', 'Group members', 'Create group', 'Leave group', 'Remove admin', 'Make admin',
   'Admin', 'Mute the group chat', 'Unmute the group chat', 'Banned', 'Moderator', 'Here now',

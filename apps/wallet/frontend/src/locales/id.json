@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "Dengan tingkat hari ini. Nilainya turun saat makin banyak orang melakukan stake, jadi ini bukan janji.",
   "Earnings can't be worked out right now. Try again in a moment.": "Penghasilan tidak dapat dihitung saat ini. Coba lagi sebentar lagi.",
   "Couldn’t read {0}, so the total leaves it out.": "{0} tidak dapat dibaca, jadi tidak termasuk dalam total.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Dompet yang ditautkan ke profil Anda tidak dapat dimuat, jadi mungkin ada yang belum masuk dalam total."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Dompet yang ditautkan ke profil Anda tidak dapat dimuat, jadi mungkin ada yang belum masuk dalam total.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "SOL yang tersisa di dompet Anda terlalu sedikit. Tekan Maks untuk mengirim semuanya, atau kirim {0} SOL atau kurang.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "SOL yang tersisa di dompet Anda terlalu sedikit. Tekan Maks untuk mengirim semuanya.",
+  "That wallet is empty. Send it at least {0} SOL.": "Dompet itu kosong. Kirim setidaknya {0} SOL."
 }

@@ -1189,7 +1189,16 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "Deze app heeft een nieuwere Orien Wallet nodig. Werk Orien Wallet bij om hem toe te voegen.",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet moet een Orien Wallet-versie zijn, zoals 1.11.0.",
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen.",
   "_patterns": [
+    [
+      "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
+      "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen, of verstuur {0} SOL of minder."
+    ],
+    [
+      "^That wallet is empty\\. Send it at least ([0-9.]+) SOL\\.$",
+      "Die wallet is leeg. Verstuur minstens {0} SOL."
+    ],
     [
       "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
       "Openbaar posten is gepauzeerd vanwege herhaalde berichten. Probeer het over een minuut opnieuw."

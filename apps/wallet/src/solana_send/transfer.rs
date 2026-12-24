@@ -98,6 +98,29 @@ fn refresh_receipt(network: &Solana, path: &Path) -> Result<Option<DevnetReceipt
     Ok(Some(receipt))
 }
 
+/// Starts every refusal of a payment that leaves the payer too little SOL.
+const TOO_LITTLE_LEFT: &str = "This leaves too little SOL in your wallet.";
+
+/// Why Solana is sure to refuse `units` lamports out of a wallet holding
+/// `balance`, for a `fee`, into one holding `held`. Any wallet it touches
+/// must end up with at least `least`, or the payer with nothing at all.
+fn sure_to_fail(balance: u64, units: u64, fee: u64, held: u64, least: u64) -> Option<String> {
+    if held.saturating_add(units) < least {
+        return Some(format!("That wallet is empty. Send it at least {} SOL.", crate::money::show((least - held).into())));
+    }
+    let after = balance.saturating_sub(fee).saturating_sub(units);
+    if after == 0 || after >= least {
+        return None;
+    }
+    // The most that leaves enough behind, if the receiver can take that little.
+    let most = balance.saturating_sub(fee).saturating_sub(least);
+    Some(if most > 0 && held.saturating_add(most) >= least {
+        format!("{TOO_LITTLE_LEFT} Press Max to send it all, or send {} SOL or less.", crate::money::show(most.into()))
+    } else {
+        format!("{TOO_LITTLE_LEFT} Press Max to send it all.")
+    })
+}
+
 fn prepare_transfer(
     review: &mut Option<Prepared>,
     network: &Solana,
@@ -137,6 +160,12 @@ fn prepare_transfer(
             let fee = fee_for(units)?;
             let total = units.checked_add(fee).ok_or("That amount is too large.")?;
             let after = balance.checked_sub(total).ok_or("You don’t have enough SOL for this amount and the network fee.")?;
+            let least = network.rent(0).map_err(|error| error.to_string())?;
+            // What the receiver holds only matters to an amount this small.
+            let held = if units < least { network.balance(&recipient).map_err(|error| error.to_string())? } else { 0 };
+            if let Some(problem) = sure_to_fail(balance, units, fee, held, least) {
+                return Err(problem);
+            }
             (vec![solana::transfer(&payer, &recipient, units)], crate::money::show(units.into()), fee, crate::money::show(total.into()), crate::money::show(after.into()), None)
         }
         SendAsset::Usdc | SendAsset::Usdt => {
