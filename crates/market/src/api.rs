@@ -834,6 +834,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/swaps/history/orders", get(order_outcomes))
         .route("/api/market/swaps/goal", get(crate::trades_goal::status).post(crate::trades_goal::claim))
         .route("/api/market/swaps/mine", get(my_swaps))
+        .route("/api/market/swaps/locks", get(own_locks))
         .route("/api/market/swaps/sale", get(swap_sale))
         .route("/api/market/swaps/{id}/locked", post(swap_locked))
         .route("/api/market/swaps/{id}/price", post(price_swap))
@@ -2739,6 +2740,16 @@ async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(pag
     latest.sort_by_key(|v| std::cmp::Reverse(v["at"].as_u64().unwrap_or(0)));
     let last = latest.into_iter().next();
     Ok(([(header::CACHE_CONTROL, "public, max-age=30")], Json(json!({ "last": last, "swaps": swaps, "more": more, "since": crate::swaps::TRADES_SINCE }))).into_response())
+}
+
+/// `{ agents, sold }`, for the signed-in account alone: the accounts its sell
+/// orders locked ORN to, and the orders ("sender/number") that locked ORN for
+/// one buyer. The network's history calls all of these "sent"; with this, the
+/// wallet says on any device which were trades.
+async fn own_locks(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let (agents, sold) = app.reading()?.own_locks(account)?;
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "agents": agents, "sold": sold }))).into_response())
 }
 
 #[derive(Deserialize)]

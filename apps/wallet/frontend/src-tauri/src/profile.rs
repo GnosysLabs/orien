@@ -3,7 +3,7 @@ use crate::{Result, activity, money, payments, staking};
 use orien_ledger::{AccountId, Genesis, Kind};
 use orien_net::{
     client::Client,
-    history::MAX_ENTRIES,
+    history::{MAX_ENTRIES, Received},
     keys::Wallet,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -12,7 +12,15 @@ use std::{
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
+    sync::Mutex,
+    time::{Duration, Instant},
 };
+
+/// Asks the Market about the signed-in account's trades. None when it can't be
+/// reached.
+pub type Ask<'a> = dyn Fn() -> Option<activity::Trades> + 'a;
+/// How long until an order that may be a trade is asked about again.
+const ASK_EVERY: Duration = Duration::from_secs(30);
 
 pub(crate) const GENESIS: &str = include_str!("../../../../../web/public/network/genesis.json");
 
@@ -427,6 +435,10 @@ impl Profile {
     }
 
     pub fn snapshot(&self, online: bool) -> Result<Snapshot> {
+        self.snapshot_asking(online, &|| Some(activity::Trades::default()))
+    }
+
+    pub fn snapshot_asking(&self, online: bool, market: &Ask) -> Result<Snapshot> {
         let address = self.address.to_string();
         let prefs: BTreeMap<String, Pref> = json(&self.root.join("prefs.json"))?;
         let contacts: Vec<Contact> = json(&self.root.join("contacts.json")).unwrap_or_default();
@@ -502,7 +514,7 @@ impl Profile {
                 let fresh = staking::fresh(&client, &self.address, since, Some(status.seq)).added();
                 let stake = own + staking::held(&client, &self.address).unwrap_or(0) + fresh;
                 overview.staked = (stake > 0).then(|| money::show(stake as i128));
-                history_local = self.update_history(&client, &mut account).is_none();
+                history_local = self.update_history(&client, &mut account, market).is_none();
             }
         }
         let entries = activity::newest_first(account)
@@ -542,8 +554,37 @@ impl Profile {
         })
     }
 
+    /// What is known of this wallet's trades: from this computer's own files,
+    /// and from the network and the Market when an order it sent may be one
+    /// made on another device. They are asked once about each order.
+    fn trades(&self, client: &Client, account: &activity::Account, received: &[Received], market: &Ask) -> activity::Trades {
+        /// By wallet: what they said, how far they were asked, and when last.
+        type Heard = (activity::Trades, u64, Option<Instant>);
+        static HEARD: Mutex<BTreeMap<String, Heard>> = Mutex::new(BTreeMap::new());
+        let owner = self.address.to_string();
+        let heard = || HEARD.lock().unwrap_or_else(|e| e.into_inner());
+        let mut trades = crate::exchange::trades(&self.root, &owner);
+        let (known, asked, last) = heard().get(&owner).cloned().unwrap_or_default();
+        trades.add(known);
+        if activity::unexplained(account, received, &trades, asked) && last.is_none_or(|at| at.elapsed() >= ASK_EVERY) {
+            let (said, selling) = (market(), client.sales(&self.address));
+            let whole = said.is_some() && selling.is_ok();
+            let mut found = said.unwrap_or_default();
+            found.agents.extend(selling.iter().flat_map(|now| &now.sales).map(|(_, sale, _)| sale.agent.to_string()));
+            trades.add(found.clone());
+            let mut heard = heard();
+            let known = heard.entry(owner).or_default();
+            known.0.add(found);
+            known.2 = Some(Instant::now());
+            if whole {
+                known.1 = known.1.max(activity::asked_to(account, received));
+            }
+        }
+        trades
+    }
+
     // Only merge a complete reply. Never call the 1.x persistence routines.
-    fn update_history(&self, client: &Client, account: &mut activity::Account) -> Option<()> {
+    fn update_history(&self, client: &Client, account: &mut activity::Account, market: &Ask) -> Option<()> {
         let mut from = account.history.unwrap_or(0);
         let mut received = Vec::new();
         let mut unknown = Vec::new();
@@ -558,9 +599,15 @@ impl Profile {
                 Some(next) if next > from => from = next,
                 Some(_) => return None,
                 None => {
-                    activity::merge_history(account, page.epoch, &unknown, received, &|amount| {
-                        self.genesis.fee.on(&Kind::Payment, amount)
-                    });
+                    let trades = self.trades(client, account, &received, market);
+                    activity::merge_history(
+                        account,
+                        page.epoch,
+                        &unknown,
+                        received,
+                        &|amount| self.genesis.fee.on(&Kind::Payment, amount),
+                        &trades,
+                    );
                     return Some(());
                 }
             }

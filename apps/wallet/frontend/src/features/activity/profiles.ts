@@ -3,7 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { official, recipientProfile, type Recipient, type RecipientProfile } from '../../services/payments.ts';
 import type { Page } from '../../services/staking.ts';
 import type { WalletControls } from '../../services/wallet.ts';
-import type { Row } from './activity.ts';
+import { isTrade, type Row } from './activity.ts';
 import { remember } from '../looks/known.svelte.ts';
 
 // A payment to a validator's operator is still a payment to a person.
@@ -44,7 +44,7 @@ export class ActivityProfiles {
       }).catch(() => { this.listed = 0; });
     }
     this.lookupPeople(entries.flatMap(entry =>
-      entry.counterparty && !validator(entry, this.owner) ? [entry.counterparty] : []));
+      entry.counterparty && !isTrade(entry) && !validator(entry, this.owner) ? [entry.counterparty] : []));
   }
 
   lookupPeople(visible: string[]) {
@@ -129,6 +129,7 @@ export class ActivityProfiles {
       if (!page?.name) return { ...entry, name: undefined, avatar: undefined };
       return { ...entry, name: page.name, avatar: { name: page.name, file: page.picture, load: this.picture, look: null } };
     }
+    if (isTrade(entry)) return { ...entry, name: undefined, avatar: undefined };
     const address = entry.counterparty;
     if (!address) return entry;
     const system = official[address];

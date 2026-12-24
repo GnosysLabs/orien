@@ -287,7 +287,7 @@ export const labels = [
   'Mining reward', "Your share of the hour's new ORN", 'Validator fees',
   "Your share of the hour's fees", 'Staking reward', 'Staked', 'Unstaking',
   'Behind a validator', 'From a validator', 'Commission set', 'Your validator',
-  'Locked payment', 'Locked payment from', 'Refunded', 'A locked payment nobody claimed',
+  'Locked payment', 'Refunded', 'Sell order', 'Sold ORN', 'Bought ORN', 'Returned from sell order',
   'Unstaked', 'Back from staking', "Not in the network's history",
   'Time', 'Amount', 'Fee', 'Address', 'Theme', 'Language', 'Appearance',
   // Desktop screens and the guides that describe them.

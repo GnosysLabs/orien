@@ -457,6 +457,22 @@ fn journaled(dir: &Path) -> Vec<Journaled> {
         .unwrap_or_default()
 }
 
+/// The one-time Solana addresses `owner` paid buy orders and sell offers
+/// through, on this computer.
+pub fn pay_addresses(dir: &Path, owner: &str) -> std::collections::HashSet<String> {
+    let orders = journaled(dir).into_iter().filter(|j| j.owner.as_deref() == Some(owner)).filter_map(|j| Some(solana::text(&key_from_hex(&j.one_time).ok()?.pubkey())));
+    let takes = offers::journal(dir).into_iter().filter(|j| j.owner == owner).filter_map(|j| j.address);
+    orders.chain(takes).collect()
+}
+
+/// What this computer's own files say `owner` sold on the Exchange, for its
+/// activity. Read without waiting for a step under way.
+pub fn trades(dir: &Path, owner: &str) -> crate::activity::Trades {
+    let mut known = offers::trades(dir, owner);
+    known.sold.extend(load(dir).into_iter().filter(|o| o.role == OrderRole::Seller && o.owner.as_deref() == Some(owner)).filter_map(|o| Some(format!("{owner}/{}", o.lock_seq?))));
+    known
+}
+
 fn write_journal(dir: &Path, order: &KeptOrder) -> Result<()> {
     use std::io::Write;
     let Some(one_time) = order.one_time.clone() else { return Ok(()) };

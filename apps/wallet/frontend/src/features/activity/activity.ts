@@ -4,7 +4,7 @@ import type { Known } from '../../services/lookalike.ts';
 import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
 
 export const directions = ['All', 'Sent', 'Received'] as const;
-export const filters = [...directions, 'Payments', 'Rewards', 'Mining', 'Staking'] as const;
+export const filters = [...directions, 'Payments', 'Rewards', 'Mining', 'Staking', 'Exchange'] as const;
 export const periods = ['All time', 'Today', '7 days', '30 days'] as const;
 export type Filter = (typeof filters)[number];
 export type Period = (typeof periods)[number];
@@ -17,6 +17,12 @@ export function startOfPeriod(period: Period, now = new Date()) {
   return start.getTime() / 1000;
 }
 
+/** A trade on the Exchange. Its other side is a one-off account, not someone to pay or look up. */
+export function isTrade(entry: ActivityEntry) {
+  return entry.kind === 'claim' || entry.kind === 'refund'
+    || entry.note === 'sell' || entry.note === 'sold' || entry.note === 'buy' || entry.note === 'exchange';
+}
+
 export function matches(entry: ActivityEntry, filter: Filter) {
   const reward = entry.direction === 'received' && (entry.kind === 'mining' || entry.kind === 'fees');
   switch (filter) {
@@ -26,7 +32,8 @@ export function matches(entry: ActivityEntry, filter: Filter) {
     case 'Sent': return entry.direction === 'sent';
     case 'Received': return entry.direction === 'received';
     case 'Mining': return entry.kind === 'mining';
-    case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || !!entry.note;
+    case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || (!!entry.note && !isTrade(entry));
+    case 'Exchange': return isTrade(entry);
   }
 }
 
@@ -38,7 +45,7 @@ export function displayedAmount(entry: ActivityEntry) {
   return entry.amount;
 }
 
-type Description = { title: Label; subtitle: Label; party?: 'to' | 'from' | 'behind' | 'locked' };
+type Description = { title: Label; subtitle: Label; party?: 'to' | 'from' | 'behind' };
 
 export function describe(entry: ActivityEntry): Description {
   if (entry.direction === 'sent') {
@@ -46,14 +53,18 @@ export function describe(entry: ActivityEntry): Description {
       case 'staked': return { title: 'Staked', subtitle: 'Behind a validator', party: 'behind' };
       case 'unstake': return { title: 'Unstaking', subtitle: 'From a validator', party: 'from' };
       case 'commission': return { title: 'Commission set', subtitle: 'Your validator' };
+      case 'sell': return { title: 'Sell order', subtitle: 'Exchange' };
+      case 'sold': return { title: 'Sold ORN', subtitle: 'Exchange' };
+      case 'buy': return { title: 'Buy order', subtitle: 'Exchange' };
       default: return { title: 'Sent', subtitle: entry.counterparty || entry.kind === 'payment'
         ? 'Payment' : 'Sent from another app', party: 'to' };
     }
   }
+  if (entry.note === 'exchange') return { title: 'Received', subtitle: 'Exchange' };
   switch (entry.kind) {
     case 'payment': return { title: 'Received', subtitle: 'Payment', party: 'from' };
-    case 'claim': return { title: 'Received', subtitle: 'Locked payment', party: 'locked' };
-    case 'refund': return { title: 'Refunded', subtitle: 'A locked payment nobody claimed' };
+    case 'claim': return { title: 'Bought ORN', subtitle: 'Exchange' };
+    case 'refund': return { title: 'Returned from sell order', subtitle: 'Exchange' };
     case 'fees': return entry.counterparty
       ? { title: 'Staking reward', subtitle: 'From a validator', party: 'from' }
       : { title: 'Validator fees', subtitle: "Your share of the hour's fees" };
@@ -100,6 +111,7 @@ export type Row = ReturnType<typeof indexActivity>[number] & {
 };
 
 export function shortName(entry: ActivityEntry) {
+  if (isTrade(entry)) return undefined;
   if (entry.name) return entry.name;
   return entry.counterparty && compact(entry.counterparty);
 }

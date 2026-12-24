@@ -1912,6 +1912,19 @@ async fn book_orders_fill_in_parts_settle_each_part_and_never_leak_secrets() {
     let (_, theirs) = market.ask("GET", "/api/market/books/mine", Some(&maya), None).await;
     assert!(theirs["parts"].as_array().unwrap().iter().all(|p| p["state"] == "done"));
 
+    // The seller's other devices learn which of their orders were these
+    // sales; nobody else is told.
+    let (status, own) = market.ask("GET", "/api/market/swaps/locks", Some(&maya), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let sold: Vec<_> = own["sold"].as_array().unwrap().iter().map(|o| o.as_str().unwrap()).collect();
+    assert_eq!(sold.len(), 2);
+    assert!(sold.contains(&format!("{seller_orien_id}/9").as_str()), "{sold:?}");
+    assert_eq!(own["agents"], json!([]));
+    let (_, other) = market.ask("GET", "/api/market/swaps/locks", Some(&sam), None).await;
+    assert_eq!(other, json!({ "agents": [], "sold": [] }));
+    let (status, _) = market.ask("GET", "/api/market/swaps/locks", None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
     // Each finished part is a trade in the history.
     store_for_tests(&market.app, |s| {
         for id in [part, last] {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Layers from '@lucide/svelte/icons/layers';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
@@ -8,7 +9,7 @@
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
-  import { describe, displayedAmount, shortName, type Row } from './activity.ts';
+  import { describe, displayedAmount, isTrade, shortName, type Row } from './activity.ts';
 
   let { entry, clock, unit, selected, select }: {
     entry: Row; clock: Intl.DateTimeFormat; unit: string;
@@ -33,6 +34,7 @@
     {:else}
       <span class="symbol" aria-hidden="true">
         {#if entry.kind === 'mining'}<Pickaxe size={16}/>
+        {:else if isTrade(entry)}<ArrowLeftRight size={16}/>
         {:else if entry.kind === 'fees' || entry.note || entry.kind === 'unstaked'}<Layers size={16}/>
         {:else if received}<ArrowDownLeft size={16}/>
         {:else}<ArrowUpRight size={16}/>{/if}

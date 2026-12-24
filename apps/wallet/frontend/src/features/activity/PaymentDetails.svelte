@@ -13,7 +13,7 @@
   import Avatar from '../messages/Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
-  import { compact, describe, displayedAmount, shortName, type Row } from './activity.ts';
+  import { compact, describe, displayedAmount, isTrade, shortName, type Row } from './activity.ts';
 
   let { entry, name, icon, unit, showParty, sendTo }: {
     sendTo?: (address: string) => void;
@@ -24,6 +24,8 @@
   // A known Orien account's name colour and font, from the Rays shop.
   const look = $derived(entry.avatar && !entry.avatar.kind && entry.avatar.look !== null ? lookOf({ id: entry.avatar.id, name: entry.avatar.name }) : undefined);
   const row = $derived(describe(entry));
+  // Whose the other side of a trade is means nothing: a one-off account.
+  const other = $derived(isTrade(entry) ? null : entry.counterparty);
   const amount = $derived(formatAmount(displayedAmount(entry), true));
   const party = $derived(shortName(entry));
   const referenceLabel = $derived(t(unit === 'ORN' ? 'Order ID' : 'Signature'));
@@ -40,15 +42,15 @@
   {#if entry.avatar}<Avatar {...entry.avatar} size={32}/>{/if}
   <div>
     <strong use:named={look}>{entry.name || t(row.title)}</strong>
-    {#if entry.imitates && entry.counterparty}
-      <code dir="ltr">{compact(entry.counterparty)}</code>
-    {:else if entry.counterparty}
-      <AddressText address={entry.counterparty}/>
+    {#if entry.imitates && other}
+      <code dir="ltr">{compact(other)}</code>
+    {:else if other}
+      <AddressText address={other}/>
     {:else}
       <p>{t(row.subtitle)}</p>
     {/if}
   </div>
-  {#if entry.counterparty && !entry.imitates}<CopyButton text={entry.counterparty} label={t('Copy address')}/>{/if}
+  {#if other && !entry.imitates}<CopyButton text={other} label={t('Copy address')}/>{/if}
 </div>
 {#if entry.imitates}
   <p class="warning" role="note"><ShieldAlert size={16}/><span>{format('This address was made to look like {0}. Don’t send to it.', entry.imitates.name || compact(entry.imitates.address))}</span></p>
@@ -75,12 +77,12 @@
     <CopyButton text={entry.reference} label={t('Copy') + ' · ' + referenceLabel}/>
   </div>
 {/if}
-{#if entry.counterparty && !entry.imitates}
+{#if other && !entry.imitates}
   <footer>
-    <button onclick={() => showParty(entry.counterparty!)}><Search size={15}/><span>{t('Activity')} · {party}</span></button>
+    <button onclick={() => showParty(other!)}><Search size={15}/><span>{t('Activity')} · {party}</span></button>
     {#if sendTo && !entry.note && (!entry.kind || entry.kind === 'payment')}
       <button class="send" aria-label={t('Send') + ' ' + unit + ' · ' + party}
-        onclick={() => sendTo?.(entry.counterparty!)}><ArrowUpRight size={15}/>{t('Send')}</button>
+        onclick={() => sendTo?.(other!)}><ArrowUpRight size={15}/>{t('Send')}</button>
     {/if}
   </footer>
 {/if}
