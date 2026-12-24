@@ -157,7 +157,7 @@ ${SERVICE}
    Tell me not to send anything from this wallet in another app meanwhile. HOST must be the public address, never 0.0.0.0 or a home network address. Once the stake is final, have me delete the copy of validator.key from my computer. The one on the server stays.
 8. After the next checkpoint, within the hour, have me run: orien status
    My validator must be in the list. It joins if its stake is among the 33 largest. Then run the health check from step 5 again.
-9. Tell me what is left for me in Orien Wallet: sign in to Orien Network with the wallet that staked, link it to my profile, then open Staking, "Your validator", and add a name. Suggest that I say hello on the Orien Discord with the validator's address: ${DISCORD}
+9. Tell me what is left for me in Orien Wallet: sign in to Orien Network with the wallet that staked, link it to my profile, then open Staking, "Your validator", and add a name. Suggest that I say hello in the Orien Network group chat, under Messages in Orien Wallet, with the validator's address.
 
 Finish with a short summary: where the key and the data folder are, how to read the log and check the validator's health, and the rules above that protect my stake.`
 
