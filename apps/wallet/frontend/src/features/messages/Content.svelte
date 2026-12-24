@@ -8,7 +8,8 @@
   import { orn } from '../../services/explorer.ts';
   import { banner, video } from '../../services/community.ts';
   import { messageText, wheelWin, type Message, type Messenger, type Person } from '../../services/messages.ts';
-  import { emojiCount, mentionsOf, type Panel } from './model.ts';
+  import { emojiCount, mentionsOf, messageWords, type Panel } from './model.ts';
+  import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import PostCard from './PostCard.svelte';
   import YouTube from './YouTube.svelte';
@@ -32,7 +33,7 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, offer, linked, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, spoken, translating }: {
+  let { skin, piece, tube, offer, linked, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, viewer, spoken, translating }: {
     piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer;
     /** The link `message.post` was found by, left out of the words. */ linked?: LinkedPost;
     /** Where a shared video's Back returns to. */
@@ -41,6 +42,7 @@
     skin?: { class?: string; style?: string; rain?: boolean };
     /** A group's members, for its messages that don't say whom they name. */
     members?: Person[];
+    /** Your own account: a pill that names you is brighter. */ viewer?: number | null;
     /** The Market's translation of a shared post's words, and whether chats are translated at all. */
     spoken?: string | null; translating?: boolean;
     youtube: Messenger['youtube'];
@@ -61,7 +63,7 @@
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const mentions = $derived(mentionsOf(message, members));
-  const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
+  const words = $derived(messageWords(text ?? '', mentions));
   const showText = $derived(!!text && !message.post_only && !sticker && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
@@ -73,9 +75,10 @@
 </script>
 
 {#snippet body()}
-  <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
-    {@const person = word.startsWith('@') && mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
-    {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
+  <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as { text, url, person }}
+    {#if person}{@const still = !!(person.bot || person.pet)}<svelte:element this={still ? 'span' : 'button'} class="mention" class:me={!!viewer && person.id === viewer}
+      title={still ? undefined : '@' + person.name} role={still ? undefined : 'button'} onclick={still ? undefined : () => open({ kind: 'profile', person })}><Avatar name={person.name} id={person.id} file={person.picture}
+        kind={person.bot ? 'room' : 'direct'} look={null} load={picture} size={18} pet={person.pet}/><bdi>{person.name}</bdi></svelte:element>{:else if url}<button class="link" onclick={() => open({ kind: 'link', url })}>{url}</button>{:else}{text}{/if}
   {/each}</span>
   {#if translation}
     <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
@@ -160,6 +163,18 @@
   .link { color: var(--accent); text-align: left; }
   .link:hover { opacity: .75; }
   .link:focus-visible { background: var(--selected); border-radius: 4px; }
+  /* Someone named: a pill with their face and name, as on the phone. It is made of the
+     bubble's own text colour, so it reads on every theme and bubble skin. */
+  .mention { display: inline-flex; align-items: center; gap: 5px; vertical-align: bottom; max-width: 100%; margin: 0 1px -1px; padding: 1px 8px 1px 2px; border: 0; border-radius: 999px;
+    background: color-mix(in srgb, currentColor 15%, transparent); color: inherit; font: inherit; font-size: .93em; font-weight: 600; line-height: 1.35; text-align: left; white-space: nowrap; }
+  .mention bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mention.me { background: color-mix(in srgb, currentColor 32%, transparent); }
+  /* The skins that are dark on every theme (looks.css): OrienBot's mark stays dark on its light face. */
+  :global(:is(.look-stars, .look-twinkle, .look-deepsky, .look-goldleaf, .look-rain)) .mention { --background: #14121f; }
+  button.mention { cursor: pointer; }
+  button.mention:hover { background: color-mix(in srgb, currentColor 23%, transparent); }
+  button.mention.me:hover { background: color-mix(in srgb, currentColor 40%, transparent); }
+  button.mention:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: calc(22px * var(--chat-text, 1)); margin-top: 6px; padding: 0 9px; white-space: nowrap;
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: calc(11.5px * var(--chat-text, 1)); cursor: pointer; }
   .translate :global(svg) { flex: none; }

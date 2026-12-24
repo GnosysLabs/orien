@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { problem as postProblem } from '../src/services/community.ts';
-import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, messageWords, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
 import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
 import { labels } from '../src/labels.ts';
@@ -223,6 +223,17 @@ test('group administration and message actions round-trip through the preview cl
   assert.equal((await client.thread(1, chat)).messages.at(-1)?.kind, 'deleted');
   await client.action(1, { kind: 'kick', id, member: 1 });
   assert(!(await client.inbox(1)).groups.some(g => g.id === id));
+});
+
+test('a named person is a pill, on the phone\'s terms', () => {
+  const mira = { id: 2, name: 'mira' }, bot = { id: 39, name: 'OrienBot', bot: true };
+  const pills = (text: string) => messageWords(text, [mira, bot]).map(part => part.person ? [part.person.name] : part.text);
+  assert.deepEqual(pills('@orienbot ask (@MIRA), ok?'), [['OrienBot'], ' ask (', ['mira'], '), ok?']);
+  // Part of a longer name, an address or a doubled @ names nobody; nor does someone the message didn't.
+  for (const text of ['@mira_ hi', 'me@mira.com', '@@mira', '@jules hi']) assert.deepEqual(pills(text), [text]);
+  // An @ inside a link stays the link's.
+  assert.deepEqual(messageWords('see https://x.com/@mira @mira', [mira]),
+    [{ text: 'see ' }, { text: 'https://x.com/@mira', url: 'https://x.com/@mira' }, { text: ' ' }, { text: '@mira', person: mira }]);
 });
 
 test('a group offers its other members after @ and finds whom older messages name', async () => {

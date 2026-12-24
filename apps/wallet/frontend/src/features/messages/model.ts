@@ -233,6 +233,35 @@ export function mentionsOf(message: Pick<Message, 'body' | 'mentions'>, members?
   return members.filter(person => names.has(person.name.toLowerCase()));
 }
 
+export type Words = { text: string; url?: string; person?: Person };
+/** A message's words, its links, and each @Name it really named (`mentionsOf` says whom).
+ *  The same rule as the phone's: a name stands on its own, and an @ inside a link stays the link's. */
+export function messageWords(text: string, mentions: Person[] = []) {
+  const parts: Words[] = [];
+  const known = new Map(mentions.map(person => [person.name.toLowerCase(), person]));
+  const add = (text: string) => { if (text) parts.push({ text }); };
+  const words = (text: string) => {
+    let at = 0;
+    if (known.size) for (const hit of text.matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g)) {
+      const person = known.get(hit[2]!.toLowerCase());
+      if (!person) continue;
+      const start = hit.index! + hit[1]!.length;
+      add(text.slice(at, start));
+      parts.push({ text: '@' + hit[2]!, person });
+      at = start + 1 + hit[2]!.length;
+    }
+    add(text.slice(at));
+  };
+  let at = 0;
+  for (const link of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    words(text.slice(at, link.index));
+    parts.push({ text: link[0], url: link[0] });
+    at = link.index! + link[0].length;
+  }
+  words(text.slice(at));
+  return parts;
+}
+
 /** The members to offer after @term in a group: names that start with it, then
  *  names that hold it, everyone else in the group when nothing is typed yet. */
 export function mentionChoices(members: Person[], term: string, viewer: number) {
