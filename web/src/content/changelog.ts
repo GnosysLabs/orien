@@ -27,6 +27,19 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-24',
+    products: ['orien', 'validators'],
+    version: '1.13.1',
+    title: 'Validators send far less old history',
+    changes: [
+      'Most of what a validator sent was old checkpoints, much of it to connections too slow to take them in, which gave up and asked again without end. Validators now send them in smaller pieces, so slow connections get through.',
+      'One address can read the whole history up to 16 times a day. The last 24 hours of checkpoints are never held back, so wallets and miners that follow the network notice nothing.',
+      'A miner that was off for a while asks one validator for the hours it missed instead of all of them, as Orien Wallet already does.',
+      '`orien validators` counts both limits when it says how much more ORN fits behind a validator: 20 times the validator’s own stake, and an eighth of the vote.',
+      'The rules of the network stay the same. Validators that update themselves need do nothing; others can update with `orien update` when it suits them.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     products: ['wallet'],
     title: 'Candles in Nexus, in your currency',
     changes: [
