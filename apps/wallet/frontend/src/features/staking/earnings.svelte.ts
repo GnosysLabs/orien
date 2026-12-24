@@ -1,13 +1,16 @@
 import type { CheckpointInfo, ExplorerRead, Overview } from '../../services/explorer.ts';
-import { loadPage } from '../../services/explorer.ts';
+import { loadPage, shortAddress } from '../../services/explorer.ts';
 import type { WalletManager } from '../../services/management.ts';
 import { grouped, toUnits, type Staking, type Stakes } from '../../services/staking.ts';
-import type { Positions } from '../../services/earnings.ts';
+import { sums, type Held, type Positions } from '../../services/earnings.ts';
 import type { Snapshot } from '../../services/wallet.ts';
 
 export interface Named { address: string; name: string | null }
 
-/** The figures the earnings calculator works from, read again with the page. */
+/** What was read last, so opening another wallet or coming back shows the totals at once. */
+let kept: { wallets: Named[]; positions: Positions } | undefined;
+
+/** What every wallet has staked and the figures the earnings calculator works from, read again with the page. */
 export class EarningsSession {
   overview = $state.raw<Overview>();
   last = $state.raw<CheckpointInfo>();
@@ -20,7 +23,27 @@ export class EarningsSession {
   partial = $state(false);
   private loading = false;
   private again = false;
-  constructor(private stakes: Stakes, private read?: ExplorerRead, private manager?: Pick<WalletManager, 'list'>) {}
+  constructor(private stakes: Stakes, address: string, private read?: ExplorerRead, private manager?: Pick<WalletManager, 'list'>) {
+    if (kept?.wallets.some(w => w.address === address)) { this.wallets = kept.wallets; this.positions = kept.positions; }
+  }
+
+  name = (address: string) => this.wallets.find(w => w.address === address)?.name || shortAddress(address);
+  /** The names of the wallets, or of their earnings, that the totals leave out. The open one is read by the page itself. */
+  unread = (current: string) => this.wallets.filter(w => this.positions && w.address !== current && !this.positions[w.address]?.earned)
+    .map(w => this.name(w.address));
+  /** The wallets with something staked or coming back, in the order the wallets are listed. */
+  held(): { address: string; held: Held }[] {
+    return this.wallets.flatMap(({ address }) => {
+      const held = this.positions?.[address];
+      return held && (held.behind.length || held.returning.length || BigInt(held.own) > 0n) ? [{ address, held }] : [];
+    });
+  }
+  /** Whether any wallet but the open one has something staked or coming back. */
+  others = (current: string) => this.held().some(w => w.address !== current);
+  /** What every wallet but the open one has, whose own figures the page reads first; undefined until they are read. */
+  rest(current: string) {
+    return this.positions && sums(this.wallets.map(w => w.address).filter(address => address !== current), this.positions);
+  }
 
   async load(snapshot: Snapshot, now: Staking | undefined) {
     if (this.loading) { this.again = true; return; }
@@ -56,13 +79,18 @@ export class EarningsSession {
     let positions: Positions = {};
     try {
       if (this.stakes.positions) positions = await this.stakes.positions(wallets.map(w => w.address));
-      else if (now) positions[own] = now.behind.map(b => ({ validator: b.validator, units: String(toUnits(b.amount) ?? 0n) }));
+      else if (now) positions[own] = {
+        behind: now.behind.map(b => ({ validator: b.validator, units: String(toUnits(b.amount) ?? 0n) })),
+        own: String(toUnits(now.own_stake?.amount ?? '') ?? 0n), earned: '0',
+        returning: now.returning.map(r => ({ validator: r.validator, units: String(toUnits(r.amount) ?? 0n), hours: r.hours })),
+      };
     } catch {
       // Keep what was read before rather than drop it for one missed read.
       if (this.positions) return;
       positions = Object.fromEntries(wallets.map(w => [w.address, null]));
     }
     this.wallets = wallets; this.positions = positions;
+    if (wallets.every(w => positions[w.address])) kept = { wallets, positions };
   }
 }
 

@@ -12,7 +12,7 @@
 
 use crate::money;
 use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
-use orien_ledger::{Account, AccountId, Delegations, Genesis, Kind, Operator};
+use orien_ledger::{Account, AccountId, Delegations, Genesis, Income, Kind, Operator};
 use orien_net::client::{Caution, Client};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -302,6 +302,31 @@ fn validator(operator: &Operator, room: u64, client: &Client, epoch: u64, epoch_
     }
 }
 
+/// The account's coins on their way back, soonest first: the epoch whose
+/// checkpoint brings them, the validator they were behind and how many.
+/// `unstaking` is what it released of its own stake this hour.
+fn returning(
+    record: &Delegations,
+    account: Option<&Account>,
+    unstaking: u64,
+    address: &AccountId,
+    epoch: u64,
+    unstake_epochs: u64,
+) -> Vec<(u64, AccountId, u64)> {
+    let mut returning = record.releases.clone();
+    // Released this hour: dated by the checkpoint that closes it.
+    let until = epoch.saturating_add(unstake_epochs);
+    returning.extend(record.leaving.iter().map(|(operator, amount)| (until, *operator, *amount)));
+    if let Some(account) = account {
+        returning.extend(account.releases.iter().map(|(until, amount)| (*until, *address, *amount)));
+    }
+    if unstaking > 0 {
+        returning.push((until, *address, unstaking));
+    }
+    returning.sort();
+    returning
+}
+
 /// What the wallet at `address` has to do with staking behind validators.
 pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Staking, String> {
     let parsed: Genesis = serde_json::from_str(genesis).map_err(|error| error.to_string())?;
@@ -321,17 +346,8 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let rooms = client.rooms(operators);
     let fee = money::fees(genesis).on(&Kind::Delegate, 0);
 
-    let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
-    // Released this hour: dated by the checkpoint that closes it.
-    returning.extend(record.leaving.iter().map(|(operator, amount)| (epoch.saturating_add(parsed.unstake_epochs), *operator, *amount)));
     let (own_staked, unstaking) = fresh.own_position(account.as_ref());
-    if let Some(account) = &account {
-        returning.extend(account.releases.iter().map(|(until, amount)| (*until, *address, *amount)));
-    }
-    if unstaking > 0 {
-        returning.push((epoch.saturating_add(parsed.unstake_epochs), *address, unstaking));
-    }
-    returning.sort();
+    let returning = returning(&record, account.as_ref(), unstaking, address, epoch, parsed.unstake_epochs);
     let coming: u128 = returning.iter().map(|(_, _, amount)| *amount as u128).sum();
     let staked: u128 = record.behind.iter().map(|(_, amount)| *amount as u128).sum::<u128>() + own_staked as u128;
 
@@ -388,39 +404,112 @@ pub struct Position {
     pub units: String,
 }
 
-/// What `address` has behind validators, this hour's orders counted. `None`
-/// when the validators didn't settle it, which is not the same as nothing.
-/// Call `Client::follow` first.
-fn positions(client: &Client, address: &AccountId) -> Option<Vec<Position>> {
+/// Coins on their way back from one validator, in units, and about how many
+/// hours until they can be spent.
+#[derive(Serialize)]
+pub struct Leaving {
+    pub validator: String,
+    pub units: String,
+    pub hours: u64,
+}
+
+/// Everything one wallet has staked, this hour's orders counted.
+#[derive(Serialize)]
+pub struct Held {
+    pub behind: Vec<Position>,
+    /// Its own stake as a validator, in units.
+    pub own: String,
+    pub returning: Vec<Leaving>,
+    /// What staking has earned it so far, in units. None when no validator's
+    /// history could be read.
+    pub earned: Option<String>,
+}
+
+/// What `address` has staked. `None` when the validators didn't settle it,
+/// which is not the same as nothing. Call `Client::follow` first.
+fn held_by(client: &Client, address: &AccountId, genesis: &Genesis) -> Option<Held> {
     let mut record = client.settled_delegations(address)?.unwrap_or_default();
-    let seq = client.proven(address).map_or(0, |account| account.seq);
-    fresh(client, address, seq, None).apply_to(&mut record);
-    Some(
-        record
+    let account = client.proven(address);
+    let fresh = fresh(client, address, account.as_ref().map_or(0, |account| account.seq), None);
+    fresh.apply_to(&mut record);
+    let (own, unstaking) = fresh.own_position(account.as_ref());
+    let epoch = client.epoch();
+    Some(Held {
+        behind: record
             .behind
             .iter()
             .map(|(operator, amount)| Position { validator: operator.to_string(), units: amount.to_string() })
             .collect(),
-    )
+        own: own.to_string(),
+        returning: returning(&record, account.as_ref(), unstaking, address, epoch, genesis.unstake_epochs)
+            .iter()
+            .map(|(until, operator, amount)| Leaving {
+                validator: operator.to_string(),
+                units: amount.to_string(),
+                hours: hours(until.saturating_sub(epoch).saturating_add(1), genesis.epoch_seconds.max(1)),
+            })
+            .collect(),
+        earned: earned(client, address).map(|units| units.to_string()),
+    })
+}
+
+/// What each account's staking has earned up to an epoch, not included: a
+/// long history is read once, and after that only what is new.
+static EARNED: Mutex<BTreeMap<AccountId, (u64, u128)>> = Mutex::new(BTreeMap::new());
+/// The latest epochs are read again each time, for a validator that had not
+/// recorded them yet.
+const EARNED_AGAIN: u64 = 3;
+
+/// Everything staking has earned the account: shares of fees and new coins,
+/// as the validators' history has them. None if it can't all be read now.
+fn earned(client: &Client, address: &AccountId) -> Option<u128> {
+    let known = EARNED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(address).copied();
+    let (start, before) = match known {
+        Some(known) => known,
+        None => (client.history(address, 0, 1)?.since, 0),
+    };
+    let mut from = start;
+    let mut found = Vec::new();
+    // Pages are whole epochs; a long history takes a few of them.
+    for _ in 0..200 {
+        let page = client.history(address, from, orien_net::history::MAX_ENTRIES)?;
+        found.extend(page.entries.iter().filter(|entry| entry.income == Income::Fees).map(|entry| (entry.epoch, entry.amount)));
+        if let Some(next) = page.next.filter(|next| *next > from) {
+            from = next;
+            continue;
+        }
+        let settled = page.epoch.saturating_sub(EARNED_AGAIN).max(start);
+        let sum = |part: &dyn Fn(u64) -> bool| -> u128 {
+            found.iter().filter(|(epoch, _)| part(*epoch)).map(|(_, amount)| *amount as u128).sum()
+        };
+        let old = before + sum(&|epoch| epoch < settled);
+        EARNED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(*address, (settled, old));
+        return Some(old + sum(&|epoch| epoch >= settled));
+    }
+    None
 }
 
 /// The most wallets read at once: far more than anyone links.
 const MOST_WALLETS: usize = 40;
 
-/// What each of these wallets has behind validators, `None` for one that
-/// couldn't be read: for the owner's total over every wallet, those linked
-/// to their profile from other devices too.
-pub fn positions_of(client: &Client, addresses: Vec<String>) -> BTreeMap<String, Option<Vec<Position>>> {
+/// What each of these wallets has staked, `None` for one that couldn't be
+/// read: for the owner's total over every wallet, those linked to their
+/// profile from other devices too.
+pub fn positions_of(client: &Client, addresses: Vec<String>, genesis: &str) -> Result<BTreeMap<String, Option<Held>>, String> {
+    let genesis: Genesis = serde_json::from_str(genesis).map_err(|error| error.to_string())?;
     client.follow();
-    std::thread::scope(|scope| {
+    Ok(std::thread::scope(|scope| {
         let reads: Vec<_> = addresses
             .into_iter()
             .take(MOST_WALLETS)
             .filter_map(|text| text.parse().ok().map(|address: AccountId| (text, address)))
-            .map(|(text, address)| (text, scope.spawn(move || positions(client, &address))))
+            .map(|(text, address)| (text, {
+                let genesis = &genesis;
+                scope.spawn(move || held_by(client, &address, genesis))
+            }))
             .collect();
         reads.into_iter().map(|(text, read)| (text, read.join().ok().flatten())).collect()
-    })
+    }))
 }
 
 /// An order the Staking screens make.

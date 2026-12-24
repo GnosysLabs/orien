@@ -16,8 +16,28 @@ const SEATS = 3_000_000;
 const STAKERS_SHARE = 0.25;
 
 export interface Stake { validator: string; amount: number }
-/** What each address has behind validators, in units; null when it couldn't be read. */
-export type Positions = Record<string, { validator: string; units: string }[] | null>;
+/** Everything one wallet has staked, in units, and what that has earned it (null when that couldn't be read). */
+export interface Held {
+  behind: { validator: string; units: string }[];
+  own: string;
+  returning: { validator: string; units: string; hours: number }[];
+  earned: string | null;
+}
+/** What each address has staked; null when it couldn't be read. */
+export type Positions = Record<string, Held | null>;
+
+/** What these wallets have staked, coming back and earned together, in units. */
+export function sums(wallets: readonly string[], positions: Positions): { staked: bigint; coming: bigint; earned: bigint } {
+  const total = { staked: 0n, coming: 0n, earned: 0n };
+  for (const wallet of new Set(wallets)) {
+    const held = positions[wallet];
+    if (!held) continue;
+    total.staked += held.behind.reduce((sum, b) => sum + BigInt(b.units), BigInt(held.own));
+    total.coming += held.returning.reduce((sum, r) => sum + BigInt(r.units), 0n);
+    total.earned += BigInt(held.earned ?? '0');
+  }
+  return total;
+}
 
 interface Member { account: string; own: number; behind: number; keeps: number; out: boolean }
 export interface Pool {
@@ -131,7 +151,7 @@ export function holdings(pool: Pool, listed: readonly Listed[], wallets: readonl
   const pays = payouts(pool);
   const rows: Holding[] = [];
   for (const wallet of new Set(wallets)) {
-    for (const { validator, units } of positions[wallet] ?? []) {
+    for (const { validator, units } of positions[wallet]?.behind ?? []) {
       const amount = coins(units);
       if (amount > 0) rows.push({ wallet, validator, amount, hourly: amount * (pays.get(validator)?.each ?? 0), kind: 'behind' });
     }

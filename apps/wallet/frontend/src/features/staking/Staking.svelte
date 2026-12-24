@@ -9,7 +9,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, stakingGroups } from '../../services/staking.ts';
+  import { brief, grouped, stakingGroups, toUnits } from '../../services/staking.ts';
   import type { ExplorerRead } from '../../services/explorer.ts';
   import type { WalletManager } from '../../services/management.ts';
   import type { Snapshot } from '../../services/wallet.ts';
@@ -17,17 +17,23 @@
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Card from './Card.svelte';
+  import { EarningsSession } from './earnings.svelte.ts';
   import Earnings from './Earnings.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
+  import Wallets from './Wallets.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
-  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore, read, manager, market }: {
+  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore, read, manager, market, choose, unstaking = $bindable() }: {
     session: StakingSession; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; openLink?: (url: string) => Promise<unknown>; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
     read?: ExplorerRead; manager?: WalletManager; market?: ExchangeSession;
+    /** Opens another wallet of this device, to unstake from that validator there. */
+    choose?: (wallet: string, validator: string) => void;
+    /** The validator to unstake from, when this wallet was opened for that. */
+    unstaking?: string;
   } = $props();
   const { t, format, settings } = display();
   const { when } = stakingTime(t, format);
@@ -39,6 +45,25 @@
   }
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
+  const address = $derived(snapshot.overview.address);
+  // Every wallet of this device and of the profile, not only the open one.
+  const figures = untrack(() => new EarningsSession(session.stakes, snapshot.overview.address, read, manager));
+  // Read with the page: each minute, and right after staking.
+  $effect(() => { void session.dir; const now = session.now; untrack(() => void figures.load(snapshot, now)); });
+  const total = $derived.by(() => {
+    const rest = figures.rest(address);
+    const units = (text: string) => toUnits(text) ?? 0n;
+    return now && rest && { staked: units(now.staked) + rest.staked, coming: units(now.coming) + rest.coming, earned: session.earned() + rest.earned };
+  });
+  function unstake(wallet: string, validator: string) {
+    if (wallet !== address) choose?.(wallet, validator);
+    else if (session.behind(validator)) ask = { action: 'unstake', validator };
+  }
+  $effect(() => {
+    if (!unstaking || !now) return;
+    unstake(address, unstaking);
+    unstaking = undefined;
+  });
   let opener = $state<HTMLButtonElement>();
   let backButton = $state<HTMLButtonElement>();
   const managing = $derived(!!opener && !!now?.own);
@@ -130,10 +155,10 @@
       </div>
     {/if}
     <div class="left">
-    <div class="figs" aria-busy={!now && session.loading}>
-      <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
-      <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
-      <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
+    <div class="figs" aria-busy={!total && session.loading}>
+      <div><span>{t('Staked')}</span><b>{total ? mask(brief(grouped(total.staked))) : '—'}</b></div>
+      <div><span>{t('Coming back')}</span><b>{total ? mask(brief(grouped(total.coming))) : '—'}</b></div>
+      <div><span>{t('Earned')}</span><b>{total ? mask(brief(grouped(total.earned))) : '—'}</b></div>
     </div>
 
     <div class="list">
@@ -153,8 +178,10 @@
         {/each}
       </div>
     {:else}
+      <Wallets {session} {figures} current={address} here={snapshot.wallets?.map(w => w.address) ?? [address]} {picture}
+        unstake={choose ? unstake : undefined}/>
       <!-- Directory cards can render before this wallet's proofs arrive. -->
-      {#if !hasOwn && !now?.behind.length && accounts.length}
+      {#if !hasOwn && !now?.behind.length && accounts.length && !figures.others(address)}
         <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {/if}
       {#if session.dirProblem}
@@ -202,7 +229,7 @@
           {/if}
         </div>
       {/if}
-      {#if now?.returning.length}
+      {#if now?.returning.length && !figures.others(address)}
         <h2>{t('Coming back')}</h2>
         <ul class="back">
           {#each now.returning as r}
@@ -218,7 +245,7 @@
           {/each}
         </ul>
       {/if}
-      {#if now && (now.own_stake || now.behind.length || now.returning.length)}
+      {#if (now && (now.own_stake || now.behind.length || now.returning.length)) || figures.others(address)}
         <p class="fine">{t('Staked ORN are not part of your balance. Unstaking takes about a week.')}</p>
       {/if}
     {/if}
@@ -229,7 +256,7 @@
     </div>
     {#if read}
       <!-- A sidebar of its own on a wide window, a tab on a narrow one. -->
-      <aside><Earnings {session} {snapshot} {read} {manager} {market} {picture} choices={offered} bind:picked bind:chosen/></aside>
+      <aside><Earnings {session} {figures} {market} {picture} choices={offered} bind:picked bind:chosen/></aside>
     {/if}
     </div>
   </main>

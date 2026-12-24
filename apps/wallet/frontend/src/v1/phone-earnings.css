@@ -1,5 +1,5 @@
-/* The earnings calculator inside the phone's own Staking screen. */
-#sk-calc { z-index: auto; }
+/* The earnings calculator, and the stakes by wallet, inside the phone's own Staking screen. */
+#sk-calc, #sk-wallets { z-index: auto; }
 .v1-addon-host .phone-earnings {
   --stroke: var(--line); --divider: var(--line); --quiet: var(--dim); --selected: var(--surface-hover);
   padding: 8px 4px 24px; color: var(--ink);
@@ -10,3 +10,4 @@
 .phone-earnings .amount { padding: 0 14px; }
 .phone-earnings :is(p, small) { font-size: 13px; }
 .phone-earnings .more { min-height: 44px; font-size: 14px; }
+.v1-addon-host .phone-stakes { padding: 0 4px; }

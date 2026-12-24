@@ -41,7 +41,7 @@
   import Staking from '../staking/Staking.svelte';
   import Exchange from '../exchange/Exchange.svelte';
   import { ExchangeSession } from '../exchange/session.svelte.ts';
-  import { StakingSession } from '../staking/session.svelte.ts';
+  import { StakingSession, unstakeFrom, unstakingFrom } from '../staking/session.svelte.ts';
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
@@ -127,7 +127,9 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'OrienTube' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More' | undefined>(portal ? 'Community' : undefined);
+  // This wallet may have been opened to unstake from one validator.
+  let unstaking = $state(untrack(() => unstakingFrom(snapshot.overview.address)));
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'OrienTube' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More' | undefined>(portal ? 'Community' : untrack(() => unstaking) ? 'Staking' : undefined);
   // The Portal has no wallet to come back to: Community is its first page.
   const home = portal ? 'Community' : undefined;
   const rooms: readonly string[] = ['Nexus', 'Messages', 'Community', 'Crew', 'Orienverse', 'OrienTube', 'Collectables', 'Settings'];
@@ -756,6 +758,7 @@
             exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
             explore={showAddress} read={controls.explore} manager={controls.manager} market={exchangeSession}
+            choose={(wallet, validator) => { unstakeFrom(wallet, validator); controls.choose(wallet); }} bind:unstaking
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if page === 'Exchange' && exchangeSession}

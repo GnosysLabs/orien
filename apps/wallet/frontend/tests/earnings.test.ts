@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimate, holdings, payouts, stakingPool, type Pool } from '../src/services/earnings.ts';
+import { estimate, holdings, payouts, stakingPool, sums, type Pool } from '../src/services/earnings.ts';
 import type { CheckpointInfo, Overview } from '../src/services/explorer.ts';
 import type { Listed } from '../src/services/staking.ts';
 
@@ -17,6 +17,7 @@ const overview = {
     seat('90000000000000', third), seat('1', late, { staked: '73600000000000', suspended: true })],
 } as unknown as Overview;
 const last = { checkpoint: { released: '1942145449101' }, rewards: { known: true, fees: '486064575141' } } as unknown as CheckpointInfo;
+const none = { behind: [], own: '0', returning: [], earned: '0' };
 const close = (a: number, b: number, part = 1e-6) => assert.ok(Math.abs(a - b) <= Math.abs(b) * part, `${a} is not ${b}`);
 
 test('it works out what a real checkpoint paid', () => {
@@ -70,11 +71,23 @@ test('ORN past twenty times the operator’s own stake add nothing', () => {
 test('every wallet’s stakes count once, an operator’s with its commission', () => {
   const pool = stakingPool(overview, listed, last)!;
   const rows = holdings(pool, listed, [hornets, 'mine', 'mine', 'unread', 'none'], {
-    [hornets]: [{ validator: unicorns, units: '13000000000000' }],
-    mine: [{ validator: hornets, units: '1000000000000' }, { validator: late, units: '5000000000' }], unread: null,
+    [hornets]: { ...none, behind: [{ validator: unicorns, units: '13000000000000' }] },
+    mine: { ...none, behind: [{ validator: hornets, units: '1000000000000' }, { validator: late, units: '5000000000' }] }, unread: null,
   });
   assert.deepEqual(rows.map(r => [r.wallet, r.kind]), [
     [hornets, 'commission'], [hornets, 'own'], [hornets, 'behind'], ['mine', 'behind'], ['mine', 'behind']]);
   close(rows[0]!.hourly + rows[1]!.hourly, 73.840903206);
   assert.equal(rows.at(-1)!.hourly, 0);
+});
+
+test('the totals add up every wallet once, own stake included, and leave out what could not be read', () => {
+  const positions = {
+    operator: { ...none, own: '20000000000000', behind: [{ validator: unicorns, units: '500000000' }], earned: '7000000000' },
+    saver: { behind: [{ validator: hornets, units: '1000000000000' }], own: '0', earned: null,
+      returning: [{ validator: hornets, units: '250000000000', hours: 30 }, { validator: unicorns, units: '1', hours: 90 }] },
+    unread: null,
+  };
+  assert.deepEqual(sums(['operator', 'saver', 'saver', 'unread', 'unknown'], positions),
+    { staked: 21_000_500_000_000n, coming: 250_000_000_001n, earned: 7_000_000_000n });
+  assert.deepEqual(sums([], positions), { staked: 0n, coming: 0n, earned: 0n });
 });
