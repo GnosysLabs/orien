@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { AgentPrompt } from '@/components/AgentPrompt'
 import { CopyText } from '@/components/CopyText'
-import { DISCORD } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata: Metadata = pageMeta({
@@ -593,8 +592,9 @@ export default function ValidatorsPage() {
 
       <Section title="Talk to us">
         <p>
-          Please say hello on the <Link href={DISCORD}>Orien Discord</Link> once your validator runs, with its address.
-          Then we can tell you if something looks wrong with it, and you can ask anything. You can also write to{' '}
+          Once your validator runs, say hello in the Orien Network group chat, under Messages in Orien Wallet, with your
+          validator’s address. Then we can tell you if something looks wrong with it, and you can ask anything. You can
+          also write to{' '}
           <Link href="mailto:hello@orien.network">hello@orien.network</Link>.
         </p>
         <p>
