@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Download, Smartphone } from 'lucide-react'
 import { AndroidDownload } from '@/components/AndroidDownload'
 import { IPHONE_BETA } from '@/lib/brand'
+import { useWalletFile } from '@/lib/useWalletFile'
 
 type Platform = 'mac' | 'windows' | 'linux' | 'iphone' | 'android'
 /** Devices Orien Wallet doesn't run on: no main button. */
@@ -24,22 +25,23 @@ function detect(): Device {
 const BIG = 'pearl-fill flex h-12 w-full items-center justify-center gap-2 rounded-xl px-6 font-bold transition hover:brightness-105 sm:w-auto'
 
 function MainButton({ platform }: { platform: Platform }) {
+  const file = useWalletFile()
   switch (platform) {
     case 'mac':
       return (
-        <a href="/wallet/Orien-Wallet.dmg" className={BIG}>
+        <a {...file('Orien-Wallet.dmg')} className={BIG}>
           <Download className="h-4 w-4" aria-hidden /> Download for Mac
         </a>
       )
     case 'windows':
       return (
-        <a href="/wallet/Orien-Wallet-setup.exe" className={BIG}>
+        <a {...file('Orien-Wallet-setup.exe')} className={BIG}>
           <Download className="h-4 w-4" aria-hidden /> Download for Windows
         </a>
       )
     case 'linux':
       return (
-        <a href="/wallet/Orien-Wallet.AppImage" className={BIG}>
+        <a {...file('Orien-Wallet.AppImage')} className={BIG}>
           <Download className="h-4 w-4" aria-hidden /> Download for Linux
         </a>
       )

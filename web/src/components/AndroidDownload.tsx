@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Smartphone, X } from "lucide-react";
-
-export const ANDROID_APK = "/wallet/Orien-Wallet.apk";
+import { useWalletFile } from "@/lib/useWalletFile";
 
 /** An Android download link that first explains how to install an app from
  * outside the Play Store, with the download button in the window. */
@@ -16,10 +15,11 @@ export function AndroidDownload({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const file = useWalletFile();
   return (
     <>
       <a
-        href={ANDROID_APK}
+        href={file("Orien-Wallet.apk").href}
         data-explains
         className={className}
         onClick={(event) => {
@@ -36,6 +36,7 @@ export function AndroidDownload({
 
 /** The window itself, over the whole page. */
 export function AndroidInstall({ onClose }: { onClose: () => void }) {
+  const apk = useWalletFile()("Orien-Wallet.apk");
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", close);
@@ -74,7 +75,7 @@ export function AndroidInstall({ onClose }: { onClose: () => void }) {
             tap <strong className="text-ink">Download anyway</strong>.
           </li>
           <li>
-            Open <strong className="text-ink">Orien-Wallet.apk</strong> from the notification or your Downloads.
+            Open <strong className="text-ink">{apk.download}</strong> from the notification or your Downloads.
           </li>
           <li>
             If Android says your browser can&apos;t install apps, tap <strong className="text-ink">Settings</strong>,
@@ -91,8 +92,8 @@ export function AndroidInstall({ onClose }: { onClose: () => void }) {
           stay.
         </p>
         <a
-          href={ANDROID_APK}
-          download
+          href={apk.href}
+          download={apk.download}
           onClick={onClose}
           className="pearl-fill flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition hover:brightness-105"
         >
