@@ -2627,7 +2627,6 @@
   "Order { kind: Payment | Stake { validator, proof } | Unstake | Lock { hash, until } | Claim { from, seq, secret } from: AccountId the paying account seq: u64 its order number: 0, 1, 2, … to: AccountId recipient (the account itself for stake and unstake) amount: u64 in units max_fee: u64 the largest fee the owner accepts next_key: Hash32 commitment of the key that will sign order seq + 1 spare: Hash32 root of the account's spare keys } digest = hash(0x30, network_id ‖ borsh(order))": "Order { kind: Payment | Stake { validator, proof } | Unstake | Lock { hash, until } | Claim { from, seq, secret } from: AccountId the paying account seq: u64 its order number: 0, 1, 2, … to: AccountId recipient (the account itself for stake and unstake) amount: u64 in units max_fee: u64 the largest fee the owner accepts next_key: Hash32 commitment of the key that will sign order seq + 1 spare: Hash32 root of the account's spare keys } digest = hash(0x30, network_id ‖ borsh(order))",
   "Organization": "Organization",
   "Orien AI Support: a private chat pinned in Messages, under Orien Group Chat, that answers questions about the wallet, mining, swaps and the network. Anyone signed in to Orien Network can ask.": "Orien AI Support: a private chat pinned in Messages, under Orien Group Chat, that answers questions about the wallet, mining, swaps and the network. Anyone signed in to Orien Network can ask.",
-  "Orien Discord": "Orien Discord",
   "Orien Explorer home": "Orien Explorer home",
   "Orien Explorer reads the live Orien network. ·": "Orien Explorer reads the live Orien network. ·",
   "Orien Market, right in your wallet": "Orien Market, right in your wallet",
@@ -2713,7 +2712,6 @@
   "Pictures of any size": "Pictures of any size",
   "Plain sentences, fine to show to people.": "Plain sentences, fine to show to people.",
   "Please": "Please",
-  "Please say hello on the": "Please say hello on the",
   "Post menus as in Orien Wallet": "Post menus as in Orien Wallet",
   "Post or take either side": "Post or take either side",
   "Post the offer stays greyed out until every box is filled in properly.": "Post the offer stays greyed out until every box is filled in properly.",
@@ -3778,7 +3776,6 @@
   "on the page when it does.": "on the page when it does.",
   "on the three machines": "on the three machines",
   "on your account.": "on your account.",
-  "once your validator runs, with its address. Then we can tell you if something looks wrong with it, and you can ask anything. You can also write to": "once your validator runs, with its address. Then we can tell you if something looks wrong with it, and you can ask anything. You can also write to",
   "one TCP port": "one TCP port",
   "one processor core": "one processor core",
   "one-time chain step": "one-time chain step",
@@ -4201,5 +4198,6 @@
   "Talk to me in English.": "Talk to me in English.",
   "You run the commands that use your wallet yourself. Never give an AI agent your recovery phrase, and read what it wants to run before you allow it.": "You run the commands that use your wallet yourself. Never give an AI agent your recovery phrase, and read what it wants to run before you allow it.",
   "Copy the prompt": "Copy the prompt",
-  "give it the threads it needs.": "give it the threads it needs."
+  "give it the threads it needs.": "give it the threads it needs.",
+  "Once your validator runs, say hello in the Orien Network group chat, under Messages in Orien Wallet, with your validator’s address. Then we can tell you if something looks wrong with it, and you can ask anything. You can also write to": "Once your validator runs, say hello in the Orien Network group chat, under Messages in Orien Wallet, with your validator’s address. Then we can tell you if something looks wrong with it, and you can ask anything. You can also write to"
 }
