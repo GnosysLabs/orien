@@ -7386,6 +7386,7 @@
       <div id="sk-calc" class="v1-addon-host" data-no-i18n hidden></div>
       <div id="sk-main">
       <div class="sk-figs"><div><span>Staked</span><b id="sk-total" data-no-i18n>—</b></div><div><span>Coming back</span><b id="sk-coming" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-earned" data-no-i18n>—</b></div></div>
+      <div id="sk-wallets" class="v1-addon-host orien" data-no-i18n></div>
       <p class="lede" id="sk-intro" hidden>Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
       <div class="problem" id="sk-dir-problem" hidden></div>
       <div class="sk-list" id="sk-cards"></div>
@@ -27838,13 +27839,44 @@
   }
   $("sk-tabs").onclick = (e) => { const b = e.target.closest("[data-sk-tab]"); if (b) skTab(b.dataset.skTab); };
   function skCalc() {
-    if ($("sk-calc").hidden || $("staking").hidden || !view) return;
+    if ($("staking").hidden || !view) return;
     const address = view.address;
     OrienV1.earnings($("sk-calc"), {
       address, invoke, hidden: !!prefs.hide, money: exCur(), signedIn: !!board.me,
       wallets: walletList.map((w) => ({ address: w.address, name: w.name })),
       now: sk.now?.address === address ? sk.now : undefined, dir: sk.dir || undefined, dirProblem: sk.dirError || "",
+      list: $("sk-wallets"), unstake: skUnstakeFrom,
+      rest: (sums, others) => { sk.rest = { address, sums, others }; skTotals(); },
     });
+  }
+
+  // What every wallet on this phone and on the profile has staked, together.
+  // The add-on reads the others; nothing is shown until both are in.
+  function skTotals() {
+    const n = sk.now?.address === view?.address ? sk.now : null, rest = sk.rest?.address === view?.address ? sk.rest : null;
+    const all = (mine, more) => n && rest ? skBrief(skShow((mine() || 0n) + more(rest.sums))) : "—";
+    $("sk-total").textContent = all(() => skUnits(n.staked), (r) => r.staked);
+    $("sk-coming").textContent = all(() => skUnits(n.coming), (r) => r.coming);
+    $("sk-earned").textContent = all(() => skEarned(), (r) => r.earned);
+    // The list by wallet says what is coming back too, once it shows.
+    $("sk-returning-box").hidden = !n?.returning.length || !!rest?.others;
+    $("sk-mine-note").hidden = !n || !(rest?.others || n.behind.length || n.returning.length || n.own_stake);
+    if (rest?.others) $("sk-intro").hidden = true;
+  }
+  // Unstakes from the wallet that holds the stake, opening it first when it's another one.
+  async function skUnstakeFrom(address, validator) {
+    if (address !== view?.address) {
+      const w = walletList.find((w) => w.address === address);
+      if (!w) return;
+      try {
+        covered(true);
+        await invoke("use_wallet", { path: w.path });
+        walletOpened();
+        await home();
+        await openStaking();
+      } catch (err) { covered(false); $("sk-problem").textContent = String(err); $("sk-problem").hidden = false; return; }
+    }
+    if (skBehind(validator)) skOpen("unstake", validator);
   }
 
   async function openStaking(manage = false) {
@@ -27910,15 +27942,11 @@
   function skPaint() {
     skCalc();
     const n = sk.now?.address === view?.address ? sk.now : null;
-    $("sk-total").textContent = n ? skBrief(n.staked) : "—";
-    $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
-    $("sk-earned").textContent = n ? skBrief(skShow(skEarned())) : "—";
     const box = $("sk-cards");
     const toggle = $("sk-toggle"), other = $("sk-unavailable");
     $("sk-dir-problem").hidden = !sk.dirError;
     if (!$("sk-dir-problem").hidden) $("sk-dir-problem").textContent = "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.";
-    $("sk-returning-box").hidden = !n?.returning.length;
-    $("sk-mine-note").hidden = !n || !(n.behind.length || n.returning.length || n.own_stake);
+    skTotals();
     if (!n?.own && !$("sk-own").hidden) goBack("sk-own");
     if (!n && !sk.dir) {
       toggle.hidden = other.hidden = true;
@@ -27972,7 +28000,7 @@
     other.innerHTML = unavailable.map(v => skCard(v, {})).join("");
     const available = candidates.filter(v => v.stakeable)
       .map(v => skCard(v, { acts: n && !sk.dirError ? `<button class="pill pearl" data-sk-stake="${v.account}"${skRoom(v.account) === 0n ? " disabled" : ""}>Stake</button>` : "" })).join("");
-    $("sk-intro").hidden = !!(mine || held || !available);
+    $("sk-intro").hidden = !!(mine || held || !available || sk.rest?.others);
     box.innerHTML = mine + held + available || (unavailable.length ? "" : sk.dir && n ? '<div class="empty">No validators to stake behind yet.</div>'
       : sk.dirError || !$("sk-problem").hidden ? "" : '<div class="empty">Loading…</div>');
     $("sk-returning").innerHTML = (n?.returning || []).map((r) => `<div class="tx"><span class="tx-icon received">${SK_CLOCK}</span>

@@ -1,33 +1,26 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Dropdown from '../../components/Dropdown.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { estimate, holdings, spans, stakingPool, type Holding } from '../../services/earnings.ts';
-  import { shortAddress, type ExplorerRead } from '../../services/explorer.ts';
-  import type { WalletManager } from '../../services/management.ts';
   import { money, ornPrice, worthMoney, worthOf } from '../../services/market.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { brief, toUnits } from '../../services/staking.ts';
-  import type { Snapshot } from '../../services/wallet.ts';
   import type { ExchangeSession } from '../exchange/session.svelte.ts';
-  import { EarningsSession, ornOf } from './earnings.svelte.ts';
+  import { ornOf, type EarningsSession } from './earnings.svelte.ts';
   import { crowdedMessage } from './copy.ts';
   import Face from './Face.svelte';
   import type { StakingSession } from './session.svelte.ts';
 
   /** What an amount would earn behind a validator, and what every wallet's stakes earn now. */
-  let { session, snapshot, choices, read, manager, market, picture, picked = $bindable(), chosen = $bindable() }: {
-    session: StakingSession; snapshot: Snapshot; choices: readonly string[]; read?: ExplorerRead; manager?: Pick<WalletManager, 'list'>;
+  let { session, figures, choices, market, picture, picked = $bindable(), chosen = $bindable() }: {
+    session: StakingSession; figures: EarningsSession; choices: readonly string[];
     market?: Pick<ExchangeSession, 'money' | 'rates' | 'trades'>; picture?: Messenger['picture'];
     /** The validator asked for, and the one shown. */
     picked?: string; chosen?: string;
   } = $props();
   const { t, format, join, settings } = display();
-  const figures = untrack(() => new EarningsSession(session.stakes, read, manager));
-  // Read with the page: each minute, and right after staking.
-  $effect(() => { void session.dir; const now = session.now; untrack(() => void figures.load(snapshot, now)); });
 
   const listed = $derived(session.dir?.validators ?? []);
   const pool = $derived(figures.overview && session.dir ? stakingPool(figures.overview, listed, figures.last) : null);
@@ -53,7 +46,7 @@
   const rows = $derived(pool && figures.positions
     ? holdings(pool, listed, figures.wallets.map(w => w.address), figures.positions) : []);
   const total = $derived(rows.reduce((sum, row) => sum + row.hourly, 0));
-  const walletName = (address: string) => figures.wallets.find(w => w.address === address)?.name || shortAddress(address);
+  const walletName = figures.name;
   const unread = $derived(figures.wallets.filter(w => figures.positions?.[w.address] === null).map(w => walletName(w.address)));
   let all = $state(false);
   const most = 5;

@@ -78,6 +78,7 @@ export const labels = [
   'No additional payment is needed.', 'Send and link', 'Finish linking',
   'Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.',
   'Remove this wallet from {0}’s profile? Your local wallet and funds stay in place.',
+  'Your stakes', 'Your own stake', 'Unstake on the device that has this wallet.',
   'Unlink wallet', 'Switch to wallet', 'Unlink', 'Cancel linking', 'No matching wallets.',
   'Restore wallet', 'Create wallet',
   'Enter your 24 Orien recovery words when prompted. This restores the first account.',
