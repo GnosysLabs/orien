@@ -2180,15 +2180,15 @@ async fn staking_now(app: AppHandle) -> Result<staking::Staking, String> {
     .map_err(|error| error.to_string())?
 }
 
-/// What each of these wallets has behind validators, null for one that
+/// What each of these wallets has staked, null for one that
 /// couldn't be read. Public records, read only.
 #[tauri::command]
 async fn staking_positions(
     app: AppHandle,
     addresses: Vec<String>,
-) -> Result<std::collections::BTreeMap<String, Option<Vec<staking::Position>>>, String> {
+) -> Result<std::collections::BTreeMap<String, Option<staking::Held>>, String> {
     let genesis = genesis_file(&folder(&app)?)?;
-    tauri::async_runtime::spawn_blocking(move || Ok(staking::positions_of(&connect(&genesis)?, addresses)))
+    tauri::async_runtime::spawn_blocking(move || staking::positions_of(&connect(&genesis)?, addresses, GENESIS))
         .await
         .map_err(|error| error.to_string())?
 }

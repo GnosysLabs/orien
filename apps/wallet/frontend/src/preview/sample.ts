@@ -134,7 +134,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
         orien: exchange,
       },
       messages,
-      staking: sampleStakes(typeof location !== 'undefined' && new URLSearchParams(location.search).get('stakes') === 'operator'),
+      staking: sampleStakes(() => active.address, typeof location !== 'undefined' && new URLSearchParams(location.search).get('stakes') === 'operator'),
       settings: sampleSettings(),
       manager: sampleManager(),
       community,

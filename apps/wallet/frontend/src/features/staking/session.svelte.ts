@@ -9,6 +9,16 @@ export interface Who {
 
 export const refreshInterval = 60_000;
 
+let going: { wallet: string; validator: string } | undefined;
+/** Remembers what to unstake while the wallet that holds the stake is opened. */
+export function unstakeFrom(wallet: string, validator: string) { going = { wallet, validator }; }
+/** The validator to unstake from, once, if `wallet` was opened for that. */
+export function unstakingFrom(wallet: string): string | undefined {
+  const found = going?.wallet === wallet ? going.validator : undefined;
+  going = undefined;
+  return found;
+}
+
 // Validator names and pictures are remembered, in memory and in local storage,
 // so a return visit shows them at once instead of a bare address.
 const KEY = 'orien.validators.v1';

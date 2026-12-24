@@ -56,7 +56,7 @@ pub async fn staking_now(app: AppHandle, generation: u64, owner: String) -> Resu
     .await
 }
 
-/// What each of these wallets has behind validators, null for one that
+/// What each of these wallets has staked and earned, null for one that
 /// couldn't be read: for the owner's total over every wallet, those linked
 /// to their profile from other devices too. Public records, read only.
 #[tauri::command]
@@ -65,9 +65,9 @@ pub async fn staking_positions(
     generation: u64,
     owner: String,
     addresses: Vec<String>,
-) -> Result<BTreeMap<String, Option<Vec<staking::Position>>>> {
+) -> Result<BTreeMap<String, Option<staking::Held>>> {
     blocking(&app, generation, &owner, move |profile| {
-        Ok(staking::positions_of(&profile.client(), addresses))
+        staking::positions_of(&profile.client(), addresses, GENESIS)
     })
     .await
 }
