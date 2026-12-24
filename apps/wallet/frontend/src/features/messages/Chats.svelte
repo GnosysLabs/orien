@@ -4,10 +4,11 @@
   import New from '@lucide/svelte/icons/square-pen';
   import Group from '@lucide/svelte/icons/users-round';
   import BellOff from '@lucide/svelte/icons/bell-off';
+  import Official from '@lucide/svelte/icons/badge-check';
   import { personRow } from './model.ts';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import { chatKey, messageText, type Chat, type Message, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, isOrienBot, messageText, type Chat, type Message, type Draft, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import UserLabel from './UserLabel.svelte';
   import { named } from '../looks/looks.ts';
@@ -131,16 +132,17 @@
         {@const updated = hit?.created ?? item.updated}
         {@const draft = drafts[key]?.body.trim()}
         {@const look = item.peer ? lookOf({ id: item.peer, name: item.name, look: item.look }) : undefined}
+        {@const official = item.chat.kind === 'direct' && isOrienBot(item.name)}
         <div class="chat">
           {#if item.peer && !item.blocked}
-            <button class="face" aria-label={'@' + item.name} data-mp-name={item.name} data-mp-id={item.peer} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture })}>
+            <button class="face" aria-label={'@' + item.name} data-mp-name={official ? undefined : item.name} data-mp-id={official ? undefined : item.peer} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture, bot: official || undefined })}>
               <Avatar name={item.name} file={item.picture} {look} load={picture} size={36}/>
             </button>
           {/if}
           <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item, hit ? term : undefined)}>
           {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew}/>{/if}
           <span class="info">
-            <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
+            <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong>{#if official}<span class="official" title={t('Official')} aria-label={t('Official')} role="img"><Official size={14}/></span>{:else}<Sign {look} size={14}/>{/if}</span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
             <span>
               {#if draft && key !== current && !hit}
@@ -211,6 +213,7 @@
   /* A bought font or size, and a name shrunk to fit, are in em of this. */
   .who { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; font-size: calc(14px * var(--chat-text, 1)); }
   .row > .who { flex: 1; }
+  .official { display: grid; flex: none; margin-inline-start: 4px; color: var(--accent); }
   time, small { font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); }
   small :global(svg) { display: inline; vertical-align: -1px; }
   time { font-size: calc(11px * var(--chat-text, 1)); flex: none; }

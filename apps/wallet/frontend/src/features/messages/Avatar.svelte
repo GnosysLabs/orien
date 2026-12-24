@@ -1,7 +1,7 @@
 <script lang="ts">
   import Users from '@lucide/svelte/icons/users-round';
   import Megaphone from '@lucide/svelte/icons/megaphone';
-  import type { Messenger } from '../../services/messages.ts';
+  import { isOrienBot, type Messenger } from '../../services/messages.ts';
   import { useRobot } from '../../services/robots.ts';
   import Mark from '../../components/Mark.svelte';
   import { frameOf } from '../looks/looks.ts';
@@ -27,14 +27,16 @@
     crew?: CrewEmblem | null;
   } = $props();
   const robot = useRobot();
-  const frame = $derived(kind === 'direct' && !pet ? frameOf(look !== undefined ? look : lookOf({ id, name })) : undefined);
+  // OrienBot wears the Orien mark everywhere, never a robot drawn from its name.
+  const official = $derived((kind === 'direct' || kind === 'room') && !pet && isOrienBot(name));
+  const frame = $derived(kind === 'direct' && !pet && !official ? frameOf(look !== undefined ? look : lookOf({ id, name })) : undefined);
 </script>
 
 {#snippet bot()}<img src={robot(name)} alt=""/>{/snippet}
 {#snippet face()}
-  <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room' || kind === 'announcements'}
+  <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room' || kind === 'announcements' || official} class:official
     class:pet={kind === 'pet' || !!pet}>
-    {#if kind === 'room'}<Mark size={size * 0.58}/>
+    {#if kind === 'room' || official}<Mark size={size * 0.58}/>
     {:else if kind === 'announcements'}<Megaphone size={size * 0.5}/>
     {:else if pet}<PetAvatar {pet} {size} {name}/>
     {:else if kind === 'pet'}<Orien size={size * 120 / 150} egg="still"/>
@@ -58,6 +60,7 @@
   .face { flex: none; display: grid; grid-template: 100% / 100%; place-items: center; background: var(--selected);
     color: var(--quiet); border-radius: 50%; overflow: hidden; }
   .room { color: var(--background); background: var(--ink); }
+  .official { background: var(--accent); }
   .crew { flex: none; display: grid; place-items: center; }
   .pet { background: none; border-radius: 0; overflow: visible; }
   img { display: block; width: 100%; height: 100%; }
