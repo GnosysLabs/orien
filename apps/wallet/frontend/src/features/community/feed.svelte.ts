@@ -284,12 +284,15 @@ export class FeedState {
     const view = this.view;
     // Asked before the wait: a face under the mouse reads the board too (ready), and may be first.
     const first = !this.board;
+    if (first) view.query.only = this.memory.filter;
     try {
       const board = await this.call({ kind: 'board' });
       if (!board || !('you' in board)) throw 'unavailable';
       const viewer = board.you?.id ?? null;
       if (this.memory.viewer !== undefined && this.memory.viewer !== viewer) this.clear();
-      if (first || !this.board) {
+      // With that early board, a profile asked for from another page is open (and loading) already: keep it.
+      const kept = first && !!this.board && view !== this.view;
+      if ((first || !this.board) && !kept) {
         this.view = newView({ only: this.memory.filter });
         if (initialPost) {
           this.history = [this.view];
@@ -301,7 +304,7 @@ export class FeedState {
       // The Super switch reads your Rays (or Free) from here when it first opens.
       superSource(viewer, () => this.call({ kind: 'rays' }));
       // Let the requested posts get through before starting the sidebar reads.
-      if (view === this.view || !this.view.posts.length) await this.load();
+      if (!kept && (view === this.view || !this.view.posts.length)) await this.load();
       if (this.disposed || !this.board || this.board.you?.id !== board.you?.id) return;
       void this.loadRail();
       void this.translationSetting();
