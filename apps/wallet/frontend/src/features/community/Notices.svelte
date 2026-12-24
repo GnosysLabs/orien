@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
-  import { popup } from '../../components/popup.ts';
+  import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { headlines, problem, units, type CommunityClient, type MessageTarget, type Notice } from '../../services/community.ts';
   import { named } from '../looks/looks.ts';
@@ -121,8 +121,9 @@
   aria-haspopup="dialog" aria-expanded={visible} onclick={() => visible ? close() : show()}>
   <Bell size={16}/>{#if unread}<i></i>{/if}
 </button>
+<!-- At the wallet's root, not in the page's top bar: a page's own button and text styles must not reach it. -->
 {#if visible && trigger}
-  <div class="layer" role="dialog" aria-label={t('Notifications')} tabindex="-1" bind:this={layer} use:popup={{ trigger, close, position }}>
+  <div class="mount"><div class="layer" role="dialog" aria-label={t('Notifications')} tabindex="-1" bind:this={layer} use:lift use:popup={{ trigger, close, position }}>
     <button class="dismiss" tabindex="-1" aria-label={t('Close')} onclick={close}></button>
     <div class="sheet">
       {#if phone}
@@ -170,10 +171,11 @@
         {/each}
       </div>
     </div>
-  </div>
+  </div></div>
 {/if}
 
 <style>
+  .mount { display: contents; }
   .bell { position: relative; }
   .bell i { position: absolute; right: 4px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .layer { position: fixed; inset: 0; z-index: 55; }
