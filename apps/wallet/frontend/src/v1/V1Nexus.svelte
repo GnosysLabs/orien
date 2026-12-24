@@ -8,7 +8,7 @@
   import type { Snapshot, WalletControls } from '../services/wallet.ts';
   import { machines, checkFleet, type Fleet } from '../services/miner.ts';
   import { hashrate } from '../services/explorer.ts';
-  import { parseTrades, parseRates, parseSales } from '../services/market.ts';
+  import { isMoney, parseTrades, parseRates, parseSales, type Money } from '../services/market.ts';
 
   import './phone-nexus.css';
 
@@ -56,10 +56,17 @@
     messages:{world:(_, district) => read('market_call',{method:'GET',path:'/pets/world' + (district === undefined ? '' : '?district='+district),body:null})},
     explore: () => read('explorer',{path:'/overview'}),
   };
+  /** The currency chosen on the Exchange or beside the balance, as the rest of the app keeps it. */
+  function chosenMoney(): Money {
+    try { const kept = localStorage.getItem('ex-cur'); return isMoney(kept) ? kept : 'usd'; } catch { return 'usd'; }
+  }
   const market: MarketView = $state({
-    book:undefined, sales:[], offers:[], offersKnown:false, rates:{}, trades:[], problem:'', loading:false, money:'usd',
+    book:undefined, sales:[], offers:[], offersKnown:false, rates:{}, trades:[], problem:'', loading:false, money:chosenMoney(),
     async refresh() {
-      if (market.loading || (session.source !== 'orien' && !session.board.tiles.includes('converter'))) return;
+      market.money = chosenMoney();
+      // Xendris prices are in dollars: any other currency needs the market's rates.
+      const dollars = market.money === 'usd' || market.money === 'sol';
+      if (market.loading || (session.source !== 'orien' && dollars && !session.board.tiles.includes('converter'))) return;
       market.loading = true;
       try {
         const [book,history] = await Promise.all([
