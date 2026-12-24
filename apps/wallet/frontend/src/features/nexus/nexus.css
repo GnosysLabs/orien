@@ -18,11 +18,11 @@
 .nexus .loss { color: var(--danger, #f28e80); }
 .nexus main { margin-left: var(--inset, 0px); min-width: 0; overflow: auto; display: flex; flex-direction: column; }
 
-/* Match row heights on multi-column desktops. Keep the chart and five quotes compact. */
+/* Match row heights on multi-column desktops. Keep the five quotes compact. */
 .page > .nexus { container-name: desktop-nexus; }
 @container desktop-nexus (min-width: 746px) {
-  .nexus .grid { grid-auto-rows: 1fr; }
-  .nexus .tile[data-tracker="orn"] svg.tall { flex-basis: 0px; height: 64px; max-height: 72px; }
+  /* The first row holds the price chart and takes its own height; the rows under it match each other. */
+  .nexus .grid { grid-template-rows: auto; grid-auto-rows: 1fr; }
   .nexus .grid .tile .table .row:not(.labels) { min-height: 29px; }
   .nexus .tile[data-tracker="clocks"] .line p { margin: 0; }
 }
@@ -74,10 +74,6 @@
 .nexus .tile-body > .stake { margin-block: auto; }
 .nexus .tile-body > .quotes { padding-top: 8px; }
 .nexus .tile-body > svg.tall { flex: 1; min-height: 52px; max-height: 128px; }
-.nexus .tile[data-tracker="orn"] svg.tall {
-  margin-inline: calc(-1 * var(--pad));
-  width: calc(100% + 2 * var(--pad));
-}
 .nexus .tile[data-tracker="mining"] svg.tall { color: var(--accent); height: 48px; min-height: 40px; max-height: 62px; margin-block: 8px; }
 .nexus .tile-body > .mining-controls { padding-top: 8px; }
 .nexus .tile-body > .mining-controls .action { padding-inline: 10px; }

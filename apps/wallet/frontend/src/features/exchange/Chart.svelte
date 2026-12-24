@@ -12,7 +12,14 @@
   // colours: candles and volume, the price scale on the right, a crosshair
   // with its price and time, dragging and zooming through history. Prices
   // are in the Exchange's money at today's SOL rate, as the book shows them.
-  let { session }: { session: ExchangeSession } = $props();
+  let { session, label: name, share = true, inline = false }: {
+    session: Pick<ExchangeSession, 'trades' | 'frame' | 'setFrame' | 'money' | 'rates'>;
+    /** What the chart shows, for screen readers, when it isn't the Exchange's own trades. */
+    label?: string;
+    share?: boolean;
+    /** It stands on a page that scrolls: the wheel, and a finger moving up or down, scroll the page. */
+    inline?: boolean;
+  } = $props();
   const { t, settings } = display();
   let canvas = $state<HTMLDivElement>();
   let chart: IChartApi | undefined;
@@ -62,7 +69,8 @@
       localization: { timeFormatter: when },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 3, minBarSpacing: 3, tickMarkFormatter: tick },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { style: LineStyle.Dashed, width: 1 }, horzLine: { style: LineStyle.Dashed, width: 1 } },
-      handleScale: { axisPressedMouseMove: false },
+      handleScale: { axisPressedMouseMove: false, mouseWheel: !inline },
+      handleScroll: { mouseWheel: !inline, vertTouchDrag: !inline },
     });
     candleSeries = chart.addSeries(CandlestickSeries, {
       borderVisible: false,
@@ -77,7 +85,7 @@
     // The window settles after the chart is drawn: keep it fitted until the person drags or zooms.
     chart.timeScale().subscribeSizeChange(() => { if (fitting) fit(); });
     canvas.addEventListener('pointerdown', () => fitting = false);
-    canvas.addEventListener('wheel', () => fitting = false, { passive: true });
+    if (!inline) canvas.addEventListener('wheel', () => fitting = false, { passive: true });
     // Pointing at a candle: its open, high, low, close and volume in the header.
     chart.subscribeCrosshairMove(param => {
       const c = candleSeries && param.seriesData ? param.seriesData.get(candleSeries) : undefined;
@@ -135,7 +143,7 @@
   $effect(() => { void list; void shownMoney; void session.rates; void settings.language; paint(); });
 </script>
 
-<section aria-label={t('ORN / SOL price chart')}>
+<section aria-label={name ?? t('ORN / SOL price chart')}>
   <header>
     <div class="frames" role="group" aria-label={t('Candle length')}>
       {#each frameNames as frame}
@@ -150,7 +158,7 @@
         <div><dt>{t('C')}</dt><dd>{price(shown.c)}</dd></div>
         <div class="vol"><dt>{t('Vol')}</dt><dd>{ornText(shown.v, settings.language, 0)}</dd></div>
       </dl>
-      <ShareChart {take}/>
+      {#if share}<ShareChart {take}/>{/if}
     {/if}
   </header>
   <div class="body">
