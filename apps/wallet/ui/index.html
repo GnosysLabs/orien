@@ -8717,8 +8717,8 @@
     "0e4cf809da027e9a04eb45f0c9481590b96b7d676b13f9d9e10485b0d7ec2607": "Orien Pets",
   };
   const official = (address) => (address && OFFICIAL[address.toLowerCase()]) || null;
-  const officialTag = (address) => official(address)
-    ? '<span class="off-tag"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Official</span>' : "";
+  const OFFICIAL_TAG = '<span class="off-tag"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Official</span>';
+  const officialTag = (address) => official(address) ? OFFICIAL_TAG : "";
   // An account with no picture of its own shows its robot, drawn on this
   // device from its username (trimmed, lower case), exactly as the website
   // draws it. Not for a bare address with no account: that keeps its letter.
@@ -18020,9 +18020,13 @@
   const perUnit = (unit) => unit ? ` <span class="per">${esc(/^(per|\/|each|an?\b)/i.test(unit) ? unit : "per " + unit)}</span>` : "";
   const priceHtml = (l) => `${orn(l.price)} ORN${perUnit(l.unit)}`;
   const since = (t) => t ? `Member since ${new Date(t * 1000).toLocaleDateString([], { month: "long", year: "numeric" })}` : "";
+  // OrienBot is Orien's own account (nobody else can take its name): the Orien
+  // mark instead of a robot, and an Official tag in private chats.
+  const isOrienBot = (name) => String(name || "").toLowerCase() === "orienbot";
   // A face with no name behind it (an address-only row) gets the robot
   // seeded "orien", as on the website.
   const mkAvatar = (name, picture, look, size = 40) => {
+    if (isOrienBot(name)) return BOT_FACE;
     const inner = `<span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(name || "orien")}</span>`;
     return lookFrame(inner, look === undefined ? lookFor({ name }) : look, size);
   };
@@ -20986,7 +20990,7 @@
       ? `<div class="list">${nt.lines.map((l, i) => {
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
             : `<span class="nt-faces">${(l.kind === "trade" && !l.people?.length ? [{ name: "Someone" }] : l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p, n) => {
-                const face = p.name === "OrienBot" && !p.picture ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, n ? 22 : 40);
+                const face = mkAvatar(p.name, p.picture, undefined, n ? 22 : 40);
                 return n ? `<span class="nt-face-2"><span>${face}</span></span>` : face;
               }).join("")}</span>`;
           return `<button class="ib-row nt-row${l.unseen ? " unread" : ""}" data-nt="${i}">${faces}
@@ -21453,7 +21457,7 @@
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : c.last.sticker ? "Sent a sticker" : sharedLine(c.last.body, dmBody(c.last))) : "";
           return `<button class="ib-row${c.unread && ($("chat").hidden || chat.id !== c.id) ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 40)}
-            <div class="mw0"><div class="nm"><b>${lookName(c.with_name, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }))}${lookEmblem(c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 14)}</b><span class="when">${esc(ago(c.updated))}</span></div>
+            <div class="mw0"><div class="nm"><b>${lookName(c.with_name, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }))}${lookEmblem(c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 14)}${isOrienBot(c.with_name) ? OFFICIAL_TAG : ""}</b><span class="when">${esc(ago(c.updated))}</span></div>
               ${c.listing_title ? `<div class="what">${esc(c.listing_title)}</div>` : ""}<div class="last">${esc(last)}</div></div>
             <span class="udot"></span>
           </button>`;
@@ -21811,7 +21815,7 @@
     const logEl = $("ch-log"), stick = !!toBottom || logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80, keepTop = logEl.scrollTop;
     const c = chat.conv, other = esc(c.with_name);
     const otherLook = lookFor({ id: c.with, name: c.with_name });
-    $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture, otherLook, 32)}<div class="mw0"><b>${lookName(c.with_name, otherLook)}${lookEmblem(otherLook, 14)}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
+    $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture, otherLook, 32)}<div class="mw0"><b>${lookName(c.with_name, otherLook)}${lookEmblem(otherLook, 14)}${isOrienBot(c.with_name) ? OFFICIAL_TAG : ""}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
     // A direct conversation is about nothing in particular: no listing, no payment requests.
     $("ch-about").hidden = !c.listing;
     $("ch-about").innerHTML = c.listing ? `<b>About ${esc(c.listing_title)}</b><span>${priceHtml(c)}</span>` : "";

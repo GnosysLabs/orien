@@ -280,6 +280,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!'),
     message(people[3]!, 12, 'Did you see this one?\n' + alex('My first ORN arrived at sunrise. #sunrise') + '\n' + postLink(98)),
     message(me, 10, postLink(62)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4)), message(people[3]!, 8, postLink(94))]);
+  // Orien writing to someone about their own account, as the Market does: named, but not said to be the bot.
+  direct({ id: orienBot.id, name: orienBot.name }, [message(orienBot, 75, 'Sell orders now lock their ORN, so they sell while your wallet is closed. Your old sell orders stay up until December 30. To switch, cancel them and list again in the newest Orien Wallet.')]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };

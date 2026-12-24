@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { problem as postProblem } from '../src/services/community.ts';
 import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
@@ -21,6 +21,12 @@ test('Enter sends only outside composition, and Shift+Enter inserts a line', () 
   assert(!submitOnEnter({ ...event, shiftKey: true }));
   assert(!submitOnEnter({ ...event, isComposing: true }));
   assert(!submitOnEnter({ ...event, keyCode: 229 }));
+});
+
+test('OrienBot is recognised by its name, which nobody else can take', () => {
+  assert(isOrienBot('OrienBot'));
+  assert(isOrienBot('orienbot'));
+  for (const name of ['Orien_Bot', 'OrienBot2', 'orien', '', undefined, null]) assert(!isOrienBot(name));
 });
 
 test('group search finds words in messages, captions and translations as well as usernames', () => {

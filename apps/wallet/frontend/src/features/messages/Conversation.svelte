@@ -19,11 +19,12 @@
   import Settings from '@lucide/svelte/icons/settings-2';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Megaphone from '@lucide/svelte/icons/megaphone';
+  import Official from '@lucide/svelte/icons/badge-check';
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, isOrienBot, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -476,10 +477,11 @@
     scrolled();
     row?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1300);
   }
+  const official = $derived(active.chat.kind === 'direct' && isOrienBot(active.name));
   function details() {
     if (room) open({ kind: 'here' });
     else if (group) open({ kind: 'members' });
-    else if (active.peer) open({ kind: 'profile', person: { name: active.name, id: active.peer, picture: active.picture } });
+    else if (active.peer) open({ kind: 'profile', person: { name: active.name, id: active.peer, picture: active.picture, bot: official || undefined } });
   }
 
   let measureShift: ReturnType<typeof readingPosition>;
@@ -583,10 +585,10 @@
     <button class="who" onclick={details}>
       <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36} crew={active.crew}/>
       <span>
-        <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
+        <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={16}/></span>{:else if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
           ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
-          : active.listing || t('Direct message')}</small>
+          : active.listing || (official ? t('Official') + ' · Orien Network' : t('Direct message'))}</small>
       </span>
     </button>
     <button class="icon" aria-label={t('More')} title={t('More')} aria-expanded={sheet} onclick={() => sheet = true}><More size={22}/></button>
@@ -617,10 +619,10 @@
       <button class="who" onclick={details}>
         <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} crew={active.crew}/>
         <span>
-          <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
+          <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={15}/></span>{:else if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
           <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
             ? (page.group?.count ?? active.count) + ' ' + t('Members').toLocaleLowerCase(settings.language)
-            : active.listing || t('Direct message')}</small>
+            : active.listing || (official ? t('Official') + ' · Orien Network' : t('Direct message'))}</small>
         </span>
       </button>
       {#if room}
@@ -905,6 +907,7 @@
   .who strong { font-size: calc(14px * var(--chat-text, 1)); letter-spacing: -.018em; font-weight: 550; }
   /* The name truncates; a star sign stays beside it. */
   .who strong { display: flex; align-items: center; }
+  .official { display: grid; flex: none; margin-inline-start: 4px; color: var(--accent); }
   .who .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   small { font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); }
   .find { font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
