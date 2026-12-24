@@ -960,6 +960,18 @@ pub fn passing_image(name: &str) -> Option<String> {
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 
+/// What the Market knows of the signed-in account's trades, and whether it
+/// could be asked. Signed out, or from a Market that doesn't say, nothing.
+pub fn trades(dir: &Path) -> (crate::activity::Trades, bool) {
+    let Some(cookie) = load(dir).cookie else { return (Default::default(), true) };
+    let request = agent().get(&format!("{}/api/market/{}", base(), crate::activity::TRADES));
+    match request.set("Cookie", &format!("{COOKIE}={cookie}")).call() {
+        Ok(answer) => answer.into_json().map_or_else(|_| (Default::default(), false), |said| (crate::activity::Trades::from_market(&said), true)),
+        Err(ureq::Error::Status(401 | 404, _)) => (Default::default(), true),
+        Err(_) => (Default::default(), false),
+    }
+}
+
 /// A Market read, with the sign-in cookie when there is one (so a listing
 /// says whether it's yours), and `query` added to the address.
 fn market_get(dir: &Path, path: &str, query: &[(&str, &str)]) -> Result<Value, String> {

@@ -54,6 +54,20 @@ impl Board for Session {
     }
 }
 
+/// What the Market knows of the signed-in account's trades: nothing when
+/// signed out, or from a Market that doesn't say. None when it can't be
+/// reached.
+pub fn trades(app: &AppHandle) -> Option<crate::activity::Trades> {
+    let network = Network::new(app).ok()?;
+    if !network.signed_in() {
+        return Some(Default::default());
+    }
+    match network.request("GET", crate::activity::TRADES).call() {
+        Err(ureq::Error::Status(401 | 404, _)) => Some(Default::default()),
+        said => answer(said).ok().map(|said| crate::activity::Trades::from_market(&said)),
+    }
+}
+
 /// Said when the Market couldn't be asked, or its answer was lost.
 pub const UNREACHED: &str = "Orien Network can't be reached. Check your internet connection.";
 

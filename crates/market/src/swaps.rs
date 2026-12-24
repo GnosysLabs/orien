@@ -318,6 +318,33 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// What tells `account`'s trades from payments in its wallets' history: the
+    /// agents its sell orders locked ORN to, and the orders ("sender/number")
+    /// that locked ORN for one buyer.
+    pub fn own_locks(&self, account: i64) -> Result<(Vec<String>, Vec<String>)> {
+        let agents = self.db.prepare("SELECT agent FROM sell_sales WHERE seller = ?1")?.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut sold: Vec<String> = self
+            .db
+            .prepare(
+                "SELECT lock_from || '/' || lock_seq FROM book_parts WHERE seller = ?1 AND lock_from IS NOT NULL AND lock_seq IS NOT NULL
+                 UNION SELECT lock_from || '/' || lock_seq FROM funded_orders WHERE seller = ?1 AND lock_from IS NOT NULL AND lock_seq IS NOT NULL",
+            )?
+            .query_map([account], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        // Sell offers from before ORN were locked when listed. An offer's
+        // `seller` is whoever posted it.
+        let codes: Vec<String> = self
+            .db
+            .prepare(
+                "SELECT offer_code FROM swap_offers WHERE sale IS NULL AND offer_code IS NOT NULL
+                 AND ((side = 'sell' AND seller = ?1) OR (side = 'buy' AND taker = ?1))",
+            )?
+            .query_map([account], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        sold.extend(codes.iter().filter_map(|code| SolOffer::read(code).ok()).map(|offer| format!("{}/{}", offer.lock.from, offer.lock.seq)));
+        Ok((agents, sold))
+    }
+
     /// The trades of the public history (`swap_history`, `funded_order_history`
     /// and `book_history`) that `account` bought or sold in, newest first, with
     /// the side it was on. Nothing about the other side. Up to `limit`.

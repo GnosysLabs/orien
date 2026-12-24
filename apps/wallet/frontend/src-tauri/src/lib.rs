@@ -427,8 +427,9 @@ async fn read_profile(
             .payment_unlock
             .select(owner.clone().unwrap_or_default());
     }
+    let market = app.clone();
     let snapshot = read(app.clone(), generation, owner, move |profile| {
-        profile.snapshot(online)
+        profile.snapshot_asking(online, &|| exchange_cmd::trades(&market))
     })
     .await?;
     #[cfg(desktop)]

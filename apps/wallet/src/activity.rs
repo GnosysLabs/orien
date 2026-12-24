@@ -84,9 +84,13 @@ pub const SELL: &str = "sell";
 /// The note of ORN sold into someone's buy order on the Exchange.
 pub const SOLD: &str = "sold";
 
+/// The Market's answer about the signed-in account's trades
+/// (`GET /api/market/swaps/locks`).
+pub const TRADES: &str = "swaps/locks";
+
 /// What is known of this wallet's trades on the Exchange. The validators'
 /// history calls every order that took coins out of the balance "sent".
-#[derive(Clone, Default)]
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct Trades {
     /// The accounts its sell orders lock their ORN to: one made for each, and
     /// used for nothing else.
@@ -95,28 +99,52 @@ pub struct Trades {
     pub sold: BTreeSet<String>,
 }
 
+impl Trades {
+    pub fn from_market(answer: &serde_json::Value) -> Trades {
+        let all = |name: &str| answer[name].as_array().into_iter().flatten().filter_map(|text| text.as_str().map(str::to_owned)).collect();
+        Trades { agents: all("agents"), sold: all("sold") }
+    }
+
+    pub fn add(&mut self, more: Trades) {
+        self.agents.extend(more.agents);
+        self.sold.extend(more.sold);
+    }
+}
+
 /// What came back of coins this account had locked, by the order that locked
 /// them: only the Exchange locks coins, so that order was a sell order.
 fn returned(received: &[Received]) -> BTreeMap<(AccountId, u64), u64> {
     received.iter().filter(|item| item.income == Income::Refund).filter_map(|item| Some((item.order?, item.amount))).collect()
 }
 
-/// Whether `received` has an order numbered `asked` or later that may have
-/// been a sell order, for all that history and `trades` say. The network is
-/// asked for the account's sales when there is one.
-pub fn unexplained(received: &[Received], trades: &Trades, asked: u64) -> bool {
+/// The number in "sender/number".
+fn number(order: &str) -> Option<u64> {
+    order.rsplit_once('/')?.1.parse().ok()
+}
+
+/// Whether the account sent an order numbered `asked` or later that may have
+/// been a trade, for all that history and `trades` say. The network and the
+/// Market are asked about its trades when there is one.
+pub(crate) fn unexplained(account: &Account, received: &[Received], trades: &Trades, asked: u64) -> bool {
     let back = returned(received);
-    received.iter().filter(|item| item.income == Income::Sent).any(|item| {
+    let ended = |order: &str| back.keys().any(|(from, seq)| format!("{from}/{seq}") == order);
+    let kept = account.entries.iter().filter(|e| e.direction == Direction::Sent && e.note.is_none()).any(|e| {
+        e.order.as_deref().is_some_and(|order| number(order).is_some_and(|seq| seq >= asked) && !trades.sold.contains(order) && !ended(order))
+            && !e.counterparty.as_ref().is_some_and(|to| trades.agents.contains(to))
+    });
+    kept || received.iter().filter(|item| item.income == Income::Sent).any(|item| {
         item.order.is_some_and(|(from, seq)| seq >= asked && !back.contains_key(&(from, seq)) && !trades.sold.contains(&format!("{from}/{seq}")))
             && !item.counterparty.is_some_and(|to| trades.agents.contains(&to.to_string()))
     })
 }
 
 /// The number after the newest order this account sent in an hour that has
-/// closed: once the network was asked about its sales, none up to there needs
-/// asking about again.
-pub fn asked_to(received: &[Received]) -> u64 {
-    received.iter().filter(|item| item.income == Income::Sent && item.time.is_some()).filter_map(|item| Some(item.order?.1 + 1)).max().unwrap_or(0)
+/// closed: once the network and the Market were asked about its trades, none
+/// up to there needs asking about again.
+pub(crate) fn asked_to(account: &Account, received: &[Received]) -> u64 {
+    let heard = received.iter().filter(|item| item.income == Income::Sent && item.time.is_some()).filter_map(|item| Some(item.order?.1));
+    let kept = account.entries.iter().filter(|e| e.direction == Direction::Sent && e.kind.is_none()).filter_map(|e| number(e.order.as_deref()?));
+    heard.chain(kept).max().map_or(0, |last| last + 1)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -158,10 +186,10 @@ pub(crate) struct Account {
     /// the hour it was first opened.
     #[serde(default)]
     past_read: bool,
-    /// The network was asked for this account's sales after every order with
-    /// a lower number than this was final (see [`asked_to`]).
+    /// The network and the Market were asked about this account's trades
+    /// after every order with a lower number was final (see [`asked_to`]).
     #[serde(default)]
-    sales_asked: u64,
+    trades_asked: u64,
 }
 
 /// How far apart a line worked out from the balance and history's record
@@ -314,21 +342,23 @@ fn effect(entry: &Entry) -> i128 {
 /// (or from the start, the first time), up to `epoch`, the one under way.
 /// `unknown` lists the closed epochs it has not recorded yet. `fee_of` is
 /// the fee a payment of an amount paid, for what this account sent.
-/// `sales` asks the network for the accounts this wallet's sales are locked
-/// to; it is only called when history has an order that may be one.
-pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, sales: &dyn Fn() -> Option<BTreeSet<String>>) {
+/// `trades` asks the network and the Market about this wallet's trades, and
+/// says whether both answered; it is only called when it sent an order that
+/// may be one.
+pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, ask: &dyn Fn() -> (Trades, bool)) {
     let mut trades = Trades::default();
-    let asked = load(dir).0.get(address).map_or(0, |account| account.sales_asked);
-    let mut asked_now = asked;
-    if unexplained(&received, &trades, asked)
-        && let Some(agents) = sales()
-    {
-        trades.agents = agents;
-        asked_now = asked.max(asked_to(&received));
+    let account = load(dir).0.remove(address).unwrap_or_default();
+    let mut asked = account.trades_asked;
+    if unexplained(&account, &received, &trades, asked) {
+        let whole;
+        (trades, whole) = ask();
+        if whole {
+            asked = asked.max(asked_to(&account, &received));
+        }
     }
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
-    account.sales_asked = asked_now;
+    account.trades_asked = asked;
     merge_history(account, epoch, unknown, received, fee_of, &trades);
     save(dir, &book);
 }
@@ -389,7 +419,7 @@ pub(crate) fn merge_history(account: &mut Account, epoch: u64, unknown: &[u64], 
         return;
     }
     let old_open = std::mem::take(&mut account.open);
-    let opened_at = |line: &Entry| line.order.as_ref().and_then(|order| old_open.iter().find(|e| e.direction == line.direction && e.order.as_ref() == Some(order))).map(|e| e.time);
+    let opened = |line: &Entry| line.order.as_ref().and_then(|order| old_open.iter().find(|e| e.direction == line.direction && e.order.as_ref() == Some(order)));
     let mut added: i128 = -old_open.iter().map(effect).sum::<i128>();
     for item in received {
         let mut line = entry(&item, item.time.unwrap_or(seen), fee_of, trades, &back);
@@ -398,8 +428,14 @@ pub(crate) fn merge_history(account: &mut Account, epoch: u64, unknown: &[u64], 
         }
         // A payment seen while its hour was under way keeps the time it
         // was seen; the rest are dated by the checkpoint that closed them.
-        let opened = opened_at(&line);
-        line.time = opened.unwrap_or(line.time);
+        let opened = opened(&line);
+        if let Some(before) = opened {
+            line.time = before.time;
+            // Nor does it forget what it was when this look couldn't ask.
+            if line.note.is_none() && before.note.is_some() {
+                (line.note, line.fee) = (before.note.clone(), before.fee);
+            }
+        }
         // Newly heard of, but the balance already showed it: it becomes
         // that line, at the time it was first seen. The balance counted it
         // already, so it changes nothing the app expects.
@@ -550,8 +586,12 @@ pub(crate) fn newest_first(account: Account) -> Vec<Entry> {
 mod tests {
     use super::*;
 
+    fn entry(item: &Received, time: u64, fee_of: &dyn Fn(u64) -> u64) -> Entry {
+        super::entry(item, time, fee_of, &Trades::default(), &BTreeMap::new())
+    }
+
     fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64) {
-        super::heard(dir, address, epoch, unknown, received, fee_of, &|| None);
+        super::heard(dir, address, epoch, unknown, received, fee_of, &|| (Trades::default(), true));
     }
 
     fn kinds(dir: &Path) -> Vec<(String, u64, bool)> {
@@ -860,7 +900,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orien-activity-sales-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let _ = fs::remove_file(dir.join("activity.json"));
-        let (me, agent, friend) = (AccountId([1; 32]), AccountId([2; 32]), AccountId([3; 32]));
+        let (me, agent, friend) = (orien_crypto::Hash32([1; 32]), orien_crypto::Hash32([2; 32]), orien_crypto::Hash32([3; 32]));
         let fee = |amount: u64| (amount / 1000).max(1);
         let item = |epoch, closed: bool, income, amount, them, seq| Received {
             epoch, time: closed.then_some(1_000 + epoch), income, amount, counterparty: Some(them), order: Some((me, seq)),
@@ -870,7 +910,11 @@ mod tests {
         let look = |epoch, items: Vec<Received>, balance| {
             super::heard(&dir, &owner, epoch, &[], items, &fee, &|| {
                 asked.set(asked.get() + 1);
-                Some([agent.to_string()].into())
+                // Not reached the second time: the line keeps its words.
+                match asked.get() {
+                    2 => (Trades::default(), false),
+                    _ => (Trades { agents: [agent.to_string()].into(), ..Trades::default() }, true),
+                }
             });
             for _ in 0..3 {
                 observe(&dir, &owner, balance);
@@ -880,11 +924,13 @@ mod tests {
         let sell = |closed| item(20, closed, Income::Sent, 50_000, agent, 1);
         let paid = |closed| item(20, closed, Income::Sent, 2_000, friend, 2);
         look(20, vec![sell(false), paid(false)], 100_000 - 50_001 - 2_002);
+        look(20, vec![sell(false), paid(false)], 100_000 - 50_001 - 2_002);
+        assert_eq!(list(&dir, &owner).iter().filter(|e| e.note.as_deref() == Some(SELL)).count(), 1);
         look(21, vec![sell(true), paid(true)], 100_000 - 50_001 - 2_002);
-        assert_eq!(asked.get(), 2);
+        assert_eq!(asked.get(), 3);
         look(21, vec![], 100_000 - 50_001 - 2_002);
         look(23, vec![item(22, true, Income::Refund, 49_999, agent, 1)], 100_000 - 2 - 2_002);
-        assert_eq!(asked.get(), 2, "asked again about orders already looked up");
+        assert_eq!(asked.get(), 3, "asked again about orders already looked up");
         let mut lines: Vec<_> = list(&dir, &owner).into_iter().map(|e| (e.amount, e.fee, e.kind, e.note)).collect();
         lines.sort_by_key(|line| line.0);
         assert_eq!(lines, [
@@ -898,16 +944,22 @@ mod tests {
     /// Without a word from the network, a return alone says what was sent.
     #[test]
     fn a_return_and_what_this_app_knows_explain_what_was_sent() {
-        let (me, them) = (AccountId([1; 32]), AccountId([2; 32]));
+        let (me, them) = (orien_crypto::Hash32([1; 32]), orien_crypto::Hash32([2; 32]));
         let item = |income, amount, seq| Received { epoch: 5, time: Some(9), income, amount, counterparty: Some(them), order: Some((me, seq)) };
         let received = vec![item(Income::Sent, 500, 1), item(Income::Refund, 499, 1), item(Income::Sent, 70, 2), item(Income::Sent, 30, 3)];
         let trades = Trades { agents: BTreeSet::new(), sold: [format!("{me}/2")].into() };
-        assert!(unexplained(&received, &trades, 3));
-        assert!(!unexplained(&received, &trades, asked_to(&received)));
-        assert!(!unexplained(&received[..3], &trades, 0));
         let mut account = Account::default();
+        assert!(unexplained(&account, &received, &trades, 3));
+        assert!(!unexplained(&account, &received, &trades, asked_to(&account, &received)));
+        assert!(!unexplained(&account, &received[..3], &trades, 0));
         merge_history(&mut account, 6, &[], received, &|amount| if amount == 0 { 1 } else { 9 }, &trades);
         let lines: Vec<_> = account.entries.iter().map(|e| (e.amount, e.fee, e.note.as_deref())).collect();
         assert_eq!(lines, [(500, 1, Some(SELL)), (499, 0, None), (70, 9, Some(SOLD)), (30, 9, None)]);
+        // One already on record is asked about too, and takes its words later.
+        assert!(unexplained(&account, &[], &Trades::default(), 3));
+        assert_eq!(asked_to(&account, &[]), 4);
+        let later = Trades { agents: BTreeSet::new(), sold: [format!("{me}/3")].into() };
+        merge_history(&mut account, 7, &[], vec![], &|_| 9, &later);
+        assert_eq!(account.entries[3].note.as_deref(), Some(SOLD));
     }
 }
