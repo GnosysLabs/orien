@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AgentPrompt } from '@/components/AgentPrompt'
 import { CopyText } from '@/components/CopyText'
 import { DISCORD } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
@@ -103,9 +104,62 @@ ExecStart=/home/orien/.orien/bin/orien node -k /home/orien/validator.key -d /hom
 Restart=always
 RestartSec=5
 LimitNOFILE=45000
+LimitNPROC=24000
+TasksMax=24000
 
 [Install]
 WantedBy=multi-user.target`
+
+/** What people give their AI agent so that it sets a validator up for them.
+ * It follows the steps below, so change both together. Everything that uses
+ * the wallet is left to the person, and the rules that protect the stake come
+ * first. */
+const AGENT_PROMPT = `Set up an Orien validator for me on a Linux server. Orien is a cryptocurrency and its coin is ORN. Read the guide first: https://orien.network/developers/validators/ If it says something other than this prompt, tell me before you go on.
+
+RULES
+- Never ask for my wallet's 24-word recovery phrase or its password, and never open my wallet file. I run every command that uses my wallet myself, in a terminal you can't read.
+- Never run two copies of a validator with the same key, not even for a moment. Never start one with an older copy of its data folder, and never restore its server from a snapshot or backup. Any of these can cost me my stake.
+- If the server already has an Orien validator, a validator.key or a validator data folder, stop and ask me. Never delete, move or replace them.
+- Never print or share what is inside validator.key.
+- Don't lock me out of the server: allow the SSH port before you turn on or change a firewall.
+- Do one step at a time and check that it worked. If you can't run commands yourself, give them to me one at a time and wait for what they print.
+
+ASK ME FIRST, all in one message, then wait for my answers
+1. How do you reach the server, or are you already on it? It needs a fixed public address. Suggested: 4 processor cores, 4 GB of memory or more, a 40 GB SSD, 100 Mbit/s and 10 TB of traffic a month.
+2. Which public address or domain name will others reach it at? Below, HOST stands for it.
+3. How much ORN will I stake? At least 10,000, all of it mine, with a little more in the wallet for fees. Unstaking takes a week. Below, AMOUNT stands for it.
+4. What commission do I want, from 0 to 50 percent? Below, PERCENT stands for it.
+
+STEPS
+1. Check the server: Linux on x86_64 or arm64, the sizes above, a clock set from the network (timedatectl), nothing on TCP port 7100, and no miner running.
+2. Create a user named orien with the home folder /home/orien. As that user, run: curl -fsSL https://orien.network/install.sh | sh
+   The program is then /home/orien/.orien/bin/orien. It must keep belonging to that user, because it installs its own updates. Leave those on.
+3. As that user, make the validator's key: /home/orien/.orien/bin/orien keygen /home/orien/validator.key
+   Only that user may read it (chmod 600).
+4. Open TCP port 7100 to every address in the server's firewall. If my hosting company or home router has a firewall of its own, tell me exactly what to open there.
+5. Save this as /etc/systemd/system/orien-validator.service:
+
+${SERVICE}
+
+   Then run: sudo systemctl daemon-reload && sudo systemctl enable --now orien-validator
+   Read its log: journalctl -u orien-validator -n 50
+   As the orien user, run: /home/orien/.orien/bin/orien validator health --data /home/orien/data
+   Fix what it warns about. "Public access unknown" is normal before staking.
+6. Check it from outside, on my own computer. Have me install orien there with the same command as in step 2 (on Windows, in PowerShell: irm https://orien.network/install.ps1 | iex), open a new terminal and run: orien ping HOST:7100
+   It must answer before I stake. If it doesn't, find out why and fix it.
+7. Staking, on my own computer, never on the server. Help me copy validator.key there. Then give me these commands one at a time, say what each one does, and let me run them myself:
+   orien wallet restore
+   (asks for my recovery phrase; skip it if orien already has my wallet there)
+   orien wallet password
+   orien balance
+   orien stake --amount AMOUNT --validator-key validator.key --address HOST:7100
+   orien commission --percent PERCENT
+   Tell me not to send anything from this wallet in another app meanwhile. HOST must be the public address, never 0.0.0.0 or a home network address. Once the stake is final, have me delete the copy of validator.key from my computer. The one on the server stays.
+8. After the next checkpoint, within the hour, have me run: orien status
+   My validator must be in the list. It joins if its stake is among the 33 largest. Then run the health check from step 5 again.
+9. Tell me what is left for me in Orien Wallet: sign in to Orien Network with the wallet that staked, link it to my profile, then open Staking, "Your validator", and add a name. Suggest that I say hello on the Orien Discord with the validator's address: ${DISCORD}
+
+Finish with a short summary: where the key and the data folder are, how to read the log and check the validator's health, and the rules above that protect my stake.`
 
 function Code({ children }: { children: string }) {
   return <code className="num [overflow-wrap:anywhere] rounded-md border border-line bg-bg px-1.5 py-0.5 text-[0.85em] text-ink">{children}</code>
@@ -153,6 +207,7 @@ export default function ValidatorsPage() {
           and share the fees. Anyone with enough ORN can run one, with the orien command, the network’s own program.
         </p>
         <p className="text-sm text-muted">Already running one? <Link href="#health">Check validator health</Link></p>
+        <p className="text-sm text-muted"><Link href="#agent">Have your AI agent set up your validator</Link></p>
       </header>
 
       <Section title="What it takes">
@@ -181,6 +236,18 @@ export default function ValidatorsPage() {
           </dl>
           <p>
             A busier network needs more, so check your server’s load and traffic now and then.
+          </p>
+        </Section>
+      </section>
+
+      <section id="agent" className="scroll-mt-24">
+        <Section title="Have your AI agent set up your validator">
+          <p>
+            Give this prompt to an AI agent that can run commands, such as Claude Code or Codex. It asks you a few questions, sets up the server and checks each step.
+          </p>
+          <AgentPrompt text={AGENT_PROMPT} talk="Talk to me in English." />
+          <p>
+            You run the commands that use your wallet yourself. Never give an AI agent your recovery phrase, and read what it wants to run before you allow it.
           </p>
         </Section>
       </section>
@@ -320,7 +387,8 @@ export default function ValidatorsPage() {
           <pre className="num overflow-auto rounded-xl border border-line bg-bg p-4 text-xs leading-relaxed text-ink">{SERVICE}</pre>
           <CopyText text="sudo systemctl enable --now orien-validator" />
           <p>
-            <Code>LimitNOFILE</Code> gives it the open files it needs. <Code>journalctl -u orien-validator -f</Code>{' '}
+            <Code>LimitNOFILE</Code> gives it the open files it needs. <Code>LimitNPROC</Code> and{' '}
+            <Code>TasksMax</Code> give it the threads it needs. <Code>journalctl -u orien-validator -f</Code>{' '}
             shows what it is doing.
           </p>
         </Section>

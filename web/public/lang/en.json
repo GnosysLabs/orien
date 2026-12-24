@@ -4195,5 +4195,11 @@
   "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.": "A 40 GB SSD, mostly for the system. The validator’s own records are small: 13 MB after more than a month.",
   "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.": "100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.",
   "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.": "10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.",
-  "A busier network needs more, so check your server’s load and traffic now and then.": "A busier network needs more, so check your server’s load and traffic now and then."
+  "A busier network needs more, so check your server’s load and traffic now and then.": "A busier network needs more, so check your server’s load and traffic now and then.",
+  "Have your AI agent set up your validator": "Have your AI agent set up your validator",
+  "Give this prompt to an AI agent that can run commands, such as Claude Code or Codex. It asks you a few questions, sets up the server and checks each step.": "Give this prompt to an AI agent that can run commands, such as Claude Code or Codex. It asks you a few questions, sets up the server and checks each step.",
+  "Talk to me in English.": "Talk to me in English.",
+  "You run the commands that use your wallet yourself. Never give an AI agent your recovery phrase, and read what it wants to run before you allow it.": "You run the commands that use your wallet yourself. Never give an AI agent your recovery phrase, and read what it wants to run before you allow it.",
+  "Copy the prompt": "Copy the prompt",
+  "give it the threads it needs.": "give it the threads it needs."
 }
