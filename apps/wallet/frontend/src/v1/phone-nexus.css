@@ -63,3 +63,5 @@
 .phone-nexus .nexus .quotes b { overflow-wrap: anywhere; }
 /* Its Back is the standard one; Nexus's own .icon size must not shrink it. */
 .v1-addon-host .phone-nexus .nexus > header .v1-back { width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--dim); }
+/* The old page styles every header as its own title bar; the chart's keeps the look it has on the Exchange. */
+.phone-nexus .nexus .chart header { height: auto; margin: 0; padding: 0 var(--gx); }

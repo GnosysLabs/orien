@@ -28,6 +28,16 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-24',
     products: ['wallet'],
+    title: 'Candles in Nexus, in your currency',
+    changes: [
+      'The ORN market in Nexus has the same candle chart as the Exchange, with 1 hour, 4 hour and 1 day candles.',
+      'Its prices, orders and trades are in your currency instead of SOL or USDT. On phones, the coins in Nexus follow your currency too.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-24',
+    products: ['wallet'],
     version: '2.9.0',
     title: 'Stake only where your ORN still earns',
     changes: [
