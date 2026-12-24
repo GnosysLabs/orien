@@ -74,6 +74,10 @@ export function sampleSolana(accounts: Snapshot[], selected: () => Snapshot) {
       const value = amount === null ? (asset === 'SOL' ? balance - fee : balance) : amountOf(amount, asset);
       const total = asset === 'SOL' ? value + fee : value;
       if (value <= 0n || total > balance || sol < fee) throw `Not enough ${asset} for this amount and Solana's fee.`;
+      // Solana's own rule: a wallet is left with nothing, or at least this much.
+      const least = 329_600n;
+      if (asset === 'SOL' && total < balance && balance - total < least)
+        throw `This leaves too little SOL in your wallet. Press Max to send it all, or send ${show(balance - fee - least, 'SOL')} SOL or less.`;
       send = { id: ++sendId, owner, asset, recipient: to, amount: show(value, asset), fee: show(fee, 'SOL') + ' SOL',
         total: show(total, asset) + ' ' + asset, after: show(balance - total, asset) + ' ' + asset, account_deposit: null };
       return send;

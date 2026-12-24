@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "오늘 비율 기준입니다. 스테이킹하는 사람이 늘면 줄어들므로 약속된 금액이 아닙니다.",
   "Earnings can't be worked out right now. Try again in a moment.": "지금은 수익을 계산할 수 없습니다. 잠시 후 다시 시도하세요.",
   "Couldn’t read {0}, so the total leaves it out.": "{0} 지갑을 읽을 수 없어 합계에서 빠졌습니다.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "프로필에 연결된 지갑을 불러올 수 없어 합계에서 일부가 빠졌을 수 있습니다."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "프로필에 연결된 지갑을 불러올 수 없어 합계에서 일부가 빠졌을 수 있습니다.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "지갑에 남는 SOL이 너무 적습니다. 최대를 눌러 전부 보내거나 {0} SOL 이하로 보내세요.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "지갑에 남는 SOL이 너무 적습니다. 최대를 눌러 전부 보내세요.",
+  "That wallet is empty. Send it at least {0} SOL.": "비어 있는 지갑입니다. {0} SOL 이상 보내세요."
 }

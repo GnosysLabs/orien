@@ -1189,7 +1189,16 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "此应用需要较新的 Orien Wallet。请更新 Orien Wallet 以添加。",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必须是 Orien Wallet 版本，例如 1.11.0。",
   "This app needs a newer Orien Wallet": "此应用需要较新的 Orien Wallet",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送。",
   "_patterns": [
+    [
+      "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
+      "这样钱包里剩下的 SOL 太少。点“最大”全部发送，或发送不超过 {0} SOL。"
+    ],
+    [
+      "^That wallet is empty\\. Send it at least ([0-9.]+) SOL\\.$",
+      "对方钱包是空的，请至少发送 {0} SOL。"
+    ],
     [
       "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
       "由于重复发送消息，已暂停公开发言。请在一分钟后重试。"

@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "По сегодняшней ставке. Она снижается, когда в стейкинг приходит больше людей, поэтому это не обещание.",
   "Earnings can't be worked out right now. Try again in a moment.": "Сейчас не удаётся рассчитать доход. Повторите попытку чуть позже.",
   "Couldn’t read {0}, so the total leaves it out.": "Не удалось прочитать {0}, поэтому в сумме этого нет.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Не удалось загрузить кошельки, привязанные к вашему профилю, поэтому в сумме могут быть не все."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Не удалось загрузить кошельки, привязанные к вашему профилю, поэтому в сумме могут быть не все.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "В кошельке останется слишком мало SOL. Нажмите «Макс.», чтобы отправить всё, или отправьте не больше {0} SOL.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "В кошельке останется слишком мало SOL. Нажмите «Макс.», чтобы отправить всё.",
+  "That wallet is empty. Send it at least {0} SOL.": "Этот кошелёк пуст. Отправьте не меньше {0} SOL."
 }

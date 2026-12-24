@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "Bugünkü oranla. Daha çok kişi stake ettikçe düşer, bu yüzden bir vaat değildir.",
   "Earnings can't be worked out right now. Try again in a moment.": "Kazanç şu anda hesaplanamıyor. Birazdan yeniden deneyin.",
   "Couldn’t read {0}, so the total leaves it out.": "{0} okunamadı, bu yüzden toplama dahil değil.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Profilinize bağlı cüzdanlar yüklenemedi, bu yüzden toplamda eksikler olabilir."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Profilinize bağlı cüzdanlar yüklenemedi, bu yüzden toplamda eksikler olabilir.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "Cüzdanınızda çok az SOL kalıyor. Hepsini göndermek için Maks’a basın veya en fazla {0} SOL gönderin.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "Cüzdanınızda çok az SOL kalıyor. Hepsini göndermek için Maks’a basın.",
+  "That wallet is empty. Send it at least {0} SOL.": "Bu cüzdan boş. En az {0} SOL gönderin."
 }

@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "按今天的收益率计算。质押的人越多，收益率越低，因此这不是承诺。",
   "Earnings can't be worked out right now. Try again in a moment.": "目前无法计算收益。请稍后再试。",
   "Couldn’t read {0}, so the total leaves it out.": "无法读取 {0}，因此未计入总额。",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "无法加载与你的个人资料关联的钱包，因此总额可能有遗漏。"
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "无法加载与你的个人资料关联的钱包，因此总额可能有遗漏。",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送，或发送不超过 {0} SOL。",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送。",
+  "That wallet is empty. Send it at least {0} SOL.": "对方钱包是空的，请至少发送 {0} SOL。"
 }

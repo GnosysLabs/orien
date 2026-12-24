@@ -1189,7 +1189,16 @@
   "This app needs a newer Orien Wallet. Update Orien Wallet to add it.": "इस ऐप को नया Orien Wallet चाहिए। इसे जोड़ने के लिए Orien Wallet अपडेट करें।",
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet एक Orien Wallet संस्करण होना चाहिए, जैसे 1.11.0।",
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ।",
   "_patterns": [
+    [
+      "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
+      "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ, या {0} SOL या उससे कम भेजें।"
+    ],
+    [
+      "^That wallet is empty\\. Send it at least ([0-9.]+) SOL\\.$",
+      "वह वॉलेट खाली है। उसमें कम से कम {0} SOL भेजें।"
+    ],
     [
       "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
       "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर रोक लगी है। एक मिनट बाद फिर कोशिश करें।"

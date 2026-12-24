@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "आज की दर पर। ज़्यादा लोगों के स्टेक करने पर यह घटती है, इसलिए यह कोई वादा नहीं है।",
   "Earnings can't be worked out right now. Try again in a moment.": "अभी कमाई का हिसाब नहीं लगाया जा सकता। थोड़ी देर में फिर कोशिश करें।",
   "Couldn’t read {0}, so the total leaves it out.": "{0} को पढ़ा नहीं जा सका, इसलिए वह कुल में शामिल नहीं है।",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "आपकी प्रोफ़ाइल से लिंक किए गए वॉलेट लोड नहीं हुए, इसलिए कुल में कुछ छूट सकते हैं।"
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "आपकी प्रोफ़ाइल से लिंक किए गए वॉलेट लोड नहीं हुए, इसलिए कुल में कुछ छूट सकते हैं।",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ, या {0} SOL या उससे कम भेजें।",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ।",
+  "That wallet is empty. Send it at least {0} SOL.": "वह वॉलेट खाली है। उसमें कम से कम {0} SOL भेजें।"
 }

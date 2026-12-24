@@ -7,6 +7,7 @@
   import PaymentAddress from './PaymentAddress.svelte';
   import PaymentSummary from './PaymentSummary.svelte';
   import SaveContact from './SaveContact.svelte';
+  import { sendMessage } from './copy.ts';
   import CopyButton from '../../components/CopyButton.svelte';
   import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
@@ -19,7 +20,7 @@
     close: () => void; refreshWallet: () => Promise<void> | undefined; sending: boolean;
   } = $props();
 
-  const { t } = display();
+  const { t, format } = display();
   const owner = untrack(() => snapshot.overview.address);
   const payer = $derived(snapshot.solanaAddress);
   let quotedPayer = $state<string | null>();
@@ -107,7 +108,7 @@
       else review = result;
     } catch (error) {
       maximum = undefined;
-      issue = String(error);
+      issue = sendMessage(String(error), t, format);
       if (active) await status();
     } finally { quoting = false; }
   }

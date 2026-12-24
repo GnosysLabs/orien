@@ -2610,5 +2610,8 @@
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "Tegen het tarief van vandaag. Het daalt als meer mensen staken, dus het is geen belofte.",
   "Earnings can't be worked out right now. Try again in a moment.": "De opbrengst kan nu niet worden berekend. Probeer het zo opnieuw.",
   "Couldn’t read {0}, so the total leaves it out.": "Kan {0} niet lezen, dus dat telt niet mee in het totaal.",
-  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Kan de wallets die aan je profiel zijn gekoppeld niet laden, dus er kunnen er in het totaal ontbreken."
+  "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Kan de wallets die aan je profiel zijn gekoppeld niet laden, dus er kunnen er in het totaal ontbreken.",
+  "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen, of verstuur {0} SOL of minder.",
+  "This leaves too little SOL in your wallet. Press Max to send it all.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen.",
+  "That wallet is empty. Send it at least {0} SOL.": "Die wallet is leeg. Verstuur minstens {0} SOL."
 }

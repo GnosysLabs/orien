@@ -120,9 +120,34 @@ mod tests {
     use std::net::TcpListener;
 
     #[test]
+    fn sends_solana_is_sure_to_refuse_are_stopped() {
+        const LEAST: u64 = 890_880;
+        const FEE: u64 = 5_000;
+        let empty = |balance, units| sure_to_fail(balance, units, FEE, 0, LEAST);
+        // The transfer that failed on 24 December 2026: 0.00010855 SOL left.
+        let had = 1_069_113_550;
+        assert_eq!(empty(had, 1_069_000_000).unwrap(), "This leaves too little SOL in your wallet. Press Max to send it all, or send 1.06821767 SOL or less.");
+        // The amount it offers goes through, and one lamport more doesn't.
+        assert_eq!(empty(had, 1_068_217_670), None);
+        assert!(empty(had, 1_068_217_671).is_some());
+        // Max leaves nothing, which Solana allows.
+        assert_eq!(empty(had, had - FEE), None);
+        assert!(empty(had, had - FEE - 1).is_some());
+        // An empty wallet can't be given less than the least, others can.
+        assert_eq!(empty(had, LEAST - 1).unwrap(), "That wallet is empty. Send it at least 0.00089088 SOL.");
+        assert_eq!(empty(had, LEAST), None);
+        assert_eq!(sure_to_fail(had, 1, FEE, LEAST, LEAST), None);
+        // No smaller amount would do either: only Max is offered.
+        assert_eq!(empty(1_500_000, 1_000_000).unwrap(), "This leaves too little SOL in your wallet. Press Max to send it all.");
+        assert_eq!(sure_to_fail(LEAST, 1_000, FEE, LEAST, LEAST).unwrap(), "This leaves too little SOL in your wallet. Press Max to send it all.");
+    }
+
+    #[test]
     fn reviews_once_and_recovers_an_unacknowledged_transfer() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
+        let recipient = solana::text(&Keypair::random().pubkey());
+        let paid = recipient.clone();
         let worker = std::thread::spawn(move || {
             let mut message = String::new();
             loop {
@@ -143,8 +168,10 @@ mod tests {
                 let method = request["method"].as_str().unwrap();
                 let result = match method {
                     "getAccountInfo" => json!({ "value": null }),
+                    "getBalance" if request["params"][0] == paid => json!({ "value": 0 }),
                     "getBalance" => json!({ "value": 2_000_000_000_u64 }),
                     "getLatestBlockhash" => json!({ "value": { "blockhash": solana::text(&[7; 32]), "lastValidBlockHeight": 99 } }),
+                    "getMinimumBalanceForRentExemption" => json!(890_880),
                     "getFeeForMessage" => {
                         message = request["params"][0].as_str().unwrap().to_string();
                         json!({ "value": 5_000 })
@@ -175,13 +202,17 @@ mod tests {
         let owner = wallet.address().to_string();
         let _ = crate::assets::devnet_address(&dir, &path, &owner, None).unwrap();
         wallet.set_password(Some("fixture-password")).unwrap();
-        let recipient = solana::text(&Keypair::random().pubkey());
         let network = Solana::with(&[&url], None);
         let mut review = None;
         let quote = prepare(&mut review, &network, &dir, &path, owner.clone(), &recipient, SendAsset::Sol, Some("1.25")).unwrap();
         assert_eq!(quote.fee, "0.000005");
         assert_eq!(quote.total, "1.250005");
         assert_eq!(quote.after, "0.749995");
+        // Sends Solana is sure to refuse never get as far as a review.
+        let mut refused = |amount| prepare(&mut review, &network, &dir, &path, owner.clone(), &recipient, SendAsset::Sol, Some(amount)).err().unwrap();
+        assert_eq!(refused("1.9999"), "This leaves too little SOL in your wallet. Press Max to send it all, or send 1.99910412 SOL or less.");
+        assert_eq!(refused("0.0005"), "That wallet is empty. Send it at least 0.00089088 SOL.");
+        assert!(review.is_none());
         let quote = prepare(&mut review, &network, &dir, &path, owner.clone(), &recipient, SendAsset::Sol, None).unwrap();
         assert_eq!(quote.amount, "1.999995");
         assert_eq!(quote.after, "0");
@@ -219,6 +250,22 @@ pub struct AppQuote {
     pub deposit: Option<String>,
 }
 
+/// [`prepare`] for an app's payment, whose amount the person can't change:
+/// there's no Max to press.
+fn prepare_for_app(
+    review: &mut Option<Prepared>,
+    network: &Solana,
+    dir: &Path,
+    path: &Path,
+    owner: String,
+    to: &str,
+    asset: SendAsset,
+    amount: &str,
+) -> Result<DevnetQuote, String> {
+    prepare(review, network, dir, path, owner, to, asset, Some(amount))
+        .map_err(|problem| if problem.starts_with(TOO_LITTLE_LEFT) { format!("{TOO_LITTLE_LEFT} Add some SOL first.") } else { problem })
+}
+
 /// Checks and prices a payment an app asked for.
 pub fn app_quote(app: &AppHandle, to: &str, asset: SendAsset, amount: &str, memo: &str) -> Result<AppQuote, String> {
     let dir = crate::folder(app)?;
@@ -227,7 +274,7 @@ pub fn app_quote(app: &AppHandle, to: &str, asset: SendAsset, amount: &str, memo
     let network = crate::solswaps::network().first_answer();
     let mut slot = APP_REVIEW.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut review = None;
-    let quote = prepare(&mut review, &network, &dir, &path, owner, to, asset, Some(amount))?;
+    let quote = prepare_for_app(&mut review, &network, &dir, &path, owner, to, asset, amount)?;
     let mut plan = review.ok_or("The payment couldn't be prepared.")?;
     if !memo.is_empty() {
         let program = solana::address(MEMO_PROGRAM).map_err(|error| error.to_string())?;
@@ -256,7 +303,7 @@ pub fn app_send(app: &AppHandle, quote_id: u64, password: Option<&str>) -> Resul
         Err(problem) if problem == "review: again" => {
             // The same payment, with a fresh blockhash.
             let mut again = None;
-            let fresh = prepare(&mut again, &network, &dir, &path, owner.clone(), &recipient, asset, Some(&amount))?;
+            let fresh = prepare_for_app(&mut again, &network, &dir, &path, owner.clone(), &recipient, asset, &amount)?;
             let mut plan = again.ok_or("The payment couldn't be prepared.")?;
             if !memo.is_empty() {
                 let program = solana::address(MEMO_PROGRAM).map_err(|error| error.to_string())?;
