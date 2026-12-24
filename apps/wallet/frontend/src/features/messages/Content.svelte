@@ -170,7 +170,7 @@
   .mention bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .mention.me { background: color-mix(in srgb, currentColor 32%, transparent); }
   /* The skins that are dark on every theme (looks.css): OrienBot's mark stays dark on its light face. */
-  :global(:is(.look-stars, .look-twinkle, .look-deepsky, .look-goldleaf, .look-rain)) .mention { --background: #14121f; }
+  :global(:is(.look-stars, .look-twinkle, .look-deepsky, .look-goldleaf, .look-rain)) .mention { --background: #14121f; --accent: var(--ink); }
   button.mention { cursor: pointer; }
   button.mention:hover { background: color-mix(in srgb, currentColor 23%, transparent); }
   button.mention.me:hover { background: color-mix(in srgb, currentColor 40%, transparent); }
