@@ -5,7 +5,7 @@
   container-type: inline-size; font-size: 13px; font-variant-numeric: tabular-nums;
   color: var(--ink); overflow-wrap: normal;
 }
-.nexus > header, .nexus h1, .nexus .title, .nexus .moves, .nexus .tools, .nexus .lead,
+.nexus > header, .nexus h1, .nexus .title, .nexus .moves, .nexus :where(main) .tools, .nexus .lead,
 .nexus .line, .nexus footer, .nexus .notice { display: flex; align-items: center; gap: 10px; }
 .nexus > header { padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); color: var(--dim); white-space: nowrap; }
 .nexus .drag { flex: 1; align-self: stretch; }
@@ -91,18 +91,19 @@
 .nexus .tile .story b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .nexus button.story:hover b { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Tracker pages and catalogue. */
+/* Tracker pages and catalogue. The top bar has a .tools of its own (Desktop.svelte), with the bell and
+   the profile menu in it: `main` keeps these rules off it. */
 .nexus .detail, .nexus .catalog { padding: 0 var(--pad) 24px; flex: 1 0 auto; min-width: 0; }
 .nexus .detail { padding-top: 18px; }
 .nexus .detail > .facts { margin: 0 calc(-1 * var(--pad)); padding: 6px var(--pad) 24px; border-bottom: 1px solid var(--stroke); }
 .nexus .detail .facts b { font-size: 20px; }
 .nexus .detail .lead { margin: 12px 0; }
 .nexus .detail .lead strong { font-size: 34px; }
-.nexus .tools { margin-inline: calc(-1 * var(--pad)); padding: 12px var(--pad); border-bottom: 1px solid var(--stroke); gap: 8px; flex-wrap: wrap; }
+.nexus :where(main) .tools { margin-inline: calc(-1 * var(--pad)); padding: 12px var(--pad); border-bottom: 1px solid var(--stroke); gap: 8px; flex-wrap: wrap; }
 .nexus .detail > .tools:first-child { margin-top: -18px; }
-.nexus .tools button:not(.action,.icon) { color: var(--dim); padding: 7px 11px; font-size: 12.5px; font-weight: 520; border-radius: 7px; }
-.nexus .tools button.chosen:not(.icon) { color: var(--active-ink, var(--ink)); background: var(--selected); }
-.nexus .tools button:hover:not(.icon,.primary,.chosen) { color: var(--ink); background: var(--surface); }
+.nexus :where(main) .tools button:not(.action,.icon) { color: var(--dim); padding: 7px 11px; font-size: 12.5px; font-weight: 520; border-radius: 7px; }
+.nexus :where(main) .tools button.chosen:not(.icon) { color: var(--active-ink, var(--ink)); background: var(--selected); }
+.nexus :where(main) .tools button:hover:not(.icon,.primary,.chosen) { color: var(--ink); background: var(--surface); }
 .nexus input, .nexus .search { width: auto; background: var(--surface); padding: 7px 10px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; }
 .nexus input { max-width: 190px; }
 .nexus .search { display: flex; align-items: center; gap: 8px; color: var(--dim); margin-left: auto; }
@@ -171,6 +172,6 @@
 .nexus .select.full { justify-content: space-between; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: inherit; font-weight: inherit; }
 .nexus .select.full:not(:hover, [aria-expanded="true"]) { background: var(--surface); }
 .nexus form .select.full { flex: 1 1 160px; width: auto; }
-.nexus .tools .select.full { flex: none; width: 112px; min-height: 36px; border-radius: 8px; }
+.nexus :where(main) .tools .select.full { flex: none; width: 112px; min-height: 36px; border-radius: 8px; }
 .phone-nexus .nexus .select.full { font-size: 16px; min-height: 44px; }
 .phone-nexus .nexus .nx-field { font-size: 16px; min-height: 44px; }
