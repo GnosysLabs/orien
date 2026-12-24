@@ -21,10 +21,10 @@ const FIGURES: [string, React.ReactNode][] = [
     </>,
   ],
   [
-    'Computer',
+    'Server',
     <>
-      A Linux or Mac computer that stays on and online, with an internet address others can reach and one open TCP
-      port. It needs about 45,000 open files: each connection uses a thread and two.
+      A Linux server rented in a data centre, not a home computer. It needs a public internet address that stays the
+      same, one open TCP port and about 45,000 open files: each connection uses a thread and two.
     </>,
   ],
 ]
@@ -113,13 +113,14 @@ WantedBy=multi-user.target`
  * It follows the steps below, so change both together. Everything that uses
  * the wallet is left to the person, and the rules that protect the stake come
  * first. */
-const AGENT_PROMPT = `Set up an Orien validator for me on a Linux server. Orien is a cryptocurrency and its coin is ORN. Read the guide first: https://orien.network/developers/validators/ If it says something other than this prompt, tell me before you go on.
+const AGENT_PROMPT = `Set up an Orien validator for me on a Linux server rented in a data centre. Orien is a cryptocurrency and its coin is ORN. Read the guide first: https://orien.network/developers/validators/ If it says something other than this prompt, tell me before you go on.
 
 RULES
 - Never ask for my wallet's 24-word recovery phrase or its password, and never open my wallet file. I run every command that uses my wallet myself, in a terminal you can't read.
 - Never run two copies of a validator with the same key, not even for a moment. Never start one with an older copy of its data folder, and never restore its server from a snapshot or backup. Any of these can cost me my stake.
 - If the server already has an Orien validator, a validator.key or a validator data folder, stop and ask me. Never delete, move or replace them.
 - Never print or share what is inside validator.key.
+- A validator doesn't belong on a home computer or a home internet connection. If that is what I give you, stop and tell me to rent a server.
 - Don't lock me out of the server: allow the SSH port before you turn on or change a firewall.
 - Do one step at a time and check that it worked. If you can't run commands yourself, give them to me one at a time and wait for what they print.
 
@@ -135,7 +136,7 @@ STEPS
    The program is then /home/orien/.orien/bin/orien. It must keep belonging to that user, because it installs its own updates. Leave those on.
 3. As that user, make the validator's key: /home/orien/.orien/bin/orien keygen /home/orien/validator.key
    Only that user may read it (chmod 600).
-4. Open TCP port 7100 to every address in the server's firewall. If my hosting company or home router has a firewall of its own, tell me exactly what to open there.
+4. Open TCP port 7100 to every address in the server's firewall. If my hosting company has a firewall of its own, tell me exactly what to open there.
 5. Save this as /etc/systemd/system/orien-validator.service:
 
 ${SERVICE}
@@ -223,6 +224,9 @@ export default function ValidatorsPage() {
       <section id="server" className="scroll-mt-24">
         <Section title="The server to get">
           <p>
+            Rent a Linux server in a data centre. Don’t run a validator on a home computer: it has to stay online day and night, at an address that never changes, and it sends a lot of traffic.
+          </p>
+          <p>
             These are the sizes we suggest, with room to spare over what our own four validators used in December 2026.
           </p>
           <dl className="divide-y divide-line rounded-xl border border-line">
@@ -254,7 +258,7 @@ export default function ValidatorsPage() {
       <Section title="Set it up">
         <ol className="space-y-7">
           <Step n={1} title="Install orien">
-            <p>On the computer that will run the validator:</p>
+            <p>On the server that will run the validator:</p>
             <CopyText text="curl -fsSL https://orien.network/install.sh | sh" />
             <p>
               It installs the orien command and the network’s genesis file in <Code>~/.orien</Code>, after checking
@@ -273,8 +277,8 @@ export default function ValidatorsPage() {
             <p>
               A validator uses <strong>one TCP port</strong>, 7100 unless you choose another. Both other validators and
               wallets reach it there: wallets ask it for balances and status and send it payments to vote on. Allow
-              incoming connections to that port <strong>from every address</strong>, in the computer’s firewall and, at
-              home, in your router’s port forwarding.
+              incoming connections to that port <strong>from every address</strong>, in the server’s own firewall
+              and, if it has one, in your hosting company’s.
             </p>
             <p>
               A validator that turns wallets away still signs checkpoints, but every wallet counts it as unreachable.
@@ -324,7 +328,7 @@ export default function ValidatorsPage() {
           </Step>
 
           <Step n={5} title="Check it from outside">
-            <p>From another computer, on another network, such as a phone’s hotspot:</p>
+            <p>From your own computer, not the server:</p>
             <CopyText text="orien ping HOST:7100" />
             <p>
               <Code>HOST</Code> is the validator’s public internet address or a domain name pointing to it. It must say
@@ -334,8 +338,8 @@ export default function ValidatorsPage() {
               <p className="font-semibold text-ink">If it doesn’t answer</p>
               <ul className="list-disc space-y-1.5 pl-5">
                 <li>
-                  <strong>Timed out, or connection refused:</strong> the port isn’t open yet. Check the firewall, the
-                  router’s port forwarding, and that the validator is running.
+                  <strong>Timed out, or connection refused:</strong> the port isn’t open yet. Check the server’s
+                  firewall, your hosting company’s firewall, and that the validator is running.
                 </li>
                 <li>
                   <strong>Connection reset or closed.</strong> Check for refused connections in <Code>orien validator health</Code>.
@@ -380,8 +384,7 @@ export default function ValidatorsPage() {
       <section id="service" className="scroll-mt-24">
         <Section title="Keep it running">
           <p>
-            On Linux, a systemd service starts the validator with the computer and brings it back if it stops. Save
-            this as <Code>/etc/systemd/system/orien-validator.service</Code>, with your own user and paths:
+            A systemd service starts the validator with the server and brings it back if it stops. Save this as <Code>/etc/systemd/system/orien-validator.service</Code>, with your own user and paths:
           </p>
           <pre className="num overflow-auto rounded-xl border border-line bg-bg p-4 text-xs leading-relaxed text-ink">{SERVICE}</pre>
           <CopyText text="sudo systemctl enable --now orien-validator" />
@@ -408,7 +411,7 @@ export default function ValidatorsPage() {
             keys are used. Never go back to an older copy of it: the validator would use those keys again.
           </li>
           <li>
-            <strong>Moving to a new computer:</strong> stop the old one for good first, then move the key file and the
+            <strong>Moving to a new server:</strong> stop the old one for good first, then move the key file and the
             data folder together, and start it on the new one.
           </li>
           <li>
