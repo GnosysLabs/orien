@@ -4,14 +4,14 @@
   import { useRobot } from '../../services/robots.ts';
   import Picture from './Picture.svelte';
 
-  // A group's icon: the first face big in front, up to two more peeking out
-  // behind. One face alone carries the group badge, so it isn't taken for a direct message.
+  // A group's icon: the first face a little bigger in front, up to two more
+  // behind it. One face alone carries the group badge, so it isn't taken for a direct message.
   let { faces, load, size }: { faces: Person[]; load?: Messenger['picture']; size: number } = $props();
   const robot = useRobot();
 
   type Spot = [left: number, top: number, width: number];
   // Shares of the icon's size, by how many faces there are, the front one first.
-  const SPOTS: Spot[][] = [[], [[0, 0, .8]], [[0, .2, .8], [.5, 0, .5]], [[.12, .26, .74], [.54, 0, .46], [0, 0, .46]]];
+  const SPOTS: Spot[][] = [[], [[0, 0, .8]], [[0, .34, .66], [.44, 0, .56]], [[.2, .4, .6], [.52, 0, .48], [0, 0, .48]]];
   const BADGE: Spot = [.54, .54, .46];
   const spots = $derived(SPOTS[Math.min(faces.length, 3)]!);
 
