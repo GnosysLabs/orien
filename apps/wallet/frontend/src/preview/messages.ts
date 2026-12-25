@@ -11,7 +11,7 @@ import { sampleWorld } from './world.ts';
 import { sampleAdventure } from './battle.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
-import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { chatKey, newestTalk, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 /** Shouts made in the preview, newest first, for the Rays sheet's activity. */
 export const sampleShouts: { id: number; at: number; rays: number; message: string; ended: boolean }[] = [];
@@ -652,7 +652,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async inbox() { return copy({ ...inbox, room: { ...room, shout: liveShout() } }); },
     async world(_viewer, district) { return copy(village(district)); },
     async status() {
-      const latest = room.messages.at(-1);
+      const latest = newestTalk(room.messages);
       const unread = inbox.conversations.find(c => c.unread && c.last);
       return { me: me.id, notice: unread ? { conversation: unread.id, message: unread.last!.id } : undefined, roomRead: inbox.roomRead ?? 0, latest: latest?.id, mine: latest?.mine,
         privateUnread: [...inbox.groups, ...inbox.conversations].filter(c => c.unread).length };

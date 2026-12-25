@@ -1,4 +1,4 @@
-import type { Action, Chat, Cursor, Messenger, Receipt, TextRequest } from '../services/messages.ts';
+import { newestTalk, type Action, type Chat, type Cursor, type Messenger, type Receipt, type TextRequest } from '../services/messages.ts';
 import { gifs } from './community.ts';
 import { check, guard } from './guard.ts';
 import { ask, battle, get, open, picture, pictureUrl, post, put, query, remember, remove, same } from './network.ts';
@@ -53,9 +53,10 @@ async function inbox(viewer: number | null): Promise<any> {
 }
 
 async function status(): Promise<any> {
-  const room = await get('room/messages?limit=1');
+  const room = await get('room/messages?limit=1&spins=false');
   const me: number | null = room.you?.id ?? null;
-  const last = room.messages?.[0];
+  // A Market from before `spins` may still answer a lucky wheel win, which is never news.
+  const last = newestTalk(room.messages ?? []);
   if (!me) return { me, roomRead: 0, privateUnread: 0, latest: last?.id, mine: last?.mine };
   const [account, news] = await Promise.all([get('me'), get('announcements/summary').catch(() => undefined)]);
   if (account.account?.id !== me) throw 'account-changed';

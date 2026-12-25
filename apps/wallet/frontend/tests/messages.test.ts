@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groupFaces, announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { problem as postProblem } from '../src/services/community.ts';
-import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, messageWords, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import { problem as chatProblem, canTranslate, chatEntries, deliver, giftTotal, mentionChoices, mentionsOf, messageWords, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
 import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
 import { labels } from '../src/labels.ts';
@@ -121,6 +121,39 @@ test('the open thread never contributes a dot, but other chats still do', () => 
   assert.equal(threadUnread(pet, 'room', seen, room), false);
   assert.equal(threadUnread({ ...pet, last: { ...pet.last!, id: 10 } }, 'room', seen, room), true);
   assert.equal(threadUnread(threads[3]!, 'pet', {}, { ...room, muted: true }), false);
+});
+
+const talk = (id: number, created: number): Message => ({ id, body: 'gm', created });
+const spin = (id: number, created: number, unit: 'rays' | 'orn' = 'rays'): Message =>
+  ({ ...talk(id, created), ...(unit === 'rays' ? { wheel_rays: { rays: 20, slot: 0, turn: 1 } } : { wheel: { orn: '1', slot: 1, turn: 1 } }) });
+
+test('lucky wheel wins never put a dot on the group chat, and a message before them still does', () => {
+  const inbox = (messages: Message[]): Inbox => ({ me: 1, name: 'rowan', room: { messages }, groups: [], conversations: [] });
+  const dot = (messages: Message[], read: number) => {
+    const row = rows(inbox(messages), 'Group')[0]!;
+    return [row.last?.id, threadUnread(row, '', {}, { muted: false, read })];
+  };
+  assert.deepEqual(dot([talk(1, 10), spin(2, 20), spin(3, 30)], 1), [1, false]);
+  assert.deepEqual(dot([talk(1, 10), spin(2, 20), talk(3, 30), spin(4, 40)], 2), [3, true]);
+  assert.deepEqual(dot([spin(2, 20)], 0), [undefined, false]);
+});
+
+test('lucky wheel wins gather by quarter hour where the first one landed', () => {
+  // Noon, so no day starts in between in any time zone's quarter hours.
+  const noon = new Date(2026, 11, 25, 12).getTime() / 1000;
+  const shape = (messages: Message[]) => chatEntries(messages).map(entry => entry.run?.map(m => m.id) ?? entry.message!.id);
+  const at = (id: number, minutes: number) => talk(id, noon + minutes * 60), won = (id: number, minutes: number) => spin(id, noon + minutes * 60);
+  assert.deepEqual(shape([won(1, 1), at(2, 2), won(3, 5), at(4, 6), won(5, 14), at(6, 14), won(7, 15), at(8, 16), won(9, 29)]),
+    [[1, 3, 5], 2, 4, 6, [7, 9], 8]);
+  // With nothing between them, two quarter hours are one card, and both keep joining it.
+  assert.deepEqual(shape([won(1, 14), won(2, 16), at(3, 17), won(4, 20)]), [[1, 2, 4], 3]);
+  // ORN and Rays wins stay apart, and so do two days.
+  assert.deepEqual(shape([spin(1, noon, 'orn'), won(2, 1), spin(3, noon + 120, 'orn')]), [[1, 3], [2]]);
+  assert.deepEqual(shape([won(1, 719), won(2, 721)]), [[1], [2]]);
+  // A message runs on from the one before it when the win between them joined an earlier card.
+  const entries = chatEntries([won(1, 1), at(2, 2), won(3, 3), at(4, 4)]);
+  assert.equal(entries[1]!.prior, undefined);
+  assert.equal(entries[2]!.prior?.id, 2);
 });
 
 test('inbox and peek leave unread intact and opening a thread clears it on the server', async () => {

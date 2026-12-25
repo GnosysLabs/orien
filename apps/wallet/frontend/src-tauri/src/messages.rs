@@ -293,7 +293,7 @@ impl Network {
                 }
             }
             Query::Status {} => {
-                let room = self.get("room/messages?limit=1")?;
+                let room = self.get("room/messages?limit=1&spins=false")?;
                 let me = room["you"]["id"].as_u64();
                 let account = if me.is_some() {
                     self.get("me")?
@@ -325,7 +325,7 @@ impl Network {
                 } else {
                     0
                 };
-                let last = &room["messages"][0];
+                let last = newest(&room);
                 Ok(
                     json!({"me":me, "roomRead":account["room_read"].as_u64().unwrap_or(0),
                     "privateUnread":account["unread"].as_u64().unwrap_or(0) + account["group_unread"].as_u64().unwrap_or(0) + news,
@@ -901,9 +901,30 @@ fn receipt(chat: &Chat, answer: &Value, shout: bool) -> Result<Value> {
     Ok(sent)
 }
 
+/// The group chat's newest message that is news, null when there is none. A
+/// lucky wheel win never is; a Market from before `spins=false` still sends one.
+fn newest(room: &Value) -> &Value {
+    let last = &room["messages"][0];
+    if last["wheel"].is_null() && last["wheel_rays"].is_null() {
+        last
+    } else {
+        &Value::Null
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lucky_wheel_win_is_never_the_newest_message() {
+        let said = json!({"messages":[{"id":5, "mine":false, "wheel":null, "wheel_rays":null}]});
+        assert_eq!(newest(&said)["id"], 5);
+        for win in [json!({"id":6, "wheel":{"orn":"1"}}), json!({"id":6, "wheel_rays":{"rays":20}})] {
+            assert_eq!(newest(&json!({"messages":[win]})), &Value::Null);
+        }
+        assert_eq!(newest(&json!({"messages":[]}))["id"], Value::Null);
+    }
 
     #[test]
     fn a_message_id_from_messages_is_kept_only_when_the_market_takes_it() {

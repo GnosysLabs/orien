@@ -23,8 +23,8 @@
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, isOrienBot, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatEntries, mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
+  import { chatKey, isOrienBot, matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -265,28 +265,8 @@
   });
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
-  // Wheel wins in a row, with no chat between, share one card. An old ORN win
-  // and a Rays win never share one.
-  const entries = $derived.by(() => {
-    const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean }[] = [];
-    let midnight = 0, nextDay = 0;
-    let date = '';
-    for (const message of visible) {
-      const newDay = message.created < midnight || message.created >= nextDay;
-      if (newDay) {
-        const at = new Date(message.created * 1000);
-        date = day(at);
-        midnight = at.setHours(0, 0, 0, 0) / 1000;
-        nextDay = at.setHours(24, 0, 0, 0) / 1000;
-      }
-      const tail = out.at(-1);
-      const win = wheelWin(message)?.unit;
-      if (win && tail?.run && !newDay && wheelWin(tail.run[0]!)?.unit === win) tail.run.push(message);
-      else if (win) out.push({ id: message.id, run: [message], date, newDay });
-      else out.push({ id: message.id, message, prior: tail?.message, date, newDay });
-    }
-    return out;
-  });
+  // Messages, with the lucky wheel's wins gathered by quarter hour.
+  const entries = $derived(chatEntries(visible));
 
   // Send effects. When a message with one lands while this chat is open, it
   // plays over the chat from that message. Opening a chat, or coming back to
@@ -715,7 +695,7 @@
         <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
       {/if}
       {#each entries as entry (entry.id)}
-        {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
+        {#if entry.newDay}<div class="day">{day(new Date(entry.at * 1000))}</div>{/if}
         {#if entry.run}
           <Wins run={entry.run} {picture} {open} skin={wheelSkin}/>
         {:else if entry.message}
