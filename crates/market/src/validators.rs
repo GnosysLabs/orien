@@ -530,7 +530,10 @@ impl Validators {
         }
         let total: u128 = members.iter().map(|member| member.stake as u128).sum();
         let agreement = app.explorer().agreement(payments);
-        let miners = payments.miners_report(listed.epoch);
+        // Every hour's shares start over, so for a while they hold only a few
+        // of the miners: the last full hour's are shown until then.
+        let fresh = payments.miners_report(listed.epoch);
+        let miners = app.store().miners_said(listed.epoch, &fresh).unwrap_or(fresh);
         let samples = payments.public_observations(listed.epoch);
         // Every validator is asked at once, as a wallet would ask it.
         let probes: Vec<Option<Probe>> = std::thread::scope(|scope| {

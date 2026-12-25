@@ -46,7 +46,7 @@ test('only the operator sees miner reports, and a few failed ones are not a warn
 test('a Market that counts miners shows its operator miners, not reports, and nothing on the card', () => {
   const reports = (miners_against: number, miners: number, out_of_reach = false) =>
     ({ stakeable: true, miner_reports: { against: 44, reports: 11_000, shares: 11_200, out_of_reach, observed_at: 1, miners, miners_against } }) as Listed;
-  const hint = { label: 'Failed connections in {0} of {1} miner reports this hour', values: [(44).toLocaleString(), (11_000).toLocaleString()] };
+  const hint = { label: 'Failed connections in {0} of {1} miner reports', values: [(44).toLocaleString(), (11_000).toLocaleString()] };
   // Marked from 1 miner in 20, and at least 2, or once it is reported out of reach.
   for (const [listed, warn] of [[reports(0, 85), false], [reports(1, 85), false], [reports(4, 85), false], [reports(1, 12), false],
     [reports(5, 85), true], [reports(2, 30), true], [reports(37, 76), true], [reports(1, 85, true), true]] as const) {

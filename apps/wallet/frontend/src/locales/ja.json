@@ -158,7 +158,7 @@
   "Check the port and firewall for {0}.": "{0} のポートとファイアウォールを確認してください。",
   "Miners who can't reach it": "接続できないマイナー",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "インターネットの経路が悪いだけの場合があり、それはあなたのせいではありません。サーバーの接続数が足りなくなっている場合もあります。確認するには、サーバーで orien validator health を実行してください。",
-  "Failed connections in {0} of {1} miner reports this hour": "この1時間のマイナーのレポート {1} 件中 {0} 件で接続に失敗",
+  "Failed connections in {0} of {1} miner reports": "マイナーのレポート {1} 件中 {0} 件で接続に失敗",
   "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "この1時間で、{1} 人中 {0} 人のマイナー（マイニングの {2}%）が {3} に接続できませんでした。そのポートを全員に開放し、全員分の接続数を許可してください。",
   "Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.": "この1時間、レポート {1} 件中 {0} 件でマイナーが {2} に接続できませんでした。そのポートを全員に開放し、全員分の接続数を許可してください。",
   "It did not answer, so the release it runs is unknown.": "応答がないためバージョンは不明です。",

@@ -2975,8 +2975,8 @@
       "{0} leden"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Mislukte verbindingen in {0} van {1} minerrapporten"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

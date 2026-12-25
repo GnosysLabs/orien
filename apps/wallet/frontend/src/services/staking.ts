@@ -264,7 +264,7 @@ export function healthRows(v?: Listed, all = false) {
     const warn = minersWarn(m);
     if (byMiner(m)) {
       count("Miners who can't reach it", m.miners_against!, m.miners!, warn, {
-        ...(counted(m.against, m.reports) && { hint: { label: 'Failed connections in {0} of {1} miner reports this hour', values: [show(m.against), show(m.reports)] } }),
+        ...(counted(m.against, m.reports) && { hint: { label: 'Failed connections in {0} of {1} miner reports', values: [show(m.against), show(m.reports)] } }),
         ...(m.miners_against! > 0 && { note: unreachedNote }),
       });
     } else count('Miner reports of failed connections', m.against, m.reports, warn, m.against > 0 ? { note: unreachedNote } : undefined);

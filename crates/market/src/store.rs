@@ -398,6 +398,7 @@ impl Store {
         store.create_social_tables()?;
         store.create_notice_tables()?;
         store.create_validator_stop_tables()?;
+        store.create_miners_say_table()?;
         store.create_room_tables()?;
         store.create_shout_tables()?;
         store.create_announcement_tables()?;

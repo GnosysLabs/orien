@@ -158,7 +158,7 @@
   "Check the port and firewall for {0}.": "Kiểm tra cổng và tường lửa của {0}.",
   "Miners who can't reach it": "Thợ đào không kết nối được",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Có thể do đường truyền internet kém, và đó không phải lỗi của bạn. Cũng có thể máy chủ của bạn đang hết kết nối. Để kiểm tra, hãy chạy orien validator health trên máy chủ đó.",
-  "Failed connections in {0} of {1} miner reports this hour": "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này",
+  "Failed connections in {0} of {1} miner reports": "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào",
   "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "Trong giờ này, {0} trên {1} thợ đào ({2}% sức đào) không kết nối được tới {3}. Hãy mở cổng đó cho mọi người và cho phép đủ kết nối cho tất cả.",
   "Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.": "Trong giờ này, ở {0} trên {1} báo cáo, thợ đào không kết nối được tới {2}. Hãy mở cổng đó cho mọi người và cho phép đủ kết nối cho tất cả.",
   "It did not answer, so the release it runs is unknown.": "Không có phản hồi nên chưa xác định được phiên bản.",

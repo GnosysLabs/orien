@@ -158,7 +158,7 @@
   "Check the port and firewall for {0}.": "請檢查 {0} 的連接埠與防火牆。",
   "Miners who can't reach it": "無法連線的礦工",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "這可能是網路線路不佳，不是你的錯。也可能是你的伺服器連線數不夠用了。要檢查，請在伺服器上執行 orien validator health。",
-  "Failed connections in {0} of {1} miner reports this hour": "本小時 {1} 份礦工報告中有 {0} 份連線失敗",
+  "Failed connections in {0} of {1} miner reports": "{1} 份礦工報告中有 {0} 份連線失敗",
   "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "本小時有 {1} 名礦工中的 {0} 名（佔挖礦量的 {2}%）無法連線到 {3}。請向所有人開放該連接埠，並允許足夠的連線數。",
   "Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.": "本小時 {1} 份報告中有 {0} 份顯示礦工無法連線到 {2}。請向所有人開放該連接埠，並允許足夠的連線數。",
   "It did not answer, so the release it runs is unknown.": "節點未回應，無法判斷執行版本。",

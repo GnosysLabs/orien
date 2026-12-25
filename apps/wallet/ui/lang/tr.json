@@ -2975,8 +2975,8 @@
       "{0} üye"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "{1} madenci raporunun {0} tanesinde bağlantı başarısız"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

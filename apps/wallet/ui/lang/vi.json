@@ -2975,8 +2975,8 @@
       "{0} thành viên"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

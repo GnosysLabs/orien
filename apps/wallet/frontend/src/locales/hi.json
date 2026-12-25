@@ -158,7 +158,7 @@
   "Check the port and firewall for {0}.": "{0} का पोर्ट और फ़ायरवॉल जाँचें।",
   "Miners who can't reach it": "माइनर जो इस तक नहीं पहुँच पा रहे",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "इसकी वजह खराब इंटरनेट रूट हो सकता है, जिसमें आपकी गलती नहीं है। यह भी हो सकता है कि आपके सर्वर के कनेक्शन खत्म हो रहे हों। जाँचने के लिए सर्वर पर orien validator health चलाएँ।",
-  "Failed connections in {0} of {1} miner reports this hour": "इस घंटे {1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा",
+  "Failed connections in {0} of {1} miner reports": "{1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा",
   "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "इस घंटे {1} में से {0} माइनर ({2}% माइनिंग) {3} तक नहीं पहुँच पाए। वह पोर्ट सबके लिए खोलें और सभी के लिए पर्याप्त कनेक्शन की अनुमति दें।",
   "Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.": "इस घंटे {1} में से {0} रिपोर्ट में माइनर {2} तक नहीं पहुँच पाए। वह पोर्ट सबके लिए खोलें और सभी के लिए पर्याप्त कनेक्शन की अनुमति दें।",
   "It did not answer, so the release it runs is unknown.": "जवाब नहीं मिला, इसलिए वर्शन का पता नहीं है।",
