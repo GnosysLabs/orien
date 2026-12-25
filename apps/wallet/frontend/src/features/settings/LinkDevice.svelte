@@ -51,9 +51,11 @@
 </script>
 
 {#if sent}
-  <h3 role="status">{t('Sent')} · {sent}</h3>
-  <p>{phone ? t('Finish setup on your new device. The originals remain on this iPhone.' as Label) : t('Finish setup on your new device. The originals remain on this computer.')}</p>
-  <button class="action" onclick={reset}>{t('Done')}</button>
+  <div class="sent">
+    <h3 role="status">{t('Sent')} · {sent}</h3>
+    <p>{phone ? t('Finish setup on your new device. The originals remain on this iPhone.' as Label) : t('Finish setup on your new device. The originals remain on this computer.')}</p>
+    <button class="action" onclick={reset}>{t('Done')}</button>
+  </div>
 {:else}
   <form onsubmit={submit}>
     {#if !pair}
@@ -84,7 +86,10 @@
 {/if}
 
 <style>
-  form { display: grid; gap: 18px; max-width: 54ch; }
+  form, .sent { display: grid; gap: 18px; max-width: 54ch; }
+  .sent { justify-items: start; }
+  .sent h3 { margin: 0; }
+  .sent p { margin: -12px 0 0; }
   p, li { line-height: 1.6; color: var(--dim); }
   form p, ul { margin: 0; padding: 0; }
   li { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--stroke); }
