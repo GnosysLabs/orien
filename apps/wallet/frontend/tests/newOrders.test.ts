@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anyNew, newKeys, openOrders, remember } from '../src/services/newOrders.ts';
+import { anyNew, latestKeys, newKeys, openOrders, remember } from '../src/services/newOrders.ts';
 
 const sell = (id: number, more = {}) => ({ id, side: 'sell', seller: 7, seller_online: true, parent: null, ...more });
 const buy = (id: number, more = {}) => ({ id, side: 'buy', seller: 8, book: true, ...more });
@@ -49,6 +49,13 @@ test('the orders marked in the book are the ones the dot is on for', () => {
   const now = read(sell(20), sell(21), sell(22, { seller: 5 }), sell(23, { seller_online: false }), buy(3), buy(20));
   assert.deepEqual([...newKeys(now, before, 5)], ['sell21', 'buy20']);
   assert.equal(newKeys(read(sell(20), buy(3)), before, 5).size, 0);
+});
+
+test('a first visit marks the last day of orders, or else the latest one', () => {
+  const orders = read(sell(20, { created: 500 }), sell(21, { created: 900 }), sell(22, { created: 990, seller: 5 }), sell(23, { created: 995, seller_online: false }), buy(3, { created: 950 }));
+  assert.deepEqual([...latestKeys(orders, 800, 5)], ['sell21', 'buy3']);
+  assert.deepEqual([...latestKeys(orders, 992, 5)], ['buy3']);
+  assert.equal(latestKeys(read(sell(22, { seller: 5 })), 0, 5).size, 0);
 });
 
 test('seen orders stay few, keeping those still open', () => {
