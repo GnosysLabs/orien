@@ -32,7 +32,7 @@ export interface MinerReports {
 export interface Listed {
   served?: number; agreed?: number; node_epoch?: number | null;
   public_access?: { tested: number; answered: number; current: number; oldest: number | null };
-  miner_reports?: MinerReports | null;
+  operator_reports?: MinerReports | null;
   account: string; address: string; own_stake: string; staked_behind: string; backers: number; room: string;
   commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
@@ -255,7 +255,7 @@ export function healthRows(v?: Listed, all = false) {
     if (counted(n, total)) rows.push({ label, count: show(n) + ' / ' + show(total), warn, ...more });
   }
   if (!v) return rows;
-  const a = v.public_access, m = v.miner_reports;
+  const a = v.public_access, m = v.operator_reports;
   if (a?.tested) {
     if (all || a.answered < a.tested) count('External checks answered', a.answered, a.tested, a.answered < a.tested);
     if (a.current < a.answered) count('Up-to-date replies', a.current, a.answered, true);

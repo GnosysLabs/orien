@@ -879,6 +879,8 @@ pub struct Fake {
     pub sent_orders: Mutex<Vec<orien_ledger::SignedOrder>>,
     /// While set, no balance can be read.
     pub balances_unreadable: Mutex<bool>,
+    /// What miners say about reaching each validator.
+    pub miners_say: Mutex<std::collections::HashMap<AccountId, MinersSay>>,
     /// How long each question about sales, and each order, takes.
     pub latency: Mutex<std::time::Duration>,
     /// How often sales, and the clock, were read.
@@ -1003,6 +1005,10 @@ impl Payments for Fake {
 
     fn commission_set(&self, operator: &AccountId) -> Option<bool> {
         Some(!self.unpriced.lock().unwrap().contains(operator))
+    }
+
+    fn miners_report(&self, _epoch: u64) -> std::collections::HashMap<AccountId, MinersSay> {
+        self.miners_say.lock().unwrap().clone()
     }
 
     fn members(&self) -> Vec<orien_ledger::Member> {

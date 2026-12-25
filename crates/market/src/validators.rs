@@ -186,7 +186,11 @@ pub struct Listed {
     pub release: Option<String>,
     pub node_epoch: Option<u64>,
     pub public_access: Access,
-    pub miner_reports: Option<MinersSay>,
+    /// What miners say about reaching it, for its operator to read.
+    /// Wallets up to 2.9.3 look for this as `miner_reports`, and warn
+    /// everyone about it on the validator's card. It is often a bad route,
+    /// no fault of the validator's, so it is not sent by that name.
+    pub operator_reports: Option<MinersSay>,
     /// What it goes by: the name, the words about it and the picture its
     /// operator gave it, or their own Orien Network profile when they gave
     /// it none. None until they have verified the validator's wallet.
@@ -312,7 +316,7 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     match seen.probe {
         // What miners report about reaching it is not held against it: a
         // bad route between them is no fault of the validator. Its operator
-        // sees it in `Listed::miner_reports`.
+        // sees it in `Listed::operator_reports`.
         Some(_) => check("reachable", true, "It answered the directory server.".into()),
         None => check(
             "reachable",
@@ -609,7 +613,7 @@ impl Validators {
                 Listed {
                     public_access,
                     node_epoch,
-                    miner_reports: miners.get(&account).copied(),
+                    operator_reports: miners.get(&account).copied(),
                     account: account.to_string(),
                     address: operator.address.clone(),
                     own_stake: operator.own.to_string(),

@@ -5,7 +5,7 @@ import { checkLabel, checkLine, healthRows, joining, type Listed, type Staking }
 test('a directory answer makes no promise about ordinary wallets', () => {
   assert.equal(checkLabel({id: 'reachable', ok: true, says: ''}, true), 'The directory received a reply.');
   const listed = { served: 24, agreed: 18, stakeable: true,
-    miner_reports: { against: 100, reports: 300, shares: 305, out_of_reach: false, observed_at: 123 },
+    operator_reports: { against: 100, reports: 300, shares: 305, out_of_reach: false, observed_at: 123 },
     public_access: { tested: 3, answered: 2, current: 1, oldest: 120 } } as Listed;
   assert.deepEqual(healthRows(listed).map(row => [row.label, row.count]), [
     ['External checks answered', '2 / 3'], ['Up-to-date replies', '1 / 2'],
@@ -24,7 +24,7 @@ test('missing observations are unknown and never appear as successful checks', (
 
 test('only the operator sees miner reports, and a few failed ones are not a warning', () => {
   const reports = (against: number, reports: number, out_of_reach = false) =>
-    ({ stakeable: true, miner_reports: { against, reports, shares: reports, out_of_reach, observed_at: 1 } }) as Listed;
+    ({ stakeable: true, operator_reports: { against, reports, shares: reports, out_of_reach, observed_at: 1 } }) as Listed;
   const miners = (rows: ReturnType<typeof healthRows>) => rows.filter(r => r.label === 'Miner reports of failed connections');
   const warned = (listed: Listed) => {
     assert.deepEqual(healthRows(listed), []);
@@ -45,20 +45,20 @@ test('only the operator sees miner reports, and a few failed ones are not a warn
 
 test('a Market that counts miners shows its operator miners, not reports, and nothing on the card', () => {
   const reports = (miners_against: number, miners: number, out_of_reach = false) =>
-    ({ stakeable: true, miner_reports: { against: 44, reports: 11_000, shares: 11_200, out_of_reach, observed_at: 1, miners, miners_against } }) as Listed;
+    ({ stakeable: true, operator_reports: { against: 44, reports: 11_000, shares: 11_200, out_of_reach, observed_at: 1, miners, miners_against } }) as Listed;
   const hint = { label: 'Failed connections in {0} of {1} miner reports', values: [(44).toLocaleString(), (11_000).toLocaleString()] };
   // Marked from 1 miner in 20, and at least 2, or once it is reported out of reach.
   for (const [listed, warn] of [[reports(0, 85), false], [reports(1, 85), false], [reports(4, 85), false], [reports(1, 12), false],
     [reports(5, 85), true], [reports(2, 30), true], [reports(37, 76), true], [reports(1, 85, true), true]] as const) {
     assert.deepEqual(healthRows(listed), []);
     const own = healthRows(listed, true).filter(r => r.label === "Miners who can't reach it");
-    assert.deepEqual(own.map(r => [r.count, r.warn]), [[`${listed.miner_reports!.miners_against} / ${listed.miner_reports!.miners}`, warn]]);
+    assert.deepEqual(own.map(r => [r.count, r.warn]), [[`${listed.operator_reports!.miners_against} / ${listed.operator_reports!.miners}`, warn]]);
     assert.deepEqual(own[0]?.hint, hint);
     // What it can mean and what to check, only when there is something to explain.
-    assert.equal(!!own[0]?.note, listed.miner_reports!.miners_against! > 0);
+    assert.equal(!!own[0]?.note, listed.operator_reports!.miners_against! > 0);
   }
   // Nobody has made enough reports to count as a miner yet: the reports.
-  const early = { stakeable: true, miner_reports: { against: 600, reports: 900, shares: 900, out_of_reach: true, observed_at: 1, miners: 0, miners_against: 0 } } as Listed;
+  const early = { stakeable: true, operator_reports: { against: 600, reports: 900, shares: 900, out_of_reach: true, observed_at: 1, miners: 0, miners_against: 0 } } as Listed;
   assert.deepEqual(healthRows(early), []);
   assert.deepEqual(healthRows(early, true).filter(r => r.note).map(r => [r.label, r.count]), [['Miner reports of failed connections', '600 / 900']]);
 });
