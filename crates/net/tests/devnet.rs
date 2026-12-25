@@ -14,6 +14,7 @@ use orien_net::wire::{AccountView, NodeInfo, Request, Response, read_frame, writ
 use std::fs;
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -190,7 +191,11 @@ impl TestNet {
     }
 
     fn prepare(name: &str, options: Options) -> (TestNet, Vec<TcpListener>) {
-        let dir = std::env::temp_dir().join(format!("orien-net-{name}-{}", std::process::id()));
+        // Numbered, so two tests that picked the same name do not empty each
+        // other's folder.
+        static NETS: AtomicU64 = AtomicU64::new(0);
+        let number = NETS.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("orien-net-{name}-{}-{number}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -2377,12 +2382,21 @@ fn a_validator_away_for_many_epochs_catches_up_by_the_checkpoints() {
 /// while it hears nothing most of the time, and so fetches nothing.
 #[test]
 fn a_validator_stuck_in_one_epoch_is_not_answered_for_ever() {
-    let net = TestNet::with_epochs("stuck", 1);
+    let options = Options { epoch: 1, ..Options::default() };
+    let (mut net, listeners) = TestNet::prepare("stuck", options);
+    start_seats(&mut net, listeners, |_, config| config.catch_up_grace = Duration::from_secs(2));
     net.wait_for_epoch(3);
     let ask = |epoch: u64| net.ask(0, &Request::Sync { epoch, certs: 0, messages: 0, max: 256 });
-    let answers = (0..200).filter(|_| matches!(ask(1), Response::Sync { decided: Some(_), .. })).count();
-    assert!((60..70).contains(&answers), "{answers} answers");
-    assert!(net.nodes[0].as_ref().unwrap().connection_stats().catch_up_refused >= 130);
+    let told = || matches!(ask(1), Response::Sync { decided: Some(_), .. });
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1500) {
+        assert!(told(), "it was held back at once");
+        thread::sleep(Duration::from_millis(50));
+    }
+    thread::sleep(Duration::from_millis(600));
+    let answers = (0..60).filter(|_| (told(), thread::sleep(Duration::from_millis(50))).0).count();
+    assert!((1..=7).contains(&answers), "{answers} answers in 3 seconds");
+    assert!(net.nodes[0].as_ref().unwrap().connection_stats().catch_up_refused >= 50);
     // Once it gets on to the next epoch, it is answered as anyone is.
     assert!(matches!(ask(2), Response::Sync { decided: Some(_), .. }));
     // Checkpoints go on closing meanwhile.

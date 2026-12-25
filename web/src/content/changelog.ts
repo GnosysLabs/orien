@@ -29,9 +29,9 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-25',
     products: ['orien', 'validators'],
     version: '1.13.2',
-    title: 'A stuck validator no longer costs the others most of their traffic',
+    title: 'A stuck validator no longer costs the others much of their traffic',
     changes: [
-      'A validator that can’t get past an epoch, for example because it still runs an old release, asked the others for the same catch-up data without end. The others now make it wait longer after each try, up to 5 minutes. Once it is repaired, it catches up as before.',
+      'A validator that can’t get past an epoch, for example because it still runs an old release, asked the others for the same catch-up data without end. After 2 minutes the others now answer it less and less often, down to once every 5 minutes. A validator that is only catching up is not held back.',
       'Old releases of orien and Orien Wallet that start the same download over every few seconds now share a daily limit with their address range, so changing addresses no longer gets around it. Current releases are not affected.',
       'A validator can now sign for more stake when its owner’s wallet asks, so that a coming Orien Wallet can add to your own stake without the server. On the command line, orien stake --amount AMOUNT is now enough to add to a stake you already have.',
       'orien stake with an old key file no longer takes a validator that has replaced its keys since off the list.',

@@ -70,6 +70,9 @@ pub struct NodeConfig {
     /// The unit of every wait while closing an epoch. A round's proposer is
     /// given six of them; later rounds get more.
     pub close_pace: Duration,
+    /// How long a validator that is behind may ask this one how the same
+    /// epoch ended before its answers come less and less often.
+    pub catch_up_grace: Duration,
     /// How many seconds a proposed checkpoint's time may differ from this
     /// validator's clock.
     pub clock_tolerance: u64,
@@ -294,9 +297,9 @@ impl HistoryReads {
     }
 }
 
-/// How often a validator that is behind may ask how the same epoch ended
-/// before it has to wait. One that is only catching up asks a few times.
-const CATCH_UP_TRIES: u32 = 60;
+/// How long a validator that is behind may ask how the same epoch ended as
+/// often as it likes. One that is only catching up needs seconds.
+const CATCH_UP_GRACE: Duration = Duration::from_secs(2 * 60);
 /// The longest it then waits for the next answer. One whose operator has
 /// just repaired it waits this long at most.
 const CATCH_UP_WAIT: Duration = Duration::from_secs(5 * 60);
@@ -307,35 +310,48 @@ const CATCH_UPS_KEPT: usize = 4096;
 /// validator that is behind fetch every checkpoint since and the latest
 /// state. One that can do nothing with them, such as one on a release from
 /// before the network's rules changed, asks again at once, for ever.
-#[derive(Default)]
 pub struct CatchUps {
-    /// By address and the epoch asked about: how many answers it has had,
-    /// when the last was, and how long the next has to wait.
-    asked: HashMap<(IpAddr, u64), (u32, Instant, Duration)>,
+    grace: Duration,
+    /// By address and the epoch asked about.
+    asked: HashMap<(IpAddr, u64), Asked>,
+}
+
+/// When an address first and last asked about an epoch, and was last told.
+struct Asked {
+    first: Instant,
+    last: Instant,
+    told: Instant,
 }
 
 impl CatchUps {
+    pub fn new(grace: Duration) -> CatchUps {
+        CatchUps { grace, asked: HashMap::new() }
+    }
+
     /// Whether `from`, still in `epoch`, may be told at `now` that the
-    /// network has moved on. The first `CATCH_UP_TRIES` answers come at
-    /// once, and then each wait is twice the one before it. Asking about a
-    /// later epoch starts afresh: it has got somewhere.
+    /// network has moved on. For `grace` it always is. From then on it waits
+    /// for a quarter of the time it has been at it, so what holds back one
+    /// that can't be helped costs one that can little. Asking about a later
+    /// epoch, or after a long silence, starts afresh.
     pub fn allow(&mut self, from: IpAddr, epoch: u64, now: Instant) -> bool {
+        let stale = |asked: &Asked| now.saturating_duration_since(asked.last) >= 2 * CATCH_UP_WAIT;
         if self.asked.len() >= CATCH_UPS_KEPT {
-            self.asked.retain(|_, (_, last, _)| now.saturating_duration_since(*last) < 2 * CATCH_UP_WAIT);
+            self.asked.retain(|_, asked| !stale(asked));
             if self.asked.len() >= CATCH_UPS_KEPT {
                 self.asked.clear();
             }
         }
-        let (answers, last, wait) =
-            self.asked.entry((from.to_canonical(), epoch)).or_insert((0, now, Duration::ZERO));
-        if now.saturating_duration_since(*last) < *wait {
+        let fresh = || Asked { first: now, last: now, told: now };
+        let asked = self.asked.entry((from.to_canonical(), epoch)).or_insert_with(fresh);
+        if stale(asked) {
+            *asked = fresh();
+        }
+        asked.last = now;
+        let trying = now.saturating_duration_since(asked.first);
+        if trying >= self.grace && now.saturating_duration_since(asked.told) < (trying / 4).min(CATCH_UP_WAIT) {
             return false;
         }
-        *answers = answers.saturating_add(1);
-        *last = now;
-        if *answers >= CATCH_UP_TRIES {
-            *wait = (*wait * 2).clamp(Duration::from_secs(1), CATCH_UP_WAIT);
-        }
+        asked.told = now;
         true
     }
 }
@@ -353,6 +369,7 @@ impl NodeConfig {
             durable: true,
             key_reserve: 128,
             close_pace: Duration::from_millis(500),
+            catch_up_grace: CATCH_UP_GRACE,
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
             check_every: Duration::from_secs(30),
@@ -3565,7 +3582,7 @@ impl Node {
             longest_log: config.genesis.epoch_payments.saturating_mul(4).max(LONG_LOG),
             admission: Mutex::new(Admission::new(config.limits)),
             history_reads: Mutex::default(),
-            catch_ups: Mutex::default(),
+            catch_ups: Mutex::new(CatchUps::new(config.catch_up_grace)),
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
@@ -4085,25 +4102,31 @@ mod tests {
 
     #[test]
     fn a_validator_stuck_in_one_epoch_is_answered_less_and_less_often() {
-        let mut catch_ups = CatchUps::default();
+        let mut catch_ups = CatchUps::new(CATCH_UP_GRACE);
         let (stuck, other): (IpAddr, IpAddr) = ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap());
         let start = Instant::now();
         // It asks once a second for a day.
-        let answered: Vec<u64> =
+        let told: Vec<u64> =
             (0..86_400).filter(|at| catch_ups.allow(stuck, 932, start + Duration::from_secs(*at))).collect();
-        assert!(answered[..CATCH_UP_TRIES as usize].iter().copied().eq(0..u64::from(CATCH_UP_TRIES)));
-        assert!(answered.len() < 60 + 10 + 288 + 1, "{} answers", answered.len());
+        let grace = CATCH_UP_GRACE.as_secs();
+        assert!(told[..grace as usize].iter().copied().eq(0..grace), "at first it is always told");
+        assert!(told.len() < grace as usize + 300, "{} answers", told.len());
         // Never longer than this, so once repaired it is soon back.
-        assert!(answered.windows(2).all(|pair| pair[1] - pair[0] <= CATCH_UP_WAIT.as_secs()));
-        let now = start + Duration::from_secs(answered.last().unwrap() + 1);
+        assert!(told.windows(2).all(|pair| pair[1] - pair[0] <= CATCH_UP_WAIT.as_secs()));
+        // Nor long next to the time it has been trying.
+        assert!(told.windows(2).all(|pair| pair[1] - pair[0] <= pair[1] / 4 + 1));
+        let now = start + Duration::from_secs(told.last().unwrap() + 1);
         assert!(!catch_ups.allow(stuck, 932, now));
         // Another validator, and this one once it has got further, are not
         // held back.
         assert!(catch_ups.allow(other, 932, now));
         assert!(catch_ups.allow(stuck, 933, now));
+        // One that was off for a while starts afresh.
+        let later = now + 2 * CATCH_UP_WAIT;
+        assert!((0..grace).all(|at| catch_ups.allow(stuck, 932, later + Duration::from_secs(at))));
         // Made-up epochs do not pile up.
         for epoch in 0..3 * CATCH_UPS_KEPT as u64 {
-            catch_ups.allow(other, epoch, now);
+            catch_ups.allow(other, epoch, later);
         }
         assert!(catch_ups.asked.len() <= CATCH_UPS_KEPT);
     }
