@@ -14,6 +14,7 @@
   "Voting power suspended.": "Stemrecht opgeschort.",
   "Miner reports of failed connections": "Minerrapporten over mislukte verbindingen",
   "Miners who can't reach it": "Miners die hem niet bereiken",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Dit kan een slechte internetroute zijn, en daar kun jij niets aan doen. Het kan ook zijn dat je server geen verbindingen meer over heeft. Voer daar orien validator health uit om het te controleren.",
   "External checks answered": "Beantwoorde externe tests",
   "Up-to-date replies": "Actuele antwoorden",
   "No recent external checks": "Geen recente externe tests",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "{0} leden"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} van {1} miners kunnen hem niet bereiken"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

@@ -14,6 +14,7 @@
   "Voting power suspended.": "मतदान शक्ति निलंबित है।",
   "Miner reports of failed connections": "कनेक्शन विफलता की माइनर रिपोर्ट",
   "Miners who can't reach it": "माइनर जो इस तक नहीं पहुँच पा रहे",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "इसकी वजह खराब इंटरनेट रूट हो सकता है, जिसमें आपकी गलती नहीं है। यह भी हो सकता है कि आपके सर्वर के कनेक्शन खत्म हो रहे हों। जाँचने के लिए सर्वर पर orien validator health चलाएँ।",
   "External checks answered": "बाहरी जाँच के जवाब",
   "Up-to-date replies": "अप-टू-डेट जवाब",
   "No recent external checks": "हाल में कोई बाहरी जाँच नहीं",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "{0} सदस्य"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{1} में से {0} माइनर इस तक नहीं पहुँच पा रहे"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
