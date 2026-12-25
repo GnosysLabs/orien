@@ -75,7 +75,7 @@ const ENDPOINTS: Endpoint[] = [
       ['time', 'When it was made.'],
       ['payments', 'Payments made final with it.'],
       ['released', 'New ORN released with it, to miners.'],
-      ['agreed, of', 'The seats of the validators holding this checkpoint, and how many validators there were.'],
+      ['agreed, of', 'The seats of the validators holding this checkpoint, and how many validators there were. One whose vote was suspended counts in neither.'],
       ['round', 'The voting round it was agreed in. 0 is the first try.'],
       ['state', 'A fingerprint of every account’s balance after it.'],
       ['digest', 'This checkpoint’s own fingerprint.'],

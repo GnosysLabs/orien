@@ -23,6 +23,8 @@
   const until = $derived(overview && Math.ceil((overview.epoch_started + overview.epoch_seconds - now/1000)/60));
   const elapsed = $derived(overview && overview.epoch_seconds > 0
     ? Math.max(0, Math.min(1, (now / 1000 - overview.epoch_started) / overview.epoch_seconds)) : undefined);
+  // One whose vote is suspended is not counted.
+  const voting = $derived(overview?.validators.filter(v => !v.suspended) ?? []);
   async function toggle() {
     if (!miner?.view) return;
     await miner.act(miner.active ? {kind:'stop'} : {kind:'start',threads:miner.view.threads});
@@ -33,7 +35,7 @@
   <div class="facts pairs">
     <div><small>Hashrate</small><b>{overview?.hashrate ? hashrate(overview.hashrate.per_second) : '—'}</b></div>
     <div><small>Miners past hour</small><b>{overview?.miners?.last_hour ?? '—'}</b></div>
-    <div><small>Validators online</small><b>{overview ? overview.validators.filter(v => v.up).length + ' of ' + overview.validators.length : '—'}</b></div>
+    <div><small>Validators online</small><b>{overview ? voting.filter(v => v.up).length + ' of ' + voting.length : '—'}</b></div>
     <div><small>Epoch</small><b>{overview?.epoch.toLocaleString() ?? '—'}</b></div>
   </div>
   {#if full}

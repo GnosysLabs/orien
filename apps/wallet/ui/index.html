@@ -27210,7 +27210,8 @@
     if (await loadProfiles(holders.map((h) => h.address)) && ex.at.kind !== "home") return;
     const left = o.epoch_started + o.epoch_seconds - Date.now() / 1000;
     const next = left <= 0 ? "any moment" : left >= 60 ? `in ${Math.floor(left / 60)} min` : `in ${Math.ceil(left)} s`;
-    const up = o.validators.filter((v) => v.up).length;
+    const voting = o.validators.filter((v) => !v.suspended); // listed, but not counted
+    const up = voting.filter((v) => v.up).length;
     const sup = o.supply || {};
     const cps = o.checkpoints;
     // A refresh keeps the card on its list and where it was scrolled to.
@@ -27233,7 +27234,7 @@
           <div class="list" data-ex-pane="cps" id="ex-cps">${cps.map(exCpRow).join("")}</div>
           <div data-ex-pane="top"><div class="list">${holders.map(exHolderRow).join("") || '<div class="empty">No wallets yet.</div>'}</div>
             <div class="ex-more"><button class="pill" data-ex-top>See the top 100</button></div></div>
-          <div data-ex-pane="vals"><div class="ex-pane-note">${up} of ${o.validators.length} running</div><div class="list">${o.validators.map((v) => `<${v.account ? `button class="tx ex-row" data-ex-addr="${v.account}"` : `div class="tx"`}><span class="ex-dot${v.up ? " up" : ""}"></span>
+          <div data-ex-pane="vals"><div class="ex-pane-note">${up} of ${voting.length} running</div><div class="list">${o.validators.map((v) => `<${v.account ? `button class="tx ex-row" data-ex-addr="${v.account}"` : `div class="tx"`}><span class="ex-dot${v.up ? " up" : ""}"></span>
             <div class="tx-main"><div class="title">${v.known_as || v.account ? `<span data-no-i18n>${esc(v.known_as || short(v.account))}</span>` : `Validator ${v.seat + 1}`}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)} · ${exOrn(v.staked ?? v.stake, 0)} ORN` : "Launch validator"} · agreed on ${v.agreed} of the last ${v.of}</div></div>
             <div class="tx-side"><div class="amt">${!v.up ? "Not answering" : v.suspended ? "Vote suspended" : v.epoch < o.epoch ? "Catching up" : "Running"}</div><div class="sub">${v.up ? `Checkpoint ${v.epoch}` : ""}</div></div></${v.account ? "button" : "div"}>`).join("")}</div></div>
         </div>

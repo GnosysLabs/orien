@@ -47,7 +47,9 @@ export function ExplorerHome() {
   }, [])
 
   const next = useCountdown(overview)
-  const up = overview?.validators.filter((v) => v.up).length ?? 0
+  // One whose vote is suspended is listed, but not counted.
+  const voting = overview?.validators.filter((v) => !v.suspended) ?? []
+  const up = voting.filter((v) => v.up).length
 
   return (
     <>
@@ -125,7 +127,7 @@ export function ExplorerHome() {
             title="Validators"
             aside={
               <span className="text-sm text-muted">
-                {up} of {overview.validators.length} running
+                {up} of {voting.length} running
               </span>
             }
           >
