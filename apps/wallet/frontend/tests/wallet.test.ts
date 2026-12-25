@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { describe, includesAddress, displayedAmount, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { describe, includesAddress, displayedAmount, filters, filtersFor, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
 import { stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
@@ -27,7 +27,7 @@ test('rewards and fee-only orders match the 1.x ORN activity rules', () => {
   const { entries } = sampleSnapshot('Sample data');
   const rewards = entries.filter(e => matches(e, 'Rewards'));
   assert.deepEqual(rewards.map(e => e.kind), ['mining', 'fees', 'mining', 'fees']);
-  assert.equal(rewards.length + entries.filter(e => matches(e, 'Payments')).length, entries.length);
+  assert.equal(rewards.length + entries.filter(e => matches(e, 'Payments') || matches(e, 'Exchange')).length, entries.length);
   const unstake = entries.find(e => e.note === 'unstake')!;
   assert.equal(displayedAmount(unstake), '0.000001');
   assert.equal(displayedAmount({ ...unstake, note: 'commission' }), '0.000001');
@@ -130,10 +130,12 @@ test('a trade on the Exchange says what it was, never the one-off account behind
   for (const [entry, title] of trades) {
     assert.deepEqual(describe(entry), { title, subtitle: 'Exchange' });
     assert.equal(shortName(entry), undefined);
-    assert.deepEqual((['Exchange', 'Staking', 'Payments'] as const).map(f => matches(entry, f)), [true, false, true]);
+    assert.deepEqual(filters.filter(f => matches(entry, f)), ['All', 'Exchange']);
     const shown = profiles.identify({ ...entry, name: 'Someone', key: '1' });
     assert.equal(shown.name ?? shown.avatar, undefined);
   }
+  assert(filtersFor('ORN').includes('Exchange') && filtersFor('SOL').includes('Exchange') && !filtersFor('USDC').includes('Exchange'));
+  assert(!matches(row({}), 'Exchange') && matches(row({}), 'Payments'));
   assert(!isTrade(row({})) && !isTrade(row({ note: 'staked' })));
   // What comes back bears its sell order's number, and is a line of its own.
   const keys = indexActivity([trades[0][0], trades[3][0]]).map(r => r.key);

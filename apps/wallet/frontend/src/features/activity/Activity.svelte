@@ -7,7 +7,7 @@
   import Sort from '@lucide/svelte/icons/arrow-down-up';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
+  import { compact, filtersFor, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
   import Suspicious from './Suspicious.svelte';
@@ -56,7 +56,7 @@
     <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
-      options={(unit === 'ORN' ? filters : directions).map(value => ({ value, label: t(value) }))}/>
+      options={filtersFor(unit).map(value => ({ value, label: t(value) }))}/>
     <Dropdown variant="compact" label={t('Date')} icon={Calendar} value={period} onchange={value => period = value}
       filtered={period !== 'All time'} options={periods.map(value => ({ value, label: t(value) }))}/>
     <Dropdown variant="compact" label={t('Sort by')} icon={Sort} value={oldest} onchange={value => oldest = value}
