@@ -23,7 +23,7 @@
   const until = $derived(overview && Math.ceil((overview.epoch_started + overview.epoch_seconds - now/1000)/60));
   const elapsed = $derived(overview && overview.epoch_seconds > 0
     ? Math.max(0, Math.min(1, (now / 1000 - overview.epoch_started) / overview.epoch_seconds)) : undefined);
-  // One whose vote is suspended is not counted.
+  // One whose vote is suspended is left out.
   const voting = $derived(overview?.validators.filter(v => !v.suspended) ?? []);
   async function toggle() {
     if (!miner?.view) return;
@@ -40,7 +40,7 @@
   </div>
   {#if full}
     <div class="line"><b>Validators</b><button class="action" onclick={() => open('Explorer')}>Open Explorer</button></div>
-    {#each overview?.validators ?? [] as v}<div class="line">{v.name} <span class:gain={v.up}>{v.up ? 'Online' : 'Offline'}</span></div>{/each}
+    {#each voting as v}<div class="line">{v.known_as || v.name} <span class:gain={v.up}>{v.up ? 'Online' : 'Offline'}</span></div>{/each}
   {/if}
 {:else if kind === 'staking'}
   <div class="lead"><strong>{snapshot.overview.staked ?? '—'}</strong><small>ORN staked</small></div>

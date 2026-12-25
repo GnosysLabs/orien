@@ -14,7 +14,8 @@
     now: number;
     open: (d: Destination) => void;
   } = $props();
-  const list = $derived(overview?.validators ?? []);
+  // One whose vote is suspended is left out. It has no weight, so ⅔ is the same without it.
+  const list = $derived(overview?.validators.filter((v) => !v.suspended) ?? []);
   const online = $derived(list.filter((v) => v.up));
   const sum = (rows: typeof list) => rows.reduce((s, v) => s + BigInt(v.stake), 0n);
   const total = $derived(sum(list)),
@@ -53,7 +54,7 @@
     <p>Additional outages before losing quorum, largest online validators first · {margin}. This estimate uses Explorer availability. Agreement shows recent checkpoints held.</p>
     {#each list as v}
       {@const staked=stakeOf(v)}
-      <div class="line"><div><b>{v.known_as||v.name}</b><p>{#if staked!=null}{orn(staked,1)} ORN · {/if}{v.suspended?'Vote suspended':pct(BigInt(v.stake))}</p></div>
+      <div class="line"><div><b>{v.known_as||v.name}</b><p>{#if staked!=null}{orn(staked,1)} ORN · {/if}{pct(BigInt(v.stake))}</p></div>
         <div><span class:gain={v.up} class:loss={!v.up}>{v.up?'Online':'Offline'}</span><p>{v.agreed}/{v.of} agreed</p></div></div>
     {/each}
   {/if}
