@@ -43,7 +43,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tokio::runtime::{Handle, Runtime};
+use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender as Reply};
 
 mod front;
@@ -817,7 +817,7 @@ fn look_up_validators(shared: Arc<Shared>) {
         let mut found = std::collections::HashSet::new();
         for address in addresses {
             if let Ok(resolved) = address.to_socket_addrs() {
-                found.extend(resolved.map(|address| address.ip()).take(ADDRESSES_PER_NAME));
+                found.extend(resolved.map(|address| address.ip().to_canonical()).take(ADDRESSES_PER_NAME));
             }
         }
         *shared.validator_ips.write().unwrap() = found;
@@ -1098,7 +1098,7 @@ impl Shared {
         self.committee()
             .members()
             .iter()
-            .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip() == from))
+            .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip().to_canonical() == from))
             || self.validator_ips.read().unwrap().contains(&from)
     }
 
@@ -3291,7 +3291,7 @@ pub struct Node {
     /// without it.
     listener: Option<JoinHandle<()>>,
     /// The threads that look after the connections (see `front`).
-    workers: Option<Runtime>,
+    workers: Option<front::Workers>,
 }
 
 impl Node {
@@ -3497,7 +3497,7 @@ impl Node {
             }
         };
         let addr = listener.local_addr()?;
-        let workers = front::workers(&name)?;
+        let workers = front::Workers::start(&name)?;
         let listener = front::listen(listener, &workers)?;
 
         let (commands, receiver) = mpsc::channel();
@@ -3631,9 +3631,7 @@ impl Node {
             return;
         }
         let _ = self.shared.commands.send(Command::Stop);
-        if let Some(workers) = self.workers.take() {
-            front::close(workers);
-        }
+        drop(self.workers.take());
         if let Some(core) = self.core.take() {
             let _ = core.join();
         }

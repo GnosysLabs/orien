@@ -8,11 +8,12 @@
 //! a time, in turns shared out by address (`Processors`).
 
 use super::{Shared, between_validators};
-use crate::wire::{Arriving, FREE_FRAME, FrameHold, Request, Response, framed, sender_of};
+use crate::wire::{Arriving, FrameHold, Request, Response, framed, sender_of};
 use orien_ledger::work::spare_cores;
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, TcpListener};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -20,6 +21,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::net::TcpStream;
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::oneshot;
+use tokio::task::coop::consume_budget;
+use tokio::task::yield_now;
 use tokio::time::{sleep, timeout};
 
 /// How many connections may wait at the door to be taken in. The system's
@@ -27,8 +30,12 @@ use tokio::time::{sleep, timeout};
 /// and whoever finds no room tries again only a second or more later.
 const WAITING_AT_THE_DOOR: i32 = 4096;
 
-/// The most bytes taken from a connection in one go.
+/// The most bytes taken from a connection in one go. A longer request is
+/// read on another thread: one of 128 kB can unfold into megabytes.
 const PIECE: usize = 16 << 10;
+
+/// The most bytes handed to a connection in one go.
+const HANDFUL: usize = 256 << 10;
 
 /// Writing to a connection the other end has closed is an error here, and
 /// not a signal: `orien` leaves that signal on, and it ends the program.
@@ -40,17 +47,42 @@ const NO_SIGNAL: i32 = 0;
 
 /// The workers. Looking after a connection takes them microseconds at a
 /// time, so a few are enough however many connections there are.
-pub(super) fn workers(name: &str) -> io::Result<Runtime> {
-    let count = thread::available_parallelism().map_or(2, |n| n.get()).clamp(2, 4);
-    Builder::new_multi_thread().worker_threads(count).thread_name(format!("{name}-worker")).enable_all().build()
+///
+/// Nothing may keep one busy for long without a pause (`yield_now`): the
+/// one that hears of new bytes and connections may be that one, and then
+/// nobody does until it pauses.
+///
+/// Dropping them ends every connection. It returns once they are gone, so
+/// that the address is free again, or after a few seconds.
+pub(super) struct Workers(Option<Runtime>);
+
+impl Workers {
+    pub(super) fn start(name: &str) -> io::Result<Workers> {
+        let count = thread::available_parallelism().map_or(2, |n| n.get()).clamp(2, 4);
+        let mut builder = Builder::new_multi_thread();
+        builder.worker_threads(count).thread_name(format!("{name}-worker")).enable_all();
+        Ok(Workers(Some(builder.build()?)))
+    }
 }
 
-/// Ends every connection and the threads behind them. Returns once they are
-/// gone, so that the address is free again, or after a few seconds.
-pub(super) fn close(workers: Runtime) {
-    // On a thread of its own, since whoever stops a validator may itself be
-    // running on workers like these, which must never wait.
-    let _ = thread::spawn(move || workers.shutdown_timeout(Duration::from_secs(5))).join();
+impl std::ops::Deref for Workers {
+    type Target = Runtime;
+
+    fn deref(&self) -> &Runtime {
+        self.0.as_ref().expect("it is there until dropped")
+    }
+}
+
+impl Drop for Workers {
+    fn drop(&mut self) {
+        let Some(runtime) = self.0.take() else { return };
+        // On a thread of its own, since whoever stops a validator may itself
+        // be running on workers like these, which must never wait.
+        let stopping = move || runtime.shutdown_timeout(Duration::from_secs(5));
+        if let Ok(stopping) = thread::Builder::new().spawn(stopping) {
+            let _ = stopping.join();
+        }
+    }
 }
 
 /// A connection's place among those the limits allow, given back when
@@ -67,7 +99,7 @@ impl Drop for Place {
 }
 
 /// Hands `listener` over to the workers.
-pub(super) fn listen(listener: TcpListener, workers: &Runtime) -> io::Result<tokio::net::TcpListener> {
+pub(super) fn listen(listener: TcpListener, workers: &Workers) -> io::Result<tokio::net::TcpListener> {
     // It works with the shorter queue too, if the system refuses this one.
     let _ = socket2::SockRef::from(&listener).listen(WAITING_AT_THE_DOOR);
     listener.set_nonblocking(true)?;
@@ -131,6 +163,9 @@ async fn serve_requests(stream: &TcpStream, place: &Place, validator: bool, mut 
     let frames = if validator { &shared.validator_frames } else { &shared.frames };
     let mut read_ahead = Vec::new();
     loop {
+        // Some requests are answered without any wait. Whoever sends one
+        // after the other must not have a worker to itself.
+        yield_now().await;
         // Kept until the request is dealt with, as its bytes are.
         let mut room = frames.hold(*from);
         let Some(frame) = next_frame(stream, &mut read_ahead, &mut room, shared.idle).await? else { return Ok(()) };
@@ -167,6 +202,8 @@ async fn next_frame(
         false => drop(read_ahead.drain(..used)),
     }
     while !frame.whole() {
+        // A pause now and then, for a large one that comes in fast.
+        consume_budget().await;
         timeout(idle, stream.readable()).await.map_err(|_| io::ErrorKind::TimedOut)??;
         match read_piece(stream, &mut frame, read_ahead, room) {
             Ok(0) => return frame.cut_off().map(|()| None),
@@ -204,7 +241,7 @@ fn read_piece(
 async fn send(stream: &TcpStream, bytes: &[u8], idle: Duration) -> io::Result<()> {
     let mut left = bytes;
     while !left.is_empty() {
-        let sent = match stream.try_write(left) {
+        let sent = match stream.try_write(&left[..left.len().min(HANDFUL)]) {
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 if let Ok(ready) = timeout(idle, stream.writable()).await {
                     ready?;
@@ -224,7 +261,12 @@ async fn send(stream: &TcpStream, bytes: &[u8], idle: Duration) -> io::Result<()
         };
         match sent {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
-            Ok(count) => left = &left[count..],
+            Ok(count) => {
+                left = &left[count..];
+                if !left.is_empty() {
+                    yield_now().await;
+                }
+            }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
         }
@@ -242,7 +284,7 @@ async fn answer(
     validator: bool,
     held: &mut bool,
 ) -> io::Result<Option<(Vec<u8>, bool)>> {
-    let large = frame.len() > FREE_FRAME;
+    let large = frame.len() > PIECE;
     // Lets go of the frame once it is read.
     let read = move || {
         let frame = frame;
@@ -310,17 +352,17 @@ fn may_be_large(response: &Response) -> bool {
 /// round the addresses waiting rather than the connections, so that one
 /// address with hundreds of connections counts as one.
 pub(super) struct Processors {
-    validators: Turns,
-    others: Turns,
+    validators: Arc<Turns>,
+    others: Arc<Turns>,
 }
 
 impl Processors {
     pub(super) fn new() -> Processors {
-        Processors { validators: Turns::new(spare_cores()), others: Turns::new(spare_cores()) }
+        let turns = || Arc::new(Turns { at_once: spare_cores(), line: Mutex::default() });
+        Processors { validators: turns(), others: turns() }
     }
 
-    /// Runs `work` on a thread of its own once it is the turn of `from`. A
-    /// fault in it ends the connection it is for, as one on a worker does.
+    /// Runs `work` on another thread once it is the turn of `from`.
     pub(super) async fn run<T: Send + 'static>(
         &self,
         from: IpAddr,
@@ -328,20 +370,42 @@ impl Processors {
         work: impl FnOnce() -> T + Send + 'static,
     ) -> T {
         let turns = if validator { &self.validators } else { &self.others };
-        let _turn = turns.wait(sender_of(from)).await;
-        on_its_own_thread(work).await
+        let (done, result) = oneshot::channel();
+        let job: Job = Box::new(move || {
+            // Nobody waits for it once the validator is stopping.
+            if !done.is_closed() {
+                let _ = done.send(catch_unwind(AssertUnwindSafe(work)));
+            }
+        });
+        if let Some(job) = turns.join(sender_of(from), job) {
+            let shift = Shift { turns: turns.clone(), over: false };
+            tokio::task::spawn_blocking(move || shift.work(job));
+        }
+        match result.await {
+            Ok(Ok(result)) => result,
+            // A fault ends the connection it is for, as one on a worker does.
+            Ok(Err(fault)) => resume_unwind(fault),
+            Err(_) => gone_with_the_validator().await,
+        }
     }
 }
 
-/// Runs `work` where it holds up no worker.
+/// Runs `work` on another thread, where it holds up no worker, at once.
 pub(super) async fn on_its_own_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     match tokio::task::spawn_blocking(work).await {
-        Ok(done) => done,
-        Err(fault) if fault.is_panic() => std::panic::resume_unwind(fault.into_panic()),
-        // The validator is stopping, and this connection goes with it.
-        Err(_) => std::future::pending().await,
+        Ok(result) => result,
+        Err(fault) if fault.is_panic() => resume_unwind(fault.into_panic()),
+        Err(_) => gone_with_the_validator().await,
     }
 }
+
+/// What a connection waits for when its work was dropped: that happens only
+/// as the validator stops, which ends the connection too.
+async fn gone_with_the_validator<T>() -> T {
+    std::future::pending().await
+}
+
+type Job = Box<dyn FnOnce() + Send>;
 
 struct Turns {
     at_once: usize,
@@ -350,71 +414,77 @@ struct Turns {
 
 #[derive(Default)]
 struct Line {
-    taken: usize,
+    /// How many threads are at work.
+    working: usize,
     /// The addresses waiting, in the order their turns come.
     order: VecDeque<IpAddr>,
-    /// What each of them is waiting for, in the order it came.
-    waiting: HashMap<IpAddr, VecDeque<oneshot::Sender<()>>>,
+    /// The work of each of them, in the order it came.
+    waiting: HashMap<IpAddr, VecDeque<Job>>,
 }
 
-/// A turn, given to whoever is next when dropped.
-struct Turn<'a>(&'a Turns);
+/// A thread at work, from `Turns::join` until `Turns::next` ends it.
+struct Shift {
+    turns: Arc<Turns>,
+    over: bool,
+}
 
-impl Drop for Turn<'_> {
+impl Shift {
+    fn work(mut self, first: Job) {
+        first();
+        // On to the next in line, without a pause.
+        while let Some(job) = self.turns.next() {
+            job();
+        }
+        self.over = true;
+    }
+}
+
+impl Drop for Shift {
+    /// Makes room for another if this one never started: the system may
+    /// refuse a thread.
     fn drop(&mut self) {
-        self.0.pass_on();
+        if !self.over {
+            self.turns.line().working -= 1;
+        }
     }
 }
 
 impl Turns {
-    fn new(at_once: usize) -> Turns {
-        Turns { at_once, line: Mutex::default() }
-    }
-
     fn line(&self) -> MutexGuard<'_, Line> {
         self.line.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    async fn wait(&self, from: IpAddr) -> Turn<'_> {
-        if let Some(called) = self.join(from) {
-            // The turn it is called for is the last one's, passed on.
-            let _ = called.await;
-        }
-        Turn(self)
-    }
-
-    /// Takes a turn that is free, or a place in line.
-    fn join(&self, from: IpAddr) -> Option<oneshot::Receiver<()>> {
+    /// Puts `job` in line, or gives it back to be done on one more thread.
+    fn join(&self, from: IpAddr, job: Job) -> Option<Job> {
         let mut line = self.line();
-        if line.taken < self.at_once {
-            line.taken += 1;
-            return None;
+        if line.working < self.at_once {
+            line.working += 1;
+            return Some(job);
         }
-        let (caller, called) = oneshot::channel();
         let Line { order, waiting, .. } = &mut *line;
         let queue = waiting.entry(from).or_default();
         if queue.is_empty() {
             order.push_back(from);
         }
-        queue.push_back(caller);
-        Some(called)
+        queue.push_back(job);
+        None
     }
 
-    /// Hands a turn that is over to the next in line, or takes it back.
-    fn pass_on(&self) {
+    /// The next job in line, for a thread that is done with its last.
+    /// `None` ends that thread.
+    fn next(&self) -> Option<Job> {
         let mut line = self.line();
-        while let Some(from) = line.order.pop_front() {
-            let queue = line.waiting.get_mut(&from).expect("it is in line");
-            let next = queue.pop_front().expect("it is waiting");
-            match queue.is_empty() {
-                true => drop(line.waiting.remove(&from)),
-                false => line.order.push_back(from),
-            }
-            if next.send(()).is_ok() {
-                return;
-            }
+        let Some(from) = line.order.pop_front() else {
+            line.working -= 1;
+            return None;
+        };
+        let queue = line.waiting.get_mut(&from).expect("it is in line");
+        let job = queue.pop_front().expect("it is waiting");
+        match queue.is_empty() {
+            true => drop(line.waiting.remove(&from)),
+            false => line.order.push_back(from),
         }
-        line.taken -= 1;
+        Some(job)
     }
 }
 
@@ -427,60 +497,39 @@ mod tests {
         IpAddr::from([10, 0, 0, last])
     }
 
-    /// Lets everything that can go on do so.
-    async fn settle() {
-        for _ in 0..200 {
-            tokio::task::yield_now().await;
+    #[test]
+    fn turns_go_round_the_addresses_and_leave_nothing_behind() {
+        let turns = Arc::new(Turns { at_once: 1, line: Mutex::default() });
+        let served = Arc::new(Mutex::new(Vec::new()));
+        let job = |last: u8| -> Job {
+            let served = served.clone();
+            Box::new(move || served.lock().unwrap().push(last))
+        };
+        let first = turns.join(address(9), job(9)).expect("the one thread is free");
+        // A crowd from one address is in line before two others.
+        for last in [[1; 50].as_slice(), &[2, 3]].concat() {
+            assert!(turns.join(address(last), job(last)).is_none());
         }
-    }
-
-    fn on_one_thread(test: impl Future<Output = ()>) {
-        Builder::new_current_thread().enable_all().build().unwrap().block_on(test);
-    }
-
-    #[test]
-    fn turns_go_round_the_addresses_and_come_back_when_nobody_waits() {
-        on_one_thread(async {
-            let turns = Arc::new(Turns::new(1));
-            let first = turns.wait(address(9)).await;
-            let served = Arc::new(Mutex::new(Vec::new()));
-            // A crowd from one address is in line first, and then two others.
-            for last in [[1; 50].as_slice(), &[2, 3]].concat() {
-                let (turns, served) = (turns.clone(), served.clone());
-                tokio::spawn(async move {
-                    let _turn = turns.wait(address(last)).await;
-                    served.lock().unwrap().push(last);
-                });
-                settle().await;
-            }
-            assert!(served.lock().unwrap().is_empty(), "the one turn is taken");
-            drop(first);
-            settle().await;
-            let served = served.lock().unwrap();
-            assert_eq!(served.len(), 52);
-            assert_eq!(served[..4], [1, 2, 3, 1]);
+        first();
+        while let Some(job) = turns.next() {
+            job();
+        }
+        let served = served.lock().unwrap();
+        assert_eq!(served.len(), 53);
+        assert_eq!(served[..5], [9, 1, 2, 3, 1]);
+        {
             let line = turns.line();
-            assert!(line.taken == 0 && line.order.is_empty() && line.waiting.is_empty());
-        });
-    }
-
-    #[test]
-    fn one_that_stops_waiting_does_not_take_a_turn_with_it() {
-        on_one_thread(async {
-            let turns = Turns::new(1);
-            let first = turns.wait(address(1)).await;
-            for _ in 0..3 {
-                assert!(timeout(Duration::from_millis(1), turns.wait(address(2))).await.is_err());
-            }
-            drop(first);
-            assert_eq!(turns.line().taken, 0);
-            let _again = timeout(Duration::from_secs(5), turns.wait(address(3))).await.expect("it is free");
-        });
+            assert!(line.working == 0 && line.order.is_empty() && line.waiting.is_empty());
+        }
+        // Nor does a thread the system refused.
+        assert!(turns.join(address(1), job(1)).is_some());
+        drop(Shift { turns: turns.clone(), over: false });
+        assert!(turns.join(address(1), job(1)).is_some());
     }
 
     #[test]
     fn a_crowds_work_never_keeps_the_validators_waiting_nor_runs_all_at_once() {
-        let workers = workers("test").unwrap();
+        let workers = Workers::start("test").unwrap();
         workers.block_on(async {
             let processors = Arc::new(Processors::new());
             let (running, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
@@ -504,14 +553,35 @@ mod tests {
                 one.await.unwrap();
             }
             assert!(most.load(Ordering::SeqCst) <= spare_cores());
-            // A fault ends what it was for, and gives its turn back.
+            // A fault ends only what it was for.
             for _ in 0..2 * spare_cores() {
                 let processors = processors.clone();
                 let failed = tokio::spawn(async move { processors.run(address(1), false, || panic!("on purpose")).await });
                 assert!(failed.await.unwrap_err().is_panic());
             }
-            assert_eq!(processors.others.line().taken, 0);
+            assert_eq!(processors.run(address(1), false, || 8).await, 8);
         });
-        close(workers);
+    }
+
+    #[test]
+    fn stopping_waits_for_no_work_still_in_line() {
+        let workers = Workers::start("test").unwrap();
+        let processors = Arc::new(Processors::new());
+        for n in 0..200 {
+            let processors = processors.clone();
+            workers.spawn(async move {
+                processors.run(address(n), false, || thread::sleep(Duration::from_millis(100))).await;
+            });
+        }
+        thread::sleep(Duration::from_millis(50));
+        let stopping = Instant::now();
+        drop(workers);
+        assert!(stopping.elapsed() < Duration::from_secs(2), "took {:?}", stopping.elapsed());
+    }
+
+    #[test]
+    fn workers_can_be_stopped_from_within_others() {
+        let outer = Workers::start("outer").unwrap();
+        outer.block_on(async { drop(Workers::start("inner").unwrap()) });
     }
 }

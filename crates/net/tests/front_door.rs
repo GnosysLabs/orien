@@ -14,6 +14,7 @@ use orien_net::wire::{FREE_FRAME, MAX_FRAME, Request, Response, read_frame, writ
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -966,6 +967,31 @@ fn a_slow_but_steady_reader_gets_every_byte() {
     assert_eq!(door.stats().timeouts, 0);
 }
 
+/// The system says there is room for more only once a good part of its
+/// buffer is free, which takes a reader this slow longer than the idle time.
+#[test]
+fn a_reader_too_slow_to_empty_the_buffer_in_time_is_not_given_up() {
+    let door = Door::open("slower", Setup { limits: Limits { idle: IDLE, ..Limits::default() }, ..Setup::default() });
+    let (large, whole) = door.large_answer(1000);
+    let expected = framed_bytes(&whole).repeat(6);
+    let mut client = door.knock();
+    client.write_all(&large.repeat(6)).unwrap();
+    let mut got = Vec::with_capacity(expected.len());
+    let mut piece = vec![0; 10_000];
+    let start = Instant::now();
+    while start.elapsed() < 4 * IDLE {
+        let count = client.read(&mut piece).expect("a slow reader was given up");
+        assert!(count > 0, "ended after {} of {} bytes", got.len(), expected.len());
+        got.extend_from_slice(&piece[..count]);
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(door.stats().timeouts, 0);
+    let read = got.len();
+    got.resize(expected.len(), 0);
+    client.read_exact(&mut got[read..]).expect("a slow reader was given up");
+    assert!(got == expected, "what arrived is not what was sent");
+}
+
 #[test]
 fn stopping_ends_every_connection_and_the_address_can_be_served_again() {
     let window = Duration::from_secs(10);
@@ -1239,6 +1265,48 @@ fn hundreds_of_shares_waiting_to_be_checked_keep_nobody_waiting_long() {
     assert!(checked > 0);
     for (middle, _, longest) in times {
         assert!(middle < Duration::from_millis(500) && longest < Duration::from_secs(3));
+    }
+}
+
+/// A share known to be false is refused at once, without a wait for
+/// anything. Clients that send such requests without a pause, and read every
+/// answer, always have more to do for whoever serves them.
+#[test]
+#[cfg(feature = "randomx")]
+fn clients_that_never_pause_keep_nobody_waiting_long() {
+    for greedy in [1, 8] {
+        let mut door = Door::open("greedy", Setup { randomx: true, ..Setup::default() });
+        let account = door.payers[0].account;
+        let share = Request::SubmitShare(orien_ledger::close::Share { account, nonce: 1 });
+        assert!(matches!(door.ask(&share), Response::Invalid(_)));
+        let many = framed(&share).repeat(500);
+        let answers = Arc::new(AtomicU64::new(0));
+        let clients: Vec<_> = (0..greedy)
+            .flat_map(|_| {
+                let mut sending = door.knock();
+                let mut reading = sending.try_clone().unwrap();
+                let (many, answers) = (many.clone(), answers.clone());
+                [
+                    thread::spawn(move || while sending.write_all(&many).is_ok() {}),
+                    thread::spawn(move || {
+                        while let Ok(Some(_)) = read_frame(&mut reading) {
+                            answers.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }),
+                ]
+            })
+            .collect();
+        wait_until("they are being answered", || answers.load(Ordering::Relaxed) > 1000);
+        let times = waits_meanwhile(&door, &format!("beside {greedy} that never pause"), Duration::from_secs(1));
+        for (middle, _, longest) in times {
+            assert!(middle < Duration::from_millis(500) && longest < Duration::from_secs(3));
+        }
+        println!("they had {} answers", answers.load(Ordering::Relaxed));
+        // Nor do they keep the validator from stopping.
+        let start = Instant::now();
+        door.node.take().unwrap().stop();
+        assert!(start.elapsed() < Duration::from_secs(3), "stopped only after {:?}", start.elapsed());
+        clients.into_iter().for_each(|client| client.join().unwrap());
     }
 }
 
