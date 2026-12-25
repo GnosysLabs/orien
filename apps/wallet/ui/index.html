@@ -25450,7 +25450,7 @@
   }
   // Where each face sits, by how many there are: left, top and width as
   // shares of the icon, the front one first.
-  const GRP_SPOTS = [[], [[0, 0, 0.8]], [[0, 0.2, 0.8], [0.5, 0, 0.5]], [[0.12, 0.26, 0.74], [0.54, 0, 0.46], [0, 0, 0.46]]];
+  const GRP_SPOTS = [[], [[0, 0, 0.8]], [[0, 0.34, 0.66], [0.44, 0, 0.56]], [[0.2, 0.4, 0.6], [0.52, 0, 0.48], [0, 0, 0.48]]];
   function grpFacesHtml(faces) {
     const spots = GRP_SPOTS[faces.length], pct = (n) => `${+(n * 100).toFixed(2)}%`;
     // Clear around the disc at `[a, b, e]`, as seen from the face at `[x, y, d]`.
