@@ -12,6 +12,7 @@
   import PetAvatar from '../pets/PetAvatar.svelte';
   import type { PetFace } from '../../services/pets.ts';
   import type { CrewEmblem } from '../../services/messages.ts';
+  import GroupFaces from './GroupFaces.svelte';
   import Emblem from '../crew/Emblem.svelte';
 
   // A frame from the Rays shop is drawn inside the same size, so it never moves the layout.
@@ -20,7 +21,8 @@
   // An Orien (pet) shows its own face, drawn from its seed, in what it has
   // on; the Orien row shows the egg until one is adopted. Both stand free at full size, with
   // no circle behind them.
-  let { name, file, kind = 'direct', load, size = 34, look, id, pet, crew }: {
+  let { name, file, kind = 'direct', load, size = 34, look, id, pet, crew, faces }: {
+    faces?: any[] | null;
     name: string; file?: string | null; kind?: string; load?: Messenger['picture']; size?: number; look?: Look | null; id?: number | null;
     pet?: (PetFace & { mood?: import('../pets/orien.ts').Mood }) | null;
     /** A crew's chat: the crew's hexagon instead of the group icon. */
@@ -49,6 +51,8 @@
 
 {#if crew}
   <span class="crew" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'}><Emblem emblem={crew.emblem} colour={crew.colour} {size} animated={crew.animated}/></span>
+{:else if kind === 'group' && faces?.length && (globalThis as any).__style}
+  <GroupFaces {faces} {load} {size} style={(globalThis as any).__style}/>
 {:else if frame}
   <span class="look-frame look-{frame.art}" class:look-shaped={frame.shaped} aria-hidden="true" style:--s="{size}px" style:--look-tone={frame.tone}
     style:width={size + 'px'} style:height={size + 'px'}>{@render face()}</span>

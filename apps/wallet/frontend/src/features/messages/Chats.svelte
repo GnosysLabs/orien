@@ -140,7 +140,7 @@
             </button>
           {/if}
           <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item, hit ? term : undefined)}>
-          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew}/>{/if}
+          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew} faces={(item as any).faces}/>{/if}
           <span class="info">
             <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong>{#if official}<span class="official" title={t('Official')} aria-label={t('Official')} role="img"><Official size={14}/></span>{:else}<Sign {look} size={14}/>{/if}</span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}

@@ -358,7 +358,7 @@ export function rows(inbox: Inbox, room: string, adopt?: string, channel?: strin
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({
-      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew,
+      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew, faces: ['front', 'orbit'].includes((globalThis as any).__style) && (g as any).faces ? [...(g as any).faces].sort((a: any, b: any) => +(b.name === g.last?.author?.name) - +(a.name === g.last?.author?.name)) : (g as any).faces,
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];

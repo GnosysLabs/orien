@@ -292,6 +292,15 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),
     { ...pic(message(me, 30, 'Looks great, ship it'), 'sample-1'), reply_to: { id: last.id, body: last.body, author_name: people[4]!.name } }] });
+  const F = (name: string, picture?: string) => ({ id: 0, name, picture });
+  (group as any).faces = [F('jules'), F('jonah'), F('river')];
+  [['Orien friends', 12, ['kai', 'mira', 'theo'], ['ava-planet', '', 'ava-cat'], 'gm everyone', 14],
+   ['Beach trip', 4, ['noor', 'sam', 'ivy'], ['ava-sun', 'ava-flower', 'ava-wave'], 'I can drive on Saturday', 33],
+   ['Rig builders', 3, ['theo', 'lena'], ['ava-cat', ''], 'New fans arrived today', 95],
+   ['Me and Kai', 2, ['kai'], ['ava-planet'], 'See you there', 180]].forEach(([name, count, names, pics, body, ago]: any, i) => {
+    const l = message({ id: 90 + i, name: names[0], picture: pics[0] || undefined } as Person, ago, body);
+    inbox.groups.push({ id: 60 + i, name, count, last: l, updated: l.created, unread: i === 0, faces: names.map((x: string, j: number) => F(x, pics[j] || undefined)) } as any);
+  });
   // A crew's chat: drawn as the crew's hexagon.
   const crewLast = message(people[1]!, 20, 'Two more hours and we hit round the clock 🌙');
   const crewChat = { id: 3, name: 'Night Shift', count: 9, last: crewLast, updated: crewLast.created, unread: false, crew: { emblem: 'moon', colour: 'violet' } };
@@ -658,6 +667,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
       if (name.startsWith('data:image/')) return name;
+      if (name.startsWith('ava-')) return (globalThis as any).__ava[name];
       const image = images.get(name);
       if (!image) throw 'not-found';
       return image;
