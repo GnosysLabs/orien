@@ -28140,40 +28140,39 @@
   // Some miners fail to connect now and then wherever they mine from, so
   // count miners, as the validators do: an account with at least 10 reports
   // this hour, that can't reach a validator when most of its own reports
-  // say so. Warn from 1 miner in 20, and at least 2, or once the validators
-  // cut it. Markets that send only reports: from 1 report in 20, of at
+  // say so. Warn from 1 miner in 20, and at least 2, or once it is reported
+  // out of reach. Markets that send only reports: from 1 report in 20, of at
   // least 100. (As minersWarn and healthRows in frontend staking.ts.)
   const skCounted = (n, total) => Number.isSafeInteger(n) && Number.isSafeInteger(total) && n >= 0 && n <= total && total > 0;
   const skByMiner = (m) => skCounted(m.miners_against, m.miners);
   const skMinersWarn = (m) => !!m && (m.out_of_reach || (skByMiner(m)
     ? m.miners_against >= 2 && m.miners_against * 20 >= m.miners
     : m.reports >= 100 && m.against * 20 >= m.reports));
+  const SK_UNREACHED = "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.";
   function skHealth(v, all = false) {
     if (!v) return "";
     const a = v.public_access, m = v.miner_reports;
     const rows = [];
     const tip = (hint) => hint ? ' title="' + esc(hint) + '"' : "";
-    function count(label, n, total, warn, hint) {
+    function count(label, n, total, warn, hint, note) {
       if (skCounted(n, total))
         rows.push('<li' + tip(hint) + '>' + (warn ? SK_BAD : '') + '<div><span>' + label + '</span> <b data-no-i18n>' +
-          n.toLocaleString() + ' / ' + total.toLocaleString() + '</b></div></li>');
+          n.toLocaleString() + ' / ' + total.toLocaleString() + '</b>' + (note ? '<small>' + note + '</small>' : '') + '</div></li>');
     }
     if (a?.tested) {
       if (all || a.answered < a.tested) count("External checks answered", a.answered, a.tested, a.answered < a.tested);
       if (a.current < a.answered) count("Up-to-date replies", a.current, a.answered, true);
     } else if (all) rows.push("<li><div>No recent external checks</div></li>");
-    // A validator's card says how many miners can't reach it; its
-    // operator's list gives the same as a count. The reports, one per
-    // share, are behind both on hover.
-    if (m && (all || skMinersWarn(m))) {
+    // Only its operator sees how many miners can't reach it: that can be a
+    // bad route between them, no fault of the validator's, so its card
+    // leaves it out. The reports, one per share, are behind it on hover.
+    if (m && all) {
       const warn = skMinersWarn(m);
       if (skByMiner(m)) {
         const hint = skCounted(m.against, m.reports)
-          ? `Failed connections in ${m.against.toLocaleString()} of ${m.reports.toLocaleString()} miner reports this hour` : "";
-        if (all) count("Miners who can't reach it", m.miners_against, m.miners, warn, hint);
-        else rows.push('<li' + tip(hint) + '>' + (warn ? SK_BAD : '') + '<div><span>' + m.miners_against.toLocaleString() + ' of ' +
-          m.miners.toLocaleString() + " miners can't reach it</span></div></li>");
-      } else count("Miner reports of failed connections", m.against, m.reports, warn);
+          ? `Failed connections in ${m.against.toLocaleString()} of ${m.reports.toLocaleString()} miner reports` : "";
+        count("Miners who can't reach it", m.miners_against, m.miners, warn, hint, m.miners_against > 0 && SK_UNREACHED);
+      } else count("Miner reports of failed connections", m.against, m.reports, warn, "", m.against > 0 && SK_UNREACHED);
     }
     if (all && v.served && v.agreed != null) count("Checkpoint participation", v.agreed, v.served, false);
     return rows.join("");

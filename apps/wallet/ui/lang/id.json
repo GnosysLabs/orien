@@ -14,6 +14,7 @@
   "Voting power suspended.": "Hak suara ditangguhkan.",
   "Miner reports of failed connections": "Laporan penambang tentang kegagalan koneksi",
   "Miners who can't reach it": "Penambang yang tidak bisa menjangkaunya",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Ini bisa karena rute internet yang buruk, dan itu bukan kesalahan Anda. Bisa juga server Anda kehabisan koneksi. Untuk memeriksanya, jalankan orien validator health di server itu.",
   "External checks answered": "Pemeriksaan eksternal yang dijawab",
   "Up-to-date replies": "Balasan terkini",
   "No recent external checks": "Belum ada pemeriksaan eksternal terbaru",
@@ -2974,12 +2975,8 @@
       "{0} anggota"
     ],
     [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} dari {1} penambang tidak bisa menjangkaunya"
-    ],
-    [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Koneksi gagal di {0} dari {1} laporan penambang"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

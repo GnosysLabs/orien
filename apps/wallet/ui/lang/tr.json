@@ -14,6 +14,7 @@
   "Voting power suspended.": "Oy gücü askıya alındı.",
   "Miner reports of failed connections": "Bağlantı hatası bildiren madenci raporları",
   "Miners who can't reach it": "Ona ulaşamayan madenciler",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Bunun nedeni kötü bir internet rotası olabilir ve bu sizin hatanız değildir. Sunucunuzun bağlantıları da tükeniyor olabilir. Kontrol etmek için sunucuda orien validator health komutunu çalıştırın.",
   "External checks answered": "Yanıtlanan dış kontroller",
   "Up-to-date replies": "Güncel yanıtlar",
   "No recent external checks": "Yakın zamanda dış kontrol yapılmadı",
@@ -2974,12 +2975,8 @@
       "{0} üye"
     ],
     [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{1} madenciden {0} tanesi ona ulaşamıyor"
-    ],
-    [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "{1} madenci raporunun {0} tanesinde bağlantı başarısız"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

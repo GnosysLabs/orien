@@ -14,6 +14,7 @@
   "Voting power suspended.": "Poder de voto suspenso.",
   "Miner reports of failed connections": "Relatórios de mineradores com falhas de conexão",
   "Miners who can't reach it": "Mineradores que não conseguem alcançá-lo",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Pode ser uma rota de internet ruim, o que não é culpa sua. Também pode ser que seu servidor esteja ficando sem conexões. Para verificar, execute orien validator health nele.",
   "External checks answered": "Testes externos com resposta",
   "Up-to-date replies": "Respostas atualizadas",
   "No recent external checks": "Sem testes externos recentes",
@@ -2974,12 +2975,8 @@
       "{0} membros"
     ],
     [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} de {1} mineradores não conseguem alcançá-lo"
-    ],
-    [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Falhas de conexão em {0} de {1} relatórios de mineradores nesta hora"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Falhas de conexão em {0} de {1} relatórios de mineradores"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

@@ -14,6 +14,7 @@
   "Voting power suspended.": "投票权已暂停。",
   "Miner reports of failed connections": "报告连接失败的矿工报告数",
   "Miners who can't reach it": "无法连接的矿工",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "这可能是网络线路不好，不是你的错。也可能是你的服务器连接数不够用了。要检查，请在服务器上运行 orien validator health。",
   "External checks answered": "已响应的外部检查",
   "Up-to-date replies": "已同步的回复",
   "No recent external checks": "暂无近期外部检查",
@@ -2974,12 +2975,8 @@
       "{0} 位成员"
     ],
     [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{1} 名矿工中有 {0} 名无法连接到它"
-    ],
-    [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "本小时 {1} 份矿工报告中有 {0} 份连接失败"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "{1} 份矿工报告中有 {0} 份连接失败"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",
