@@ -54,7 +54,7 @@ test('the public staking list is ready before wallet proofs, with the owner kept
 test('staking keeps held and owned validators out of the unavailable group', async () => {
   const sample = sampleStakes();
   const now = await sample.now();
-  const { validators } = await sample.validators();
+  const validators = (await sample.validators()).validators.slice(0, 4);
   const held = validators[0]!, available = validators[1]!, unavailable = validators[2]!;
   // One that is only full stays in the main list, after the ones with room.
   const full = validators[3]!;
