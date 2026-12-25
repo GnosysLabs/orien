@@ -132,6 +132,7 @@
   <div><span>{t('Earned')}</span><b>{brief(grouped(session.earned(own.account)))}</b></div>
 </div>
 
+<div class="trio"><div class="columns">
 <section>
   <h3>{t('Your stake')}</h3>
   <div class="rate">
@@ -156,6 +157,7 @@
     <button class="action" onclick={commission}>{rated ? t('Change') : t('Set commission')}</button>
   </div>
 </section>
+</div></div>
 
 {#if canEdit}
   <section>
@@ -227,6 +229,17 @@
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: 21px; font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
   section { display: grid; gap: 8px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
+  /* Stake, version and commission side by side where they fit, stacked where they don't.
+     The figures and their buttons share one line along the bottom. */
+  .trio { container-type: inline-size; margin-inline: calc(var(--gutter, 0px) * -1); }
+  .columns { padding-inline: var(--gutter, 0px); }
+  @container (min-width: 780px) {
+    .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 0; border-bottom: 1px solid var(--stroke); }
+    .columns > section { display: flex; flex-direction: column; margin-inline: 0; border-bottom: 0; }
+    .columns > section + section { padding-inline-start: clamp(16px, 2.4cqw, 32px); border-inline-start: 1px solid var(--stroke); }
+    .columns > section:not(:last-child) { padding-inline-end: clamp(16px, 2.4cqw, 32px); }
+    .columns .rate { order: 1; margin-top: auto; }
+  }
   h3 { margin: 0; font-size: 14px; font-weight: 560; }
   h4 { margin: 8px 0 0; color: var(--quiet); font-size: 12.5px; font-weight: 560; }
   .tag { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--stroke); border-radius: 999px; color: var(--dim); font-size: 11.5px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
