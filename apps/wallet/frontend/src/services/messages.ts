@@ -55,6 +55,11 @@ export function wheelWin(message: Message): WheelWin | undefined {
   if (rays) return { unit: 'rays', amount: Number(rays.rays) || 0, jackpot: (rays.slot ?? rays.turn) === 5 };
   if (orn) return { unit: 'orn', amount: Number(orn.orn) || 0, jackpot: (orn.slot ?? orn.turn) === 5 };
 }
+/** The newest message that is news: a lucky wheel win isn't, so it never puts a
+ *  dot on Messages and the group chat's row shows what was last said. */
+export function newestTalk(messages: Message[]): Message | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) if (!wheelWin(messages[i]!)) return messages[i];
+}
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   /** Shared by a link that hasn't been looked up yet. */ loading?: boolean;
@@ -381,7 +386,7 @@ export function rows(inbox: Inbox, room: string, adopt?: string, channel?: strin
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];
-  const last = inbox.room.messages[inbox.room.messages.length - 1];
+  const last = newestTalk(inbox.room.messages);
   // Your Orien sits right under the group chat, or its egg until you adopt one.
   const pet: ThreadRow[] = inbox.me && adopt && (inbox.pet !== undefined || inbox.petsOff) ? [{
     chat: { kind: 'pet' }, name: inbox.pet?.name ?? adopt, pet: inbox.pet ?? null,

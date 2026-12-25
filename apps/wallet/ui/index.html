@@ -4239,7 +4239,7 @@
   .wh-msg b { display: block; font-size: 14px; }
   .wh-msg small { display: block; margin-top: 2px; font-size: 12px; opacity: .8; }
   @media (hover: hover) { .wh-msg:hover { filter: brightness(1.06); } }
-  /* Wheel wins in a row, with no chat between, share one card. */
+  /* Wheel wins of the same quarter hour share one card, and so do cards with no chat between. */
   .wh-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 8px 10px; margin-top: 8px; }
   .wh-group > .wh-ico { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
   .wh-group > .wh-ico .wh-mini { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px var(--wh-ico, rgba(242, 201, 76, .35))); }
@@ -4250,6 +4250,11 @@
   .wh-group-head { display: flex; align-items: baseline; gap: 8px; font-size: calc(14px * var(--chat-text, 1)); }
   .wh-group-head b { color: var(--ink); }
   .wh-group-head time, .wh-group-head span { color: var(--faint); font-size: calc(12px * var(--chat-text, 1)); }
+  /* Phones: its name and the time on one line, the tally under them, nothing broken across lines. */
+  .phone .wh-group-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; }
+  .phone .wh-group-head > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone .wh-group-head span { grid-row: 2; grid-column: 1 / -1; }
+  .phone .wh-group-head time { grid-row: 1; grid-column: 2; }
   /* Mine more, spin more: a day's hours as a track, with a spin token at
      each tier; tokens light up as the hours reach them. */
   #wh-tiers { margin: 16px auto 0; max-width: 312px; padding: 14px 14px 12px; border-radius: 16px; text-align: left;
@@ -18675,6 +18680,29 @@
       el.replaceWith(keep);
     }
   }
+  // The first message in sight (a wheel card only when there's nothing
+  // else), by its key: a redrawn one is a new element. Call the answer after
+  // drawing to put it back where it was; WebKit never does so by itself.
+  function chatReading(log) {
+    const top = log.getBoundingClientRect().top, end = top + log.clientHeight;
+    let first = null;
+    for (const el of log.children) {
+      const box = el.getBoundingClientRect();
+      if (box.bottom <= top) continue;
+      if (box.top >= end) break;
+      if (!el.classList.contains("wh-group")) { first = el; break; }
+      first = first || el;
+    }
+    if (!first) return () => {};
+    const key = first.dataset.k, was = first.getBoundingClientRect().top;
+    return () => {
+      const el = [...log.children].find((x) => x.dataset.k === key);
+      const moved = el ? el.getBoundingClientRect().top - was : 0;
+      if (Math.abs(moved) < 1) return;
+      log.scrollTop += moved;
+      if (phone) chatRefreshTop = log.scrollTop;
+    };
+  }
   // A chat's log, redrawn piece by piece: each block ([key, the HTML of one
   // element]) that hasn't changed keeps its element, so a video playing in
   // a message keeps playing as new ones arrive, and pictures don't load
@@ -22770,11 +22798,18 @@
     </button>`;
   }
   // The newest message, for the row in Messages and the dot on Home's
-  // Messages button. Your own messages are never news to you.
+  // Messages button. Your own messages are never news to you, and lucky
+  // wheel wins are news to nobody.
+  const roomSpin = (m) => !!(m.wheel || m.wheel_rays);
+  function roomTalked() {
+    for (let i = room.msgs.length - 1; i >= 0; i--) if (!roomSpin(room.msgs[i])) { room.last = room.msgs[i]; return; }
+  }
   async function roomPeek() {
     try {
-      const a = await mk("GET", "/room/messages?limit=1");
-      const m = (a.messages || []).slice(-1)[0] || null;
+      const a = await mk("GET", "/room/messages?limit=1&spins=false");
+      let m = (a.messages || []).slice(-1)[0] || null;
+      // A Market from before `spins` may still answer a win.
+      if (m && roomSpin(m)) m = room.last;
       if ((m && m.id) !== (room.last && room.last.id)) { room.last = m; if (!$("inbox").hidden) paintInbox(); }
     } catch {}
     roomDot();
@@ -23663,7 +23698,7 @@
       room.msgs = a.messages || [];
       room.more = a.more !== undefined ? !!a.more : room.msgs.length >= 50;
       room.newest = room.msgs.length ? room.msgs[room.msgs.length - 1].id : 0;
-      room.last = room.msgs[room.msgs.length - 1] || null;
+      roomTalked();
       $("ch-problem").hidden = true;
       return true;
     } catch (e) { problem("ch-problem", mkProblem(e)); return false; }
@@ -23707,7 +23742,7 @@
       const fresh = (a.messages || []).filter((m) => m.id > room.newest);
       if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
       roomFreshFaces(fresh.map((m) => m.author).concat((room.here && room.here.people) || []));
-      room.last = room.msgs[room.msgs.length - 1] || null;
+      roomTalked();
       roomPaint(false);
       envOpenFetch();
       return true;
@@ -23891,26 +23926,36 @@
     const log = $("ch-log");
     const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const blocks = room.more || query ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
-    let day = "", prev = null, run = [];
-    // Wheel wins in a row share one small card, so they don't crowd the chat.
-    const flush = () => {
-      if (run.length) blocks.push([`w:${run[0].id}:${run.length}:${room.wheelOpen.has(run[0].id) ? 1 : 0}`, whGroup(run)]);
-      // A message after the wheel card starts afresh with its own name and
-      // picture, even from someone who just spun: it isn't the wheel's.
-      if (run.length) prev = null;
-      run = [];
-    };
+    // Lucky wheel wins never break up the chat: those of one quarter hour
+    // share the small card that stands where its first one landed, whatever
+    // was said since. Cards with nothing between them are one card.
+    let day = "", prev = null, tail = null;
+    const cards = [], quarters = new Map();
     const matches = chatResults(room.msgs, query, room.more);
     for (const m of matches) {
       const d = chatDay.format(m.created * 1000);
-      if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
-      // ORN wins from before the wheel paid Rays get a card of their own.
-      if (m.wheel || m.wheel_rays) { if (run.length && !run[0].wheel_rays !== !m.wheel_rays) flush(); run.push(m); continue; }
-      flush();
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = tail = null; quarters.clear(); }
+      if (roomSpin(m)) {
+        // ORN wins from before the wheel paid Rays get a card of their own.
+        const rays = !!m.wheel_rays, quarter = `${Math.floor(m.created / 900)}:${rays}`;
+        let card = quarters.get(quarter) || (tail && tail.rays === rays ? tail : null);
+        if (!card) {
+          card = tail = { rays, run: [], block: [`w:${m.id}`, ""] };
+          cards.push(card);
+          blocks.push(card.block);
+          // A message after the wheel card starts afresh with its own name and
+          // picture, even from someone who just spun: it isn't the wheel's.
+          prev = null;
+        }
+        quarters.set(quarter, card);
+        card.run.push(m);
+        continue;
+      }
       blocks.push([`r:${m.id}`, roomMsg(m, prev)]);
       prev = m;
+      tail = null;
     }
-    flush();
+    for (const card of cards) card.block[1] = whGroup(card.run);
     // Your messages on their way, as yours look: with your newest face.
     const me = pends.length && ((room.msgs.findLast?.((m) => mine(m) && m.author) || {}).author || room.you);
     for (const p of pends) {
@@ -23929,10 +23974,13 @@
     }
     if (!query && !blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
+    // Scrolled up, a wheel card above can grow: what is being read stays put.
+    const held = atBottom || keepPlace ? null : chatReading(log);
     paintLog(log, blocks);
     hydrateLooks(log);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
     positionChatLog(log, atBottom && !keepPlace ? log.scrollHeight : null);
+    held?.();
     superScan(log);
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
   }
@@ -24521,7 +24569,8 @@
     const round = unit === "Rays" ? whNum : (n) => String(Math.round(n * 100) / 100);
     const num = (m) => Number(whIsRays(win(m)) ? win(m).rays : win(m).orn || 0);
     const total = run.reduce((n, m) => n + num(m), 0);
-    const open = room.wheelOpen.has(first.id);
+    // Opened by any win in it: older pages can put earlier ones in front.
+    const open = run.some((m) => room.wheelOpen.has(m.id));
     // Someone who spins more than once gets one chip with all their wins,
     // placed where their latest spin landed.
     const byWho = new Map();

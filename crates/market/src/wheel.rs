@@ -239,7 +239,8 @@ impl Store {
         }
         self.db.execute_batch(
             "CREATE INDEX IF NOT EXISTS wheel_spins_by_account ON wheel_spins(account, day);
-             CREATE INDEX IF NOT EXISTS wheel_spins_by_wallet ON wheel_spins(wallet, day);",
+             CREATE INDEX IF NOT EXISTS wheel_spins_by_wallet ON wheel_spins(wallet, day);
+             CREATE INDEX IF NOT EXISTS wheel_spins_by_message ON wheel_spins(room_message);",
         )?;
         // Whole Rays won; NULL for an ORN prize from before, whose `prize`
         // is in ORN units (a Rays prize's `prize` is 0).
@@ -851,6 +852,53 @@ mod tests {
             .unwrap();
         let (key, win) = store.room_wheel(message).unwrap().unwrap();
         assert_eq!((key, win["rays"].as_u64(), win["slot"].as_u64(), win.get("orn").is_none()), ("wheel_rays", Some(1000), Some(5), true));
+    }
+
+    #[test]
+    fn spins_are_told_in_the_chat_but_are_never_news() {
+        let store = Store::in_memory().unwrap();
+        let (one, two) = ("c".repeat(64), "d".repeat(64));
+        let reader = signed_up(&store, "reader", &one);
+        let other = signed_up(&store, "other", &two);
+        store.track_wheel_mining(&mined(&one, 24), NOW).unwrap();
+        store.track_wheel_mining(&mined(&two, 24), NOW).unwrap();
+        let spin = |who| store.wheel_spin(who, None, true, 0, 1, NOW).unwrap();
+        let page = |spins: Option<bool>, limit: usize| {
+            let ask = serde_json::from_value(serde_json::json!({ "spins": spins, "limit": limit })).unwrap();
+            store.room_page(Some(reader), &ask).unwrap()
+        };
+        let newest = || page(None, 1)["messages"][0]["id"].as_i64().unwrap();
+        let read = || store.room_read_past_spins(reader).unwrap();
+        // Nothing yet, then only a spin: nothing to read.
+        assert_eq!(read(), 0);
+        spin(other);
+        assert_eq!(read(), newest());
+        // A message is news until it's read, whatever is spun after it.
+        let said = store.room_send(other, "gm", &[], None, None).unwrap();
+        spin(other);
+        assert_eq!(read(), 0);
+        assert!(newest() > said);
+        store.room_mark_read(reader, said).unwrap();
+        assert_eq!(read(), newest());
+        // What was read is still kept as it was.
+        assert_eq!(store.room_read(reader).unwrap(), said);
+        // Their own message and more spins: still nothing new.
+        let own = store.room_send(reader, "gm back", &[], None, None).unwrap();
+        spin(other);
+        spin(reader);
+        assert_eq!(read(), newest());
+        // The page without spins ends at the newest message; the usual one keeps them.
+        assert_eq!(page(Some(false), 1)["messages"][0]["id"], own);
+        assert_eq!(page(Some(false), 50)["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(page(None, 50)["messages"].as_array().unwrap().len(), 6);
+        // A new message is news again.
+        let next = store.room_send(other, "anyone here?", &[], None, None).unwrap();
+        assert_eq!(read(), said);
+        assert_eq!(page(Some(false), 1)["messages"][0]["id"], next);
+        // From someone they blocked, it isn't.
+        store.db.execute("INSERT INTO blocks (blocker, blocked) VALUES (?1, ?2)", [reader, other]).unwrap();
+        assert_eq!(read(), next);
+        assert_eq!(page(Some(false), 1)["messages"][0]["id"], own);
     }
 
     #[test]

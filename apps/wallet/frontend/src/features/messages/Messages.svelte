@@ -6,7 +6,7 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
+  import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
@@ -542,7 +542,7 @@
       }
       serverRead = Math.max(serverRead, next.roomRead ?? 0);
       mailbox.save(serverRead);
-      const last = next.room.messages.at(-1);
+      const last = newestTalk(next.room.messages);
       if (last?.mine) readRoom(last.id);
       const recent = next.conversations.filter(c => c.unread && c.last).sort((a, b) => b.last!.id - a.last!.id)[0];
       mailbox.notify(recent ? { conversation: recent.id, message: recent.last!.id } : undefined,

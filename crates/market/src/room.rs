@@ -91,6 +91,9 @@ fn short(body: &str, most: usize) -> String {
     if cut.chars().count() < words.chars().count() { format!("{cut}…") } else { cut }
 }
 
+/// The message `m` isn't a lucky wheel win (wheel.rs).
+const NOT_A_SPIN: &str = "NOT EXISTS (SELECT 1 FROM wheel_spins s WHERE s.room_message = m.id)";
+
 /// The people a viewer doesn't see: anyone they blocked or who blocked
 /// them (?2 is the viewer, or -1 for someone not signed in), and suspended
 /// accounts. For an author column `who`.
@@ -271,6 +274,26 @@ impl Store {
             .query_row("SELECT last FROM room_reads WHERE account = ?1", params![account], |row| row.get(0))
             .optional()?
             .unwrap_or(0))
+    }
+
+    /// How far the apps are told `account` has read: `room_read`, or the
+    /// newest message when all that came since is lucky wheel wins (or their
+    /// own messages). A win is told in the chat but is never news, so it puts
+    /// no dot on Messages, also in apps from before `spins=false`.
+    pub(crate) fn room_read_past_spins(&self, account: i64) -> Result<i64> {
+        let read = self.room_read(account)?;
+        // One statement, so a message landing now can't be passed over.
+        Ok(self.db.query_row(
+            &format!(
+                "SELECT CASE WHEN EXISTS (
+                     SELECT 1 FROM room_messages m
+                     WHERE m.id > ?1 AND m.removed = 0 AND m.author != ?2 AND {NOT_A_SPIN} AND NOT {}
+                 ) THEN ?1 ELSE MAX(?1, (SELECT COALESCE(MAX(id), 0) FROM room_messages)) END",
+                hidden("m.author")
+            ),
+            params![read, account],
+            |row| row.get(0),
+        )?)
     }
 
     /// Notes that `account` has read up to `id`; never moves back, and
@@ -955,7 +978,8 @@ impl Store {
             (None, Some(before)) => ("m.id < ?1", "DESC", before),
             (None, None) => ("?1 = ?1", "DESC", 0),
         };
-        let mut messages = self.room_rows(viewer, moderator, &format!("{range} AND m.removed = 0"), order, key, limit + 1)?;
+        let kept = if ask.spins == Some(false) { NOT_A_SPIN } else { "1" };
+        let mut messages = self.room_rows(viewer, moderator, &format!("{range} AND m.removed = 0 AND {kept}"), order, key, limit + 1)?;
         let more = messages.len() > limit;
         messages.truncate(limit);
         if order == "DESC" {
@@ -1338,6 +1362,9 @@ pub struct RoomAsk {
     /// The `version` of the app's last look: what changed since comes back
     /// in `changed` (only with `after`).
     changes: Option<i64>,
+    /// `false` leaves lucky wheel wins out of `messages`: the newest one
+    /// that is news, for the dot on Messages.
+    spins: Option<bool>,
     /// The chat is open and in front: count the reader as here.
     #[serde(default)]
     here: bool,
@@ -1665,7 +1692,7 @@ mod tests {
     }
 
     fn ask(after: Option<i64>, before: Option<i64>, limit: Option<usize>, changes: Option<i64>) -> RoomAsk {
-        RoomAsk { after, before, limit, changes, here: false }
+        RoomAsk { after, before, limit, changes, spins: None, here: false }
     }
 
     #[test]
