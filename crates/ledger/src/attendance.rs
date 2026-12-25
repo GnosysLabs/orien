@@ -291,6 +291,49 @@ pub fn lift(weights: &mut [u64], lifted: &[bool], parts: u64) {
 /// weight of the launch `seats`, which make room as stake arrives. A
 /// validator that is out of the vote is answered for as if it were back.
 pub fn room(operator: &Operator, operators: &[Operator], members: &[Member], seats: &[u64]) -> u64 {
+    let earns_in_full = uncut(operator, operators, members, seats);
+    // Each coin more brings the validator closer to being cut, so the last
+    // amount that is not cut can be searched for.
+    most(operator.room(), earns_in_full)
+}
+
+/// What an operator can add to its own stake: first how much of it still
+/// makes room for others, then how much still earns in full. Until its
+/// weight reaches the most a staked validator may have, each coin of its own
+/// makes room for `WEIGHT_CAP` more; near there it takes the place of one
+/// instead, and past it it earns nothing. Reckoned as `room` is.
+pub fn own_room(operator: &Operator, operators: &[Operator], members: &[Member], seats: &[u64]) -> (u64, u64) {
+    let with = |more: u64| Operator { own: operator.own.saturating_add(more), ..operator.clone() };
+    // More than any weight there can be.
+    let all = operators.iter().map(|other| other.own as u128 + other.delegated as u128).sum::<u128>()
+        + seats.iter().map(|seat| *seat as u128).sum::<u128>();
+    let all = all.min(u64::MAX as u128) as u64;
+    let fits = most(all, |more| uncut(&with(more), operators, members, seats)(0));
+    let helps = most(fits, |more| {
+        let grown = with(more);
+        let room = grown.room();
+        uncut(&grown, operators, members, seats)(room)
+    });
+    (helps, fits)
+}
+
+/// The largest amount up to `limit` that `holds`, which it does up to some
+/// amount and not past it; zero when it never does.
+fn most(limit: u64, holds: impl Fn(u64) -> bool) -> u64 {
+    if holds(limit) {
+        return limit;
+    }
+    let (mut fits, mut over) = (0, limit);
+    while fits + 1 < over {
+        let middle = fits + (over - fits) / 2;
+        if holds(middle) { fits = middle } else { over = middle }
+    }
+    fits
+}
+
+/// Whether `operator`'s validator would keep all of its weight with so many
+/// more coins behind it (see `room`).
+fn uncut<'a>(operator: &'a Operator, operators: &'a [Operator], members: &'a [Member], seats: &'a [u64]) -> impl Fn(u64) -> bool + use<'a> {
     let of = |account: &AccountId| operators.iter().find(|other| other.account == *account);
     let own = delegation::weight(operator.own, operator.delegated);
     // The other staked validators: what each weighs before any cut, which
@@ -313,7 +356,7 @@ pub fn room(operator: &Operator, operators: &[Operator], members: &[Member], sea
     let in_vote = 1 + others.iter().filter(|(_, votes)| *votes).count() as u64;
     let parts = if seats_in_vote { MOST_SHARE } else { MOST_SHARE.min(in_vote) };
 
-    let earns_in_full = |more: u64| {
+    move |more: u64| {
         let wanted = own.saturating_add(more);
         let real = others.iter().fold(wanted as u128, |sum, (weight, _)| sum + *weight as u128);
         let left = seats_total.saturating_sub(real);
@@ -330,18 +373,7 @@ pub fn room(operator: &Operator, operators: &[Operator], members: &[Member], sea
         lift(&mut weights, &seat, MOST_SHARE);
         cap(&mut weights, &staked, parts);
         weights[0] >= wanted
-    };
-    // Each coin more brings the validator closer to being cut, so the last
-    // amount that is not cut can be searched for.
-    let (mut fits, mut over) = (0, operator.room());
-    if earns_in_full(over) {
-        return over;
     }
-    while fits + 1 < over {
-        let middle = fits + (over - fits) / 2;
-        if earns_in_full(middle) { fits = middle } else { over = middle }
-    }
-    fits
 }
 
 #[cfg(test)]
@@ -394,6 +426,35 @@ mod tests {
         assert_eq!(room(2), 275_800);
         // Out of the vote now. Back in it, 3,000,000 ORN vote again.
         assert_eq!(room(3), 301_400);
+    }
+
+    #[test]
+    fn own_stake_makes_room_until_it_takes_it() {
+        // Full at 20 times its own 10,000. An eighth of the 2,926,400 ORN
+        // that vote is 365,800: from 17,419 of its own, 20 times that is
+        // past what is left of the eighth.
+        let (mut operators, members, seats) = live(331_575);
+        operators[0].delegated = 200_000 * COIN;
+        let (helps, fits) = own_room(&operators[0], &operators, &members, &seats);
+        assert_eq!(helps / COIN, 7_419);
+        assert_eq!(fits / COIN, 155_800);
+        let left = |more: u64| {
+            let mut operators = operators.clone();
+            operators[0].own += more;
+            room(&operators[0], &operators, &members, &seats)
+        };
+        assert_eq!(left(0), 0);
+        assert_eq!(left(1_000 * COIN) / COIN, 20_000);
+        let most = left(helps);
+        assert!(most / COIN >= 148_370, "{most}");
+        for other in [helps - 10 * COIN, helps + 10 * COIN, 20_000 * COIN, 100_000 * COIN] {
+            assert!(left(other) < most, "{other}");
+        }
+        assert_eq!(left(fits + COIN), 0);
+        // One already held back by the eighth gains nothing from more.
+        let (operators, members, seats) = live(331_575);
+        assert_eq!(own_room(&operators[1], &operators, &members, &seats).0, 0);
+        assert_eq!(own_room(&operators[1], &operators, &members, &seats).1 / COIN, 14_225);
     }
 
     #[test]

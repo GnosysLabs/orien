@@ -261,9 +261,16 @@ impl Order {
     /// False for a stake order whose validator did not sign that it backs
     /// this account at this address. True for every other order.
     pub fn stake_proof_holds(&self, network: &Hash32) -> bool {
-        match &self.kind {
+        self.kind.stake_proof_holds(network, &self.from)
+    }
+}
+
+impl Kind {
+    /// `Order::stake_proof_holds`, for an order of this kind from `account`.
+    pub fn stake_proof_holds(&self, network: &Hash32, account: &AccountId) -> bool {
+        match self {
             Kind::Stake { validator, proof } => {
-                let item = stake_proof_item(network, &self.from, &validator.address);
+                let item = stake_proof_item(network, account, &validator.address);
                 validator.height <= keytree::MAX_HEIGHT
                     && keytree::verify(&validator.root, validator.height, proof, item.as_bytes())
             }

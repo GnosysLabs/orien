@@ -122,7 +122,8 @@ enum Command {
         network: Network,
     },
     /// Lock coins as stake behind a validator, which then joins the
-    /// validators at a checkpoint if its stake is among the largest
+    /// validators at a checkpoint if its stake is among the largest. To add
+    /// to a stake that already runs one, only --amount is needed
     Stake {
         /// The wallet (default: ~/.orien/wallet)
         #[arg(short, long, env = "ORIEN_WALLET")]
@@ -132,11 +133,13 @@ enum Command {
         amount: u64,
         /// The validator's key file. Its first one-time key signs that the
         /// validator backs this stake; nothing else ever uses that key.
-        #[arg(long)]
-        validator_key: PathBuf,
+        /// Without it, the validator this account already stakes behind is
+        /// asked to sign.
+        #[arg(long, requires = "address")]
+        validator_key: Option<PathBuf>,
         /// Where other validators and wallets reach the validator
-        #[arg(long)]
-        address: String,
+        #[arg(long, requires = "validator_key")]
+        address: Option<String>,
         #[command(flatten)]
         network: Network,
     },
@@ -746,18 +749,29 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Send { wallet, to, amount, receipt, network } => {
             let to = resolve_account(&to)?;
-            submit(&wallet.clone().unwrap_or_else(default_wallet), |_, _| Ok(Kind::Payment), Some(to), amount, receipt.as_deref(), &network.file())
+            submit(&wallet.clone().unwrap_or_else(default_wallet), |_, _, _| Ok(Kind::Payment), Some(to), amount, receipt.as_deref(), &network.file())
         }
         Command::Stake { wallet, amount, validator_key, address, network } => {
-            let key = ValidatorKey::load(&validator_key)?;
-            let stake = |account: &AccountId, network: &orien_ledger::Genesis| {
+            let key = validator_key.map(|file| ValidatorKey::load(&file)).transpose()?;
+            let stake = |account: &AccountId, genesis: &orien_ledger::Genesis, client: &Client| {
+                let Some((key, address)) = key.zip(address) else { return stake_again(client, account) };
                 println!("building the validator's key tree to sign for the stake...");
                 let tree = KeyTree::generate(key.seed, key.height);
                 let validator = Validator { root: tree.root(), height: key.height, address: address.clone() };
                 if !validator.is_usable() {
                     bail!("the address must be 1 to {} characters", orien_ledger::types::MAX_ADDRESS);
                 }
-                let proof = sign_stake_proof(&tree, &network.id(), account, &address);
+                let proof = sign_stake_proof(&tree, &genesis.id(), account, &address);
+                // A validator replaces its key tree now and then, and its key
+                // file still makes the first one. Naming that again would
+                // take the running validator off the list.
+                if let Ok(Kind::Stake { validator: running, .. }) = client.stake_again(account).kind
+                    && running.address == validator.address
+                    && running.root != validator.root
+                {
+                    println!("the validator has replaced its key tree since; asked it to sign instead");
+                    return stake_again(client, account);
+                }
                 Ok(Kind::Stake { validator, proof })
             };
             submit(&wallet.clone().unwrap_or_else(default_wallet), stake, None, amount, None, &network.file())
@@ -770,19 +784,19 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::EscrowStatus { lock, network } => escrow_status(&lock, &network.file()),
         Command::Unstake { wallet, amount, network } => {
-            submit(&wallet.clone().unwrap_or_else(default_wallet), |_, _| Ok(Kind::Unstake), None, amount, None, &network.file())
+            submit(&wallet.clone().unwrap_or_else(default_wallet), |_, _, _| Ok(Kind::Unstake), None, amount, None, &network.file())
         }
         Command::Delegate { wallet, validator, amount, network } => {
             let to = resolve_account(&validator)?;
-            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(Kind::Delegate), Some(to), amount, None, &network.file())
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _, _| Ok(Kind::Delegate), Some(to), amount, None, &network.file())
         }
         Command::Undelegate { wallet, validator, amount, network } => {
             let to = resolve_account(&validator)?;
-            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(Kind::Undelegate), Some(to), amount, None, &network.file())
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _, _| Ok(Kind::Undelegate), Some(to), amount, None, &network.file())
         }
         Command::Commission { wallet, percent, network } => {
             let kind = Kind::Commission { rate: percent };
-            submit(&wallet.unwrap_or_else(default_wallet), |_, _| Ok(kind), None, 0, None, &network.file())
+            submit(&wallet.unwrap_or_else(default_wallet), |_, _, _| Ok(kind), None, 0, None, &network.file())
         }
         Command::Validators { json, network } => validators(json, &network.file()),
         Command::Staked { account, json, network } => {
@@ -1440,9 +1454,36 @@ fn percent(rate: u32) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// The order that adds to `account`'s stake, signed for by the validator it
+/// already names.
+fn stake_again(client: &Client, account: &AccountId) -> Result<Kind> {
+    use orien_net::client::NotReady;
+    let backing = client.stake_again(account);
+    backing.kind.map_err(|reason| match reason {
+        NotReady::NoValidator => {
+            anyhow::anyhow!("this account runs no validator yet: name one with --validator-key and --address")
+        }
+        NotReady::Unread => {
+            anyhow::anyhow!("the validators could not show this account's stake just now. Try again in a minute.")
+        }
+        NotReady::Away => anyhow::anyhow!("the validator does not answer. Nothing was sent."),
+        NotReady::OldRelease => anyhow::anyhow!(
+            "the validator runs release {}, which can't sign for more stake. Update it with `orien update`. Nothing \
+             was sent.",
+            backing.release.as_deref().unwrap_or("from before 1.13.2")
+        ),
+        NotReady::ChangingKeys => {
+            anyhow::anyhow!("the validator is replacing its key tree. Try again after the next checkpoint.")
+        }
+        NotReady::Refused => anyhow::anyhow!(
+            "what answers at the validator's address does not back this stake. Nothing was sent."
+        ),
+    })
+}
+
 fn submit(
     wallet_file: &Path,
-    kind: impl FnOnce(&AccountId, &Genesis) -> Result<Kind>,
+    kind: impl FnOnce(&AccountId, &Genesis, &Client) -> Result<Kind>,
     to: Option<AccountId>,
     amount: u64,
     receipt_file: Option<&Path>,
@@ -1454,7 +1495,7 @@ fn submit(
     let mut wallet = open_signing(wallet_file)?;
     wallet.accept_fee(genesis.fee);
     let to = to.unwrap_or(wallet.address());
-    let kind = kind(&wallet.address(), &genesis)?;
+    let kind = kind(&wallet.address(), &genesis, &client)?;
     // A claim can come from an account the network has never seen.
     let claiming = matches!(kind, Kind::Claim { .. });
     let status = if claiming {
@@ -2217,7 +2258,7 @@ fn escrow(wallet_file: &Path, to: &str, amount: u64, hours: u64, hash: Option<&s
             (hash, Some(file))
         }
     };
-    submit(wallet_file, |_, _| Ok(Kind::Lock { hash, until }), Some(to), amount, None, genesis_file)?;
+    submit(wallet_file, |_, _, _| Ok(Kind::Lock { hash, until }), Some(to), amount, None, genesis_file)?;
     let (from, next) = Wallet::peek(wallet_file)?;
     println!();
     println!("locked payment {from}:{}", next.saturating_sub(1));
@@ -2259,7 +2300,7 @@ fn claim(wallet_file: &Path, lock: &str, secret: Option<&str>, genesis_file: &Pa
     if orien_ledger::lock_hash(&secret) != escrow.hash {
         bail!("that secret does not open this lock");
     }
-    submit(wallet_file, |_, _| Ok(Kind::Claim { from, seq, secret }), None, escrow.amount, None, genesis_file)
+    submit(wallet_file, |_, _, _| Ok(Kind::Claim { from, seq, secret }), None, escrow.amount, None, genesis_file)
 }
 
 /// `orien escrow-status`.
@@ -2510,13 +2551,14 @@ fn node(
     };
     config.notices = rehearsal.notices.iter().map(|text| parse_notice(text)).collect::<Result<_>>()?;
     config.exit_on_fault = true;
-    println!("building the key tree...");
-    let node = std::sync::Arc::new(Node::start(config, None)?);
-    println!("validator {} is listening on {}", node.name, node.addr);
     // Releases are made for the live network; a test network keeps its version.
     let public_network = orien_net::node::is_live(&genesis.id());
     let live = public_network
         || (cfg!(debug_assertions) && std::env::var_os("ORIEN_AUTOUPDATE_ANY_NETWORK").is_some());
+    config.updates_itself = auto_update && live;
+    println!("building the key tree...");
+    let node = std::sync::Arc::new(Node::start(config, None)?);
+    println!("validator {} is listening on {}", node.name, node.addr);
     if auto_update && live {
         let args = std::env::args_os().skip(1).collect();
         autoupdate::Updater { exe, args, node: node.clone(), epoch_seconds: genesis.epoch_seconds }.spawn();

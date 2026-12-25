@@ -33,7 +33,7 @@ use orien_ledger::versions::{Lag, MOST_NOTICES, Notice, Release, Version};
 use orien_ledger::work::Math;
 use orien_ledger::{
     Accepted, AccountId, Applied, Certificate, Committee, Confirmation, Genesis, Income, Kind, Order, Proofs, Reject,
-    SignedBy, SignedOrder, State, Vote, confirmation_item,
+    SignedBy, SignedOrder, State, Validator, Vote, confirmation_item, sign_stake_proof,
 };
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
@@ -119,6 +119,9 @@ pub struct NodeConfig {
     /// stops on a fault, so that the service starting it again brings it
     /// back, instead of it running on unable to answer. Off in tests.
     pub exit_on_fault: bool,
+    /// Whether whoever runs this validator has it install new releases by
+    /// itself. It does nothing here but answer those who ask.
+    pub updates_itself: bool,
 }
 
 /// How many connections a validator takes, and how long it waits on them.
@@ -363,6 +366,7 @@ impl NodeConfig {
             release_version: None,
             notices: Vec::new(),
             exit_on_fault: false,
+            updates_itself: false,
         }
     }
 }
@@ -1352,6 +1356,11 @@ struct Core {
     closing: Arc<AtomicBool>,
     tree: KeyTree,
     leaves: LeafCounter,
+    /// The last proof given that this validator backs a stake, to answer the
+    /// same question again without signing (see `Core::stake_proof`).
+    stake_proof: Option<(AccountId, Validator, TreeSignature)>,
+    /// See `NodeConfig::updates_itself`.
+    updates_itself: bool,
     /// A key tree built to replace `tree`, with its secret. It is named in
     /// this validator's closing statements until a checkpoint adopts it.
     next_key: Option<(ValidatorKey, KeyTree)>,
@@ -2589,6 +2598,8 @@ impl Core {
                 operators: self.operators.get_or_insert_with(|| self.start.operators()).clone(),
             },
             Request::Release => Response::Release(env!("CARGO_PKG_VERSION").to_string()),
+            Request::StakeProof(id) => self.stake_proof(&id),
+            Request::UpdatesItself => Response::UpdatesItself(self.updates_itself),
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(
@@ -2600,6 +2611,34 @@ impl Core {
             | Request::SubmitShare(_)
             | Request::Close { .. } => Response::Invalid("not a query".into()),
         }
+    }
+
+    /// The proof that this validator backs `account`'s stake, for the
+    /// account's wallet to add to it. The first stake order carried the same
+    /// one, for all to see, but no validator keeps an epoch's orders once the
+    /// epoch is over.
+    ///
+    /// Safe to give to anyone: it is good for that account alone, at the
+    /// address its stake already names, and is made with the one-time key set
+    /// apart for it (`STAKE_PROOF_LEAF`), which gives the same signature
+    /// every time. Nothing the asker sends is signed.
+    fn stake_proof(&mut self, account: &AccountId) -> Response {
+        let named = self.state.account(account).and_then(|account| account.validator.as_ref());
+        let Some(named) = named.filter(|named| named.root == self.tree.root() && named.height == self.tree.height()) else {
+            return Response::StakeProof(None);
+        };
+        // A stake order names the key tree, and would put this one back if it
+        // became final after a checkpoint had replaced it: the validator
+        // would then lose its place, signing with a key nobody lists.
+        if self.next_key.is_some() || self.building_key {
+            return Response::Unavailable("this validator is about to change its signing keys".into());
+        }
+        let known = self.stake_proof.as_ref().is_some_and(|(id, validator, _)| id == account && validator == named);
+        if !known {
+            let proof = sign_stake_proof(&self.tree, self.committee.network(), account, &named.address);
+            self.stake_proof = Some((*account, named.clone(), proof));
+        }
+        Response::StakeProof(self.stake_proof.clone().map(|(_, validator, proof)| (validator, proof)))
     }
 
     /// The checkpoint that closed `epoch`, with its proof, if it is on disk.
@@ -3543,6 +3582,8 @@ impl Node {
             closing,
             tree,
             leaves,
+            stake_proof: None,
+            updates_itself: config.updates_itself,
             next_key,
             building_key: false,
             data_dir,
