@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock-3';
   import { display } from '../../preferences.svelte.ts';
@@ -15,6 +16,10 @@
     open: (target: Target) => void; read: ExplorerRead; busy: boolean;
   } = $props();
   const { t, settings } = display();
+  // One whose vote is suspended is listed apart, out of sight until asked for.
+  const voting = $derived(overview.validators.filter(v => !v.suspended));
+  const suspended = $derived(overview.validators.filter(v => v.suspended));
+  let showSuspended = $state(false);
   const supply = $derived(overview.supply);
   const recent = $derived(overview.checkpoints);
   const chart = $derived(recent.slice().reverse());
@@ -66,6 +71,21 @@
     finally { loading = false; }
   }
 </script>
+
+{#snippet validator(v: Overview['validators'][number])}
+  {@const staked = stakeOf(v)}
+  <button class="line validators" class:out={v.suspended} disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
+    {#if v.account && !v.known_as}
+      <WalletLabel address={v.account} name={wallets.get(v.account)} compact/>
+    {:else}
+      <strong title={v.account ?? undefined}>{v.known_as || t('Launch validator') + ' ' + (v.seat + 1)}</strong>
+    {/if}
+    <span>{v.up ? '#' + v.epoch : '—'}</span><span>{v.agreed} / {v.of}</span>
+    <span>{v.account && staked != null ? orn(staked) : '—'}</span>
+    <b class:good={v.up && !v.suspended && v.epoch >= overview.epoch}>{t(!v.up ? 'Not answering' : v.suspended ? 'Vote suspended' : v.epoch < overview.epoch ? 'Catching up' : 'Running')}</b>
+    {#if v.account}<ChevronRight size={14}/>{/if}
+  </button>
+{/snippet}
 
 <dl class="facts">
   <div><dt>{t('ORN released')}</dt><dd title={supply ? orn(supply.released) + ' ORN' : ''}>{supply ? orn(supply.released, 0) : '—'}</dd></div>
@@ -136,20 +156,13 @@
   {:else if busy}<div class="empty">{t('Loading…')}</div>{/if}
 {:else}
   <div data-sticky-header="rail" class="line head validators"><span>{t('Validator')}</span><span>{t('Checkpoint')}</span><span>{t('Agreed')}</span><span>{t('ORN staked')}</span><span>{t('Network')}</span></div>
-  {#each overview.validators as v (v.seat)}
-    {@const staked = stakeOf(v)}
-    <button class="line validators" disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
-      {#if v.account && !v.known_as}
-        <WalletLabel address={v.account} name={wallets.get(v.account)} compact/>
-      {:else}
-        <strong title={v.account ?? undefined}>{v.known_as || t('Launch validator') + ' ' + (v.seat + 1)}</strong>
-      {/if}
-      <span>{v.up ? '#' + v.epoch : '—'}</span><span>{v.agreed} / {v.of}</span>
-      <span>{v.account && staked != null ? orn(staked) : '—'}</span>
-      <b class:good={v.up && !v.suspended && v.epoch >= overview.epoch}>{t(!v.up ? 'Not answering' : v.suspended ? 'Vote suspended' : v.epoch < overview.epoch ? 'Catching up' : 'Running')}</b>
-      {#if v.account}<ChevronRight size={14}/>{/if}
+  {#each voting as v (v.seat)}{@render validator(v)}{:else}<p class="empty">{t('No results')}</p>{/each}
+  {#if suspended.length}
+    <button class="line suspended" aria-expanded={showSuspended} onclick={() => showSuspended = !showSuspended}>
+      <span>{t('Vote suspended')}</span><span>{suspended.length}</span><ChevronDown size={14}/>
     </button>
-  {:else}<p class="empty">{t('No results')}</p>{/each}
+    {#if showSuspended}{#each suspended as v (v.seat)}{@render validator(v)}{/each}{/if}
+  {/if}
 {/if}
 
 <style>
@@ -169,6 +182,9 @@
   .checkpoints { grid-template-columns: 18fr 27fr 15fr 18fr 22fr 16px; }
   .holders { grid-template-columns: 5fr minmax(0, 33fr) 21fr 15fr 26fr 16px; }
   .validators { grid-template-columns: 31fr 16fr 13fr 21fr 19fr 16px; }
+  .suspended { grid-template-columns: auto minmax(0, 1fr) 16px; }
+  .suspended :global(svg) { transition: transform .15s; }
+  .suspended[aria-expanded=true] :global(svg) { transform: rotate(180deg); }
   /* iPhone: no sideways scrolling; each table keeps the columns that matter most. */
   :global(.phone) .checkpoints { grid-template-columns: 22fr 48fr 30fr 14px; }
   :global(.phone) .checkpoints > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
@@ -179,5 +195,6 @@
   :global(.phone) .holders > :global(:is(:nth-child(3), :nth-child(4))) { display: none; }
   :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) 4.75rem 6.25rem 14px; }
   :global(.phone) .validators > :global(:is(span, b)) { white-space: nowrap; }
+  :global(.phone) .validators.out > b { white-space: normal; line-height: 1.2; }
   :global(.phone) .validators > :global(:is(:nth-child(2), :nth-child(3))) { display: none; }
 </style>
