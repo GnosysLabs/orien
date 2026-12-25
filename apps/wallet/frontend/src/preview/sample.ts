@@ -138,7 +138,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
         orien: exchange,
       },
       messages,
-      staking: sampleStakes(() => active.address, stakes === 'operator', stakes === 'joining'),
+      staking: sampleStakes(() => active.address, stakes === 'operator', stakes === 'joining', stakes === 'many'),
       settings: sampleSettings(),
       manager: sampleManager(),
       community,
