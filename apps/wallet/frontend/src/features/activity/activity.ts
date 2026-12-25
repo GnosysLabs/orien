@@ -6,6 +6,10 @@ import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
 export const directions = ['All', 'Sent', 'Received'] as const;
 export const filters = [...directions, 'Payments', 'Rewards', 'Mining', 'Staking', 'Exchange'] as const;
 export const periods = ['All time', 'Today', '7 days', '30 days'] as const;
+// SOL has no rewards or staking, but it is what trades are paid in.
+const solFilters: readonly Filter[] = [...directions, 'Exchange'];
+export const filtersFor = (unit: string): readonly Filter[] =>
+  unit === 'ORN' ? filters : unit === 'SOL' ? solFilters : directions;
 export type Filter = (typeof filters)[number];
 export type Period = (typeof periods)[number];
 
@@ -23,7 +27,9 @@ export function isTrade(entry: ActivityEntry) {
     || entry.note === 'sell' || entry.note === 'sold' || entry.note === 'buy' || entry.note === 'exchange';
 }
 
+// Trades are under All and Exchange alone.
 export function matches(entry: ActivityEntry, filter: Filter) {
+  if (isTrade(entry)) return filter === 'All' || filter === 'Exchange';
   const reward = entry.direction === 'received' && (entry.kind === 'mining' || entry.kind === 'fees');
   switch (filter) {
     case 'All': return true;
@@ -32,8 +38,8 @@ export function matches(entry: ActivityEntry, filter: Filter) {
     case 'Sent': return entry.direction === 'sent';
     case 'Received': return entry.direction === 'received';
     case 'Mining': return entry.kind === 'mining';
-    case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || (!!entry.note && !isTrade(entry));
-    case 'Exchange': return isTrade(entry);
+    case 'Staking': return entry.kind === 'fees' || entry.kind === 'unstaked' || !!entry.note;
+    case 'Exchange': return false;
   }
 }
 

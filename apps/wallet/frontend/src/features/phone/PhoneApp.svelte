@@ -356,7 +356,7 @@
       : morePage === 'Staking' ? staking : undefined;
     active?.keyboard?.(event);
   }
-  const chips: Filter[] = ['All', 'Payments', 'Rewards', 'Mining', 'Staking'];
+  const chips: Filter[] = ['All', 'Payments', 'Rewards', 'Mining', 'Staking', 'Exchange'];
   const shown = $derived(transfer?.panel ?? (sheet === 'Payment details' && !selected ? undefined : sheet));
 </script>
 

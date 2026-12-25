@@ -962,6 +962,9 @@
   .swap-choices { display: grid; gap: 10px; }
   /* The Swap screen's two tabs */
   .tabs.three { grid-template-columns: repeat(3, 1fr); }
+  /* Four: as wide as their words, which are long in some languages. */
+  .tabs.four { grid-template-columns: repeat(4, auto); gap: 2px; }
+  .tabs.four .tab { padding: 0 1px; font-size: clamp(11px, 3.4vw, 14px); white-space: nowrap; }
   /* Swap history: the last price, then each finished swap. */
   .hist-last { margin: 0 0 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .hist-last .hl-label { font-size: 12px; color: var(--dim); }
@@ -6667,7 +6670,7 @@
         <h2>Activity</h2>
         <button class="pop-x" data-pop-close aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
-      <div class="tabs three" id="act-tabs" role="tablist"><button class="tab on" data-act="all" role="tab">All</button><button class="tab" data-act="payments" role="tab">Payments</button><button class="tab" data-act="rewards" role="tab">Rewards</button></div>
+      <div class="tabs four" id="act-tabs" role="tablist"><button class="tab on" data-act="all" role="tab">All</button><button class="tab" data-act="payments" role="tab">Payments</button><button class="tab" data-act="rewards" role="tab">Rewards</button><button class="tab" data-act="exchange" role="tab">Exchange</button></div>
       <div class="scroll" id="all-activity"></div>
     </section>
 
@@ -14987,11 +14990,13 @@
       if (allowed) await invoke("plugin:notification|notify", { options: { title: "Orien Wallet", body } });
     } catch {}
   }
-  // Activity's filter: everything, payments only, or only what arrives
-  // every hour by itself (mining rewards and validator fees). Remembered.
+  // Activity's filter: everything, payments only, only what arrives every
+  // hour by itself (mining rewards and validator fees), or only trades on the
+  // Exchange, which are under no other but All. Remembered.
   let actShow = localStorage.getItem("activity-show") || "all";
   const isReward = (e) => e.direction === "received" && (e.kind === "mining" || e.kind === "fees");
-  const shown = (e) => actShow === "all" || (actShow === "rewards") === isReward(e);
+  const isTrade = (e) => e.direction === "sent" ? e.note === "sell" || e.note === "sold" : e.kind === "claim" || e.kind === "refund";
+  const shown = (e) => actShow === "all" || actShow === (isTrade(e) ? "exchange" : isReward(e) ? "rewards" : "payments");
   function paintActTabs() { for (const t of document.querySelectorAll("[data-act]")) t.classList.toggle("on", t.dataset.act === actShow); }
   document.querySelectorAll("[data-act]").forEach((t) => t.onclick = () => {
     actShow = t.dataset.act; localStorage.setItem("activity-show", actShow);
@@ -15026,7 +15031,7 @@
       group.push(row(e, (x) => clock(x.time)));
     }
     flush();
-    $("all-activity").innerHTML = html || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : "No payments yet"}</div>`;
+    $("all-activity").innerHTML = html || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : actShow === "exchange" ? "No trades yet" : "No payments yet"}</div>`;
   }
   $("view-all").onclick = () => { actSol = false; renderAll(); show("activity"); };
 
