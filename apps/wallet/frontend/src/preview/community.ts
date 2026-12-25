@@ -8,6 +8,7 @@ import { squareGif, tallGif, wideGif } from './gif.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
+import { stakingSamples } from './staking.ts';
 import { made, sampleMemes, spoken, troupe } from './memes.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
@@ -82,6 +83,8 @@ export function sampleCommunity(
   const face = ({ name, picture }: Person) => ({ name, picture });
   const notices: Notice[] = [
     {kind:'trade',side:'sell',state:'taken',orn:1000e9,coin:'sol',amount:113_004_172,time:now-30,people:[face(people[1]!)],unseen:true},
+    {kind:'validator',why:'left',validator:stakingSamples[0]!,name:'Northstar Node',picture:null,time:now-60,people:[],others:0,emojis:[],text:'',unseen:true},
+    {kind:'validator',why:'down',validator:stakingSamples[1]!,name:'Harbor Stake',picture:'sky0',time:now-90,people:[],others:0,emojis:[],text:'',unseen:true},
     {kind:'reply',post:98,time:now-120,people:[face(people[0]!)],unseen:true,text:'That’s a great milestone.'},
     {kind:'room_reply',message:16,time:now-240,people:[face(people[0]!)],unseen:true,text:'Nice. I’m going to try mine after work.'},
     {kind:'message',conversation:2,time:now-660,people:[face(people[0]!)],text:'Six works for me. See you there!'},

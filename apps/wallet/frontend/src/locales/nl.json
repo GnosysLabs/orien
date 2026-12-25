@@ -2611,5 +2611,9 @@
   "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Kan de wallets die aan je profiel zijn gekoppeld niet laden, dus er kunnen er in het totaal ontbreken.",
   "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen, of verstuur {0} SOL of minder.",
   "This leaves too little SOL in your wallet. Press Max to send it all.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen.",
-  "That wallet is empty. Send it at least {0} SOL.": "Die wallet is leeg. Verstuur minstens {0} SOL."
+  "That wallet is empty. Send it at least {0} SOL.": "Die wallet is leeg. Verstuur minstens {0} SOL.",
+  "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} is geen validator meer. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken.",
+  "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} is al een dag offline. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is gestopt. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is al een dag offline. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken."
 }

@@ -1638,6 +1638,7 @@
   .nt-panel > .problem { margin: 0 12px 12px; }
   .nt-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .nt-row .nt-faces { position: relative; width: 40px; height: 40px; }
+  .nt-row .nt-faces > .face { width: 40px; height: 40px; }
   /* A second face sits small on the first one's corner, cut out of it by a
      ring of the list's colour. A shop frame is drawn at that small size,
      whole: its horns, ears or wings may rest on the first face. */
@@ -21024,7 +21025,7 @@
     if (apple) invoke("dock_badge", { count: n }).catch(() => {});
     else invoke("plugin:window|set_badge_count", { label: "main", value: n || null }).catch(() => {});
   }
-  const nt = { lines: [], account: null, unread: false, refresh: 0 };
+  const nt = { lines: [], account: null, unread: false, refresh: 0, validators: new Map() };
   function paintUnread() {
     paintReferralShortcut();
     setBadge();
@@ -21068,7 +21069,16 @@
     if (l.side === "buy") return `sold ${orn} to your buy order for ${paid}`;
     return l.state === "done" ? `bought your ${orn} for ${paid}` : `took your offer: ${orn} for ${paid}`;
   }
+  // A validator this person has ORN behind left, or has been down for a day.
+  // One sentence without tags, the name in it, so it translates whole.
+  function ntStake(l) {
+    const what = l.why === "left" ? (l.name ? "is no longer a validator" : "has left") : "has been down for a day";
+    return `${l.name || "A validator you staked behind"} ${what}. Your ORN ${l.name ? "behind it" : "there"} has stopped earning. Unstake it to stake elsewhere.`;
+  }
+  // Validators the bell names, for Staking: one that left is on no list there.
+  const ntKeep = (lines) => { for (const l of lines) if (l.kind === "validator" && l.name) nt.validators.set(l.validator, { name: l.name, picture: l.picture }); return lines; };
   function ntLine(l) {
+    if (l.kind === "validator") return esc(ntStake(l));
     if (l.kind === "network") return `<b>Orien Network</b> posted about you: <b>${esc(EYEBROWS[l.post_kind] || "news")}</b>`;
     // A tip names one person: each tip is its own line.
     if (l.kind === "tip") return `<b data-no-i18n>${l.name ? lookName(l.name, lookFor(l)) : "Someone"}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
@@ -21079,7 +21089,9 @@
   function paintNotices() {
     $("nt-list").innerHTML = nt.lines.length
       ? `<div class="list">${nt.lines.map((l, i) => {
+          // A validator without a name has its address's own picture, as in Staking.
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
+            : l.kind === "validator" ? `<span class="nt-faces">${l.name ? mkAvatar(l.name, l.picture, null) : identiconFace(l.validator)}</span>`
             : `<span class="nt-faces">${(l.kind === "trade" && !l.people?.length ? [{ name: "Someone" }] : l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p, n) => {
                 const face = mkAvatar(p.name, p.picture, undefined, n ? 22 : 40);
                 return n ? `<span class="nt-face-2"><span>${face}</span></span>` : face;
@@ -21114,7 +21126,7 @@
     }
     $("nt-list").scrollTop = 0;
     if (!nt.lines.length) $("nt-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { nt.lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1")).notices || []; $("nt-problem").hidden = true; }
+    try { nt.lines = ntKeep((await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || []); $("nt-problem").hidden = true; }
     catch (e) { problem("nt-problem", mkProblem(e)); }
     paintNotices();
     // Seen: the dot goes, here and on the website.
@@ -21163,6 +21175,8 @@
     if (l.kind === "follow") { closeNotices(); return openPerson((l.people && l.people[0] || {}).name); }
     // Phones have no Exchange: the ORN that moved is in Activity.
     if (l.kind === "trade") { closeNotices(); actSol = false; renderAll(); return show("activity"); }
+    // Staking lists the ORN behind that validator, with Unstake.
+    if (l.kind === "validator") { closeNotices(); return openStaking(); }
     // The post on its own in the Community, its comments open.
     let found;
     try { found = await cmCall("GET", `/posts/${l.post}`); } catch (err) { problem("nt-problem", /not found|gone|no such/i.test(String(err)) ? "That post has been removed." : err); return; }
@@ -21185,7 +21199,7 @@
     const account = board.me.id;
     const refresh = ++nt.refresh;
     let lines;
-    try { lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1")).notices || []; } catch { return; }
+    try { lines = ntKeep((await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || []); } catch { return; }
     if (board.me?.id !== account || refresh !== nt.refresh) return;
     nt.account = account;
     nt.unread = lines.some((l) => l.unseen && l.kind !== "message");
@@ -21199,12 +21213,12 @@
       // Swaps are told as they happen, not again from the bell.
       if (!l.unseen || l.kind === "message" || l.kind === "trade") continue;
       // Each tip is its own line: told on its own.
-      const key = l.kind === "tip" ? `tip:${l.post}:${l.time}:${l.name}` : l.kind === "room_reply" ? `room:${l.message}` : l.kind === "room_react" ? `room-react:${l.message}` : l.kind === "room_mention" ? `room-mention:${l.message}` : l.kind === "follow" ? `follow:${l.time}` : `${l.kind}:${l.post}`;
+      const key = l.kind === "tip" ? `tip:${l.post}:${l.time}:${l.name}` : l.kind === "room_reply" ? `room:${l.message}` : l.kind === "room_react" ? `room-react:${l.message}` : l.kind === "room_mention" ? `room-mention:${l.message}` : l.kind === "follow" ? `follow:${l.time}` : l.kind === "validator" ? `validator:${l.why}:${l.validator}` : `${l.kind}:${l.post}`;
       if ((heard[key] || 0) >= l.time) continue;
       heard[key] = l.time;
       if (first || !$("nt-panel").hidden || !$("notices").hidden) continue;
-      const text = tr(ntLine(l).replace(/<[^>]+>/g, ""));
-      await tell(l.text && l.kind !== "react" && l.kind !== "room_react" ? `${text}: ${l.text}` : text, "community");
+      const text = tr(l.kind === "validator" ? ntStake(l) : ntLine(l).replace(/<[^>]+>/g, ""));
+      await tell(l.text && l.kind !== "react" && l.kind !== "room_react" ? `${text}: ${l.text}` : text, l.kind === "validator" ? "staking" : "community");
     }
     localStorage.setItem("notices-heard", JSON.stringify(heard));
   }
@@ -27910,10 +27924,10 @@
       : `Only ${skShow(room - room % 1000000000n)} ORN fits.`;
   };
   const skBehind = (account) => (sk.now && sk.now.behind.find((b) => b.validator === account)) || null;
-  // What a validator goes by: its own page, else its operator's profile,
-  // else its address.
+  // What a validator goes by: its own page, else what the bell called it
+  // when it left, else its operator's profile, else its address.
   function skWho(account) {
-    const listed = skListed(account), p = (listed && listed.profile) || profileOf(account);
+    const listed = skListed(account), p = (listed && listed.profile) || nt.validators.get(account) || profileOf(account);
     // A website only from the validator's own page, and only a web address.
     const website = listed && listed.own_page && p && /^https:\/\/[^\s"'<>]+$/.test(p.website || "") ? p.website : null;
     return { name: (p && p.name) || short(account), named: !!(p && p.name), bio: (p && p.bio) || "", picture: (p && p.picture) || null,

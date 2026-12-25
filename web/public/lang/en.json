@@ -4201,5 +4201,18 @@
   "From your own computer, not the server:": "From your own computer, not the server:",
   "the port isn’t open yet. Check the server’s firewall, your hosting company’s firewall, and that the validator is running.": "the port isn’t open yet. Check the server’s firewall, your hosting company’s firewall, and that the validator is running.",
   "A systemd service starts the validator with the server and brings it back if it stops. Save this as": "A systemd service starts the validator with the server and brings it back if it stops. Save this as",
-  "Moving to a new server:": "Moving to a new server:"
+  "Moving to a new server:": "Moving to a new server:",
+  "Shut down your validator": "Shut down your validator",
+  "Tell the people staking behind you": "Tell the people staking behind you",
+  "In Orien Wallet, open Staking, then “Your validator”, and say it in “About your validator”. Once your validator leaves, their ORN earns nothing. It comes back only if they unstake it, which takes a week.": "In Orien Wallet, open Staking, then “Your validator”, and say it in “About your validator”. Once your validator leaves, their ORN earns nothing. It comes back only if they unstake it, which takes a week.",
+  "Unstake all your ORN": "Unstake all your ORN",
+  "From the wallet that staked. The first command shows your stake. Use that number in the second.": "From the wallet that staked. The first command shows your stake. Use that number in the second.",
+  "Keep it running until the next checkpoint": "Keep it running until the next checkpoint",
+  "That is within the hour. If it stays on, you and the people behind you are still paid for that hour. This command lists the hour’s validators: once yours is gone from the list, you can turn it off.": "That is within the hour. If it stays on, you and the people behind you are still paid for that hour. This command lists the hour’s validators: once yours is gone from the list, you can turn it off.",
+  "Turn it off for good": "Turn it off for good",
+  "Run this on the server, then cancel the server.": "Run this on the server, then cancel the server.",
+  "Get your ORN back": "Get your ORN back",
+  "It is back in your wallet about a week after you unstaked. Never start this validator again, from an old copy or on another computer. To run one again later, make a new key.": "It is back in your wallet about a week after you unstaked. Never start this validator again, from an old copy or on another computer. To run one again later, make a new key.",
+  "If the server is already gone or broken": "If the server is already gone or broken",
+  "Do steps 1 and 2, from any computer with your wallet. There is no penalty for being offline. Your validator only stops earning, for you and the people behind you.": "Do steps 1 and 2, from any computer with your wallet. There is no penalty for being offline. Your validator only stops earning, for you and the people behind you."
 }

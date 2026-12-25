@@ -2611,5 +2611,9 @@
   "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "無法載入與你的個人檔案連結的錢包，因此總額可能有遺漏。",
   "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "這樣錢包裡剩下的 SOL 太少。點「最大」全部傳送，或傳送不超過 {0} SOL。",
   "This leaves too little SOL in your wallet. Press Max to send it all.": "這樣錢包裡剩下的 SOL 太少。點「最大」全部傳送。",
-  "That wallet is empty. Send it at least {0} SOL.": "對方錢包是空的，請至少傳送 {0} SOL。"
+  "That wallet is empty. Send it at least {0} SOL.": "對方錢包是空的，請至少傳送 {0} SOL。",
+  "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} 已不再是驗證節點。你在它後面的 ORN 已停止產生收益。請取消質押，再質押到別處。",
+  "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} 已停止運作一天。你在它後面的 ORN 已停止產生收益。請取消質押，再質押到別處。",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你質押的一個驗證節點已退出。你在那裡的 ORN 已停止產生收益。請取消質押，再質押到別處。",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你質押的一個驗證節點已停止運作一天。你在那裡的 ORN 已停止產生收益。請取消質押，再質押到別處。"
 }

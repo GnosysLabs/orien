@@ -206,7 +206,7 @@ export default function ValidatorsPage() {
           Validators keep the Orien network running. They vote on every payment, agree on every balance once an hour,
           and share the fees. Anyone with enough ORN can run one, with the orien command, the network’s own program.
         </p>
-        <p className="text-sm text-muted">Already running one? <Link href="#health">Check validator health</Link></p>
+        <p className="text-sm text-muted">Already running one? <Link href="#health">Check validator health</Link> · <Link href="#shut-down">Shut down your validator</Link></p>
         <p className="text-sm text-muted"><Link href="#agent">Have your AI agent set up your validator</Link></p>
       </header>
 
@@ -592,6 +592,48 @@ export default function ValidatorsPage() {
           network’s rules.
         </p>
       </Section>
+
+      <section id="shut-down" className="scroll-mt-24">
+        <Section title="Shut down your validator">
+          <ol className="space-y-7">
+            <Step n={1} title="Tell the people staking behind you">
+              <p>
+                In Orien Wallet, open Staking, then “Your validator”, and say it in “About your validator”. Once your validator leaves, their ORN earns nothing. It comes back only if they unstake it, which takes a week.
+              </p>
+            </Step>
+
+            <Step n={2} title="Unstake all your ORN">
+              <p>From the wallet that staked. The first command shows your stake. Use that number in the second.</p>
+              <CopyText text="orien staked" />
+              <CopyText text="orien unstake --amount 10000" />
+            </Step>
+
+            <Step n={3} title="Keep it running until the next checkpoint">
+              <p>
+                That is within the hour. If it stays on, you and the people behind you are still paid for that hour. This command lists the hour’s validators: once yours is gone from the list, you can turn it off.
+              </p>
+              <CopyText text="orien status" />
+            </Step>
+
+            <Step n={4} title="Turn it off for good">
+              <p>Run this on the server, then cancel the server.</p>
+              <CopyText text="sudo systemctl disable --now orien-validator" />
+            </Step>
+
+            <Step n={5} title="Get your ORN back">
+              <p>
+                It is back in your wallet about a week after you unstaked. Never start this validator again, from an old copy or on another computer. To run one again later, make a new key.
+              </p>
+            </Step>
+          </ol>
+          <div className="space-y-2 rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
+            <p className="font-semibold text-ink">If the server is already gone or broken</p>
+            <p>
+              Do steps 1 and 2, from any computer with your wallet. There is no penalty for being offline. Your validator only stops earning, for you and the people behind you.
+            </p>
+          </div>
+        </Section>
+      </section>
 
       <Section title="Talk to us">
         <p>

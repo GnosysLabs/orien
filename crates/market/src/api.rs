@@ -921,6 +921,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())
         .route("/api/market/validators", get(crate::validators::list).options(open_preflight))
+        .route("/api/market/validators/stopped", get(crate::validator_stops::list).options(open_preflight))
         .route("/api/explorer/overview", get(crate::explorer::overview))
         .route("/api/explorer/checkpoints", get(crate::explorer::checkpoints))
         .route("/api/explorer/checkpoints/{epoch}", get(crate::explorer::checkpoint))

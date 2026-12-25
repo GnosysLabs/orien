@@ -2442,6 +2442,8 @@
   "It has a name.": "It has a name.",
   "No commission raise is on the way.": "No commission raise is on the way.",
   "This validator has stopped. Unstake to get your ORN back.": "This validator has stopped. Unstake to get your ORN back.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.",
   "Stake more": "Stake more",
   "Unstake": "Unstake",
