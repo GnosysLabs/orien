@@ -595,7 +595,6 @@ impl Validators {
                     served,
                     agreed,
                     probe: probe.as_ref(),
-                    miners: miners.get(&account).copied().unwrap_or_default(),
                     newest,
                     settled,
                     named: page.map(|page| page.name.as_str()).or(profile.map(|profile| profile.name.as_str())),
