@@ -193,7 +193,7 @@
   .row.offset { padding-left: 57px; min-height: 62px; }
   .row:hover { background: var(--surface); }
   .row[aria-current] { background: var(--selected); }
-  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature, .crew, .hex, .group)) { background: var(--surface); }
+  .row[aria-current] :global(span.face:not(.room, .pet)) { background: var(--surface); }
   .row[aria-current] :global(.group > .badge) { background: var(--surface); }
   .info { min-width: 0; flex: 1; }
   .info > span { justify-content: space-between; gap: 5px; }
@@ -204,7 +204,9 @@
   .info > span + span { margin-top: 4px; }
   strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Let the avatar frame and name glow paint outside the line. Only text truncates. */
-  small.preview { display: flex; align-items: center; min-width: 0; gap: 4px; overflow: visible; }
+  /* The whole line, however short the message: the name's share is a share of this, and a preview
+     only as wide as its words squeezes the name after a short one ("m"). */
+  small.preview { display: flex; flex: 1; align-items: center; min-width: 0; gap: 4px; overflow: visible; }
   .preview :global(.user) { flex: none; max-width: 60%; }
   .excerpt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   strong { font-size: calc(13px * var(--chat-text, 1)); font-weight: 520; }
