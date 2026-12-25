@@ -27,6 +27,22 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-25',
+    products: ['orien', 'validators'],
+    version: '1.13.3',
+    title: 'Validators no longer lose pay over bad internet routes, and miners spread out',
+    unreleased: true,
+    changes: [
+      'A validator no longer loses an hour’s pay because miners report they can’t reach it. A bad internet route, for example from one provider in China, isn’t the validator’s fault, and it could have cut a healthy one.',
+      'Going offline or missing checkpoints still costs a validator its pay, as before. So does not answering the other validators, who ask it the way a wallet does, for fifteen minutes.',
+      'A mining computer now stays connected to 3 validators, picked at random, and no longer to all of them. Each validator has far fewer connections to carry, and every new validator takes some of the load.',
+      'Miners earn the same: validators pass every share on to each other. If one of the 3 stops answering, another takes its place and gets the share too.',
+      'Miners still check every validator every couple of minutes, and report the ones they can’t reach, so that operators can see it and fix what is on their side.',
+      'A validator serves all its miners and wallets with a few workers, where it used to need one for each. The same server holds many times more of them, with far less memory. The limits on connections stay as they are.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-25',
     products: ['wallet'],
     version: '2.9.3',
     title: 'Add to your own validator’s stake, and an alert when a validator stops',

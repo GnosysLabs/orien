@@ -1,9 +1,10 @@
 //! A validator.
 //!
 //! One thread, the core, owns the ledger state and the signing key and does
-//! everything that must happen in a definite order. Connection threads do
-//! the expensive, order-free work (checking signatures) and hand the core a
-//! command with the result.
+//! everything that must happen in a definite order. The expensive,
+//! order-free work (checking signatures) is done on other threads, which
+//! hand the core a command with the result. A few more threads look after
+//! all the connections others open to this validator (`front`).
 //!
 //! The core gathers what it is asked to sign over a few milliseconds into a
 //! batch: votes for the orders it accepts, and confirmations of the
@@ -21,10 +22,7 @@ use crate::closer::{Closer, Env, Pace, Wanted};
 use crate::history::{History, Received};
 use crate::keys::ValidatorKey;
 use crate::store::{CertLog, Epochs, Journal, LeafCounter, OrderLog, sync_dir, write_replacing};
-use crate::wire::{
-    AccountView, CHECKPOINTS_PAGE, FrameBudget, NodeInfo, Request, Response, read_frame, read_frame_held, sender_of,
-    write_frame,
-};
+use crate::wire::{AccountView, CHECKPOINTS_PAGE, FrameBudget, NodeInfo, Request, Response, read_frame, sender_of, write_frame};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, merkle};
@@ -37,14 +35,18 @@ use orien_ledger::{
 };
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
-use std::io::{self, BufReader};
-use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::io;
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::runtime::Handle;
+use tokio::sync::oneshot::{self, Sender as Reply};
+
+mod front;
 
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
@@ -83,9 +85,6 @@ pub struct NodeConfig {
     /// How often this validator checks, as a wallet would, that each other
     /// validator answers at its address.
     pub check_every: Duration,
-    /// How many of the hour's shares must carry miners' reports of the
-    /// validators they reach before those reports count (see `reach`).
-    pub least_reports: u64,
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
@@ -149,10 +148,8 @@ const VALIDATOR_CONNECTIONS: usize = 1024;
 
 impl Default for Limits {
     fn default() -> Limits {
-        // One thread per connection: 20,000 for each of four validators on
-        // one server stays well under Linux's usual ceiling of about
-        // 190,000 threads. Each connection also takes two open files, so
-        // the service must allow about 45,000.
+        // Each connection takes one open file, so the service must allow
+        // a few hundred more than this.
         Limits { total: 20_000, per_address: 256, idle: Duration::from_secs(30) }
     }
 }
@@ -171,8 +168,6 @@ pub struct ConnectionStats {
     /// Validators behind, told to wait before they try the same again.
     pub catch_up_refused: u64,
     pub accept_errors: u64,
-    pub clone_errors: u64,
-    pub thread_errors: u64,
     pub timeouts: u64,
 }
 
@@ -373,7 +368,6 @@ impl NodeConfig {
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
             check_every: Duration::from_secs(30),
-            least_reports: 500,
             log: false,
             limits: Limits::default(),
             resilience_from: None,
@@ -406,7 +400,7 @@ fn essential<F: FnOnce() + Send + 'static>(name: String, exit: bool, work: F) ->
 // Signatures are over a kilobyte and travel inline; these values are short-lived.
 #[allow(clippy::large_enum_variant)]
 enum Command {
-    Order { signed: SignedOrder, digest: Hash32, signed_by: SignedBy, reply: Sender<Response> },
+    Order { signed: SignedOrder, digest: Hash32, signed_by: SignedBy, reply: Reply<Response> },
     /// A certificate whose votes have been checked. `signed_by` is the key
     /// its owner's signature was made with. With `confirm`, the answer is a
     /// signed confirmation.
@@ -415,22 +409,22 @@ enum Command {
         digest: Hash32,
         signed_by: SignedBy,
         confirm: bool,
-        reply: Sender<Response>,
+        reply: Reply<Response>,
     },
     /// Sign a confirmation for a payment applied earlier.
-    Confirm { order: Order, digest: Hash32, reply: Sender<Response> },
+    Confirm { order: Order, digest: Hash32, reply: Reply<Response> },
     /// Would a certificate for this payment still change anything here?
-    Needs { from: AccountId, seq: u64, reply: Sender<bool> },
-    Query { request: Request, reply: Sender<Response> },
+    Needs { from: AccountId, seq: u64, reply: Reply<bool> },
+    Query { request: Request, reply: Reply<Response> },
     /// A message about closing `epoch`, from another validator.
     /// Answered once it has been looked at, so that whoever sends them has
     /// one waiting here at a time, however fast they come.
-    Close { epoch: u64, message: Message, reply: Sender<()> },
+    Close { epoch: u64, message: Message, reply: Reply<()> },
     /// Where this validator stands, for a thread about to ask a peer.
-    Standing { reply: Sender<Standing> },
+    Standing { reply: Reply<Standing> },
     /// The orders in a statement's pinned log, fetched from a peer. The
     /// answer lists the ones this validator does not hold.
-    Log { statement: Hash32, orders: Vec<Hash32>, reply: Sender<Vec<Hash32>> },
+    Log { statement: Hash32, orders: Vec<Hash32>, reply: Reply<Vec<Hash32>> },
     /// The state `epoch` starts from, fetched from a validator already there.
     Snapshot { epoch: u64, bytes: Vec<u8> },
     /// The checkpoints that closed the epochs from this validator's on, and
@@ -443,8 +437,8 @@ enum Command {
     /// holds up, to look for validators that cheated. Every one of them has
     /// been checked against the validator it names. `reused` is proof found
     /// on the way that a validator used one key twice.
-    Seen { epoch: u64, order: Order, votes: Vec<Vote>, reused: Vec<(u16, Cheat)>, reply: Sender<()> },
-    Share { share: Share, reply: Sender<Response> },
+    Seen { epoch: u64, order: Order, votes: Vec<Vote>, reused: Vec<(u16, Cheat)>, reply: Reply<()> },
+    Share { share: Share, reply: Reply<Response> },
     Stop,
 }
 
@@ -460,8 +454,8 @@ struct Standing {
 /// The first message each validator's one-time key was seen signing in an
 /// epoch, with the signature, by key tree and key number. Only genuine
 /// signatures are in it, so a forged one cannot stand in the way of catching
-/// the real thing. Connection threads fill it in, so that no junk vote ever
-/// takes the core's time.
+/// the real thing. It is filled in before the core hears of a vote, so that
+/// no junk one ever takes the core's time.
 #[derive(Default)]
 struct KeyUses {
     epoch: u64,
@@ -526,7 +520,10 @@ struct Shared {
     closing: Arc<AtomicBool>,
     commands: Sender<Command>,
     stopping: AtomicBool,
-    connections: Mutex<HashMap<u64, TcpStream>>,
+    /// The threads that look after the connections (see `front`).
+    workers: Handle,
+    /// Turns at the work that takes a processor for a while.
+    processors: front::Processors,
     key_uses: Mutex<KeyUses>,
     share_turns: ShareTurns,
     /// Room for large frames from addresses that are not a validator's.
@@ -541,7 +538,6 @@ struct Shared {
     history_reads: Mutex<HistoryReads>,
     catch_ups: Mutex<CatchUps>,
     idle: Duration,
-    next_connection: AtomicU64,
     /// The addresses the current validators' names stand for, looked up
     /// every little while by `look_up_validators`, so that a validator
     /// reached by name is known when it connects.
@@ -577,7 +573,7 @@ fn catch_up_shares(shared: Arc<Shared>, me: Option<u16>, name: &str, log: bool) 
 
 /// One pass of `catch_up_shares` for the hour this validator is on. Gives
 /// the hour the others are on, if they are already past it.
-fn catch_up_once(shared: &Shared, me: Option<u16>, name: &str, log: bool) -> Option<u64> {
+fn catch_up_once(shared: &Arc<Shared>, me: Option<u16>, name: &str, log: bool) -> Option<u64> {
     let committee = shared.committee();
     let epoch = committee.epoch();
     let math = committee.work().math(epoch);
@@ -612,7 +608,7 @@ fn catch_up_once(shared: &Shared, me: Option<u16>, name: &str, log: bool) -> Opt
                     return Taken::Junk;
                 }
                 for share in some {
-                    match shared.handle(Request::SubmitShare(*share), None) {
+                    match shared.finish(shared.handle(Request::SubmitShare(*share), None)) {
                         Response::Share { fresh: true } => taken += 1,
                         Response::Closing => return Taken::Stop,
                         _ => {}
@@ -739,15 +735,6 @@ fn gather_shares(
 /// Opens the current epoch's share log, putting the shares already in it
 /// into `shares` and what checking each found back in the remembered
 /// judgments, as if they had just arrived.
-/// What the miners of `shares` report about reaching validators.
-fn tally_of(shares: &BTreeSet<Share>) -> crate::reach::Tally {
-    let mut tally = crate::reach::Tally::default();
-    for share in shares {
-        tally.add(&share.account, share.nonce);
-    }
-    tally
-}
-
 fn open_share_log(epochs: &Epochs, seed: &Hash32, durable: bool, shares: &mut BTreeSet<Share>) -> io::Result<Journal> {
     let (log, records) = Journal::open(&epochs.shares(), durable)?;
     for record in records {
@@ -817,7 +804,7 @@ fn look_up_validators(shared: Arc<Shared>) {
         let mut found = std::collections::HashSet::new();
         for address in addresses {
             if let Ok(resolved) = address.to_socket_addrs() {
-                found.extend(resolved.map(|address| address.ip()).take(ADDRESSES_PER_NAME));
+                found.extend(resolved.map(|address| address.ip().to_canonical()).take(ADDRESSES_PER_NAME));
             }
         }
         *shared.validator_ips.write().unwrap() = found;
@@ -882,7 +869,7 @@ struct ShareTurns {
 struct Turns {
     checking: usize,
     /// Those waiting for a turn, by address, in the order they came.
-    waiting: HashMap<IpAddr, VecDeque<(u64, Sender<()>)>>,
+    waiting: HashMap<IpAddr, VecDeque<(u64, oneshot::Sender<()>)>>,
     came: u64,
     /// The turn given last, on the scale of `Record::due`: among the
     /// addresses that are not known, and among those that are.
@@ -991,15 +978,15 @@ impl ShareTurns {
         ShareTurns { at_once, turns: Mutex::new(Turns::default()) }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Turns> {
+    fn lock(&self) -> MutexGuard<'_, Turns> {
         self.turns.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// Waits for a turn for a share from `from`, which is a validator's
     /// address or not, for at most `patience`. None if none came, or `from`
     /// is being refused.
-    fn wait(&self, from: IpAddr, validator: bool, seed: &Hash32, patience: Duration) -> Option<ShareTurn<'_>> {
-        let (place, turn) = {
+    async fn wait(&self, from: IpAddr, validator: bool, seed: &Hash32, patience: Duration) -> Option<ShareTurn<'_>> {
+        let (place, mut turn) = {
             let mut turns = self.lock();
             let now = Instant::now();
             turns.under(seed, now);
@@ -1013,14 +1000,17 @@ impl ShareTurns {
                 turns.give(from);
                 return Some(ShareTurn(self));
             }
-            let (waiter, turn) = mpsc::channel();
+            let (waiter, turn) = oneshot::channel();
             turns.came += 1;
             let place = turns.came;
             turns.waiting.entry(from).or_default().push_back((place, waiter));
             (place, turn)
         };
-        if turn.recv_timeout(patience).is_ok() {
-            return Some(ShareTurn(self));
+        match tokio::time::timeout(patience, &mut turn).await {
+            Ok(Ok(())) => return Some(ShareTurn(self)),
+            // Its place was dropped: it is refused.
+            Ok(Err(_)) => return None,
+            Err(_) => {}
         }
         let mut turns = self.lock();
         if let Some(queue) = turns.waiting.get_mut(&from) {
@@ -1095,14 +1085,39 @@ impl Shared {
         self.committee()
             .members()
             .iter()
-            .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip() == from))
+            .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip().to_canonical() == from))
             || self.validator_ips.read().unwrap().contains(&from)
     }
 
-    fn ask<T>(&self, command: impl FnOnce(Sender<T>) -> Command) -> Option<T> {
-        let (reply, answer) = mpsc::channel();
+    /// Hands the core a command and waits for its answer. `None` means the
+    /// node is stopping.
+    async fn ask<T>(&self, command: impl FnOnce(Reply<T>) -> Command) -> Option<T> {
+        let (reply, answer) = oneshot::channel();
         self.commands.send(command(reply)).ok()?;
-        answer.recv().ok()
+        answer.await.ok()
+    }
+
+    /// Waits for `work`, on one of this validator's own threads. Never on a
+    /// worker.
+    fn finish<T>(&self, work: impl Future<Output = T>) -> T {
+        self.workers.block_on(work)
+    }
+
+    /// Does work that takes a processor for a while, for a request from
+    /// `from`: on another thread, when its turn comes. This validator's own
+    /// is done at once, on the thread that asks.
+    async fn compute<T: Send + 'static>(
+        self: &Arc<Shared>,
+        from: Option<IpAddr>,
+        work: impl FnOnce(&Shared) -> T + Send + 'static,
+    ) -> T {
+        let Some(from) = from else { return work(self) };
+        let shared = self.clone();
+        self.processors.run(from, self.is_validator(from), move || work(&shared)).await
+    }
+
+    fn admission(&self) -> MutexGuard<'_, Admission> {
+        self.admission.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     fn committee(&self) -> Arc<Committee> {
@@ -1139,84 +1154,100 @@ impl Shared {
     }
 
     /// Answers `request`, sent from `from`, or by this validator itself.
-    fn handle(&self, request: Request, from: Option<IpAddr>) -> Response {
+    async fn handle(self: &Arc<Shared>, request: Request, from: Option<IpAddr>) -> Response {
         match request {
             Request::SubmitOrder(signed) => {
-                let digest = signed.order.digest(self.committee().network());
-                let Some(signed_by) = signed.signature.signed_by(&digest) else {
-                    return Response::Rejected(Reject::BadSignature);
-                };
-                if !signed.order.stake_proof_holds(self.committee().network()) {
-                    return Response::Rejected(Reject::BadValidator);
+                let network = *self.committee().network();
+                let checked = self.compute(from, move |_| {
+                    let digest = signed.order.digest(&network);
+                    let signed_by = signed.signature.signed_by(&digest).ok_or(Reject::BadSignature)?;
+                    match signed.order.stake_proof_holds(&network) {
+                        true => Ok((signed, digest, signed_by)),
+                        false => Err(Reject::BadValidator),
+                    }
+                });
+                match checked.await {
+                    Ok((signed, digest, signed_by)) => {
+                        self.ask(|reply| Command::Order { signed, digest, signed_by, reply }).await.unwrap_or_else(stopped)
+                    }
+                    Err(reject) => Response::Rejected(reject),
                 }
-                self.ask(|reply| Command::Order { signed, digest, signed_by, reply })
-                    .unwrap_or_else(stopped)
             }
             Request::SubmitCertificate(certificate) => {
-                self.ingest(certificate, false).unwrap_or_else(stopped)
+                self.ingest(certificate, false, from).await.unwrap_or_else(stopped)
             }
-            Request::Confirm(certificate) => self.ingest(certificate, true).unwrap_or_else(stopped),
+            Request::Confirm(certificate) => self.ingest(certificate, true, from).await.unwrap_or_else(stopped),
             Request::SubmitShare(share) => {
-                // A RandomX share takes milliseconds to check: check it here,
-                // on this connection's own thread, a few at a time, so the
+                // A RandomX share takes milliseconds to check: that is done
+                // before the core hears of it, a few at a time, so the
                 // validator's main work never waits on it and a flood of
                 // false shares only slows the shares.
                 let committee = self.committee();
-                let work = committee.work();
-                let math = work.math(committee.epoch());
+                let math = committee.work().math(committee.epoch());
                 if math == Math::RandomX {
                     let seed = *self.seed.read().unwrap();
-                    // One already checked, as most are once another
-                    // validator has passed it on, costs nothing, and so does
-                    // a copy of one being checked right now: it waits for
-                    // that answer without taking a turn. A new one waits its
-                    // turn.
-                    let free = orien_ledger::work::judged(math, &seed, &share).is_some()
-                        || orien_ledger::work::judging(&seed, &share);
-                    let sender = from.map(sender_of);
-                    let turn = match free {
-                        true => None,
-                        false => {
-                            let asking = sender.unwrap_or(IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
-                            let validator = from.is_none_or(|from| self.is_validator(from));
-                            match self.share_turns.wait(asking, validator, &seed, SHARE_WAIT) {
-                                Some(turn) => Some(turn),
-                                None => {
-                                    return Response::Unavailable("busy checking shares; send it again in a moment".into());
-                                }
-                            }
+                    match self.check_share(share, math, seed, committee.work().target, from).await {
+                        Some(true) => {}
+                        Some(false) => return Response::Invalid("not a work share for this epoch".into()),
+                        None => {
+                            return Response::Unavailable("busy checking shares; send it again in a moment".into());
                         }
-                    };
-                    let counts = share.counts(math, &seed, work.target);
-                    if turn.is_some()
-                        && let Some(sender) = sender
-                    {
-                        self.share_turns.checked(sender, &seed, counts);
-                    }
-                    drop(turn);
-                    if !counts {
-                        return Response::Invalid("not a work share for this epoch".into());
                     }
                 }
-                self.ask(|reply| Command::Share { share, reply }).unwrap_or_else(stopped)
+                self.ask(|reply| Command::Share { share, reply }).await.unwrap_or_else(stopped)
             }
             Request::Close { epoch, message } => {
                 let committee = self.committee();
                 if epoch != committee.epoch() {
                     return Response::Epoch(committee.epoch());
                 }
-                if genuine(&committee, &message) {
-                    let _ = self.ask(|reply| Command::Close { epoch, message, reply });
+                let checked = self.compute(from, move |_| genuine(&committee, &message).then_some(message));
+                if let Some(message) = checked.await {
+                    let _ = self.ask(|reply| Command::Close { epoch, message, reply }).await;
                 }
                 Response::Received
             }
-            request => self.ask(|reply| Command::Query { request, reply }).unwrap_or_else(stopped),
+            request => self.ask(|reply| Command::Query { request, reply }).await.unwrap_or_else(stopped),
         }
+    }
+
+    /// Whether `share` counts. `None` if its turn to be checked did not come
+    /// in time, or its sender is being refused.
+    async fn check_share(
+        &self,
+        share: Share,
+        math: Math,
+        seed: Hash32,
+        target: u64,
+        from: Option<IpAddr>,
+    ) -> Option<bool> {
+        let counts = move || share.counts(math, &seed, target);
+        let Some(from) = from else { return Some(counts()) };
+        // One already checked, as most are once another validator has passed
+        // it on, costs nothing, and so does a copy of one being checked right
+        // now: it waits for that answer without taking a turn. A new one
+        // waits its turn.
+        while orien_ledger::work::judging(&seed, &share) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        if orien_ledger::work::judged(math, &seed, &share).is_some() {
+            return Some(counts());
+        }
+        let sender = sender_of(from);
+        let _turn = self.share_turns.wait(sender, self.is_validator(from), &seed, SHARE_WAIT).await?;
+        let counted = front::on_its_own_thread(counts).await;
+        self.share_turns.checked(sender, &seed, counted);
+        Some(counted)
     }
 
     /// Verifies a certificate and applies it, signing a confirmation if
     /// `confirm` asks for one. `None` means the node is stopping.
-    fn ingest(&self, certificate: Certificate, confirm: bool) -> Option<Response> {
+    async fn ingest(
+        self: &Arc<Shared>,
+        certificate: Certificate,
+        confirm: bool,
+        sender: Option<IpAddr>,
+    ) -> Option<Response> {
         let committee = self.committee();
         // Votes count only in the epoch they were cast in.
         if certificate.epoch != committee.epoch() {
@@ -1231,26 +1262,32 @@ impl Shared {
         }
         // Every vote handed over is looked at for cheating, even in a
         // certificate that turns out to be no good. The signatures are
-        // checked here, on this connection's own thread: the core hears only
-        // of votes that validators really cast.
-        let (votes, reused) = genuine_votes(&committee, &self.key_uses, &digest, &certificate.votes);
-        let needed = self.ask(|reply| Command::Needs { from, seq, reply })?;
+        // checked first: the core hears only of votes that validators really
+        // cast.
+        let voters = committee.clone();
+        let (certificate, votes, reused) = self
+            .compute(sender, move |shared| {
+                let (votes, reused) = genuine_votes(&voters, &shared.key_uses, &digest, &certificate.votes);
+                (certificate, votes, reused)
+            })
+            .await;
+        let needed = self.ask(|reply| Command::Needs { from, seq, reply }).await?;
         // While nothing is applied under that number, there is no other
         // order for the votes to be at odds with. This waits for the core,
         // so each connection has one thing in its queue at most.
         if !reused.is_empty() || (!needed && !votes.is_empty()) {
             let (epoch, order) = (certificate.epoch, certificate.order.clone());
-            self.ask(|reply| Command::Seen { epoch, order, votes, reused, reply })?;
+            self.ask(|reply| Command::Seen { epoch, order, votes, reused, reply }).await?;
         }
         if !needed {
             // That payment number is already applied here.
             if confirm {
                 let order = certificate.order;
-                return self.ask(|reply| Command::Confirm { order, digest, reply });
+                return self.ask(|reply| Command::Confirm { order, digest, reply }).await;
             }
             // Say so only if it was this same order.
             let request = Request::GetCertificate { account: from, seq };
-            let stored = self.ask(|reply| Command::Query { request, reply })?;
+            let stored = self.ask(|reply| Command::Query { request, reply }).await?;
             return Some(match stored {
                 Response::Certificate(Some(existing)) if existing.order == certificate.order => {
                     Response::Applied { fresh: false }
@@ -1258,16 +1295,23 @@ impl Shared {
                 _ => Response::Invalid("a different payment is already final under that number".into()),
             });
         }
-        if let Err(error) = committee.verify_certificate(&certificate) {
-            return Some(Response::Invalid(error.to_string()));
+        let checked = self.compute(sender, move |_| {
+            committee.verify_certificate(&certificate).map_err(|error| error.to_string())?;
+            let signed_by = certificate
+                .signature
+                .signed_by(&digest)
+                .ok_or("the owner's signature in this certificate is malformed")?;
+            match certificate.order.stake_proof_holds(committee.network()) {
+                true => Ok((certificate, signed_by)),
+                false => Err(String::from("the validator named did not sign for this stake")),
+            }
+        });
+        match checked.await {
+            Ok((certificate, signed_by)) => {
+                self.ask(|reply| Command::Certificate { certificate, digest, signed_by, confirm, reply }).await
+            }
+            Err(fault) => Some(Response::Invalid(fault)),
         }
-        let Some(signed_by) = certificate.signature.signed_by(&digest) else {
-            return Some(Response::Invalid("the owner's signature in this certificate is malformed".into()));
-        };
-        if !certificate.order.stake_proof_holds(committee.network()) {
-            return Some(Response::Invalid("the validator named did not sign for this stake".into()));
-        }
-        self.ask(|reply| Command::Certificate { certificate, digest, signed_by, confirm, reply })
     }
 }
 
@@ -1278,7 +1322,7 @@ struct Waiting {
     /// confirmation item of that digest for a confirmation.
     digest: Hash32,
     confirmation: bool,
-    replies: Vec<Sender<Response>>,
+    replies: Vec<Reply<Response>>,
     /// The order to write to disk with this batch. `None` when it is
     /// already there from before a restart.
     record: Option<SignedOrder>,
@@ -1435,9 +1479,6 @@ struct Core {
     /// The release this validator runs and the upgrades it announces, named
     /// in its statements once the network notes releases.
     release: Release,
-    /// What the miners of those shares report about reaching validators.
-    reach: crate::reach::Tally,
-    least_reports: u64,
     /// The same shares on disk, each with what checking it found, so that
     /// a restart forgets none of them and checks none again.
     share_log: Journal,
@@ -1624,34 +1665,16 @@ impl Core {
         }
     }
 
-    /// The staked validators that the miners' reports in this hour's shares
-    /// say they could not reach (`reach::Tally::out_of_reach`: a quarter of
-    /// the miners with a quarter of the reports, or more than half of the
-    /// reports), by their place in the list. A validator that lets in only
-    /// the other validators, or too few connections for everyone, answers
-    /// their checks, but not the miners, nor the wallets. Launch seats are
-    /// never among them: they earn nothing to begin with.
-    fn miners_cannot_reach(&self) -> BTreeSet<u16> {
-        self.committee
-            .members()
-            .iter()
-            .enumerate()
-            .filter(|(_, member)| member.seat.is_none())
-            .filter_map(|(place, member)| Some((place as u16, member.account?)))
-            .filter(|(place, account)| self.reach.out_of_reach(*place, account, self.least_reports))
-            .map(|(place, _)| place)
-            .collect()
-    }
-
     /// Runs one step of the closer, lending it what it needs from here.
     fn close_step<R>(&mut self, step: impl FnOnce(&mut Closer, &mut Env) -> R) -> R {
-        let miners_cannot_reach = self.miners_cannot_reach();
         let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, shared, .. } =
             self;
         let (committee, tree, held, applied): (&Committee, &KeyTree, &HashMap<Hash32, u32>, &Vec<Order>) =
             (committee, tree, held, applied);
-        let mut unreached = shared.unreached(committee);
-        unreached.extend(miners_cannot_reach);
+        // What miners report about reaching validators (see `reach`) has no
+        // part in this: a route that fails between them says nothing about
+        // the validator, and must not cost it the hour's pay.
+        let unreached = shared.unreached(committee);
         // A validator outside the list is never asked to sign.
         let mut sign = |items: &[Hash32]| sign_batch(tree, leaves, committee, index.unwrap_or(u16::MAX), items);
         let order = |digest: &Hash32| held.get(digest).map(|place| &applied[*place as usize]);
@@ -1986,7 +2009,6 @@ impl Core {
         self.caught.clear();
         // Shares are for the epoch whose seed they were found against.
         self.shares.clear();
-        self.reach.clear();
         self.share_log = open_share_log(&self.epochs, &self.previous, self.durable, &mut BTreeSet::new())
             .expect("cannot open the share log; stopping");
         self.root = None;
@@ -2059,7 +2081,7 @@ impl Core {
         }
     }
 
-    fn on_order(&mut self, signed: SignedOrder, digest: Hash32, signed_by: SignedBy, reply: Sender<Response>) {
+    fn on_order(&mut self, signed: SignedOrder, digest: Hash32, signed_by: SignedBy, reply: Reply<Response>) {
         if self.index.is_none() {
             let _ = reply.send(Response::Unavailable(NOT_IN_THE_LIST.into()));
             return;
@@ -2118,7 +2140,7 @@ impl Core {
         &mut self,
         payment: (AccountId, u64),
         digest: Hash32,
-        reply: Sender<Response>,
+        reply: Reply<Response>,
         record: Option<SignedOrder>,
     ) {
         if self.batch.is_empty() {
@@ -2129,7 +2151,7 @@ impl Core {
     }
 
     /// Queues a confirmation of the applied order with this digest.
-    fn enqueue_confirmation(&mut self, payment: (AccountId, u64), digest: Hash32, reply: Sender<Response>) {
+    fn enqueue_confirmation(&mut self, payment: (AccountId, u64), digest: Hash32, reply: Reply<Response>) {
         if self.index.is_none() {
             let _ = reply.send(Response::Unavailable(NOT_IN_THE_LIST.into()));
             return;
@@ -2248,7 +2270,7 @@ impl Core {
         digest: Hash32,
         signed_by: SignedBy,
         confirm: bool,
-        reply: Sender<Response>,
+        reply: Reply<Response>,
     ) {
         let order = &certificate.order;
         let payment = (order.from, order.seq);
@@ -2309,7 +2331,7 @@ impl Core {
     }
 
     /// Signs a confirmation for a payment this validator applied earlier.
-    fn on_confirm(&mut self, order: Order, digest: Hash32, reply: Sender<Response>) {
+    fn on_confirm(&mut self, order: Order, digest: Hash32, reply: Reply<Response>) {
         if self.index.is_none() {
             let _ = reply.send(Response::Unavailable(NOT_IN_THE_LIST.into()));
             return;
@@ -2412,7 +2434,6 @@ impl Core {
             return Response::Unavailable("this epoch has all the shares it takes".into());
         }
         self.shares.insert(share);
-        self.reach.add(&share.account, share.nonce);
         let number = orien_ledger::work::judged(math, &self.previous, &share).unwrap_or(0);
         let record = borsh::to_vec(&(share, number)).expect("writing to memory cannot fail");
         // Not forced to disk share by share: a crash loses at most the last
@@ -2665,129 +2686,6 @@ impl Core {
     }
 }
 
-fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
-    for stream in listener.incoming() {
-        if shared.stopping.load(Ordering::SeqCst) {
-            break;
-        }
-        match stream {
-            Ok(stream) => {
-                let Ok(from) = stream.peer_addr().map(|address| address.ip()) else { continue };
-                // The other validators are held to a limit of their own, and
-                // not to the total: a flood from elsewhere must not cut them
-                // off.
-                let validator = shared.is_validator(from);
-                // Only for what validators say to each other, though. When a
-                // wallet would be turned away, a validator's address asking
-                // what wallets ask is turned away too: that is how other
-                // validators check that wallets can reach this one, and a
-                // check that is let in where wallets are not proves nothing.
-                let (admitted, held) = {
-                    let mut admission = shared.admission.lock().unwrap();
-                    let held = validator && admission.turns_away_newcomers();
-                    (admission.admit(from, validator), held)
-                };
-                if !admitted {
-                    // Dropping the stream closes it.
-                    continue;
-                }
-                let shared = shared.clone();
-                let spawned = thread::Builder::new().spawn({
-                    let shared = shared.clone();
-                    move || serve(stream, shared, from, validator, held)
-                });
-                if spawned.is_err() {
-                    let mut admission = shared.admission.lock().unwrap();
-                    admission.stats.thread_errors += 1;
-                    admission.release(from);
-                }
-            }
-            Err(_) => {
-                shared.admission.lock().unwrap().stats.accept_errors += 1;
-                thread::sleep(Duration::from_millis(20));
-            }
-        }
-    }
-}
-
-/// Serves one connection. `held` is one from a validator's address that
-/// would have been turned away as a wallet's: it is served only if it opens
-/// with something validators ask each other. Large frames from a validator's
-/// address are counted against that address's own room, not against the room
-/// there is for others'.
-fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, validator: bool, held: bool) {
-    let _ = stream.set_nodelay(true);
-    // Silence or a reader that does not read ends the connection.
-    let _ = stream.set_read_timeout(Some(shared.idle));
-    let _ = stream.set_write_timeout(Some(shared.idle));
-    let id = shared.next_connection.fetch_add(1, Ordering::Relaxed);
-    if let Ok(handle) = stream.try_clone() {
-        shared.connections.lock().unwrap().insert(id, handle);
-    } else {
-        shared.admission.lock().unwrap().stats.clone_errors += 1;
-    }
-    if let Err(error) = serve_requests(&stream, &shared, from, validator, held) {
-        if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) {
-            shared.admission.lock().unwrap().stats.timeouts += 1;
-        }
-    }
-    shared.connections.lock().unwrap().remove(&id);
-    shared.admission.lock().unwrap().release(from);
-}
-
-fn serve_requests(
-    stream: &TcpStream,
-    shared: &Shared,
-    from: IpAddr,
-    validator: bool,
-    mut held: bool,
-) -> io::Result<()> {
-    let mut reader = BufReader::new(stream);
-    let mut writer = stream;
-    let frames = if validator { &shared.validator_frames } else { &shared.frames };
-    loop {
-        // Kept until the request is dealt with, as its bytes are.
-        let mut room = frames.hold(from);
-        let Some(frame) = read_frame_held(&mut reader, &mut room)? else { return Ok(()) };
-        let response = match borsh::from_slice::<Request>(&frame) {
-            // Closed unanswered, as a wallet's connection would have been.
-            Ok(request) if held && !between_validators(&request) => {
-                shared.admission.lock().unwrap().stats.wallet_probe_refused += 1;
-                return Ok(());
-            }
-            Ok(Request::Checkpoints { from: first, max })
-                if !validator && {
-                    let day = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |now| now.as_secs() / 86_400);
-                    let epoch = shared.committee().epoch();
-                    !shared.history_reads.lock().unwrap().allow(from, first, max, epoch, day)
-                } =>
-            {
-                shared.admission.lock().unwrap().stats.history_refused += 1;
-                Response::Unavailable("this address has had the old checkpoints many times today".into())
-            }
-            // The asker takes this for no answer, and fetches nothing.
-            Ok(Request::Sync { epoch, .. })
-                if epoch < shared.committee().epoch()
-                    && !shared.catch_ups.lock().unwrap().allow(from, epoch, Instant::now()) =>
-            {
-                shared.admission.lock().unwrap().stats.catch_up_refused += 1;
-                Response::Unavailable("this epoch is over, as this address has been told many times".into())
-            }
-            Ok(request) => {
-                held = false;
-                shared.handle(request, Some(from))
-            }
-            Err(_) => {
-                // Junk ends the connection: an honest client never sends it.
-                let _ = write_frame(&mut writer, &borsh::to_vec(&Response::Invalid("malformed request".into()))?);
-                return Ok(());
-            }
-        };
-        drop((frame, room));
-        write_frame(&mut writer, &borsh::to_vec(&response)?)?;
-    }
-}
-
 /// Whether a connection may open with `request` from a validator's address
 /// that has gone past the limits wallets are held to: only what validators
 /// send each other to keep up, close epochs and pass shares on. What
@@ -2813,7 +2711,8 @@ fn between_validators(request: &Request) -> bool {
 /// gives this validator over their own connections prove nothing of the
 /// kind: a validator lets the others in where it may turn wallets away.
 /// (One that lets in only the validators' addresses passes this check all
-/// the same; what miners report finds it out: see `MinersReach`.)
+/// the same. Miners report that they cannot reach it, which its operator is
+/// shown, but which costs it nothing: see `reach`.)
 fn check_like_a_wallet(shared: Arc<Shared>, address: String) {
     const WAIT: Duration = Duration::from_secs(10);
     let member = || shared.committee().members().iter().any(|m| m.address == address);
@@ -2873,7 +2772,7 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
             }
             thread::sleep(Duration::from_millis(10).min(pause));
         }
-        let Some(standing) = shared.ask(|reply| Command::Standing { reply }) else { return };
+        let Some(standing) = shared.finish(shared.ask(|reply| Command::Standing { reply })) else { return };
         if standing.epoch != epoch {
             epoch = standing.epoch;
             messages = 0;
@@ -2899,10 +2798,10 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 if let Some(message) = decided.map(Message::Decided)
                     && genuine(&shared.committee(), &message)
                 {
-                    let _ = shared.ask(|reply| Command::Close { epoch, message, reply });
+                    let _ = shared.finish(shared.ask(|reply| Command::Close { epoch, message, reply }));
                 }
                 let needs_state = shared
-                    .ask(|reply| Command::Standing { reply })
+                    .finish(shared.ask(|reply| Command::Standing { reply }))
                     .filter(|standing| standing.epoch == epoch)
                     .and_then(|standing| standing.needs_state);
                 let until = Instant::now() + CATCH_UP_TIME;
@@ -2944,7 +2843,7 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
             let mut sound = true;
             for certificate in got {
                 certs += 1;
-                match shared.ingest(certificate, false) {
+                match shared.finish(shared.ingest(certificate, false, None)) {
                     None => return,
                     Some(Response::Invalid(_)) => {
                         sound = false;
@@ -2960,7 +2859,7 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                         sound = false;
                         break;
                     }
-                    let _ = shared.ask(|reply| Command::Close { epoch, message, reply });
+                    let _ = shared.finish(shared.ask(|reply| Command::Close { epoch, message, reply }));
                 }
             }
             let _ = fs::write(cursor_file(epoch), certs.to_string());
@@ -3140,7 +3039,7 @@ fn gather_state(largest: u64, mut fetch: impl FnMut(u64) -> Option<(Vec<u8>, u64
 
 /// Fetches a pinned log from a peer, and then the payments in it that this
 /// validator lacks, in the order the log lists them.
-fn fetch_log(shared: &Shared, address: &str, epoch: u64, wanted: &Wanted, timeout: Duration) {
+fn fetch_log(shared: &Arc<Shared>, address: &str, epoch: u64, wanted: &Wanted, timeout: Duration) {
     const AT_ONCE: usize = 50_000;
     // The length is the word of the validator whose log it is. An honest one
     // stops work once the epoch is full, far below this.
@@ -3156,7 +3055,7 @@ fn fetch_log(shared: &Shared, address: &str, epoch: u64, wanted: &Wanted, timeou
         }
     }
     let statement = wanted.statement;
-    let Some(missing) = shared.ask(|reply| Command::Log { statement, orders, reply }) else { return };
+    let Some(missing) = shared.finish(shared.ask(|reply| Command::Log { statement, orders, reply })) else { return };
     for wanted in missing.chunks(128) {
         let request = Request::Payments { epoch, orders: wanted.to_vec() };
         let Ok(Response::Payments(certificates)) = rpc(address, &request, timeout) else { return };
@@ -3165,7 +3064,7 @@ fn fetch_log(shared: &Shared, address: &str, epoch: u64, wanted: &Wanted, timeou
         }
         let complete = certificates.len() == wanted.len();
         for certificate in certificates {
-            if shared.ingest(certificate, false).is_none() {
+            if shared.finish(shared.ingest(certificate, false, None)).is_none() {
                 return;
             }
         }
@@ -3353,12 +3252,16 @@ pub struct Node {
     pub name: String,
     shared: Arc<Shared>,
     core: Option<JoinHandle<()>>,
+    /// Waits on the task that takes connections in, as nothing works
+    /// without it.
     listener: Option<JoinHandle<()>>,
+    /// The threads that look after the connections (see `front`).
+    workers: Option<front::Workers>,
 }
 
 impl Node {
     pub fn connection_stats(&self) -> ConnectionStats {
-        self.shared.admission.lock().unwrap().stats()
+        self.shared.admission().stats()
     }
 
     /// Read the core's current position without opening a wallet connection.
@@ -3372,9 +3275,9 @@ impl Node {
     /// Pair the core's current seat and closing status with the committee it
     /// actually follows. A checkpoint during the read makes the caller retry.
     pub fn local_status(&self, wait: Duration) -> Option<(NodeInfo, Arc<Committee>)> {
-        let (reply, answer) = mpsc::channel();
-        self.shared.commands.send(Command::Query { request: Request::Info, reply }).ok()?;
-        let Response::Info(info) = answer.recv_timeout(wait).ok()? else { return None };
+        let asked = self.shared.ask(|reply| Command::Query { request: Request::Info, reply });
+        let answer = self.shared.finish(async { tokio::time::timeout(wait, asked).await });
+        let Response::Info(info) = answer.ok()?? else { return None };
         let committee = self.shared.committee();
         (info.epoch == committee.epoch() && info.network == *committee.network()).then_some((info, committee))
     }
@@ -3559,6 +3462,8 @@ impl Node {
             }
         };
         let addr = listener.local_addr()?;
+        let workers = front::Workers::start(&name)?;
+        let listener = front::listen(listener, &workers)?;
 
         let (commands, receiver) = mpsc::channel();
         let committee_cell = Arc::new(RwLock::new(Arc::new(committee.clone())));
@@ -3573,7 +3478,8 @@ impl Node {
             closing: closing.clone(),
             commands: commands.clone(),
             stopping: AtomicBool::new(false),
-            connections: Mutex::new(HashMap::new()),
+            workers: workers.handle().clone(),
+            processors: front::Processors::new(),
             key_uses: Mutex::new(KeyUses::default()),
             share_turns: ShareTurns::new(share_checks()),
             frames: Arc::new(FrameBudget::default()),
@@ -3584,7 +3490,6 @@ impl Node {
             history_reads: Mutex::default(),
             catch_ups: Mutex::new(CatchUps::new(config.catch_up_grace)),
             idle: config.limits.idle,
-            next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
             failing: Mutex::new(HashMap::new()),
             reach_patience: config.reach_patience,
@@ -3627,10 +3532,8 @@ impl Node {
             share_peers: HashMap::new(),
             cheats: Vec::new(),
             caught: Vec::new(),
-            reach: tally_of(&shares),
             shares,
             release,
-            least_reports: config.least_reports,
             share_log,
             shared: shared.clone(),
             sync_interval: config.sync_interval,
@@ -3662,12 +3565,24 @@ impl Node {
         let _ = thread::Builder::new()
             .name(format!("{name}-catch-up"))
             .spawn(move || catch_up_shares(catching, place, &catcher, config.log));
-        let accepting = shared.clone();
-        let listener = essential(format!("{name}-listen"), exit_on_fault, move || accept_loop(listener, accepting))?;
+        let accepting = workers.spawn(front::accept(listener, shared.clone()));
+        let waiting = workers.handle().clone();
+        let listener = essential(format!("{name}-listen"), exit_on_fault, move || match waiting.block_on(accepting) {
+            Err(fault) if fault.is_panic() => std::panic::resume_unwind(fault.into_panic()),
+            _ => {}
+        })?;
         let looking = shared.clone();
         thread::Builder::new().name(format!("{name}-names")).spawn(move || look_up_validators(looking))?;
 
-        Ok(Node { addr, index: index.map(|index| index as u16), name, shared, core: Some(core), listener: Some(listener) })
+        Ok(Node {
+            addr,
+            index: index.map(|index| index as u16),
+            name,
+            shared,
+            core: Some(core),
+            listener: Some(listener),
+            workers: Some(workers),
+        })
     }
 
     pub fn stop(mut self) {
@@ -3679,21 +3594,11 @@ impl Node {
             return;
         }
         let _ = self.shared.commands.send(Command::Stop);
-        // The accept loop only notices the flag when a connection arrives.
-        let _ = TcpStream::connect_timeout(&self.addr, Duration::from_millis(500));
-        for (_, connection) in self.shared.connections.lock().unwrap().drain() {
-            let _ = connection.shutdown(Shutdown::Both);
-        }
+        drop(self.workers.take());
         if let Some(core) = self.core.take() {
             let _ = core.join();
         }
         if let Some(listener) = self.listener.take() {
-            // One knock can be lost on a busy computer, and the accept loop
-            // would then wait for ever: knock until it has noticed.
-            while !listener.is_finished() {
-                let _ = TcpStream::connect_timeout(&self.addr, Duration::from_millis(500));
-                thread::sleep(Duration::from_millis(20));
-            }
             let _ = listener.join();
         }
     }
@@ -3753,13 +3658,25 @@ mod tests {
         IpAddr::from([10, 0, 0, last])
     }
 
+    /// Waits for a turn as a connection does, but on this thread.
+    fn wait<'a>(
+        turns: &'a ShareTurns,
+        from: IpAddr,
+        validator: bool,
+        seed: &Hash32,
+        patience: Duration,
+    ) -> Option<ShareTurn<'a>> {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        runtime.block_on(turns.wait(from, validator, seed, patience))
+    }
+
     /// One waiter's address is reported when its turn comes, and its turn
     /// is given back at once.
     fn waiter(turns: &Arc<ShareTurns>, from: IpAddr, served: &Sender<Option<IpAddr>>) -> JoinHandle<()> {
         let (waiting, served) = (turns.clone(), served.clone());
         let before = turns.lock().came;
         let handle = thread::spawn(move || {
-            let turn = waiting.wait(from, false, &Hash32([1; 32]), Duration::from_secs(20));
+            let turn = wait(&waiting, from, false, &Hash32([1; 32]), Duration::from_secs(20));
             served.send(turn.as_ref().map(|_| from)).unwrap();
         });
         while turns.lock().came == before {
@@ -3801,10 +3718,10 @@ mod tests {
         let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
         // Alone, one address has every turn it asks for.
         for _ in 0..50 {
-            assert!(turns.wait(address(1), false, &seed, Duration::ZERO).is_some());
+            assert!(wait(&turns, address(1), false, &seed, Duration::ZERO).is_some());
         }
-        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
-        assert!(turns.wait(address(1), false, &seed, Duration::from_millis(5)).is_none(), "all taken");
+        let taken = wait(&turns, address(9), false, &seed, Duration::ZERO).unwrap();
+        assert!(wait(&turns, address(1), false, &seed, Duration::from_millis(5)).is_none(), "all taken");
         assert!(turns.lock().waiting.is_empty(), "one that gave up leaves no trace");
         let (served, order) = mpsc::channel();
         let mut handles: Vec<_> = (0..40).map(|_| waiter(&turns, address(1), &served)).collect();
@@ -3824,11 +3741,11 @@ mod tests {
     fn a_farm_gets_more_turns_for_each_of_a_small_miners() {
         let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
         for _ in 0..40 {
-            let _turn = turns.wait(address(1), false, &seed, Duration::ZERO).unwrap();
+            let _turn = wait(&turns, address(1), false, &seed, Duration::ZERO).unwrap();
             turns.checked(address(1), &seed, true);
         }
         turns.lock().records.entry(address(2)).or_default().good = 1;
-        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        let taken = wait(&turns, address(9), false, &seed, Duration::ZERO).unwrap();
         let (served, order) = mpsc::channel();
         let handles: Vec<_> =
             (0..40).map(|n| waiter(&turns, address(if n % 2 == 0 { 2 } else { 1 }), &served)).collect();
@@ -3843,10 +3760,10 @@ mod tests {
     fn a_stream_of_new_addresses_does_not_keep_known_miners_or_validators_from_their_turn() {
         let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
         turns.checked(address(1), &seed, true);
-        drop(turns.wait(address(1), false, &seed, Duration::ZERO));
+        drop(wait(&turns, address(1), false, &seed, Duration::ZERO));
         turns.checked(address(1), &seed, true);
-        drop(turns.wait(address(2), true, &seed, Duration::ZERO));
-        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        drop(wait(&turns, address(2), true, &seed, Duration::ZERO));
+        let taken = wait(&turns, address(9), false, &seed, Duration::ZERO).unwrap();
         let (served, order) = mpsc::channel();
         // Sixty addresses never seen before are all in line first.
         let mut handles: Vec<_> = (100..160).map(|last| waiter(&turns, address(last), &served)).collect();
@@ -3938,7 +3855,7 @@ mod tests {
     #[test]
     fn an_address_that_sends_false_shares_is_refused_for_a_while() {
         let (seed, turns) = (Hash32([1; 32]), Arc::new(ShareTurns::new(1)));
-        let served = |last| turns.wait(address(last), false, &seed, Duration::ZERO).is_some();
+        let served = |last| wait(&turns, address(last), false, &seed, Duration::ZERO).is_some();
         assert!(served(1));
         // Just after an epoch began, shares for the last one are no offence.
         for _ in 0..100 {
@@ -3958,7 +3875,7 @@ mod tests {
         }
         assert!(served(2), "a few are forgiven");
         // One more, and those waiting are refused with it.
-        let taken = turns.wait(address(9), false, &seed, Duration::ZERO).unwrap();
+        let taken = wait(&turns, address(9), false, &seed, Duration::ZERO).unwrap();
         let (told, answer) = mpsc::channel();
         let waiting = waiter(&turns, address(2), &told);
         turns.checked(address(2), &seed, false);
@@ -3979,7 +3896,7 @@ mod tests {
         // A new epoch starts everyone afresh.
         turns.checked(address(2), &seed, false);
         assert!(!served(2));
-        assert!(turns.wait(address(2), false, &Hash32([2; 32]), Duration::ZERO).is_some());
+        assert!(wait(&turns, address(2), false, &Hash32([2; 32]), Duration::ZERO).is_some());
     }
 
     #[test]

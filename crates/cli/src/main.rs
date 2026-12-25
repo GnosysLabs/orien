@@ -365,7 +365,7 @@ enum Command {
         #[arg(long)]
         no_auto_update: bool,
         /// The most connections this validator takes at once, from
-        /// everyone together. Each uses a thread and two open files
+        /// everyone together. Each uses one open file
         #[arg(long, default_value_t = orien_net::node::Limits::default().total)]
         max_connections: usize,
         /// The most connections it takes from one internet address. Other
@@ -2120,7 +2120,7 @@ fn mine(account: &str, threads: usize, genesis_file: &Path, paired: Option<rig::
             if let Some(reporter) = reporter.as_mut() {
                 reporter.epoch(epoch);
             }
-            let balance = client.proven(&account).map_or(0, |a| a.balance);
+            let balance = client.proven_nearby(&account).map_or(0, |a| a.balance);
             println!(
                 "epoch {epoch}: about one try in {} makes a share; the account holds {}",
                 u64::MAX / target.max(1),

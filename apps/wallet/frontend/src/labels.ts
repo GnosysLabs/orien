@@ -697,7 +697,7 @@ export const labels = [
   'You can spend Rays as soon as you earn them.',
   'In the shop, click items to try them on together, then buy them with Rays. You can also send them to someone as a gift.',
   'Someone', 'Dropped', 'Cashed out {0}', 'Cashing out {0}', 'an item', '{0} gave you {1}', 'You gave {0} {1}',
-  'Bought {0}', 'Gift', 'Streak', 'Full sun today. Back tomorrow.', 'Buy {0} something from the Rays shop', '+{0} Rays',
+  'Bought {0}', 'Gift', 'Streak', 'Mining rank: #{0}', '{0} ORN mined', 'Mining streak: {0} h', 'Full sun today. Back tomorrow.', 'Buy {0} something from the Rays shop', '+{0} Rays',
   '{0} Rays for {1}', 'gm everyone ☀️', '{0} to {1}', 'Send as a gift · {0} Rays',
   'Buy and wear · {0} Rays', 'Cashed out {0} ORN for {1} Rays', 'Cashing out {0} ORN for {1} Rays',
   // Send effects: kept from the shop, picked for a message in chats, and the Market's refusals.
