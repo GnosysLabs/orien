@@ -1496,6 +1496,26 @@
       "Il ne reste de la place que pour {0} ORN."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Votre validateur a d'abord besoin de la version 1.13.2. Il est en {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Pour le moment, seuls les {0} premiers ORN ajoutent de la place."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Version {0}, à jour"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "La version {0} est sortie. Le vôtre se mettra bientôt à jour tout seul."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Version {0}. Mise à jour nécessaire."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Le dernier point de contrôle montre {0} derrière ce validateur. Les ORN placés depuis pourront être libérés après le prochain."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Un validateur derrière lequel vous avez staké est hors ligne depuis un jour. Vos ORN placés là ne gagnent plus rien. Retirez-les pour staker ailleurs.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Il ne fait pas partie des validateurs de cette heure : vos ORN placés derrière lui ne gagnent rien pour l'instant.",
   "Stake more": "Staker plus",
+  "How to update": "Comment mettre à jour",
+  "Your validator isn't answering right now.": "Votre validateur ne répond pas pour le moment.",
+  "Your validator needs version 1.13.2 first.": "Votre validateur a d'abord besoin de la version 1.13.2.",
+  "Yours should have updated by now.": "Le vôtre devrait déjà être à jour.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "La plupart des validateurs se mettent à jour seuls. Si ce n'est pas le cas du vôtre, exécutez ceci sur son serveur :",
+  "This won't add room right now.": "Cela n'ajoute pas de place pour le moment.",
+  "Your validator is changing its keys. Try again in an hour.": "Votre validateur change ses clés. Réessayez dans une heure.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Votre validateur n'a pas confirmé. Vérifiez qu'il fonctionne correctement.",
+  "Your stake can't be read right now. Try again in a minute.": "Votre stake ne peut pas être lu pour l’instant. Réessayez dans une minute.",
+  "Your validator isn't on the network right now.": "Votre validateur n'est pas sur le réseau en ce moment.",
   "Unstake": "Retirer",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Les validateurs ne peuvent pas être vérifiés pour l'instant, donc rien de nouveau ne peut être placé. Réessayez dans un instant.",
   "Unavailable validators": "Validateurs indisponibles",
@@ -4203,5 +4233,10 @@
   "Check this address": "Vérifiez cette adresse",
   "This address": "Cette adresse",
   "The one you know": "Celle que vous connaissez",
-  "I checked the full address": "J’ai vérifié l’adresse complète"
+  "I checked the full address": "J’ai vérifié l’adresse complète",
+  "Required": "Obligatoire",
+  "Optional": "Facultatif",
+  "For information": "Pour information",
+  "Picture": "Image",
+  "Until you add one, your profile's name shows.": "Tant que vous n’en ajoutez pas, le nom de votre profil s’affiche."
 }

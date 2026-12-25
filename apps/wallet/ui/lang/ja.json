@@ -1496,6 +1496,26 @@
       "あと {0} ORN までです。"
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "先にバリデーターをバージョン 1.13.2 に更新してください。現在は {0} です。"
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "今、枠が増えるのは最初の {0} ORN だけです。"
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "バージョン {0}、最新です"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "バージョン {0} が出ました。あなたのバリデーターはまもなく自動で更新されます。"
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "バージョン {0}。更新が必要です。"
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "直近のチェックポイントでは、そのバリデータの後ろに {0} あります。その後にステークした ORN は、次のチェックポイント以降に解除できます。"
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "あなたがステークしたバリデータが1日停止しています。そこにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "この1時間のバリデータではないため、後ろにあるあなたの ORN は現在何も獲得していません。",
   "Stake more": "追加でステーク",
+  "How to update": "更新方法",
+  "Your validator isn't answering right now.": "現在、あなたのバリデーターは応答していません。",
+  "Your validator needs version 1.13.2 first.": "先にバリデーターをバージョン 1.13.2 に更新してください。",
+  "Yours should have updated by now.": "もう更新されているはずです。",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "ほとんどのバリデーターは自動で更新されます。されない場合は、サーバーでこれを実行してください:",
+  "This won't add room right now.": "今は枠が増えません。",
+  "Your validator is changing its keys. Try again in an hour.": "あなたのバリデーターは鍵を変更中です。1時間後にもう一度お試しください。",
+  "Your validator didn't confirm this. Check that it runs as it should.": "あなたのバリデーターがこれを確認しませんでした。正常に動いているか確認してください。",
+  "Your stake can't be read right now. Try again in a minute.": "現在あなたのステークを読み取れません。1分後にもう一度お試しください。",
+  "Your validator isn't on the network right now.": "あなたのバリデーターは現在ネットワーク上にありません。",
   "Unstake": "アンステーク",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "現在バリデータを確認できないため、新しくステークできません。しばらくしてからもう一度お試しください。",
   "Unavailable validators": "利用できないバリデーター",
@@ -4203,5 +4233,10 @@
   "Check this address": "このアドレスを確認してください",
   "This address": "このアドレス",
   "The one you know": "知っているアドレス",
-  "I checked the full address": "アドレス全体を確認しました"
+  "I checked the full address": "アドレス全体を確認しました",
+  "Required": "必須",
+  "Optional": "任意",
+  "For information": "参考情報",
+  "Picture": "画像",
+  "Until you add one, your profile's name shows.": "追加するまでは、プロフィールの名前が表示されます。"
 }

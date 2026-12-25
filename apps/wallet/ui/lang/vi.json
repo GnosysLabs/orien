@@ -1496,6 +1496,26 @@
       "Chỉ còn chỗ cho {0} ORN."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Trình xác thực của bạn cần phiên bản 1.13.2 trước đã. Hiện là {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Hiện giờ chỉ {0} ORN đầu tiên thêm chỗ."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Phiên bản {0}, mới nhất"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Đã có phiên bản {0}. Của bạn sẽ sớm tự cập nhật."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Phiên bản {0}. Cần cập nhật."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Điểm kiểm tra gần nhất cho thấy {0} phía sau trình xác thực đó. ORN stake sau đó có thể được giải phóng sau điểm kiểm tra tiếp theo."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Một trình xác thực mà bạn stake phía sau đã ngừng hoạt động một ngày. ORN của bạn ở đó đã ngừng sinh lời. Hãy hủy stake để stake ở nơi khác.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Nó không thuộc các trình xác thực của giờ này, nên ORN của bạn phía sau nó hiện không kiếm được gì.",
   "Stake more": "Stake thêm",
+  "How to update": "Cách cập nhật",
+  "Your validator isn't answering right now.": "Trình xác thực của bạn hiện không phản hồi.",
+  "Your validator needs version 1.13.2 first.": "Trình xác thực của bạn cần phiên bản 1.13.2 trước đã.",
+  "Yours should have updated by now.": "Đáng lẽ của bạn đã được cập nhật rồi.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Hầu hết trình xác thực tự cập nhật. Nếu của bạn không tự cập nhật, hãy chạy lệnh này trên máy chủ của nó:",
+  "This won't add room right now.": "Hiện giờ việc này không thêm chỗ.",
+  "Your validator is changing its keys. Try again in an hour.": "Trình xác thực của bạn đang đổi khóa. Hãy thử lại sau một giờ.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Trình xác thực của bạn chưa xác nhận việc này. Hãy kiểm tra xem nó có chạy đúng không.",
+  "Your stake can't be read right now. Try again in a minute.": "Hiện không đọc được phần stake của bạn. Hãy thử lại sau một phút.",
+  "Your validator isn't on the network right now.": "Trình xác thực của bạn hiện không có trên mạng.",
   "Unstake": "Hủy stake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Hiện không thể kiểm tra các trình xác thực, nên chưa thể stake mới. Hãy thử lại sau giây lát.",
   "Unavailable validators": "Trình xác thực không khả dụng",
@@ -4203,5 +4233,10 @@
   "Check this address": "Kiểm tra địa chỉ này",
   "This address": "Địa chỉ này",
   "The one you know": "Địa chỉ bạn biết",
-  "I checked the full address": "Tôi đã kiểm tra toàn bộ địa chỉ"
+  "I checked the full address": "Tôi đã kiểm tra toàn bộ địa chỉ",
+  "Required": "Bắt buộc",
+  "Optional": "Không bắt buộc",
+  "For information": "Để tham khảo",
+  "Picture": "Ảnh",
+  "Until you add one, your profile's name shows.": "Cho đến khi bạn thêm tên, tên hồ sơ của bạn sẽ hiển thị."
 }

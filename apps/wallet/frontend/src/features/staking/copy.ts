@@ -28,6 +28,8 @@ export function stakingTime(t: Display['t'], format: Display['format']) {
 // Native checks and Orien Network's validator diagnostics arrive as sentences.
 // Only substitute captured data, keeping exact values and unknown messages.
 const diagnostics: [RegExp, Template][] = [
+  [/^Your validator needs version 1\.13\.2 first\. It's on (\S+)\.$/, "Your validator needs version 1.13.2 first. It's on {0}."],
+  [/^Only the first ([0-9.,]+) ORN adds room right now\.$/, 'Only the first {0} ORN adds room right now.'],
   [/^Only ([0-9.,]+) ORN fits\.$/,
     'Only {0} ORN fits.'],
   [/^The last checkpoint shows ([0-9.,]+) behind that validator\. Coins staked since then can be released after the next one\.$/,

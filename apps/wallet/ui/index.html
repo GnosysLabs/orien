@@ -1196,9 +1196,21 @@
   .sk-acts { display: flex; gap: 8px; margin-top: auto; }
   .sk-acts .pill { flex: 1; height: 36px; }
   .sk-acts .pill:disabled { opacity: .45; cursor: default; }
+  .sk-add { font-weight: inherit; }
+  .sk-later { margin: -4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+  .sk-later a { color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  #sk-own-why { margin: 8px 0 0; }
+  .sk-ver { margin-left: auto; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sk-cmd { display: block; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink);
+    font: 12px/1.55 ui-monospace, "SF Mono", monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+  #sk-version .pill { justify-self: start; }
   #sk-returning .tx-icon svg { width: 14px; height: 14px; }
   .sk-box { display: grid; gap: 14px; margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .sk-box > b { font-size: 14px; }
+  .sk-box > .sk-part { margin-bottom: -6px; font-size: 12.5px; font-weight: 600; color: var(--dim); }
+  i.sk-tag { margin-left: 4px; font-style: normal; font-weight: 400; white-space: nowrap; }
+  .sk-label { font-size: 12px; color: var(--dim); }
+  .sk-borrowed { display: block; margin: 6px 0 0 2px; font-size: 12px; color: var(--faint); }
   .sk-box > p { margin: -8px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
   .sk-rate { display: flex; align-items: center; gap: 14px; }
   .sk-rate .bt { flex: 1; min-width: 0; }
@@ -7430,8 +7442,10 @@
     <section class="screen" id="sk-own" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Your validator</h2></div>
       <div class="sk-figs five"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-own-earned" data-no-i18n>—</b></div></div>
+      <div class="sk-acts"><button class="pill pearl" id="sk-own-add" disabled>Stake more</button></div>
+      <p class="sk-later" id="sk-own-why" hidden></p>
       <div class="sk-box">
-        <b>Commission</b>
+        <b>Commission <i class="sk-tag">Required</i></b>
         <p>The share you keep of what ORN staked behind you earn.</p>
         <div class="sk-rate"><div class="bt"><b id="sk-own-rate" data-no-i18n>—</b><span id="sk-own-raise" hidden></span></div><button class="pill" id="sk-rate-go">Change</button></div>
       </div>
@@ -7441,20 +7455,29 @@
         <div id="sk-page-out" hidden><button class="pill pearl" id="sk-page-signin">Sign in</button></div>
         <div id="sk-page-link" hidden><button class="pill pearl" id="sk-page-verify">Link wallet</button></div>
         <div class="sk-page" id="sk-page" hidden>
-          <div class="sk-pic"><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
+          <div class="sk-pic"><span class="sk-label">Picture <i class="sk-tag">Optional</i></span><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
           <div>
-            <div class="field"><label for="sk-page-name">Name</label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div></div>
-            <div class="field"><label for="sk-page-bio">About your validator</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
-            <div class="field"><label for="sk-page-web">Website</label><div class="box plain"><input id="sk-page-web" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" data-no-i18n></div></div>
+            <div class="field"><label for="sk-page-name">Name <i class="sk-tag">Required</i></label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div><small class="sk-borrowed" id="sk-page-borrowed" hidden>Until you add one, your profile's name shows.</small></div>
+            <div class="field"><label for="sk-page-bio">About your validator <i class="sk-tag">Optional</i></label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
+            <div class="field"><label for="sk-page-web">Website <i class="sk-tag">Optional</i></label><div class="box plain"><input id="sk-page-web" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" data-no-i18n></div></div>
             <div class="sk-page-foot"><span id="sk-page-say"></span></div>
           </div>
         </div>
         <p id="sk-page-why" hidden></p>
       </div>
+      <div class="sk-box" id="sk-version" hidden>
+        <div class="sk-head" style="margin:0"><b>Version</b><span class="sk-ver" id="sk-version-now" data-no-i18n></span></div>
+        <p id="sk-version-say"></p>
+        <code class="sk-cmd" id="sk-version-cmd" data-no-i18n hidden>sudo -u orien /home/orien/.orien/bin/orien update &amp;&amp; sudo systemctl restart orien-validator</code>
+        <button class="pill" id="sk-version-copy" hidden>Copy</button>
+      </div>
       <div class="sk-box">
         <div class="sk-head" style="margin:0"><b>Health checks</b><button class="pill" id="sk-recheck">Check again</button></div>
         <p>People can stake behind your validator only while it passes every check.</p>
+        <b class="sk-part">Required</b>
         <ul class="sk-why" id="sk-own-checks"></ul>
+        <b class="sk-part" id="sk-own-facts-title" hidden>For information</b>
+        <ul class="sk-why" id="sk-own-facts"></ul>
       </div>
     </section>
 
@@ -14912,7 +14935,7 @@
         }[e.kind] || ["Received", party ? "From " + party : "Not in the network's history"];
     const pic = !trade && e.counterparty && (official(e.counterparty) || (profileOf(e.counterparty) && profileOf(e.counterparty).picture));
     const opens = plain ? "" : e.counterparty || (view && view.address) || "";
-    const link = mineV ? ` data-sk-own="1"` : staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
+    const link = mineV || (staking && view && e.counterparty === view.address) ? ` data-sk-own="1"` : staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
     return `<div class="tx${opens ? " ex-link" : ""}" title="${plain ? "" : e.counterparty || ""}"${link}>
       ${mineV ? skFace(mineV) : staking ? skFace(e.counterparty) : pic ? face(e.counterparty, who) : `<span class="tx-icon ${e.direction}${trade ? " trade" : ""}">${trade ? ICON.swap : ICON[e.direction]}</span>`}
       <div class="tx-main"><div class="title">${title}</div><div class="sub">${sub}</div></div>
@@ -27784,7 +27807,7 @@
   // offers it. An order is checked against the network before it is
   // signed, never after: one the validators refuse would hold the wallet up.
   let skDirAsked = 0;
-  const sk = { now: null, nowAt: 0, dir: null, dirAt: 0, dirError: null, sheet: null, page: null, timer: 0, loading: null, more: new Set() };
+  const sk = { now: null, nowAt: 0, dir: null, dirAt: 0, dirError: null, sheet: null, page: null, timer: 0, loading: null, more: new Set(), ready: null };
   const SK_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg>';
   const SK_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></svg>';
   const SK_BAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
@@ -28053,6 +28076,7 @@
     show("staking");
     if (sk.now && sk.now.address !== view?.address) { sk.now = null; sk.page = null; }
     if (Date.now() - sk.nowAt >= 60000) sk.now = null;
+    if (!sk.now) sk.ready = null;
     if (Date.now() - sk.dirAt >= 60000) sk.dir = null;
     if (!sk.loading || sk.loading.owner !== view?.address) $("sk-problem").hidden = true;
     skPaint();
@@ -28075,6 +28099,7 @@
       sk.nowAt = Date.now();
       $("sk-problem").hidden = true;
       skPaint();
+      if (value.own) skAsk(owner);
     }, error => {
       if (!current() || sk.now) return;
       problem("sk-problem", error);
@@ -28103,6 +28128,48 @@
     });
     return request.done;
   }
+  // Whether this wallet's own validator can take more of its stake now, asked
+  // before anyone types an amount: it has to be new enough, and answer.
+  let skAsked = 0;
+  async function skAsk(owner) {
+    const asked = ++skAsked;
+    let ready;
+    try { ready = await invoke("staking_check", { action: "add", validator: null, amount: null, percent: null }); }
+    catch (error) { ready = { own: { release: null, updates_itself: null, issue: String(error) } }; }
+    if (asked !== skAsked || view?.address !== owner) return;
+    sk.ready = { ...ready, address: owner };
+    skPaint();
+  }
+  const skReady = () => (sk.ready && sk.ready.address === view?.address ? sk.ready : null);
+  const skCanAdd = () => { const ready = skReady(); return !!ready && !ready.own?.issue; };
+  const skNeedsNew = (issue) => /^Your validator needs version /.test(issue || "");
+  // Why not, under the greyed button.
+  function skWhyNot() {
+    const issue = skReady()?.own?.issue;
+    return issue ? `<span>${esc(issue)}</span>${skNeedsNew(issue) ? ' <a href="#" data-sk-update>How to update</a>' : ""}` : "";
+  }
+  const skNewer = (a, b) => {
+    const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  };
+  // The version line: what runs now, whether it will update itself, and the
+  // command only when someone has to run it. `now` is the running version
+  // where the words don't already give it. Orien Network's check of the
+  // version fails once the newest has been out for a day.
+  function skVersion(account) {
+    const own = skReady()?.own, listed = skListed(account);
+    const runs = own?.release || listed?.release || null, newest = sk.dir?.newest_release || null;
+    if (!runs) return own ? { say: "Your validator isn't answering right now." } : null;
+    const behind = (newest && skNewer(newest, runs)) || skNeedsNew(own?.issue);
+    if (!behind) return newest ? { say: `Version ${runs}, up to date` } : { now: runs, say: "" };
+    if (!own) return { now: runs, say: "" };
+    if (own.updates_itself === false) return { say: `Version ${runs}. Update needed.`, run: true };
+    if (own.updates_itself !== true) return { now: runs, say: "Most validators update themselves. If yours doesn't, run this on its server:", run: true };
+    const late = (listed?.checks || []).some((c) => c.id === "current" && !c.ok);
+    return late ? { now: runs, say: "Yours should have updated by now.", run: true }
+      : { now: runs, say: `Version ${newest} is out. Yours will update itself soon.` };
+  }
   // A raise on its way, as one sentence, so it reads whole in any language.
   const skRaise = (raise) => esc(`Its commission rises to ${raise.percent}% ${skWhen(raise.hours)}`);
   // Stake made this hour counts at once, and earns from the next checkpoint.
@@ -28129,14 +28196,15 @@
     const joins = skJoins(n);
     const ownFresh = joins ? `<ul class="sk-why"><li class="wait">${SK_CLOCK}<div>Your validator joins at the next checkpoint, within the hour. Then you can manage it here.</div></li></ul>`
       : n?.own_stake ? skFresh(n.own_stake) : "";
-    const manage = n?.own || joins ? `<button class="pill" data-sk-own${joins ? " disabled" : ""}>Manage</button>` : "";
+    const manage = n?.own || joins ? `<button class="pill" data-sk-own${joins ? " disabled" : ""}>Manage</button>${n?.own ? `<button class="pill pearl" data-sk-add${skCanAdd() ? "" : " disabled"}>Stake more</button>` : ""}` : "";
+    const later = n?.own && skWhyNot() ? `<p class="sk-later">${skWhyNot()}</p>` : "";
     const mine = ownListed
-      ? skCard(ownListed, { yours: true, amount: n?.own_stake?.amount, fresh: ownFresh, acts: manage })
+      ? skCard(ownListed, { yours: true, amount: n?.own_stake?.amount, fresh: ownFresh, acts: manage, later })
       : n?.own_stake || n?.own ? `<div class="sk-card">
         <div class="sk-who">${skFace(operator)}<div class="sk-name"><b data-no-i18n>${esc(skWho(operator).name)}</b><small>Your validator</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake?.amount ?? n.own.own))}</b><small>ORN</small></div></div>
         ${ownFresh}
-        ${manage ? `<div class="sk-acts">${manage}</div>` : ""}
+        ${manage ? `<div class="sk-acts">${manage}</div>` : ""}${later}
       </div>` : "";
     const held = (n?.behind || []).map((b) => {
       const who = skWho(b.validator), net = skNet(b.validator), listed = skListed(b.validator);
@@ -28212,7 +28280,7 @@
         ${o.fresh || ""}
         ${evidence ? `<ul class="sk-why">${evidence}</ul>` : ""}
         ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : !v.stakeable ? "" : `<div class="sk-good">${SK_OK}<span>Eligible for staking</span></div>`}
-        ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}
+        ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}${o.later || ""}
       </div>`;
   }
 
@@ -28237,6 +28305,17 @@
     $("sk-own-backers").textContent = String(live ? Number(live.backers) || 0 : own.backers);
     $("sk-own-room").textContent = units(String(skRoom(own.account) ?? 0n));
     $("sk-own-earned").textContent = skBrief(skShow(skEarned(own.account)));
+    $("sk-own-add").disabled = !skCanAdd();
+    $("sk-own-why").innerHTML = skWhyNot();
+    $("sk-own-why").hidden = !$("sk-own-why").innerHTML;
+    const version = skVersion(own.account);
+    $("sk-version").hidden = !version;
+    if (version) {
+      $("sk-version-now").textContent = version.now || "";
+      $("sk-version-say").textContent = version.say;
+      $("sk-version-say").hidden = !version.say;
+      $("sk-version-cmd").hidden = $("sk-version-copy").hidden = !version.run;
+    }
     // Never set, the network counts the most there is; that is no rate
     // anyone chose, so it is not shown as one.
     const rated = skRateSet(own.account);
@@ -28247,11 +28326,13 @@
     if (own.raise) $("sk-own-raise").textContent = `Rises to ${own.raise.percent}% ${skWhen(own.raise.hours)}`;
     const listed = skListed(own.account);
     $("sk-own-checks").innerHTML = listed
-      ? skHealth(listed, true) + (listed.checks || []).map((c) => {
+      ? (listed.checks || []).map((c) => {
         const line = skCheckLine(c, listed, rated);
         return `<li class="${c.ok ? "ok" : line.waiting ? "wait" : ""}">${c.ok ? SK_OK : line.waiting ? SK_CLOCK : SK_BAD}<div><span>${line.text}</span>${c.ok || c.id === "agreeing" ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`;
       }).join("")
       : `<li>${SK_BAD}<div>The checks can't be loaded right now.</div></li>`;
+    $("sk-own-facts").innerHTML = skHealth(listed, true);
+    $("sk-own-facts-title").hidden = !$("sk-own-facts").innerHTML;
     if (!$("sk-own").hidden && !sk.page) skLoadPage();
   }
   $("sk-recheck").onclick = async () => {
@@ -28260,6 +28341,16 @@
     $("sk-recheck").disabled = false;
   };
   $("sk-rate-go").onclick = () => skOpen("commission");
+  $("sk-own-add").onclick = () => skOpen("add");
+  $("sk-version-copy").onclick = () => copyFrom($("sk-version-copy"), $("sk-version-cmd").textContent).catch(() => {});
+  // To the version line, the one place that says how to update.
+  function skToVersion() {
+    if ($("sk-own").hidden) skManage();
+    if ($("sk-own").hidden) return;
+    $("sk-version").scrollIntoView({ block: "center" });
+    feel("selection");
+  }
+  $("sk-own-why").onclick = (e) => { if (e.target.closest("[data-sk-update]")) { e.preventDefault(); skToVersion(); } };
 
   // The validator's own name, words and picture, kept by Orien Network for
   // the account this wallet is linked to.
@@ -28289,6 +28380,8 @@
     $("sk-page").hidden = false;
     // Never over what is being typed.
     if (fresh || document.activeElement !== $("sk-page-name")) $("sk-page-name").value = sk.page.name || "";
+    // With no name of its own, a validator goes by its owner's profile.
+    $("sk-page-borrowed").hidden = !!sk.page.name || !(sk.now && sk.now.own && skWho(sk.now.own.account).named);
     if (fresh || document.activeElement !== $("sk-page-bio")) $("sk-page-bio").value = sk.page.bio || "";
     if (fresh || document.activeElement !== $("sk-page-web")) $("sk-page-web").value = sk.page.website || "";
     const name = sk.page.name || "";
@@ -28362,15 +28455,18 @@
     }
     else if (stake) skOpen("stake", stake.dataset.skStake);
     else if (back) skOpen("unstake", back.dataset.skUnstake);
+    else if (e.target.closest("[data-sk-update]")) { e.preventDefault(); skToVersion(); }
+    else if (e.target.closest("[data-sk-add]")) skOpen("add");
     else if (e.target.closest("[data-sk-own]")) { skManage(); feel("selection"); }
   });
   const skRow = (label, value) => `<div class="row"><span>${label}</span><span>${value}</span></div>`;
   function skOpen(action, validator) {
     const n = sk.now;
-    if (!n || n.address !== view?.address || (action === "stake" && (sk.dirError || !skListed(validator)?.stakeable || skRoom(validator) === 0n))) return;
-    sk.sheet = { action, validator: validator || null, checked: null, busy: false, done: false };
+    if (!n || n.address !== view?.address || (action === "stake" && (sk.dirError || !skListed(validator)?.stakeable || skRoom(validator) === 0n)) || (action === "add" && (!n.own || !skCanAdd()))) return;
+    sk.sheet = { action, validator: validator || null, checked: null, looking: null, refused: false, busy: false, done: false };
     $("sk-form").hidden = false; $("sk-done").hidden = true;
     for (const id of ["sk-caution", "sk-sheet-problem", "sk-pw-field"]) $(id).hidden = true;
+    $("sk-sheet-problem").removeAttribute("data-stays");
     $("sk-amount").value = ""; $("sk-pw").value = "";
     $("sk-no").textContent = "Cancel";
     $("sk-yes").hidden = false; $("sk-no").hidden = false;
@@ -28391,6 +28487,8 @@
         : skRow("Current rate", "Not set") + skRow("Your first rate starts", "From the next hour") + skRow("Fee", fee);
       $("sk-terms-note").textContent = "A raise waits, so people staked behind you can leave first.";
     } else {
+      // More of the wallet's own stake is behind the validator it runs.
+      if (action === "add") validator = n.own.account;
       const who = skWho(validator), net = skNet(validator), behind = skBehind(validator);
       $("sk-sheet-who").hidden = false;
       $("sk-sheet-who").innerHTML = `${skFace(validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b>${who.operator ? `<small>${esc("Run by " + who.operator)}</small>` : `<small data-no-i18n>${esc(short(validator))}</small>`}</div>`;
@@ -28404,6 +28502,12 @@
         $("sk-terms").innerHTML = (net ? skRow("Commission", `<span data-no-i18n>${esc(skRate(validator))}%</span>`) : "")
           + (room !== null ? skRow("Room left", `<span data-no-i18n>${esc(skBrief(skShow(room)))} ORN</span>`) : "")
           + (net && net.raise ? skRow(esc(`Rises to ${net.raise.percent}% ${skWhen(net.raise.hours)}`), "") : "")
+          + skRow("Unstaking takes", wait) + skRow("If it cheats", "You lose at least 10%") + skRow("Fee", fee);
+        $("sk-terms-note").textContent = "Staked ORN leave your balance and earn from the next hour.";
+      } else if (action === "add") {
+        $("sk-sheet-title").textContent = "Stake more";
+        $("sk-available").textContent = view && view.balance != null ? `${view.balance} ORN available` : "";
+        $("sk-terms").innerHTML = skRow("Your stake", '<b class="sk-add" id="sk-add-stake" data-no-i18n></b>') + skRow("Room left", '<b class="sk-add" id="sk-add-room" data-no-i18n></b>')
           + skRow("Unstaking takes", wait) + skRow("If it cheats", "You lose at least 10%") + skRow("Fee", fee);
         $("sk-terms-note").textContent = "Staked ORN leave your balance and earn from the next hour.";
       } else {
@@ -28422,18 +28526,73 @@
   }
   function skClose() {
     if (sk.sheet && sk.sheet.busy) return;
+    clearTimeout(skLookTimer);
     sk.sheet = null;
     $("sk-veil").classList.remove("on");
     setTimeout(() => { if (!sk.sheet) $("sk-veil").hidden = true; }, 180);
   }
+  // Adding to the wallet's own stake makes room behind its validator, so the
+  // sheet shows what it has now and what it will have. The network's answer
+  // says how much: asked for a moment after the typing stops, and never signed.
+  let skLookTimer = 0;
+  function skPaintAdd(ok) {
+    const s = sk.sheet, own = sk.now && sk.now.own;
+    if (!s || !own) return;
+    const listed = skListed(own.account), room = s.checked && s.checked.room, had = skReady()?.room?.before;
+    const stake = skUnits(sk.now.own_stake?.amount ?? own.own) ?? BigInt(listed?.own_stake || "0"), more = ok ? skUnits($("sk-amount").value) : null;
+    const change = (from, to) => `${from}${to ? " → " + to : ""} ORN`;
+    $("sk-add-stake").textContent = change(skBrief(skShow(stake)), more ? skBrief(skShow(stake + more)) : "");
+    $("sk-add-room").textContent = change(room || had ? skBrief(room ? room.before : had) : "—", room ? skBrief(room.after) : s.looking ? "…" : "");
+  }
+  function skLookSoon() {
+    const s = sk.sheet;
+    clearTimeout(skLookTimer);
+    if (!s || s.action !== "add" || !skValidate()) return;
+    s.looking = "soon";
+    skPaintAdd(true);
+    skLookTimer = setTimeout(() => skLook(s), 400);
+  }
+  // One answer per amount: one for an amount typed over since is dropped.
+  async function skLook(s) {
+    const asked = s.looking = {}, amount = $("sk-amount").value.trim();
+    const current = () => sk.sheet === s && s.looking === asked;
+    try {
+      const checked = await invoke("staking_check", { action: "add", validator: null, amount, percent: null });
+      if (!current()) return;
+      s.checked = checked;
+      if (skReady()) Object.assign(sk.ready, { room: checked.room, helps: checked.helps, fits: checked.fits });
+      if (checked.caution) { $("sk-caution").textContent = checked.caution; $("sk-caution").hidden = false; }
+    } catch (error) {
+      if (!current()) return;
+      // The button stays off until the amount changes, so the reason stays too.
+      s.refused = true;
+      $("sk-sheet-problem").setAttribute("data-stays", "");
+      problem("sk-sheet-problem", String(error));
+    }
+    s.looking = null;
+    skValidate();
+  }
+  // What of an added stake counts: how much still makes room, and how much
+  // still earns. The network's answer has both, in whole ORN.
+  const skAddMost = (which) => skUnits(skReady()?.[which]);
+  // What the wallet can pay once the fee is taken off.
+  const skHolds = () => {
+    const balance = view && view.balance != null ? skUnits(view.balance) : null, fee = skUnits(sk.now?.fee) || 0n;
+    return balance === null ? null : balance > fee ? balance - fee : 0n;
+  };
   // The most the box can hold: the balance less the fee, within the room
-  // there is, or what is behind the validator.
+  // there is, or what is behind the validator. For the wallet's own stake,
+  // the most that still makes room, or that still earns when none does.
   function skMost() {
     const s = sk.sheet, n = sk.now;
     if (!s || !n) return null;
     if (s.action === "unstake") { const b = skBehind(s.validator); return b ? skUnits(b.plain) : 0n; }
-    const balance = view && view.balance != null ? skUnits(view.balance) : null, fee = skUnits(n.fee) || 0n;
-    const holds = balance === null ? null : (balance > fee ? balance - fee : 0n), room = skRoom(s.validator);
+    const holds = skHolds();
+    if (s.action === "add") {
+      const helps = skAddMost("helps"), cap = helps !== null && helps >= (skUnits(n.least) || 0n) ? helps : skAddMost("fits");
+      return holds !== null && cap !== null && cap < holds ? cap : holds;
+    }
+    const room = skRoom(s.validator);
     return holds !== null && room !== null && room < holds ? room - room % 1000000000n : holds;
   }
   function skValidate() {
@@ -28447,20 +28606,23 @@
       ok = !!text && !wrong;
       $("sk-yes").textContent = "Set commission";
     } else {
-      const amount = skUnits(text), most = skMost(), least = skUnits(n.least) || 0n;
+      const amount = skUnits(text), least = skUnits(n.least) || 0n, staking = s.action === "stake" || s.action === "add";
+      const fits = skAddMost("fits"), most = s.action === "add" ? skHolds() : skMost();
       if (text && (amount === null || amount === 0n)) wrong = "Enter an amount, such as 12 or 0.25.";
-      else if (amount !== null && s.action === "stake" && amount < least) wrong = `The least you can stake is ${n.least} ORN.`;
+      else if (amount !== null && staking && amount < least) wrong = `The least you can stake is ${n.least} ORN.`;
       else if (s.action === "stake" && skCrowded(s.validator, amount)) wrong = skCrowded(s.validator, amount);
-      else if (amount !== null && most !== null && amount > most) wrong = s.action === "stake" ? "That is more than this wallet holds once the fee is added." : "That is more than you have behind this validator.";
+      else if (s.action === "add" && amount !== null && fits !== null && amount > fits) wrong = `Only ${skShow(fits)} ORN fits.`;
+      else if (amount !== null && most !== null && amount > most) wrong = staking ? "That is more than this wallet holds once the fee is added." : "That is more than you have behind this validator.";
       ok = amount !== null && amount > 0n && !wrong;
-      $("sk-yes").textContent = s.checked && s.checked.caution ? (s.action === "stake" ? "Stake anyway" : "Unstake anyway") : s.action === "stake" ? "Stake" : "Unstake";
+      if (s.action === "add") skPaintAdd(ok);
+      $("sk-yes").textContent = s.checked && s.checked.caution ? (staking ? "Stake anyway" : "Unstake anyway") : staking ? "Stake" : "Unstake";
     }
     hint.textContent = wrong; hint.classList.toggle("bad", !!wrong);
-    if (!n.open) ok = false;
+    if (!n.open || s.refused) ok = false;
     $("sk-yes").disabled = !ok || s.busy;
     return ok;
   }
-  $("sk-amount").oninput = () => { if (sk.sheet) { sk.sheet.checked = null; $("sk-caution").hidden = true; $("sk-sheet-problem").hidden = !!(sk.now && sk.now.open); } skValidate(); };
+  $("sk-amount").oninput = () => { if (sk.sheet) { sk.sheet.checked = sk.sheet.looking = null; sk.sheet.refused = false; $("sk-sheet-problem").removeAttribute("data-stays"); $("sk-caution").hidden = true; $("sk-sheet-problem").hidden = !!(sk.now && sk.now.open); } skValidate(); skLookSoon(); };
   $("sk-amount").onkeydown = (e) => { if (e.key === "Enter" && !$("sk-yes").disabled) $("sk-yes").click(); };
   $("sk-pw").onkeydown = (e) => { if (e.key === "Enter" && !$("sk-yes").disabled) $("sk-yes").click(); };
   $("sk-max").onclick = () => { const most = skMost(); if (most !== null) { $("sk-amount").value = skPlain(most); $("sk-amount").oninput(); } };
@@ -28475,6 +28637,8 @@
     const typed = $("sk-amount").value.trim();
     const args = { action: s.action, validator: s.validator, amount: s.action === "commission" ? null : typed, percent: s.action === "commission" ? typed.replace("%", "") : null };
     const button = $("sk-yes"), words = button.textContent;
+    clearTimeout(skLookTimer);
+    s.looking = null;
     s.busy = true; button.disabled = true;
     button.innerHTML = '<span class="spinner"></span>';
     $("sk-sheet-problem").hidden = true;
@@ -28484,6 +28648,8 @@
       if (!s.checked) {
         s.checked = await invoke("staking_check", args);
         if (s.checked.caution) { $("sk-caution").textContent = s.checked.caution; $("sk-caution").hidden = false; feel("selection"); return; }
+        // Pressed before the new room was in: it shows first.
+        if (s.checked.room) { feel("selection"); return; }
       }
       const password = $("sk-pw-field").hidden ? null : $("sk-pw").value;
       if (!password && view && view.biometric) await invoke("biometric_unlock");
@@ -28514,7 +28680,7 @@
     s.done = true;
     $("sk-form").hidden = true; $("sk-done").hidden = false;
     const title = $("sk-done-title"), say = $("sk-done-say");
-    if (s.action === "stake") {
+    if (s.action === "stake" || s.action === "add") {
       title.textContent = `${shown} ORN staked`;
       say.textContent = "They start earning from the next hour.";
     } else if (s.action === "unstake") {

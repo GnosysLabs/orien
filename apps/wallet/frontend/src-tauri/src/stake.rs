@@ -123,6 +123,7 @@ pub struct Staked {
 fn describe(action: &str, validator: &Option<String>, amount: &Option<String>, percent: &Option<String>) -> String {
     let who = validator.as_deref().unwrap_or_default();
     match action {
+        "add" => format!("add {} ORN to the stake of this wallet's validator", amount.as_deref().unwrap_or_default()),
         "stake" => format!("stake {} ORN behind {who}", amount.as_deref().unwrap_or_default()),
         "unstake" => format!("ask {} ORN back from behind {who}", amount.as_deref().unwrap_or_default()),
         _ => format!("set the commission to {}%", percent.as_deref().unwrap_or_default()),
@@ -165,6 +166,7 @@ fn submit(
     }
     let _writer = payments::writer(&profile)?;
     let asked = staking::asked(&action, &profile.address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
+    asked.sendable()?;
     let prompt = format!("{} from {owner}", describe(&action, &validator, &amount, &percent));
     #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Staking approval cancelled.".to_string())?;
@@ -207,11 +209,12 @@ fn submit(
     }
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
+    let kind = asked.order(&client, &profile.address)?;
     let sent = send::send_order_checked(
         &client,
         &mut signing,
         profile.genesis.fee,
-        asked.kind.clone(),
+        kind,
         asked.to,
         asked.amount,
         None,
@@ -385,6 +388,7 @@ mod tests {
         let who = Some("cd".repeat(32));
         assert!(describe("stake", &who, &Some("25".into()), &None).starts_with("stake 25 ORN behind cd"));
         assert!(describe("unstake", &who, &Some("5".into()), &None).contains("5 ORN back"));
+        assert!(describe("add", &None, &Some("500".into()), &None).starts_with("add 500 ORN to the stake"));
         assert_eq!(describe("commission", &None, &None, &Some("7.5".into())), "set the commission to 7.5%");
     }
 }

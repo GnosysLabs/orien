@@ -1631,6 +1631,26 @@
       "Only {0} ORN fits."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Your validator needs version 1.13.2 first. It's on {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Only the first {0} ORN adds room right now."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Version {0}, up to date"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Version {0} is out. Yours will update itself soon."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Version {0}. Update needed."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "The last checkpoint shows {0} behind that validator. Coins staked since then can be released after the next one."
     ],
@@ -2446,6 +2466,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.",
   "Stake more": "Stake more",
+  "How to update": "How to update",
+  "Your validator isn't answering right now.": "Your validator isn't answering right now.",
+  "Your validator needs version 1.13.2 first.": "Your validator needs version 1.13.2 first.",
+  "Yours should have updated by now.": "Yours should have updated by now.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Most validators update themselves. If yours doesn't, run this on its server:",
+  "This won't add room right now.": "This won't add room right now.",
+  "Your validator is changing its keys. Try again in an hour.": "Your validator is changing its keys. Try again in an hour.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Your validator didn't confirm this. Check that it runs as it should.",
+  "Your stake can't be read right now. Try again in a minute.": "Your stake can't be read right now. Try again in a minute.",
+  "Your validator isn't on the network right now.": "Your validator isn't on the network right now.",
   "Unstake": "Unstake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.",
   "Unavailable validators": "Unavailable validators",
@@ -2647,5 +2677,10 @@
   "Check this address": "Check this address",
   "This address": "This address",
   "The one you know": "The one you know",
-  "I checked the full address": "I checked the full address"
+  "I checked the full address": "I checked the full address",
+  "Required": "Required",
+  "Optional": "Optional",
+  "For information": "For information",
+  "Picture": "Picture",
+  "Until you add one, your profile's name shows.": "Until you add one, your profile's name shows."
 }

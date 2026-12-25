@@ -1496,6 +1496,26 @@
       "सिर्फ़ {0} ORN की जगह है।"
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "आपके वैलिडेटर को पहले संस्करण 1.13.2 चाहिए। अभी वह {0} पर है।"
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "अभी सिर्फ़ पहले {0} ORN से जगह बढ़ेगी।"
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "संस्करण {0}, अप टू डेट"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "संस्करण {0} आ गया है। आपका वैलिडेटर जल्द ही खुद अपडेट हो जाएगा।"
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "संस्करण {0}। अपडेट ज़रूरी है।"
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "पिछला चेकपॉइंट उस वैलिडेटर के पीछे {0} दिखाता है। उसके बाद स्टेक किए गए ORN अगले चेकपॉइंट के बाद निकाले जा सकते हैं।"
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "आपने जिस वैलिडेटर के पीछे स्टेक किया था, वह एक दिन से बंद है। वहाँ आपके ORN ने कमाना बंद कर दिया है। कहीं और स्टेक करने के लिए इन्हें अनस्टेक करें।",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "यह इस घंटे के वैलिडेटर्स में नहीं है, इसलिए इसके पीछे आपके ORN अभी कुछ नहीं कमा रहे।",
   "Stake more": "और स्टेक करें",
+  "How to update": "कैसे अपडेट करें",
+  "Your validator isn't answering right now.": "आपका वैलिडेटर अभी जवाब नहीं दे रहा है।",
+  "Your validator needs version 1.13.2 first.": "आपके वैलिडेटर को पहले संस्करण 1.13.2 चाहिए।",
+  "Yours should have updated by now.": "आपका वैलिडेटर अब तक अपडेट हो जाना चाहिए था।",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "ज़्यादातर वैलिडेटर खुद अपडेट हो जाते हैं। अगर आपका न हो, तो उसके सर्वर पर यह चलाएँ:",
+  "This won't add room right now.": "इससे अभी जगह नहीं बढ़ेगी।",
+  "Your validator is changing its keys. Try again in an hour.": "आपका वैलिडेटर अपनी कुंजियाँ बदल रहा है। एक घंटे में फिर कोशिश करें।",
+  "Your validator didn't confirm this. Check that it runs as it should.": "आपके वैलिडेटर ने इसकी पुष्टि नहीं की। जाँचें कि वह ठीक से चल रहा है।",
+  "Your stake can't be read right now. Try again in a minute.": "आपका स्टेक अभी पढ़ा नहीं जा सकता। एक मिनट में फिर कोशिश करें।",
+  "Your validator isn't on the network right now.": "आपका वैलिडेटर अभी नेटवर्क पर नहीं है।",
   "Unstake": "अनस्टेक करें",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "अभी वैलिडेटर्स की जाँच नहीं हो पा रही, इसलिए नया स्टेक नहीं किया जा सकता। थोड़ी देर में फिर कोशिश करें।",
   "Unavailable validators": "अनुपलब्ध वैलिडेटर",
@@ -4203,5 +4233,10 @@
   "Check this address": "यह पता जाँचें",
   "This address": "यह पता",
   "The one you know": "जिसे आप जानते हैं",
-  "I checked the full address": "मैंने पूरा पता जाँच लिया है"
+  "I checked the full address": "मैंने पूरा पता जाँच लिया है",
+  "Required": "ज़रूरी",
+  "Optional": "वैकल्पिक",
+  "For information": "जानकारी के लिए",
+  "Picture": "तस्वीर",
+  "Until you add one, your profile's name shows.": "जब तक आप नाम नहीं जोड़ते, आपकी प्रोफ़ाइल का नाम दिखता है।"
 }

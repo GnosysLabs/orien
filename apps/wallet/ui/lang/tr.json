@@ -1496,6 +1496,26 @@
       "Yalnızca {0} ORN sığar."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Doğrulayıcınızın önce 1.13.2 sürümüne geçmesi gerekiyor. Şu anki sürümü: {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Şu anda yalnızca ilk {0} ORN yer açar."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Sürüm {0}, güncel"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Sürüm {0} çıktı. Sizinki yakında kendini güncelleyecek."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Sürüm {0}. Güncelleme gerekiyor."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Son kontrol noktası o doğrulayıcının arkasında {0} gösteriyor. O zamandan sonra stake edilen ORN, bir sonrakinden sonra çözülebilir."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Arkasına stake ettiğiniz bir doğrulayıcı bir gündür çalışmıyor. Oradaki ORN'leriniz artık kazanmıyor. Başka yerde stake etmek için stake'i çözün.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Bu saatin doğrulayıcılarından biri değil, bu yüzden arkasındaki ORN'leriniz şu anda hiçbir şey kazanmıyor.",
   "Stake more": "Daha fazla stake et",
+  "How to update": "Nasıl güncellenir",
+  "Your validator isn't answering right now.": "Doğrulayıcınız şu anda yanıt vermiyor.",
+  "Your validator needs version 1.13.2 first.": "Doğrulayıcınızın önce 1.13.2 sürümüne geçmesi gerekiyor.",
+  "Yours should have updated by now.": "Sizinki şimdiye kadar güncellenmiş olmalıydı.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Çoğu doğrulayıcı kendini günceller. Sizinki güncellemezse sunucusunda bunu çalıştırın:",
+  "This won't add room right now.": "Bu şu anda yer açmaz.",
+  "Your validator is changing its keys. Try again in an hour.": "Doğrulayıcınız anahtarlarını değiştiriyor. Bir saat sonra tekrar deneyin.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Doğrulayıcınız bunu onaylamadı. Düzgün çalıştığını kontrol edin.",
+  "Your stake can't be read right now. Try again in a minute.": "Stake'iniz şu anda okunamıyor. Bir dakika sonra tekrar deneyin.",
+  "Your validator isn't on the network right now.": "Doğrulayıcınız şu anda ağda değil.",
   "Unstake": "Stake'i çöz",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Doğrulayıcılar şu anda kontrol edilemiyor, bu yüzden yeni stake yapılamıyor. Birazdan yeniden deneyin.",
   "Unavailable validators": "Kullanılamayan doğrulayıcılar",
@@ -4203,5 +4233,10 @@
   "Check this address": "Bu adresi kontrol edin",
   "This address": "Bu adres",
   "The one you know": "Tanıdığınız adres",
-  "I checked the full address": "Adresin tamamını kontrol ettim"
+  "I checked the full address": "Adresin tamamını kontrol ettim",
+  "Required": "Gerekli",
+  "Optional": "İsteğe bağlı",
+  "For information": "Bilgi için",
+  "Picture": "Resim",
+  "Until you add one, your profile's name shows.": "Bir tane ekleyene kadar profilinin adı görünür."
 }

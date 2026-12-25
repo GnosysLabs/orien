@@ -1496,6 +1496,26 @@
       "{0} ORN까지만 가능합니다."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "먼저 검증자를 버전 1.13.2로 업데이트해야 합니다. 현재 버전은 {0}입니다."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "지금은 처음 {0} ORN까지만 자리가 늘어납니다."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "버전 {0}, 최신입니다"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "버전 {0}이(가) 나왔습니다. 내 검증자는 곧 스스로 업데이트됩니다."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "버전 {0}. 업데이트가 필요합니다."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "마지막 체크포인트 기준으로 해당 검증인 뒤에 {0}이(가) 있습니다. 그 이후 스테이킹한 ORN은 다음 체크포인트 후에 해제할 수 있습니다."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "내가 스테이킹한 검증인이 하루째 멈춰 있습니다. 그곳에 있는 내 ORN은 더 이상 수익을 내지 않습니다. 다른 곳에 스테이킹하려면 스테이킹을 해제하세요.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "이번 시간의 검증인이 아니어서 그 뒤에 있는 내 ORN은 지금 아무것도 벌지 못합니다.",
   "Stake more": "추가 스테이킹",
+  "How to update": "업데이트 방법",
+  "Your validator isn't answering right now.": "지금 내 검증자가 응답하지 않습니다.",
+  "Your validator needs version 1.13.2 first.": "먼저 검증자를 버전 1.13.2로 업데이트해야 합니다.",
+  "Yours should have updated by now.": "지금쯤 업데이트되었어야 합니다.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "대부분의 검증자는 스스로 업데이트됩니다. 내 검증자가 그렇지 않다면 서버에서 다음을 실행하세요:",
+  "This won't add room right now.": "지금은 자리가 늘어나지 않습니다.",
+  "Your validator is changing its keys. Try again in an hour.": "내 검증자가 키를 바꾸는 중입니다. 한 시간 후 다시 시도하세요.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "내 검증자가 이를 확인하지 않았습니다. 제대로 실행 중인지 확인하세요.",
+  "Your stake can't be read right now. Try again in a minute.": "지금은 내 스테이크를 읽을 수 없습니다. 1분 후 다시 시도하세요.",
+  "Your validator isn't on the network right now.": "내 검증자가 지금 네트워크에 없습니다.",
   "Unstake": "스테이킹 해제",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "지금은 검증인을 점검할 수 없어 새로 스테이킹할 수 없습니다. 잠시 후 다시 시도하세요.",
   "Unavailable validators": "이용할 수 없는 검증자",
@@ -4203,5 +4233,10 @@
   "Check this address": "이 주소를 확인하세요",
   "This address": "이 주소",
   "The one you know": "아는 주소",
-  "I checked the full address": "전체 주소를 확인했습니다"
+  "I checked the full address": "전체 주소를 확인했습니다",
+  "Required": "필수",
+  "Optional": "선택",
+  "For information": "참고 정보",
+  "Picture": "사진",
+  "Until you add one, your profile's name shows.": "추가하기 전까지는 프로필 이름이 표시됩니다."
 }
