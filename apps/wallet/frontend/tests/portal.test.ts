@@ -81,6 +81,7 @@ test('chat pages match the app: peeking never marks a chat read', () => {
   assert.equal(pagePath({ kind: 'direct', id: 7 }, undefined, undefined, true), 'conversations/7');
   assert.equal(pagePath({ kind: 'group', id: 7 }, 9, undefined, true), 'groups/7?peek=true&before=9');
   assert.equal(pagePath({ kind: 'room' }, undefined, { after: 5, changes: 6 }, true), 'room/messages?limit=100&after=5&changes=6&here=true');
+  assert.equal(pagePath({ kind: 'room' }, undefined, { after: 5, changes: 6, few: true }, true), 'room/messages?limit=1&after=5&changes=6&here=true');
   assert.equal(pagePath({ kind: 'room' }, 9, undefined, true), 'room/messages?limit=60&before=9');
 });
 

@@ -18,7 +18,7 @@ export function pagePath(chat: Chat, before?: number, cursor?: Cursor, seen = fa
   const looking = seen && !before;
   if (chat.kind === 'room') {
     const here = looking ? '&here=true' : '';
-    if (cursor && !before) return `room/messages?limit=100&after=${cursor.after}&changes=${cursor.changes}${here}`;
+    if (cursor && !before) return `room/messages?limit=${cursor.few ? 1 : 100}&after=${cursor.after}&changes=${cursor.changes}${here}`;
     return `room/messages?limit=60${older}${here}`;
   }
   if (chat.kind === 'direct') {

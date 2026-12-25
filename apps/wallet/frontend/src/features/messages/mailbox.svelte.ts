@@ -19,6 +19,8 @@ export class Mailbox {
   gifs = new GifCache();
   read = $state(0);
   muted = $state(false);
+  /** Where the reader stopped while catching up on the group chat, before reaching the newest. */
+  place?: number;
   unread = $state(false);
   drafts = $state<Record<string, Draft>>({});
   /** Messages sent but not yet in their chat, by chat: shown at once, in order. */
@@ -53,6 +55,7 @@ export class Mailbox {
     this.gifs = new GifCache();
     this.unread = this.muted = false;
     this.read = 0;
+    this.place = undefined;
     this.drafts = {};
     this.outbox = {};
     this.stop();
@@ -64,6 +67,7 @@ export class Mailbox {
       const saved = JSON.parse(localStorage.getItem(this.key()) ?? '{}');
       if (Number.isSafeInteger(saved.read) && saved.read > 0) this.read = saved.read;
       this.muted = saved.muted === true;
+      if (Number.isSafeInteger(saved.place) && saved.place > 0) this.place = saved.place;
       if (Number.isSafeInteger(saved.heard)) this.heard = saved.heard;
     } catch { /* Optional on private browsers. */ }
   }
@@ -78,9 +82,15 @@ export class Mailbox {
     this.persist();
   }
 
+  keep(place?: number) {
+    if (place === this.place) return;
+    this.place = place;
+    this.persist();
+  }
+
   private persist() {
     try {
-      localStorage.setItem(this.key(), JSON.stringify({ read: this.read, muted: this.muted, heard: this.heard }));
+      localStorage.setItem(this.key(), JSON.stringify({ read: this.read, muted: this.muted, heard: this.heard, place: this.place }));
     } catch { /* In-memory only. */ }
   }
 

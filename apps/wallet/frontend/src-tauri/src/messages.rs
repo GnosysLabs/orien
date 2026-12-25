@@ -68,6 +68,9 @@ pub enum Query {
 pub struct Cursor {
     after: u64,
     changes: u64,
+    /// Only what changed is wanted, not a page of what came after.
+    #[serde(default)]
+    few: bool,
 }
 
 pub(super) fn name_part(s: &str) -> bool {
@@ -95,8 +98,13 @@ impl Chat {
                     ""
                 };
                 match cursor {
-                    Some(Cursor { after, changes }) if before.is_none() => Ok(format!(
-                        "room/messages?limit=100&after={after}&changes={changes}{here}"
+                    Some(Cursor {
+                        after,
+                        changes,
+                        few,
+                    }) if before.is_none() => Ok(format!(
+                        "room/messages?limit={}&after={after}&changes={changes}{here}",
+                        if few { 1 } else { 100 }
                     )),
                     None => Ok(format!("room/messages?limit=60{older}{here}")),
                     _ => Err("invalid"),
