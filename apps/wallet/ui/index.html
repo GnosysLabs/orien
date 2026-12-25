@@ -25873,7 +25873,7 @@
       <div class="rm-bans-body gp-body">
         <input class="gp-input" id="gp-name" maxlength="40" autocomplete="off" placeholder="Group name">
         <div class="gp-picked" id="gp-picked" hidden></div>
-        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" placeholder="Add people by name"></label>
+        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Add people by name"></label>
         <div class="gp-found" id="gp-found"></div>
       </div>
       <div class="gp-foot"><span class="hint" id="gp-hint"></span><button class="pill pearl" id="gp-go" disabled>Create group</button></div>`;
@@ -25888,7 +25888,7 @@
     box.innerHTML = `<div class="rm-bans-head">Group members</div>
       <div class="rm-bans-body gp-body">
         ${g.admin ? `<div class="gp-rename"><input class="gp-input" id="gp-rename" maxlength="40" autocomplete="off" value="${esc(g.name)}" placeholder="Group name"><button class="pill" id="gp-rename-go">Rename</button></div>
-        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" placeholder="Add people by name"></label>
+        <label class="gp-search">${SEARCH_ICON}<input id="gp-q" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Add people by name"></label>
         <div class="gp-found" id="gp-found"></div>` : ""}
         <div class="gp-list" id="gp-list"></div>
       </div>
@@ -25955,14 +25955,21 @@
     if (pick) {
       const p = grp.found[Number(pick.dataset.gpPick)];
       if (!p) return;
+      // Off the list with the tap, not when the Market answers.
       if (grp.panel === "create") {
         if (grp.picked.length >= 49) return hint("A group holds 50 people at most.");
         grp.picked.push(p); grpPickedPaint();
+        grp.found = grp.found.filter((f) => f.id !== p.id); grpFoundPaint();
         $("gp-q").value = ""; grpLook(""); $("gp-q").focus();
         return;
       }
-      try { await mk("POST", `/groups/${chat.grp}/members`, { names: [p.name] }); feel("success"); $("gp-q").value = ""; grp.found = []; grpFoundPaint(); hint(""); await grpRefresh(true); }
-      catch (err) { hint(mkProblem(err)); }
+      const row = pick.cloneNode(true), list = $("gp-list");
+      clearTimeout(grp.timer); grp.ask++;
+      $("gp-q").value = ""; grp.found = []; grpFoundPaint(); hint("");
+      // Shown as a member at once, dimmed until the group has them.
+      if (list) { row.removeAttribute("data-gp-pick"); row.disabled = true; row.querySelector(".gp-add")?.remove(); row.style.opacity = ".55"; list.append(row); }
+      try { await mk("POST", `/groups/${chat.grp}/members`, { names: [p.name] }); feel("success"); await grpRefresh(true); }
+      catch (err) { row.remove(); hint(mkProblem(err)); }
       return;
     }
     const unpick = e.target.closest("[data-gp-unpick]");
