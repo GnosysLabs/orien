@@ -195,11 +195,11 @@
   </section>
 {/if}
 
-<section>
+<section class="health">
   <div class="head"><h3>{t('Health checks')}</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>{t('Check again')}</button></div>
   <p>{t('People can stake behind your validator only while it passes every check.')}</p>
   <h4>{t('Required')}</h4>
-  <ul>
+  <ul class="across">
     {#if live}
       {#each live.checks as check}
         {@const line = checkLine(check, live, rated)}
@@ -215,10 +215,14 @@
   </ul>
   {#if facts.length}
     <h4>{t('For information')}</h4>
-    {#each facts as row}
-      <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span>{#if row.count}<b>{row.count}</b>{/if}</div>
-      {#if row.note}<p>{t(row.note)}</p>{/if}
-    {/each}
+    <div class="across">
+      {#each facts as row}
+        <div class:wide={row.note}>
+          <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span>{#if row.count}<b>{row.count}</b>{/if}</div>
+          {#if row.note}<p>{t(row.note)}</p>{/if}
+        </div>
+      {/each}
+    </div>
   {/if}
 </section>
 
@@ -260,7 +264,17 @@
   .named { color: var(--quiet); font-size: 12.5px; }
   input, textarea { padding: 9px 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; }
   input:focus, textarea:focus { outline: none; border-color: var(--accent); }
-  ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  /* The eight checks in rows of four, two or one, with the facts lined up under them.
+     A fact with an explanation takes two columns. */
+  .health { container-type: inline-size; }
+  .across { display: grid; gap: 10px 22px; margin-top: 4px; }
+  .across p { margin-top: 3px; }
+  @container (min-width: 500px) {
+    .across { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+    .wide { grid-column: span 2; }
+  }
+  @container (min-width: 920px) { .across { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   li { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--quiet); }
   li span { color: var(--dim); margin-top: 1px; }
   li span.ok { color: var(--good); }
