@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { type Overview, addressHref, ago, checkpointHref, explore, hashrate, mapHref, orn, short, stakeOf } from '@/lib/explorer'
 import { Card, Fact, Facts, Loading, Problem } from './Parts'
 import { TopWallets } from './TopWallets'
@@ -22,6 +22,55 @@ function useCountdown(overview: Overview | null) {
   if (left <= 0) return 'any moment'
   const minutes = Math.floor(left / 60)
   return minutes >= 1 ? `in ${minutes} min` : `in ${Math.ceil(left)} s`
+}
+
+/** One validator in the list. Suspended comes before running: its server may
+ *  answer, but its vote counts for nothing. */
+function ValidatorRow({ validator, epoch }: { validator: Overview['validators'][number]; epoch: number }) {
+  const staked = stakeOf(validator)
+  const behind = validator.up && validator.epoch < epoch
+  const status = validator.suspended ? 'Suspended' : validator.up ? 'Running' : 'Not answering'
+  const tone = validator.suspended ? 'text-warn' : validator.up ? 'text-go' : 'text-stop'
+  const dot = validator.suspended ? 'bg-warn' : validator.up ? 'bg-go' : 'bg-stop'
+  return (
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-4 sm:px-6 md:grid-cols-[1.3fr_1.3fr_1fr_1fr_7rem]">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} aria-hidden />
+        <span className="font-semibold text-ink">{validator.known_as || validator.account ? <span data-no-i18n>{validator.known_as || short(validator.account ?? '')}</span> : <>Validator {validator.seat + 1}</>}</span>
+      </span>
+      <span className={`text-right text-sm font-semibold md:hidden ${tone}`}>{status}</span>
+      <span className="col-span-2 pl-[1.375rem] text-sm text-muted md:col-span-1 md:pl-0">
+        {validator.account ? (
+          <>
+            Staked by{' '}
+            <a href={addressHref(validator.account)} className="num hover:text-ink">
+              {short(validator.account)}
+            </a>
+            {staked != null && <> · {orn(staked, 0)} ORN</>}
+          </>
+        ) : (
+          'Launch validator'
+        )}
+        <span className="md:hidden">
+          {' '}
+          · agreed on {validator.agreed} of the last {validator.of} checkpoints
+        </span>
+      </span>
+      <span className="hidden text-sm md:block">
+        {!validator.up ? (
+          <span className="text-muted">–</span>
+        ) : behind ? (
+          <span className="text-warn">Catching up</span>
+        ) : (
+          <span className="text-ink">Checkpoint {validator.epoch}</span>
+        )}
+      </span>
+      <span className="num hidden text-sm text-ink md:block">
+        {validator.agreed} of {validator.of}
+      </span>
+      <span className={`hidden text-right text-sm font-semibold md:block ${tone}`}>{status}</span>
+    </li>
+  )
 }
 
 export function ExplorerHome() {
@@ -47,8 +96,9 @@ export function ExplorerHome() {
   }, [])
 
   const next = useCountdown(overview)
-  // One whose vote is suspended is listed, but not counted.
+  // One whose vote is suspended isn't counted, and is listed apart.
   const voting = overview?.validators.filter((v) => !v.suspended) ?? []
+  const suspended = overview?.validators.filter((v) => v.suspended) ?? []
   const up = voting.filter((v) => v.up).length
 
   return (
@@ -139,61 +189,24 @@ export function ExplorerHome() {
               <span className="text-right">Status</span>
             </div>
             <ul className="divide-y divide-line">
-              {overview.validators.map((validator) => {
-                const staked = stakeOf(validator)
-                const behind = validator.up && validator.epoch < overview.epoch
-                return (
-                  <li
-                    key={validator.seat}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-4 sm:px-6 md:grid-cols-[1.3fr_1.3fr_1fr_1fr_7rem]"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${validator.up ? 'bg-go' : 'bg-stop'}`}
-                        aria-hidden
-                      />
-                      <span className="font-semibold text-ink">{validator.known_as || validator.account ? <span data-no-i18n>{validator.known_as || short(validator.account ?? '')}</span> : <>Validator {validator.seat + 1}</>}</span>
-                    </span>
-                    <span className={`text-right text-sm font-semibold md:hidden ${validator.up ? 'text-go' : 'text-stop'}`}>
-                      {validator.up ? 'Running' : 'Not answering'}
-                    </span>
-                    <span className="col-span-2 pl-[1.375rem] text-sm text-muted md:col-span-1 md:pl-0">
-                      {validator.account ? (
-                        <>
-                          Staked by{' '}
-                          <a href={addressHref(validator.account)} className="num hover:text-ink">
-                            {short(validator.account)}
-                          </a>
-                          {staked != null && <> · {orn(staked, 0)} ORN</>}
-                          {validator.suspended && <> · <span className="text-warn">Vote suspended</span></>}
-                        </>
-                      ) : (
-                        'Launch validator'
-                      )}
-                      <span className="md:hidden">
-                        {' '}
-                        · agreed on {validator.agreed} of the last {validator.of} checkpoints
-                      </span>
-                    </span>
-                    <span className="hidden text-sm md:block">
-                      {!validator.up ? (
-                        <span className="text-muted">–</span>
-                      ) : behind ? (
-                        <span className="text-warn">Catching up</span>
-                      ) : (
-                        <span className="text-ink">Checkpoint {validator.epoch}</span>
-                      )}
-                    </span>
-                    <span className="num hidden text-sm text-ink md:block">
-                      {validator.agreed} of {validator.of}
-                    </span>
-                    <span className={`hidden text-right text-sm font-semibold md:block ${validator.up ? 'text-go' : 'text-stop'}`}>
-                      {validator.up ? 'Running' : 'Not answering'}
-                    </span>
-                  </li>
-                )
-              })}
+              {voting.map((validator) => (
+                <ValidatorRow key={validator.seat} validator={validator} epoch={overview.epoch} />
+              ))}
             </ul>
+            {suspended.length > 0 && (
+              <details className="group border-t border-line">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-sm font-semibold text-muted transition hover:bg-raised hover:text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
+                  <span>Vote suspended</span>
+                  <span className="num">{suspended.length}</span>
+                  <ChevronDown className="ml-auto h-4 w-4 shrink-0 transition group-open:rotate-180" aria-hidden />
+                </summary>
+                <ul className="divide-y divide-line border-t border-line">
+                  {suspended.map((validator) => (
+                    <ValidatorRow key={validator.seat} validator={validator} epoch={overview.epoch} />
+                  ))}
+                </ul>
+              </details>
+            )}
             {overview.validators.some((v) => !v.account) && (
               <p className="border-t border-line px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
                 Launch validators have run the network since it started. Their say in each checkpoint was set at launch
