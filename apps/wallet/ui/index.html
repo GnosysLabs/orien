@@ -963,8 +963,8 @@
   /* The Swap screen's two tabs */
   .tabs.three { grid-template-columns: repeat(3, 1fr); }
   /* Four: as wide as their words, which are long in some languages. */
-  .tabs.four { grid-template-columns: repeat(4, auto); }
-  .tabs.four .tab { padding: 0 4px; white-space: nowrap; }
+  .tabs.four { grid-template-columns: repeat(4, auto); gap: 2px; }
+  .tabs.four .tab { padding: 0 1px; font-size: clamp(11px, 3.4vw, 14px); white-space: nowrap; }
   /* Swap history: the last price, then each finished swap. */
   .hist-last { margin: 0 0 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .hist-last .hl-label { font-size: 12px; color: var(--dim); }
