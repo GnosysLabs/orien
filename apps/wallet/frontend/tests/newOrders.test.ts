@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anyNew, openOrders, remember } from '../src/services/newOrders.ts';
+import { anyNew, newKeys, openOrders, remember } from '../src/services/newOrders.ts';
 
 const sell = (id: number, more = {}) => ({ id, side: 'sell', seller: 7, seller_online: true, parent: null, ...more });
 const buy = (id: number, more = {}) => ({ id, side: 'buy', seller: 8, book: true, ...more });
@@ -42,6 +42,13 @@ test('an order with a new price has a new number, and is not new', () => {
   assert.equal(anyNew(read(sell(33, { ...locked, seller: 9 })), before), true);
   // Seen before this app knew about it: by its number, as it was then.
   assert.equal(anyNew(read(sell(20, locked)), new Set(['sell20'])), false);
+});
+
+test('the orders marked in the book are the ones the dot is on for', () => {
+  const before = seen(sell(20), buy(3));
+  const now = read(sell(20), sell(21), sell(22, { seller: 5 }), sell(23, { seller_online: false }), buy(3), buy(20));
+  assert.deepEqual([...newKeys(now, before, 5)], ['sell21', 'buy20']);
+  assert.equal(newKeys(read(sell(20), buy(3)), before, 5).size, 0);
 });
 
 test('seen orders stay few, keeping those still open', () => {
