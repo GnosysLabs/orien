@@ -52,10 +52,10 @@ impl Store {
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  admin INTEGER NOT NULL DEFAULT 0,
                  joined INTEGER NOT NULL,
-                 -- The newest message they have read, and the newest one there
-                 -- was when they joined. Crews share history (since = 0).
+                 -- The newest message they have read. Older databases also
+                 -- have a since here, from when people added later saw only
+                 -- what came after; nothing reads it now.
                  read INTEGER NOT NULL DEFAULT 0,
-                 since INTEGER NOT NULL DEFAULT 0,
                  PRIMARY KEY (grp, account)
              );
              CREATE INDEX IF NOT EXISTS group_members_of ON group_members(account);
@@ -223,7 +223,8 @@ impl Store {
         Ok(group)
     }
 
-    /// An admin adds people. Each sees the group from now on, not before.
+    /// An admin adds people. Each sees the group's whole history, none of
+    /// it as unread.
     pub fn group_add(&self, group: i64, by: i64, names: &[String]) -> Result<Vec<i64>> {
         self.group_admin(group, by)?;
         self.not_a_crew(group)?;
@@ -238,7 +239,7 @@ impl Store {
             }
             let last = self.group_last_id(group)?;
             self.db.execute(
-                "INSERT INTO group_members (grp, account, admin, joined, read, since) VALUES (?1, ?2, 0, ?3, ?4, ?4)",
+                "INSERT INTO group_members (grp, account, admin, joined, read) VALUES (?1, ?2, 0, ?3, ?4)",
                 params![group, id, now() as i64, last],
             )?;
             let who = self.name_of(by)?;
@@ -398,12 +399,11 @@ impl Store {
         Ok(body)
     }
 
-    fn group_check_reply(&self, group: i64, viewer: i64, reply_to: Option<i64>) -> Result<()> {
+    fn group_check_reply(&self, group: i64, reply_to: Option<i64>) -> Result<()> {
         let Some(target) = reply_to else { return Ok(()) };
-        let since: i64 = self.db.query_row("SELECT since FROM group_members WHERE grp = ?1 AND account = ?2", params![group, viewer], |r| r.get(0))?;
         let there: bool = self.db.query_row(
-            "SELECT COUNT(*) > 0 FROM group_messages WHERE id = ?1 AND grp = ?2 AND id > ?3 AND kind NOT IN ('deleted', 'system')",
-            params![target, group, since],
+            "SELECT COUNT(*) > 0 FROM group_messages WHERE id = ?1 AND grp = ?2 AND kind NOT IN ('deleted', 'system')",
+            params![target, group],
             |row| row.get(0),
         )?;
         if !there {
@@ -427,7 +427,7 @@ impl Store {
         effect: Option<&str>,
     ) -> Result<(i64, Vec<i64>)> {
         let others = self.group_may_send(group, sender)?;
-        self.group_check_reply(group, sender, reply_to)?;
+        self.group_check_reply(group, reply_to)?;
         let (body, kind) = if !pictures.is_empty() {
             self.check_message_pictures(sender, pictures)?;
             (crate::messages::PHOTO_BODY.to_string(), "photo")
@@ -474,7 +474,7 @@ impl Store {
     pub fn group_send_sticker(&self, group: i64, sender: i64, mood: &str, reply_to: Option<i64>) -> Result<(i64, Vec<i64>, String)> {
         let sticker = self.sticker_check(sender, mood)?;
         let others = self.group_may_send(group, sender)?;
-        self.group_check_reply(group, sender, reply_to)?;
+        self.group_check_reply(group, reply_to)?;
         let body = sticker.words();
         let at = now() as i64;
         self.db.execute(
@@ -626,9 +626,8 @@ impl Store {
         let sender: Option<Option<i64>> = self
             .db
             .query_row(
-                "SELECT sender FROM group_messages WHERE id = ?1 AND grp = ?2 AND kind NOT IN ('deleted', 'system')
-                 AND id > (SELECT since FROM group_members WHERE grp = ?2 AND account = ?3)",
-                params![message, group, account],
+                "SELECT sender FROM group_messages WHERE id = ?1 AND grp = ?2 AND kind NOT IN ('deleted', 'system')",
+                params![message, group],
                 |row| row.get(0),
             )
             .optional()?;
@@ -650,10 +649,9 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         let mut out = Vec::with_capacity(rows.len());
         for (id, name, updated, read, admin, count) in rows {
-            let last = self.group_rows(id, account, "m.id = (SELECT MAX(id) FROM group_messages WHERE grp = ?1 AND id > ?3)", 0, 1, false)?.pop();
+            let last = self.group_rows(id, account, "m.id = (SELECT MAX(id) FROM group_messages WHERE grp = ?1)", 0, 1, false)?.pop();
             let unread: i64 = self.db.query_row(
-                "SELECT COUNT(*) FROM group_messages WHERE grp = ?1 AND id > ?2 AND (sender IS NULL OR sender != ?3)
-                 AND id > (SELECT since FROM group_members WHERE grp = ?1 AND account = ?3)",
+                "SELECT COUNT(*) FROM group_messages WHERE grp = ?1 AND id > ?2 AND (sender IS NULL OR sender != ?3)",
                 params![id, read, account],
                 |row| row.get(0),
             )?;
@@ -699,8 +697,8 @@ impl Store {
         let (name, created): (String, i64) =
             self.db.query_row("SELECT name, created FROM chat_groups WHERE id = ?1", [group], |row| Ok((row.get(0)?, row.get(1)?)))?;
         let mut messages = match before {
-            Some(before) => self.group_rows(group, viewer, "m.id < ?2 AND m.id > ?3", before, PAGE + 1, true)?,
-            None => self.group_rows(group, viewer, "m.id > ?3", 0, PAGE + 1, true)?,
+            Some(before) => self.group_rows(group, viewer, "m.id < ?2", before, PAGE + 1, true)?,
+            None => self.group_rows(group, viewer, "m.id > ?2", 0, PAGE + 1, true)?,
         };
         let more = messages.len() > PAGE;
         messages.truncate(PAGE);
@@ -731,26 +729,21 @@ impl Store {
         }))
     }
 
-    /// Messages matching `filter` (?1 the group, ?2 `key`, ?3 when the viewer
-    /// joined), newest first, as `viewer` sees them. People the viewer
-    /// blocked are left out.
+    /// Messages matching `filter` (?1 the group, ?2 `key`), newest first, as
+    /// `viewer`, one of its members, sees them. People the viewer blocked
+    /// are left out.
     fn group_rows(&self, group: i64, viewer: i64, filter: &str, key: i64, limit: usize, newest_first: bool) -> Result<Vec<Value>> {
-        let since: i64 = self
-            .db
-            .query_row("SELECT since FROM group_members WHERE grp = ?1 AND account = ?2", params![group, viewer], |r| r.get(0))
-            .optional()?
-            .unwrap_or(i64::MAX);
         let mut statement = self.db.prepare(&format!(
             "SELECT m.id, m.sender, a.name, a.picture, m.body, m.kind, m.reply_to, m.created, m.edited, m.effect
              FROM group_messages m LEFT JOIN accounts a ON a.id = m.sender
              WHERE m.grp = ?1 AND {filter}
-               AND (m.sender IS NULL OR m.sender NOT IN (SELECT blocked FROM blocks WHERE blocker = ?4))
+               AND (m.sender IS NULL OR m.sender NOT IN (SELECT blocked FROM blocks WHERE blocker = ?3))
              ORDER BY m.id {} LIMIT {limit}",
             if newest_first { "DESC" } else { "ASC" }
         ))?;
         type Row = (i64, Option<i64>, Option<String>, Option<String>, String, String, Option<i64>, i64, i64, Option<String>);
         let rows: Vec<Row> = statement
-            .query_map(params![group, key, since, viewer], |row| {
+            .query_map(params![group, key, viewer], |row| {
                 Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -771,7 +764,7 @@ impl Store {
             if let Some(effect) = effect {
                 m["effect"] = json!(effect);
             }
-            if let Some(target) = reply_to.filter(|&t| t > since) {
+            if let Some(target) = reply_to {
                 m["reply_to"] = self.group_quote(target)?;
             }
             match kind.as_str() {
@@ -1196,7 +1189,9 @@ mod tests {
         assert!(store.group_add(g, sam, &["Ana".into()]).is_err(), "only admins add");
         store.group_add(g, maya, &["Ana".into()]).unwrap();
         let hers = store.group_page(g, ana, None, true).unwrap();
-        assert!(hers["messages"].as_array().unwrap().iter().all(|m| m["body"] != "before Ana"), "newcomers see from when they joined");
+        let before = hers["messages"].as_array().unwrap().iter().find(|m| m["body"] == "before Ana").expect("newcomers see the history")["id"].as_i64().unwrap();
+        assert!(store.group_react(g, ana, before, "👍").unwrap().0, "and answer or react to it");
+        store.group_send(g, ana, "hi Sam", None, &[], Some(before), None).unwrap();
         assert!(store.group_rename(g, sam, "Mine").is_err());
         store.group_rename(g, maya, "Team two").unwrap();
         assert!(store.group_remove(g, sam, ana).is_err(), "only admins remove others");
@@ -1212,6 +1207,27 @@ mod tests {
         assert!(store.group_add(g, maya, &["Joe".into()]).is_err(), "not someone who blocked you");
         store.group_remove(g, maya, maya).unwrap();
         assert!(store.groups_of(maya).unwrap().is_empty(), "the last one out ends it");
+    }
+
+    #[test]
+    fn people_added_before_history_was_shared_see_it_now() {
+        let (store, maya, sam, ana, joe) = people();
+        // A database from then: the column is there, and Ana was added late.
+        store.db.execute("ALTER TABLE group_members ADD COLUMN since INTEGER NOT NULL DEFAULT 0", []).unwrap();
+        let g = store.create_group(maya, "Old", &["Sam".into()]).unwrap();
+        let (first, _) = store.group_send(g, sam, "first", None, &[], None, None).unwrap();
+        store.group_add(g, maya, &["Ana".into()]).unwrap();
+        store.group_page(g, ana, None, true).unwrap();
+        store.db.execute("UPDATE group_members SET since = ?1 WHERE grp = ?2 AND account = ?3", [first, g, ana]).unwrap();
+        store.create_group_tables().unwrap();
+        let sees = |who: i64| store.group_page(g, who, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == first);
+        assert!(sees(ana));
+        assert_eq!(store.groups_unread(ana).unwrap(), 0, "old messages don't turn unread");
+        store.group_add(g, maya, &["Joe".into()]).unwrap();
+        assert!(sees(joe));
+        // Only those in the group: once out, none of it.
+        store.group_remove(g, maya, joe).unwrap();
+        assert!(store.group_page(g, joe, None, false).is_err());
     }
 
     #[test]

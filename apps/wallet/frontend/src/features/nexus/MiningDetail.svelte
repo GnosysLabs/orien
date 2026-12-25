@@ -34,8 +34,8 @@
 </script>
 
 <div class="summary">
-  <div><small>Total hashrate</small><strong>{miner.stale && !rows.length ? '—' : hashrate(miner.total)}</strong></div>
-  <div><small>Rigs mining</small><strong>{active}{#if count}<span>of {count}</span>{/if}</strong></div>
+  <div><small>Total hashrate</small><strong>{!miner.ready || (miner.stale && !rows.length) ? '—' : hashrate(miner.total)}</strong></div>
+  <div><small>Rigs mining</small><strong>{miner.ready ? active : '—'}{#if miner.ready && count}<span>of {count}</span>{/if}</strong></div>
   <div><small>Wallet rewards today</small><strong>{total}<span>ORN</span></strong></div>
 </div>
 <div class="line heading">

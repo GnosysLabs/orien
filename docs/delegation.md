@@ -267,6 +267,25 @@ Wallets ask validators for:
   the operator's account and commission by proof, and its weight from the
   checkpoints.
 
+An operator adds to its own stake with the same `Stake` order that made it,
+which carries the validator's proof that it backs the stake. The proof names
+the account and the address, not the amount, so one proof serves any number
+of orders. But no validator keeps an epoch's orders, and a validator that
+replaces its key tree needs a new proof. So the wallet asks the operator's
+own validator, at the address the stake names, from release 1.13.2 on
+(`Client::stake_again`):
+
+- `StakeProof(account)`: the validator and its proof, for the one account
+  its stake is from. Anyone may ask. While the validator replaces its key
+  tree it says to wait: an order that named the old tree after the change
+  would take the validator off the list.
+- `UpdatesItself`: whether it installs new releases by itself, so that the
+  wallet can say whether an old one needs its owner.
+
+How much of what the operator adds makes room for others is reckoned by
+`attendance::own_room`: up to 20 times each coin, until its weight is near
+an eighth of the vote, where its own coins take the place of others'.
+
 ## Which validators a wallet offers
 
 The network takes a stake behind any validator. Orien Wallet is stricter:

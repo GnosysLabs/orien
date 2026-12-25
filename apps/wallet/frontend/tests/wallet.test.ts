@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { describe, includesAddress, displayedAmount, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
+import { describe, includesAddress, displayedAmount, filters, filtersFor, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
 import { stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
@@ -27,7 +27,7 @@ test('rewards and fee-only orders match the 1.x ORN activity rules', () => {
   const { entries } = sampleSnapshot('Sample data');
   const rewards = entries.filter(e => matches(e, 'Rewards'));
   assert.deepEqual(rewards.map(e => e.kind), ['mining', 'fees', 'mining', 'fees']);
-  assert.equal(rewards.length + entries.filter(e => matches(e, 'Payments')).length, entries.length);
+  assert.equal(rewards.length + entries.filter(e => matches(e, 'Payments') || matches(e, 'Exchange')).length, entries.length);
   const unstake = entries.find(e => e.note === 'unstake')!;
   assert.equal(displayedAmount(unstake), '0.000001');
   assert.equal(displayedAmount({ ...unstake, note: 'commission' }), '0.000001');
@@ -54,21 +54,27 @@ test('the public staking list is ready before wallet proofs, with the owner kept
 test('staking keeps held and owned validators out of the unavailable group', async () => {
   const sample = sampleStakes();
   const now = await sample.now();
-  const { validators } = await sample.validators();
+  const validators = (await sample.validators()).validators.slice(0, 4);
   const held = validators[0]!, available = validators[1]!, unavailable = validators[2]!;
-  // One with no room left is unavailable too.
+  // One that is only full stays in the main list, after the ones with room.
   const full = validators[3]!;
   assert.equal(full.room, '0');
   held.stakeable = false;
   now.address = 'owner';
   validators.push({ ...unavailable, account: now.address });
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account], unavailable: [full.account, unavailable.account],
+    accounts: [held.account, available.account, full.account], unavailable: [unavailable.account],
   });
   unavailable.stakeable = true;
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account, unavailable.account], unavailable: [full.account],
+    accounts: [held.account, available.account, unavailable.account, full.account], unavailable: [],
   });
+  // Full by the network's own reading, though the list still offers it.
+  assert.deepEqual(stakingGroups(now, now.address, validators, account => account === available.account ? 0n : undefined).accounts,
+    [held.account, unavailable.account, full.account, available.account]);
+  // Full and failing another check: still unavailable.
+  full.checks.find(c => c.id === 'reachable')!.ok = false;
+  assert.deepEqual(stakingGroups(now, now.address, validators).unavailable, [full.account]);
 });
 
 test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {
@@ -124,10 +130,12 @@ test('a trade on the Exchange says what it was, never the one-off account behind
   for (const [entry, title] of trades) {
     assert.deepEqual(describe(entry), { title, subtitle: 'Exchange' });
     assert.equal(shortName(entry), undefined);
-    assert.deepEqual((['Exchange', 'Staking', 'Payments'] as const).map(f => matches(entry, f)), [true, false, true]);
+    assert.deepEqual(filters.filter(f => matches(entry, f)), ['All', 'Exchange']);
     const shown = profiles.identify({ ...entry, name: 'Someone', key: '1' });
     assert.equal(shown.name ?? shown.avatar, undefined);
   }
+  assert(filtersFor('ORN').includes('Exchange') && filtersFor('SOL').includes('Exchange') && !filtersFor('USDC').includes('Exchange'));
+  assert(!matches(row({}), 'Exchange') && matches(row({}), 'Payments'));
   assert(!isTrade(row({})) && !isTrade(row({ note: 'staked' })));
   // What comes back bears its sell order's number, and is a line of its own.
   const keys = indexActivity([trades[0][0], trades[3][0]]).map(r => r.key);

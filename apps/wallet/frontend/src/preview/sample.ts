@@ -1,6 +1,6 @@
 import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
-import { sampleStakes } from './staking.ts';
+import { sampleNode, sampleStakes } from './staking.ts';
 import { sampleExchange } from './exchange.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
@@ -95,7 +95,8 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
   ];
   let active = wallets[0]!;
   let notify: (() => void) | undefined;
-  const balances = scenario === 'Validators offline' ? [] : [sampleSnapshot(scenario).overview.balance, '3,250', '41.005'];
+  const stakes = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('stakes');
+  const balances = scenario === 'Validators offline' ? [] : [sampleSnapshot(scenario).overview.balance, '3,250', sampleNode(stakes) ? '2,410.5' : '41.005'];
   const accounts = wallets.map((wallet, index) => {
     const data = sampleSnapshot(scenario);
     return {
@@ -137,7 +138,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
         orien: exchange,
       },
       messages,
-      staking: sampleStakes(() => active.address, typeof location !== 'undefined' && new URLSearchParams(location.search).get('stakes') === 'operator'),
+      staking: sampleStakes(() => active.address, sampleNode(stakes), stakes === 'joining', stakes === 'many'),
       settings: sampleSettings(),
       manager: sampleManager(),
       community,

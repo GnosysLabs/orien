@@ -55,6 +55,11 @@ export function wheelWin(message: Message): WheelWin | undefined {
   if (rays) return { unit: 'rays', amount: Number(rays.rays) || 0, jackpot: (rays.slot ?? rays.turn) === 5 };
   if (orn) return { unit: 'orn', amount: Number(orn.orn) || 0, jackpot: (orn.slot ?? orn.turn) === 5 };
 }
+/** The newest message that is news: a lucky wheel win isn't, so it never puts a
+ *  dot on Messages and the group chat's row shows what was last said. */
+export function newestTalk(messages: Message[]): Message | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) if (!wheelWin(messages[i]!)) return messages[i];
+}
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   /** Shared by a link that hasn't been looked up yet. */ loading?: boolean;
@@ -138,7 +143,9 @@ export interface Conversation extends Summary {
 }
 /** A crew's chat is drawn as the crew's hexagon. */
 export type CrewEmblem = { emblem: string; colour?: string | null; animated?: boolean };
-export interface Group extends Summary { name: string; count: number; crew?: CrewEmblem | null }
+export interface Group extends Summary { name: string; count: number; crew?: CrewEmblem | null;
+  /** Up to three other members, for the group's picture. */
+  faces?: Person[] }
 
 export interface Thread {
   messages: Message[];
@@ -190,6 +197,8 @@ export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
   crew?: CrewEmblem | null;
+  /** A group's picture: whose faces to draw, the front one first. */
+  faces?: Person[];
   /** The Orien row: its face, or null for the egg. */
   pet?: PetSummary | null;
 };
@@ -354,18 +363,33 @@ export function announcementMessage(post: Announcement): Message {
     edited: post.edited ? 1 : undefined, pictures: post.pictures.map(name => ({ name, width: 0, height: 0 })) };
 }
 
+/** Whose pictures make up a group's icon: whoever wrote last in front, then the
+ *  others, three at most. You are among them only in a group of three, where everyone fits.
+ *  The phone app does the same (grpFaces in ui/index.html). */
+export function groupFaces(group: Pick<Group, 'faces' | 'last' | 'count'>, you: Person | null): Person[] {
+  const { last, count, faces: others = [] } = group;
+  const me = count === 3 && others.length === 2 ? you : null;
+  const writer = !last || last.kind === 'system' ? null : last.mine ? me : last.author;
+  const faces: Person[] = [];
+  for (const person of [writer, ...others, me]) {
+    if (person?.name && (person === me || person.id !== you?.id) && !faces.some(face => face.name === person.name)) faces.push(person);
+  }
+  return faces.slice(0, 3);
+}
+
 export function rows(inbox: Inbox, room: string, adopt?: string, channel?: string): ThreadRow[] {
+  const you = inbox.me ? { id: inbox.me, name: inbox.name ?? inbox.room.you?.name ?? '', picture: inbox.room.you?.picture } : null;
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
       chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture, look: c.with_look,
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({
-      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew,
+      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew, faces: groupFaces(g, you),
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];
-  const last = inbox.room.messages[inbox.room.messages.length - 1];
+  const last = newestTalk(inbox.room.messages);
   // Your Orien sits right under the group chat, or its egg until you adopt one.
   const pet: ThreadRow[] = inbox.me && adopt && (inbox.pet !== undefined || inbox.petsOff) ? [{
     chat: { kind: 'pet' }, name: inbox.pet?.name ?? adopt, pet: inbox.pet ?? null,

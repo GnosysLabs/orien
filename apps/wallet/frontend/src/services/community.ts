@@ -8,6 +8,8 @@ export type List = 'followers' | 'following';
 /** What someone wears, by slot; `gem` is set for anyone who owns a collectable. */
 export type Look = Partial<Record<Slot, string | null>> & { gem?: string };
 export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[]; look?: Look | null };
+/** Someone a post names with @. OrienBot and Oriens are drawn as on their own messages. */
+export type Named = Face & { id?: number; bot?: boolean; pet?: import('./pets.ts').PetFace | null };
 export type Person = Face & {
   id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;
   verified?: boolean; wallet_verified?: boolean; created?: number;
@@ -60,7 +62,9 @@ export type Post = {
   id: number; kind: string; created: number; body: string; feed_id?: number;
   hidden?: boolean; author?: Person | null; subject?: Person | null; data?: Story;
   parent?: number | null; reply_to?: number | null; replies?: number; mine?: boolean;
-  mentions?: string[]; pictures?: Photo[]; gif?: Gif; poll?: Poll;
+  /** Whom it names with @: their names, and from a Market that says so, who they are. */
+  mentions?: string[]; named?: Named[];
+  pictures?: Photo[]; gif?: Gif; poll?: Poll;
   link?: { url: string; image?: Photo; title?: string; description?: string; site?: string };
   quote?: Quote; reposted?: boolean; reposts?: number; reposted_by?: Person; reposted_mine?: boolean;
   /** Made in the meme maker (features/memes). */
@@ -108,7 +112,9 @@ export type Notice = {
   super?: boolean;
   /** An OrienTube video by someone they follow. */
   video?: string;
-  conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
+  conversation?: number; message?: number; listing?: string; name?: string | null; picture?: string | null; orn?: number;
+  /** A validator they staked behind that stopped: its account, and how. `name` and `picture` are the validator's. */
+  validator?: string; why?: 'left' | 'down';
   /** A trade on the person's own order: which it was, how far it got, and what was paid (lamports, or sats). */
   side?: 'sell' | 'buy'; state?: 'taken' | 'done'; coin?: string; amount?: number;
 };
@@ -325,6 +331,23 @@ export function linked(text: string, mentions: string[] = []) {
   }
   if (start < text.length) parts.push({ text: text.slice(start) });
   return parts;
+}
+
+/** Whom to offer after an @ in a post or reply: first those `near` (in the conversation or
+ *  the feed on screen), then those the Market `found`. Names that start with what's typed
+ *  come before names that hold it; never yourself, and each person once. */
+export function offers(term: string, near: Face[], found: Face[], you?: string) {
+  const find = term.toLowerCase();
+  const seen = new Set(you ? [you.toLowerCase()] : []);
+  const first: Face[] = [], rest: Face[] = [];
+  for (const person of [...near, ...found]) {
+    const name = person.name.toLowerCase();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    if (name.startsWith(find)) first.push(person);
+    else if (name.includes(find)) rest.push(person);
+  }
+  return [...first, ...rest].slice(0, 8);
 }
 
 export function ready(d: Draft, max: number) {

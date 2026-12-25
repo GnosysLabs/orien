@@ -7,13 +7,14 @@ use orien_ledger::{
     ValidatorInfo, address, sign_stake_proof,
 };
 use orien_ledger::versions::{Notice, ReleaseKey, Version};
-use orien_net::client::{Client, Done, Final, Head, TransferError, rpc};
+use orien_net::client::{Client, Done, Final, Head, NotReady, TransferError, rpc};
 use orien_net::keys::{ValidatorKey, Wallet};
 use orien_net::node::{Admission, Limits, Node, NodeConfig};
 use orien_net::wire::{AccountView, NodeInfo, Request, Response, read_frame, write_frame};
 use std::fs;
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -190,7 +191,11 @@ impl TestNet {
     }
 
     fn prepare(name: &str, options: Options) -> (TestNet, Vec<TcpListener>) {
-        let dir = std::env::temp_dir().join(format!("orien-net-{name}-{}", std::process::id()));
+        // Numbered, so two tests that picked the same name do not empty each
+        // other's folder.
+        static NETS: AtomicU64 = AtomicU64::new(0);
+        let number = NETS.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("orien-net-{name}-{}-{number}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -2372,6 +2377,32 @@ fn a_validator_away_for_many_epochs_catches_up_by_the_checkpoints() {
     net.wait_until_level();
 }
 
+/// A validator that cannot get past an epoch, such as one on a release from
+/// before the network's rules changed, asks how it ended for ever. After a
+/// while it hears nothing most of the time, and so fetches nothing.
+#[test]
+fn a_validator_stuck_in_one_epoch_is_not_answered_for_ever() {
+    let options = Options { epoch: 1, ..Options::default() };
+    let (mut net, listeners) = TestNet::prepare("stuck", options);
+    start_seats(&mut net, listeners, |_, config| config.catch_up_grace = Duration::from_secs(2));
+    net.wait_for_epoch(3);
+    let ask = |epoch: u64| net.ask(0, &Request::Sync { epoch, certs: 0, messages: 0, max: 256 });
+    let told = || matches!(ask(1), Response::Sync { decided: Some(_), .. });
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1500) {
+        assert!(told(), "it was held back at once");
+        thread::sleep(Duration::from_millis(50));
+    }
+    thread::sleep(Duration::from_millis(600));
+    let answers = (0..60).filter(|_| (told(), thread::sleep(Duration::from_millis(50))).0).count();
+    assert!((1..=7).contains(&answers), "{answers} answers in 3 seconds");
+    assert!(net.nodes[0].as_ref().unwrap().connection_stats().catch_up_refused >= 50);
+    // Once it gets on to the next epoch, it is answered as anyone is.
+    assert!(matches!(ask(2), Response::Sync { decided: Some(_), .. }));
+    // Checkpoints go on closing meanwhile.
+    net.wait_for_epoch(net.info(0).epoch + 2);
+}
+
 #[test]
 fn connections_are_counted_per_address_and_in_total() {
     let mut admission = Admission::new(Limits { total: 5, per_address: 2, idle: Duration::from_secs(1) });
@@ -3914,3 +3945,103 @@ mod scale;
 
 #[path = "devnet/sales.rs"]
 mod sales;
+
+/// What the account `id` has at stake, and behind which validator, by the
+/// last checkpoint.
+fn stake_of(client: &Client, id: &AccountId) -> (u64, Option<Validator>) {
+    client.follow();
+    client.proven(id).map_or((0, None), |account| (account.staked, account.validator))
+}
+
+#[test]
+fn a_stake_is_added_to_with_the_validators_own_word() {
+    let options = Options { epoch: 2, min_stake: 100, seat: 1_000, delegation_from: Some(0), ..Options::default() };
+    let net = TestNet::start_with("stake-again", options);
+    let (alice, bob) = (net.address("alice"), net.address("bob"));
+    let client = net.client();
+    wait_until("the account is read", || client.stake_again(&alice).kind == Err(NotReady::NoValidator));
+
+    let (node, address) = staked_validator(&net, 40, "alice", 200, false);
+    net.order("alice", Kind::Commission { rate: 50_000 }, alice, 0);
+    wait_until("the stake is in a checkpoint", || stake_of(&client, &alice).0 == 200);
+    let named = stake_of(&client, &alice).1.expect("a validator");
+    // The order that made the stake is gone with its epoch.
+    let epoch = epoch_now(&client);
+    wait_until("a later epoch", || epoch_now(&client) > epoch);
+    assert!(client.certificate(&alice, 0).is_none());
+
+    // The proof is given for the account it backs, and no other.
+    let mut backing = client.stake_again(&alice);
+    wait_until("the validator signs for more", || {
+        backing = client.stake_again(&alice);
+        backing.kind.is_ok()
+    });
+    assert_eq!(backing.release.as_deref(), Some(env!("CARGO_PKG_VERSION")));
+    assert_eq!(backing.updates_itself, Some(false));
+    let kind = backing.kind.expect("the validator signs for more");
+    assert!(matches!(rpc(&address, &Request::StakeProof(bob), Duration::from_secs(5)), Ok(Response::StakeProof(None))));
+    assert!(matches!(net.ask(0, &Request::StakeProof(alice)), Response::StakeProof(None)));
+    assert!(!kind.stake_proof_holds(&net.network, &bob));
+
+    // More stake, twice, with nothing else changed.
+    net.order("alice", kind.clone(), alice, 150);
+    wait_until("it gives the same proof each time", || client.stake_again(&alice).kind.as_ref() == Ok(&kind));
+    net.order("alice", kind, alice, 50);
+    wait_until("the added stake is in a checkpoint", || stake_of(&client, &alice).0 == 400);
+    assert_eq!(stake_of(&client, &alice).1.as_ref(), Some(&named));
+    assert_eq!(client.proven_delegations(&alice).and_then(|record| record.commission), Some(50_000));
+    wait_until("the validator is one of the epoch's with all of it", || {
+        client.follow();
+        client.committee().members().iter().any(|member| member.account == Some(alice) && member.stake == 400)
+    });
+
+    // Down, it can't sign; and nobody else can in its place.
+    node.stop();
+    wait_until("it no longer answers", || client.stake_again(&alice).kind == Err(NotReady::Away));
+    impostor(&address, |request| match request {
+        Request::Release => Response::Release("1.13.1".into()),
+        _ => Response::Invalid("malformed request".into()),
+    });
+    let mut old = client.stake_again(&alice);
+    wait_until("the account is read between two checkpoints", || {
+        old = client.stake_again(&alice);
+        old.kind != Err(NotReady::Unread)
+    });
+    assert_eq!((old.kind, old.release.as_deref(), old.updates_itself), (Err(NotReady::OldRelease), Some("1.13.1"), None));
+}
+
+#[test]
+fn a_stake_is_added_to_after_the_validator_replaced_its_keys() {
+    let options =
+        Options { epoch: 1, height: 6, key_reserve: 8, min_stake: 100, ..Options::default() };
+    let net = TestNet::start_with("stake-rekeyed", options);
+    let alice = net.address("alice");
+    let client = net.client();
+    let (_node, address) = staked_validator(&net, 41, "alice", 200, false);
+    wait_until("the stake is in a checkpoint", || stake_of(&client, &alice).0 == 200);
+    let first = stake_of(&client, &alice).1.expect("a validator");
+    let bob = net.address("bob");
+    for _ in 0..200 {
+        net.pay_through("bob", bob, 1);
+        if stake_of(&client, &alice).1.is_some_and(|named| named.root != first.root) {
+            break;
+        }
+    }
+    let now = stake_of(&client, &alice).1.expect("a validator");
+    assert_ne!(now.root, first.root, "the validator never replaced its key tree");
+    // While it replaces them once more, it says to wait.
+    let mut kind = client.stake_again(&alice).kind;
+    wait_until("the validator signs for more stake", || {
+        client.follow();
+        if kind.is_err() {
+            assert_ne!(kind, Err(NotReady::OldRelease));
+            kind = client.stake_again(&alice).kind;
+        }
+        kind.is_ok()
+    });
+    net.order("alice", kind.unwrap(), alice, 100);
+    wait_until("the added stake is in a checkpoint", || stake_of(&client, &alice).0 == 300);
+    let named = stake_of(&client, &alice).1.expect("a validator");
+    assert_eq!(named.address, address);
+    assert_ne!(named.root, first.root, "adding stake must not bring back the old keys");
+}

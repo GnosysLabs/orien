@@ -13,7 +13,7 @@
   // As an exchange shows it: sell orders above, the cheapest nearest the
   // middle, the price between, buy orders below. An order fills the form with
   // everything down to it, or is shared. One of the person's own shows itself under Open orders.
-  let { session, pick, own }: { session: ExchangeSession; pick: (row: Row, side: Side, through: Reach) => void; own: () => void } = $props();
+  let { session, fresh, pick, own }: { session: ExchangeSession; fresh?: ReadonlySet<string>; pick: (row: Row, side: Side, through: Reach) => void; own: () => void } = $props();
   const d = display();
   const { t, format, settings } = d;
   let asksList = $state<HTMLDivElement>();
@@ -45,6 +45,9 @@
       ornText(to.orn, settings.language, 4), shownMoney === 'sol' ? bookTotal(to.sol) + ' SOL' : price(to.sol), price(to.price));
     return to.short ? text + '\n' + t(side === 'buy' ? 'One buy takes at most 5 offers. Buy again for the rest.' : 'One sale fills at most 5 buy orders. Sell again for the rest.') : text;
   };
+  /** Placed since the person last looked: by its side and number, as the sidebar's dot knows it. */
+  const isNew = (row: Row, side: Side) => !row.mine && !!fresh?.has(side + row.id);
+  const hover = (row: Row, side: Side, as: Side) => [isNew(row, side) && t('New order'), says(row, as)].filter(Boolean).join('\n') || undefined;
   const balance = $derived(pressure(book));
   const gap = $derived(spread(book));
   const latest = $derived(session.trades[0]);
@@ -106,8 +109,8 @@
   </div>
   {#if session.bookView !== 'buy'}<div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
-      <div class="line" role="presentation" data-row={rowKey('sell', row.id)} {...point(row, 'sell')}><button type="button" class="row ask" class:mine={row.mine}
-        class:linked={session.linked?.row === rowKey('sell', row.id)} class:off={row.offline} title={says(row, 'buy')}
+      <div class="line" role="presentation" data-row={rowKey('sell', row.id)} {...point(row, 'sell')}><button type="button" class="row ask" class:mine={row.mine} class:new={isNew(row, 'sell')}
+        class:linked={session.linked?.row === rowKey('sell', row.id)} class:off={row.offline} title={hover(row, 'sell', 'buy')}
         disabled={row.offline && !row.mine} onclick={() => choose(row, 'buy')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
@@ -118,8 +121,8 @@
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
   {#if session.bookView !== 'sell'}<div class="bids" bind:this={bidsList}>
     {#each levels.bids as { row, total: sum, share } (row.id)}
-      <div class="line" role="presentation" data-row={rowKey('buy', row.id)} {...point(row, 'buy')}><button type="button" class="row bid" class:mine={row.mine}
-        class:linked={session.linked?.row === rowKey('buy', row.id)} title={says(row, 'sell')} onclick={() => choose(row, 'sell')}>
+      <div class="line" role="presentation" data-row={rowKey('buy', row.id)} {...point(row, 'buy')}><button type="button" class="row bid" class:mine={row.mine} class:new={isNew(row, 'buy')}
+        class:linked={session.linked?.row === rowKey('buy', row.id)} title={hover(row, 'buy', 'sell')} onclick={() => choose(row, 'sell')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
       </button>{@render shareRow(row, 'buy')}</div>
@@ -169,9 +172,13 @@
   .row:enabled:hover { background: var(--surface); }
   .row:disabled { cursor: default; opacity: 1; }
   .row.off > span { opacity: .5; }
-  /* The person's own orders carry a bar at the edge. */
+  /* The person's own orders carry a bar at the edge, and those new since the last visit a yellow one. */
   .row.mine { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .row.mine::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--accent); }
+  section { --new: #ffd84d; }
+  :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) section { --new: #e0a800; }
+  .row.new { background: color-mix(in srgb, var(--new) 8%, transparent); }
+  .row.new::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--new); }
   .row.linked, .row.linked:enabled:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
   .tag { grid-column: 1 / -1; position: relative; z-index: 1; margin: -4px 0 4px; font-style: normal; font-size: 10.5px; line-height: 1.2; color: var(--dim); }
   .row > i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; opacity: .13; }

@@ -26,6 +26,53 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-25',
+    products: ['wallet'],
+    version: '2.9.3',
+    title: 'Add to your own validator’s stake, and an alert when a validator stops',
+    changes: [
+      'If you run a validator, Stake more adds ORN to your own stake from the wallet, without the server. It shows how much room for other people’s stake that adds. Your validator needs orien 1.13.2.',
+      'Manage shows which version your validator runs and whether it updates itself, and marks what is required and what is optional.',
+      'The wallet tells you when a validator you staked behind has left or has been down for a day, so that you can unstake and get your ORN back.',
+      'A long list of stakes shows the 3 biggest and your own validators, with the rest behind Show all.',
+      'Checkpoints, Top wallets and Validators in the Explorer look like buttons again, and show which one is open.',
+      'Lucky wheel wins no longer put a dot on Messages. Wins within 15 minutes share one card, so they don’t sit between messages.',
+    ],
+  },
+  {
+    date: '2026-12-25',
+    products: ['orien', 'validators'],
+    version: '1.13.2',
+    title: 'A stuck validator no longer costs the others much of their traffic',
+    changes: [
+      'A validator that can’t get past an epoch, for example because it still runs an old release, asked the others for the same catch-up data without end. After 2 minutes the others now answer it less and less often, down to once every 5 minutes. A validator that is only catching up is not held back.',
+      'Old releases of orien and Orien Wallet that start the same download over every few seconds now share a daily limit with their address range, so changing addresses no longer gets around it. Current releases are not affected.',
+      'A validator can now sign for more stake when its owner’s wallet asks, so that a coming Orien Wallet can add to your own stake without the server. On the command line, orien stake --amount AMOUNT is now enough to add to a stake you already have.',
+      'orien stake with an old key file no longer takes a validator that has replaced its keys since off the list.',
+      'A validator now says whether it updates itself, which the wallet will show.',
+      'A validator that the network has gone on without now restarts on a new release as soon as it has installed it. Before, it waited for a turn that never came.',
+      'The rules of the network stay the same. Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-25',
+    products: ['wallet'],
+    version: '2.9.2',
+    title: 'Group pictures, and new orders marked',
+    changes: [
+      'A private group’s icon is made of its members’ pictures.',
+      'People added to a private group later see its whole history.',
+      'Adding someone to a group takes one click, and you can add several in a row.',
+      'Typing @ in a Community post, reply or quote suggests people right away. Names in posts show with the person’s face.',
+      'Orders that are new since your last visit to the Exchange have a yellow bar in the order book.',
+      'Exchange entries in Activity show only under All and Exchange, and phones have an Exchange tab for them.',
+      'The wallet stops a SOL send that would leave too little SOL behind for Solana to accept, and says how much you can send.',
+      'Mining speed in Nexus shows the full number at once instead of climbing to it.',
+      'Full validators stay in the main Staking list, greyed out. A new validator shows how many of its first 3 checkpoints are done.',
+      'The Explorer keeps validators whose vote is suspended in a section of their own, and the network map shows validators by name.',
+    ],
+  },
+  {
     date: '2026-12-24',
     products: ['wallet'],
     version: '2.9.1',

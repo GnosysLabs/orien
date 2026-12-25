@@ -1194,6 +1194,22 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送。",
   "_patterns": [
     [
+      "^(.+) is no longer a validator\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} 已不再是验证节点。你在它后面的 ORN 已停止产生收益。请取消质押，再质押到别处。"
+    ],
+    [
+      "^(.+) has been down for a day\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} 已停止运行一天。你在它后面的 ORN 已停止产生收益。请取消质押，再质押到别处。"
+    ],
+    [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "新验证节点：已完成 {0}/{1} 个每小时检查点。"
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "最近 {1} 个检查点中错过了 {0} 个。"
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "这样钱包里剩下的 SOL 太少。点“最大”全部发送，或发送不超过 {0} SOL。"
     ],
@@ -1480,6 +1496,26 @@
     [
       "^Only ([0-9.,]+) ORN fits\\.$",
       "最多只能再放 {0} ORN。"
+    ],
+    [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "你的验证者需要先更新到 1.13.2 版本。现在是 {0}。"
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "现在只有前 {0} ORN 会增加空间。"
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "版本 {0}，已是最新"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "版本 {0} 已发布。你的验证者很快会自动更新。"
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "版本 {0}。需要更新。"
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3934,7 +3970,8 @@
   "Stake": "质押",
   "ORN staked": "ORN 已质押",
   "Wallets can't reach it.": "钱包无法连接到它。",
-  "It is new, or it has missed recent checkpoints.": "它是新节点，或错过了最近的检查点。",
+  "It has not been one of the validators in the last day.": "过去一天内未入选验证节点。",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "你的验证节点会在一小时内的下一个检查点加入网络，之后就可以在这里管理。",
   "It runs an old release.": "它运行的是旧版本。",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "它不是本小时的验证节点，所以它后面的 ORN 不会有任何收益。",
   "This validator is full.": "该验证者已满。",
@@ -3952,8 +3989,20 @@
   "It has a name.": "它有名称。",
   "No commission raise is on the way.": "没有即将生效的佣金上调。",
   "This validator has stopped. Unstake to get your ORN back.": "这个验证节点已停止。请取消质押以取回你的 ORN。",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你质押的一个验证节点已退出。你在那里的 ORN 已停止产生收益。请取消质押，再质押到别处。",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你质押的一个验证节点已停止运行一天。你在那里的 ORN 已停止产生收益。请取消质押，再质押到别处。",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "它不是本小时的验证节点，所以你在它后面的 ORN 目前没有收益。",
   "Stake more": "追加质押",
+  "How to update": "如何更新",
+  "Your validator isn't answering right now.": "你的验证者现在没有响应。",
+  "Your validator needs version 1.13.2 first.": "你的验证者需要先更新到 1.13.2 版本。",
+  "Yours should have updated by now.": "你的验证者现在应该已经更新了。",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "大多数验证者会自动更新。如果你的没有更新，请在它的服务器上运行：",
+  "This won't add room right now.": "现在这不会增加空间。",
+  "Your validator is changing its keys. Try again in an hour.": "你的验证者正在更换密钥。请一小时后再试。",
+  "Your validator didn't confirm this. Check that it runs as it should.": "你的验证者没有确认此操作。请检查它是否正常运行。",
+  "Your stake can't be read right now. Try again in a minute.": "现在无法读取你的质押。请一分钟后再试。",
+  "Your validator isn't on the network right now.": "你的验证者现在不在网络上。",
   "Unstake": "取消质押",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "目前无法检查验证节点，所以暂时不能新增质押。请稍后再试。",
   "Unavailable validators": "暂不可用的验证节点",
@@ -4186,5 +4235,10 @@
   "Check this address": "请核对此地址",
   "This address": "此地址",
   "The one you know": "您认识的地址",
-  "I checked the full address": "我已核对完整地址"
+  "I checked the full address": "我已核对完整地址",
+  "Required": "必需",
+  "Optional": "可选",
+  "For information": "仅供参考",
+  "Picture": "图片",
+  "Until you add one, your profile's name shows.": "在你添加之前，会显示你的个人资料名称。"
 }

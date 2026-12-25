@@ -8,6 +8,7 @@ import { squareGif, tallGif, wideGif } from './gif.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
+import { stakingSamples } from './staking.ts';
 import { made, sampleMemes, spoken, troupe } from './memes.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
@@ -82,6 +83,8 @@ export function sampleCommunity(
   const face = ({ name, picture }: Person) => ({ name, picture });
   const notices: Notice[] = [
     {kind:'trade',side:'sell',state:'taken',orn:1000e9,coin:'sol',amount:113_004_172,time:now-30,people:[face(people[1]!)],unseen:true},
+    {kind:'validator',why:'left',validator:stakingSamples[0]!,name:'Northstar Node',picture:null,time:now-60,people:[],others:0,emojis:[],text:'',unseen:true},
+    {kind:'validator',why:'down',validator:stakingSamples[1]!,name:'Harbor Stake',picture:'sky0',time:now-90,people:[],others:0,emojis:[],text:'',unseen:true},
     {kind:'reply',post:98,time:now-120,people:[face(people[0]!)],unseen:true,text:'That’s a great milestone.'},
     {kind:'room_reply',message:16,time:now-240,people:[face(people[0]!)],unseen:true,text:'Nice. I’m going to try mine after work.'},
     {kind:'message',conversation:2,time:now-660,people:[face(people[0]!)],text:'Six works for me. See you there!'},
@@ -101,7 +104,7 @@ export function sampleCommunity(
     reactions:[], ...extra,
   });
   const first = make(100, 2, 'Seven days of mining without missing a checkpoint. Thanks for helping me set it up, @alex_m! #mining', {
-    mentions:['alex_m'], replies:2, reposts:1, rays:4,
+    mentions:['alex_m'], named:[people[1]!], replies:2, reposts:1, rays:4,
     reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m'],super:2,super_at:now - 5},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
@@ -310,7 +313,7 @@ export function sampleCommunity(
         const post = make(++next,1,meme ? meme.words.filter(Boolean).join('\n') : body,{
           ...(meme && { meme: made(meme, from) }),created:Math.floor(Date.now()/1000),parent,reply_to,
           quote:quote ? find(quote) : undefined, gif, pictures:pictures?.map(name => ({name})),
-          mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name),
+          mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name), named:all.filter(p => body.includes('@'+p.name)),
           poll:poll && {voted:null,closed:false,ends:now+poll.hours*3600,total:0,options:poll.options.map(text => ({text,votes:0}))},
         });
         if (parent) {

@@ -365,6 +365,11 @@
     if (market) return untrack(() => newOrders.watch(market));
   });
   $effect(() => { if (page === 'Exchange') return untrack(() => newOrders.visit()); });
+  $effect(() => {
+    if (page !== 'Exchange' || !exchangeSession) return;
+    const listed = [...exchangeSession.offers.map(o => 'sell' + o.id), ...(exchangeSession.book?.offers ?? []).map(o => 'buy' + o.id)];
+    untrack(() => newOrders.listed(listed));
+  });
   const newPosts = new NewPosts();
   $effect(() => {
     const client = !phone && network, who = viewer ?? null;
@@ -521,6 +526,8 @@
     paneFromMore = fromMorePage && next === 'Contacts';
   }
 
+  function showValidator(account: string) { pendingValidator = account; open('Staking'); }
+
   function sendTo(address: string) {
     if (sending || !controls?.payments || !snapshot.payment) return;
     drawer = false;
@@ -672,7 +679,7 @@
       buy={exchangeSession ? buyOrn : undefined} {refreshWallet} close={() => swapping = false}/>
   {/key}
 {/if}
-{#if exchangeSession}<TradeAlert open={() => open('Exchange')}/>{/if}
+{#if exchangeSession || controls?.staking}<TradeAlert open={() => open('Exchange')} stake={() => open('Staking')}/>{/if}
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
@@ -707,6 +714,7 @@
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
           message={openMessages} profile={showProfile}
           trade={exchangeSession ? () => open('Exchange') : undefined}
+          stake={controls.staking ? showValidator : undefined}
           video={id => watchVideo(id)} post={id => {
             if (page === 'Community' && community) community.post(id);
             else { open('Community'); sharedPost = id; }
@@ -763,7 +771,7 @@
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
-          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}
+          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} fresh={newOrders.marked(viewer)} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}
             usdt={readUsdt} swap={transfers?.swap && !settings.hidden ? swapToSol : undefined}/>
         {/key}
       {:else if page === 'Orienverse' && controls?.messages?.world}
@@ -780,7 +788,7 @@
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} {editProfile} tip={() => tipWallet(controls, snapshot)} message={openMessages}
-          validator={controls?.staking ? address => { pendingValidator = address; open('Staking'); } : undefined} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
+          validator={controls?.staking ? showValidator : undefined} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
           explore={showAddress}/>
       {:else if page === 'Messages'}
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} tip={() => tipWallet(controls, snapshot)} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}

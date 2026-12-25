@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleMiner } from '../src/preview/miner.ts';
-import { checkFleet, checkView, estimate, machines, record, speed, validCode, validThreads } from '../src/services/miner.ts';
+import { checkFleet, checkView, estimate, lostRigs, machines, record, speed, validCode, validThreads } from '../src/services/miner.ts';
 
 test('start is explicit, tuning stays put and a wallet switch cannot redirect a job', async () => {
   let now = 0;
@@ -73,14 +73,17 @@ test('speed history drops old points, suppresses duplicate polls and stops count
   assert.deepEqual(estimate(1 / 48), { value: 2, unit: 'd' });
 });
 
-test('rig updates age out, use the live machine and avoid counting duplicate wallet and CLI reports', async () => {
+test('rigs leave the total only when the Market says so or stops answering, use the live machine and avoid counting duplicate wallet and CLI reports', async () => {
   const now = 1_800_000_000_000;
   const miner = sampleMiner(() => 'sample', false, false, () => now);
   const fleet = checkFleet(await miner.list!(false));
   const { status } = await miner.command({ kind: 'status' });
   const [local, remote] = fleet.rigs;
   assert(local && remote);
-  const old = machines(fleet, status, now + 25000);
+  // A window back from the background still has its last answer: nothing drops out before the next one.
+  assert.equal(machines(fleet, status, now + 600_000).filter(r => r.mining).length, 2);
+  assert(!lostRigs(undefined, now) && !lostRigs(now, now + 15_000) && lostRigs(now, now + 26_000));
+  const old = machines(fleet, status, now, true);
   assert.equal(old.filter(r => r.mining).length, 1);
   assert.equal(old.find(r => r.mining)?.tries_per_second, status.tries_per_second);
   const both = [{ ...local, machine: 'same' }, { ...remote, machine: 'same' }];
@@ -111,7 +114,7 @@ test('pairing requires a signed-in viewer, safe code and explicit reveal', async
   assert.equal((await unavailable.command({ kind: 'status' })).status.running, false);
 });
 
-test('separately paired miners on cloned hosts keep both speeds and age independently', () => {
+test('separately paired miners on cloned hosts keep both speeds and go offline independently', () => {
   const now = 1_800_000_000_000;
   const first = { id: 'a', name: 'rental-a', kind: 'rig' as const, system: 'linux-x86_64', machine: 'a'.repeat(32),
     mining: true, online: true, threads: 256, last_seen: now / 1000 - 5, tries_per_second: 63750 };
@@ -121,7 +124,7 @@ test('separately paired miners on cloned hosts keep both speeds and age independ
   const rows = machines(fleet, undefined, now);
   assert.deepEqual(rows.map(r => r.id), ['a', 'b']);
   assert.equal(rows.reduce((sum, r) => sum + r.tries_per_second, 0), 144430);
-  const later = machines(fleet, undefined, now + 20000);
+  const later = machines({ ...fleet, rigs: [second, { ...first, online: false }, app] }, undefined, now);
   assert.deepEqual(later.map(r => r.tries_per_second), [0, 80680]);
   assert.equal(machines({ ...fleet, rigs: [first, { ...second, name: first.name }] }, undefined, now).length, 2);
 });

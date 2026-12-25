@@ -239,7 +239,12 @@ async fn the_networks_story_is_backfilled_and_dated_at_its_checkpoints() {
     let (_, found) = ask(&app, "GET", "/api/market/community/members?q=aro", None, None).await;
     assert_eq!(found["members"][0]["name"], "Carol");
     let (_, found) = ask(&app, "GET", "/api/market/community/members?q=a", None, None).await;
-    assert!(found["members"].as_array().unwrap().is_empty(), "two letters at least");
+    let offered: Vec<&str> = found["members"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap()).collect();
+    assert_eq!(offered, ["Alice"], "one letter offers those who posted lately, not everyone");
+    let (_, found) = ask(&app, "GET", "/api/market/community/members?q=", None, None).await;
+    assert_eq!(found["members"][0]["name"], "Alice", "nor does a bare @ need any");
+    let (_, found) = ask(&app, "GET", "/api/market/community/search?q=a", None, None).await;
+    assert!(found["people"].as_array().unwrap().is_empty(), "a search needs two letters at least");
     // Told once, nothing is told twice.
     let before = network["posts"].as_array().unwrap().len();
     store_for_tests(&app, |s| s.tell(&mined(), &happenings_from(&mined(), &owners, 11)).unwrap());

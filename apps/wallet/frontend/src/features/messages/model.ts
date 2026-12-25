@@ -1,5 +1,5 @@
 import { postingProblem } from '../../services/posting.ts';
-import { chatKey, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Photo, type Receipt, type ThreadRow } from '../../services/messages.ts';
+import { chatKey, wheelWin, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Photo, type Receipt, type ThreadRow } from '../../services/messages.ts';
 import type { Sticker, StickerMood } from '../pets/stickers.ts';
 
 export type Panel =
@@ -231,6 +231,42 @@ export function mentionsOf(message: Pick<Message, 'body' | 'mentions'>, members?
   for (const [, name] of (message.body ?? '').matchAll(/(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g))
     if (name!.length >= 3 && name!.length <= 20) names.add(name!.toLowerCase());
   return members.filter(person => names.has(person.name.toLowerCase()));
+}
+
+/** The group chat as it's drawn: messages, and cards of lucky wheel wins. The
+ *  wins of one quarter hour share a card, where the first of them landed, so
+ *  the talk after it isn't broken up. Cards with nothing between them join (a
+ *  quiet night is one card). Rays and old ORN wins never share one, nor do two
+ *  days. The first message after `left`, where the reader left off, is marked `here`
+ *  and wins from there on get cards of their own.
+ *  The phone app does the same (roomPaint in ui/index.html). */
+export function chatEntries(messages: Message[], left = Infinity) {
+  const out: { id: number; message?: Message; run?: Message[]; prior?: Message; at: number; newDay: boolean; here?: true }[] = [];
+  let midnight = 0, nextDay = 0, marked = false;
+  let cards = new Map<string, Message[]>();
+  for (const message of messages) {
+    const newDay = message.created < midnight || message.created >= nextDay;
+    if (newDay) {
+      const at = new Date(message.created * 1000);
+      midnight = at.setHours(0, 0, 0, 0) / 1000;
+      nextDay = at.setHours(24, 0, 0, 0) / 1000;
+      cards = new Map();
+    }
+    const start = !marked && message.id > left ? { here: true as const } : undefined;
+    if (start) { marked = true; cards = new Map(); }
+    const tail = start ? undefined : out.at(-1), unit = wheelWin(message)?.unit;
+    if (!unit) {
+      out.push({ id: message.id, message, prior: tail?.message, at: message.created, newDay, ...start });
+      continue;
+    }
+    const quarter = unit + Math.floor(message.created / 900);
+    const beside = !newDay && tail?.run && wheelWin(tail.run[0]!)?.unit === unit ? tail.run : undefined;
+    const card = cards.get(quarter) ?? beside;
+    if (card) card.push(message);
+    else out.push({ id: message.id, run: [message], at: message.created, newDay, ...start });
+    cards.set(quarter, card ?? out.at(-1)!.run!);
+  }
+  return out;
 }
 
 export type Words = { text: string; url?: string; person?: Person };

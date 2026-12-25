@@ -1,6 +1,6 @@
 type Popup = {
-  trigger: HTMLButtonElement; close: () => void; align?: 'start' | 'end';
-  position?: (panel: HTMLElement, trigger: HTMLButtonElement) => void;
+  trigger: HTMLElement; close: () => void; align?: 'start' | 'end';
+  position?: (panel: HTMLElement, trigger: HTMLElement) => void;
 };
 
 export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElement }) {
@@ -43,6 +43,8 @@ export function popup(panel: HTMLElement, { trigger, close, align = 'start', pos
     if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) close();
   }
   function scroll(event: Event) {
+    // A text box scrolling its own words stays where it is.
+    if (event.target === trigger) return;
     if (event.target instanceof Node && event.target.contains(trigger)) close();
   }
   function keys(event: KeyboardEvent) {

@@ -3634,3 +3634,46 @@ async fn a_stranger_cant_lock_an_email_out_of_sign_in() {
     assert_eq!(try_from("203.0.113.9", code.clone()).await.unwrap().status(), StatusCode::BAD_REQUEST, "out of tries, even with the right code");
     assert_eq!(try_from("198.51.100.4", code).await.unwrap().status(), StatusCode::OK, "someone else still signs in");
 }
+
+#[tokio::test]
+async fn people_staked_behind_a_validator_that_left_are_told_once() {
+    use orien_market::push::check_once;
+    use orien_market::validator_stops::{Backing, look};
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 30;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET);
+    let market = Market { app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))) };
+    let id = |byte: u8| orien_crypto::Hash32([byte; 32]);
+    let (operator, one, two, other) = (id(7), id(1), id(2), id(3));
+    // A phone with two wallets behind the validator and hourly staking
+    // rewards turned off, and a phone with none.
+    let (phone, bystander) = ("ab".repeat(32), "cd".repeat(32));
+    for (token, wallets) in [(&phone, vec![one.to_string(), two.to_string()]), (&bystander, vec![other.to_string()])] {
+        let body = json!({ "token": token, "addresses": wallets, "mute": ["staking"], "staking": false });
+        let (status, body) = market.ask("POST", "/api/market/push/register", None, Some(body)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let (status, body) = market.ask("GET", "/api/market/validators/stopped", None, None).await;
+    assert_eq!((status, &body["stopped"]), (StatusCode::OK, &json!([])));
+
+    let backing = Backing { epoch: 30, backers: [(operator, vec![one, two])].into(), ..Backing::default() };
+    *payments.backing.lock().unwrap() = Some(backing);
+    let last = look(&market.app, None).unwrap();
+    assert_eq!(last, Some(30));
+    assert_eq!(look(&market.app, last).unwrap(), Some(30));
+    let notebook = Notebook::default();
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 1, "one phone, once, for both its wallets");
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0);
+    let (token, _, payload) = notebook.0.lock().unwrap()[0].clone();
+    assert_eq!(token, phone);
+    let payload: Value = serde_json::from_str(&payload).unwrap();
+    assert_eq!((payload["kind"].as_str(), payload["stake"].as_str()), (Some("staking"), Some(operator.to_string().as_str())));
+    let said = payload["aps"]["alert"]["body"].as_str().unwrap();
+    assert_eq!(said, "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.");
+
+    let (_, body) = market.ask("GET", "/api/market/validators/stopped", None, None).await;
+    let stop = &body["stopped"][0];
+    assert_eq!((stop["id"].as_i64(), stop["validator"].as_str(), stop["why"].as_str()), (Some(1), Some(operator.to_string().as_str()), Some("left")));
+    assert!(stop["name"].is_null() && stop["since"].as_u64().is_some(), "{stop}");
+    assert!(!body.to_string().contains(&one.to_string()), "it never says who has coins there");
+}

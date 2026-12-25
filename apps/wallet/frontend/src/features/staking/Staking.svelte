@@ -9,7 +9,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, stakingGroups, toUnits } from '../../services/staking.ts';
+  import { brief, failing, grouped, joining, outdated, stakingGroups, toUnits } from '../../services/staking.ts';
   import type { ExplorerRead } from '../../services/explorer.ts';
   import type { WalletManager } from '../../services/management.ts';
   import type { Snapshot } from '../../services/wallet.ts';
@@ -67,8 +67,11 @@
   let opener = $state<HTMLButtonElement>();
   let backButton = $state<HTMLButtonElement>();
   const managing = $derived(!!opener && !!now?.own);
-  async function manage(event: MouseEvent) {
+  // Opened from "How to update": the version is what they came for.
+  let updating = $state(false);
+  async function manage(event: MouseEvent, version = false) {
     opener = event.currentTarget as HTMLButtonElement;
+    updating = version;
     await tick();
     backButton?.focus({ preventScroll: true });
   }
@@ -82,6 +85,13 @@
   }
   // Ownership is independent of whether other wallets can delegate.
   const owner = $derived(now?.address ?? snapshot.overview.address);
+  // Whether more can be staked on it is asked with each load, so nobody types an amount first and only then hears that it can't.
+  $effect(() => { session.now; untrack(() => void session.askMore()); });
+  const issue = $derived(session.more ? session.more.own?.issue ?? '' : session.moreProblem);
+  const addable = $derived(!!now?.open && !!session.more && !issue);
+  const joins = $derived(joining(now, session.dir));
+  // The card already says so when it is full.
+  const said = $derived(issue === failing.room && session.room(owner) === 0n);
   const hasOwn = $derived(!!(now?.own_stake || now?.own || session.listed(owner)));
 
   // A validator asked for from someone's profile: scrolled to once the cards are drawn.
@@ -111,7 +121,7 @@
     return () => clearInterval(timer);
   });
   let expanded = $state(false);
-  const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? []));
+  const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? [], account => session.room(account)));
   // Cards wait for both reads, so nothing on them moves once they appear.
   const ready = $derived((!!now || !!session.problem) && (!!session.dir || !!session.dirProblem));
   // The validator the calculator shows: picked on its card or in the calculator.
@@ -124,6 +134,14 @@
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
+
+{#snippet adding()}
+  <button class="action primary" disabled={!addable || joins} onclick={() => ask = { action: 'add' }}>{t('Stake more')}</button>
+{/snippet}
+{#snippet reason()}
+  <p class="reason">{stakingMessage(issue, t, format)}
+    {#if outdated(issue) && now?.own}<button class="link" onclick={event => manage(event, true)}>{t('How to update')}</button>{/if}</p>
+{/snippet}
 
 <div class="staking">
   <header data-tauri-drag-region>
@@ -141,7 +159,7 @@
   </header>
   {#if managing}
     <main aria-label={t('Your validator')}>
-      <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
+      <Own {session} {picture} commission={() => ask = { action: 'commission' }} add={adding} issue={issue && stakingMessage(issue, t, format)} {updating}/>
     </main>
   {/if}
   <!-- Keep the directory mounted so Back restores the same position and expanded cards. -->
@@ -191,7 +209,8 @@
         <div class="cards">
           {#if hasOwn}
             <Card {session} {picture} {message} {profile} {explore} account={owner} amount={now?.own_stake?.amount}
-              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={!now || now.own ? manage : undefined}/>
+              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} {joins} own={!now || now.own || joins ? manage : undefined}
+              acts={adding} under={issue && !joins && !said ? reason : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}
@@ -313,6 +332,7 @@
   .ico.small { width: 32px; height: 32px; }
   p { color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   small { color: var(--dim); font-size: 12px; }
+  .reason { margin: -4px 0 0; }
   .lede { max-width: 640px; margin: 20px 0 0; }
   .fine { margin: 20px 0 0; }
   .empty { padding: 40px 0; text-align: center; }
@@ -322,6 +342,7 @@
   .link:focus-visible { background: var(--selected); border-radius: 4px; }
   .primary { background: var(--ink); color: var(--background); }
   .primary:enabled:hover { background: var(--accent); color: var(--background); }
+  .primary:disabled { opacity: 1; background: transparent; color: var(--quiet); border-color: var(--stroke); }
   /* iPhone: the same side margin as the Wallet tab. */
   :global(.phone) main { --gutter: 16px; }
   :global(.phone) .cards { gap: 0; padding-top: 6px; }

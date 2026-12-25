@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { chatEntries } from '../src/features/messages/model.ts';
 import { around, leftOff, reaches } from '../src/features/messages/leftOff.ts';
 import { mergeThread, type Message, type Thread } from '../src/services/messages.ts';
 
@@ -38,4 +39,11 @@ test('a stretch that meets the loaded messages joins them without gaps or repeat
   assert.deepEqual(ids(near), run(241, 410));
   assert(!near.ahead);
   assert.equal(near.version, 5);
+});
+
+test('the line stands before the first message after the place, and splits a card of wheel wins', () => {
+  const wins = said(1, 6, { wheel_rays: { rays: 5, slot: 0, turn: 1 } } as Partial<Message>);
+  const entries = chatEntries([...wins, ...said(7, 8)], 3);
+  assert.deepEqual(entries.map(entry => [entry.run?.map(m => m.id) ?? entry.id, !!entry.here]), [[[1, 2, 3], false], [[4, 5, 6], true], [7, false], [8, false]]);
+  assert(!chatEntries(said(1, 4)).some(entry => entry.here));
 });

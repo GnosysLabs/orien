@@ -25,8 +25,8 @@
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, isOrienBot, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatEntries, mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
+  import { chatKey, isOrienBot, matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -273,32 +273,9 @@
   });
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
-  // Wheel wins in a row, with no chat between, share one card. An old ORN win
-  // and a Rays win never share one.
-  const entries = $derived.by(() => {
-    const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean; here?: boolean }[] = [];
-    let midnight = 0, nextDay = 0;
-    let date = '';
-    const mark = !query && left != null && reaches(page, left) ? left : Infinity;
-    let marked = false;
-    for (const message of visible) {
-      const newDay = message.created < midnight || message.created >= nextDay;
-      if (newDay) {
-        const at = new Date(message.created * 1000);
-        date = day(at);
-        midnight = at.setHours(0, 0, 0, 0) / 1000;
-        nextDay = at.setHours(24, 0, 0, 0) / 1000;
-      }
-      const here = !marked && message.id > mark;
-      if (here) marked = true;
-      const tail = here ? undefined : out.at(-1);
-      const win = wheelWin(message)?.unit;
-      if (win && tail?.run && !newDay && wheelWin(tail.run[0]!)?.unit === win) tail.run.push(message);
-      else if (win) out.push({ id: message.id, run: [message], date, newDay, here });
-      else out.push({ id: message.id, message, prior: tail?.message, date, newDay, here });
-    }
-    return out;
-  });
+  // Messages, with the lucky wheel's wins gathered by quarter hour,
+  // and the line where the reader left off.
+  const entries = $derived(chatEntries(visible, !query && left != null && reaches(page, left) ? left : undefined));
 
   // Send effects. When a message with one lands while this chat is open, it
   // plays over the chat from that message. Opening a chat, or coming back to
@@ -667,7 +644,7 @@
   <div class="heading" bind:clientWidth={headingWidth}>
     {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
     <button class="who" onclick={details}>
-      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36} crew={active.crew}/>
+      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36} crew={active.crew} faces={active.faces}/>
       <span>
         <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={16}/></span>{:else if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
@@ -701,7 +678,7 @@
     <div class="heading" bind:clientWidth={headingWidth}>
       {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
       <button class="who" onclick={details}>
-        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} crew={active.crew}/>
+        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} crew={active.crew} faces={active.faces}/>
         <span>
           <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={15}/></span>{:else if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
           <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group
@@ -805,7 +782,7 @@
         <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
       {/if}
       {#each entries as entry (entry.id)}
-        {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
+        {#if entry.newDay}<div class="day">{day(new Date(entry.at * 1000))}</div>{/if}
         {#if entry.here}<div class="day here" bind:this={line}>{t('You left off here')}</div>{/if}
         {#if entry.run}
           <Wins run={entry.run} {picture} {open} skin={wheelSkin}/>

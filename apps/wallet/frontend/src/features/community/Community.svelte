@@ -121,7 +121,7 @@
       <!-- In the wallet the page's top bar (banner) carries the bell, beside the profile menu. -->
       {#if f.you && (phone || !banner)}
         {#key f.you.id}
-          <Notices {client} viewer={f.you.id} picture={f.picture} {message} profile={name => f.profile(name)} post={id => f.post(id)}/>
+          <Notices {client} viewer={f.you.id} picture={f.picture} {message} profile={name => f.profile(name)} post={id => f.post(id)} stake={validator}/>
         {/key}
       {/if}
     {/if}

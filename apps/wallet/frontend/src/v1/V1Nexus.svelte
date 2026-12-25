@@ -6,7 +6,7 @@
   import type { CommunityClient, CommunityRequest, Results } from '../services/community.ts';
   import type { Destination } from '../features/home/panels.ts';
   import type { Snapshot, WalletControls } from '../services/wallet.ts';
-  import { machines, checkFleet, type Fleet } from '../services/miner.ts';
+  import { machines, checkFleet, lostRigs, type Fleet } from '../services/miner.ts';
   import { hashrate } from '../services/explorer.ts';
   import { isMoney, parseTrades, parseRates, parseSales, type Money } from '../services/market.ts';
 
@@ -92,10 +92,10 @@
   });
 
   let fleet = $state.raw<Fleet | null>();
-  let failed = $state(false);
+  let failing = $state<number>();
   let checking = false;
   let now = $state(Date.now());
-  const rows = $derived(fleet ? machines(fleet,undefined,now) : []);
+  const rows = $derived(fleet ? machines(fleet,undefined,now,lostRigs(failing,now)) : []);
   const active = $derived(rows.filter(r => r.mining));
   async function refreshRigs() {
     if (!rigsEnabled || !viewer || hidden || !session.board.tiles.includes('mining') || checking || document.hidden) return;
@@ -103,8 +103,8 @@
     try {
       const data = await read<Fleet | null>('rigs_list');
       fleet = data && checkFleet({...data,viewer,code:undefined});
-      failed = false;
-    } catch { failed = true; }
+      failing = undefined;
+    } catch { failing ??= Date.now(); }
     finally { checking = false; }
   }
   $effect(() => {
@@ -141,8 +141,8 @@
             <b class:gain={rig.mining}>{rig.mining ? hashrate(rig.tries_per_second) : '—'}</b>
           </div>
         {:else}<p>No rigs connected.</p>{/each}
-      {:else if !failed}<p>Checking rigs…</p>{/if}
-      {#if failed}<p>Couldn’t refresh rigs. Readings may be out of date.</p>{/if}
+      {:else if !failing}<p>Checking rigs…</p>{/if}
+      {#if failing}<p>Couldn’t refresh rigs. Readings may be out of date.</p>{/if}
       {#if full}<button class="action" onclick={() => open('Mining')}>Manage rigs</button>{/if}
     {/snippet}
   </Nexus>

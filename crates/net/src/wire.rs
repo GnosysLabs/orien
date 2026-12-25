@@ -3,12 +3,13 @@
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::Hash32;
+use orien_crypto::keytree::TreeSignature;
 use orien_crypto::merkle;
 use orien_ledger::close::{Decided, Message, Share};
 use crate::history::HistoryPage;
 use orien_ledger::{
     Account, AccountId, Certificate, Confirmation, Delegations, Escrow, LocksProof, Operator, Reject, Sale, SignedOrder, Signer,
-    Vote,
+    Validator, Vote,
 };
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -127,6 +128,14 @@ pub enum Request {
     /// them now. Validators answer this from the release that brought sales
     /// on.
     Sales(AccountId),
+    /// The validator's own proof that it backs the stake of this account, as
+    /// a stake order carries it: what the account's wallet needs to add to
+    /// that stake. Asked of the validator itself, which answers from release
+    /// 1.13.2 on.
+    StakeProof(AccountId),
+    /// Whether the validator installs new releases by itself. Validators
+    /// answer this from release 1.13.2 on.
+    UpdatesItself,
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -228,6 +237,10 @@ pub enum Response {
     /// epoch in which this network takes sales. Nothing proves the list:
     /// compare several validators'.
     Sales { epoch: u64, from: u64, sales: Vec<(u64, Sale, u64)> },
+    /// The validator as the account's stake names it now, with its proof.
+    /// `None` when that stake is not behind the validator answering.
+    StakeProof(Option<(Validator, TreeSignature)>),
+    UpdatesItself(bool),
 }
 
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {

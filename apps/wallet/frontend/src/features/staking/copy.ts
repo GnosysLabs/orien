@@ -1,5 +1,5 @@
 import type { Display } from '../../preferences.svelte.ts';
-import type { Raise } from '../../services/staking.ts';
+import type { CheckLine, Raise } from '../../services/staking.ts';
 import { labels, type Template } from '../../labels.ts';
 
 // Translate the whole sentence, including the unit. Some languages put
@@ -9,6 +9,8 @@ export function stakingTime(t: Display['t'], format: Display['format']) {
   return {
     when: (hours: number) => hours <= 1 ? t('in about an hour') : hours < 48
       ? format('in about {0} hours', hours) : format('in about {0} days', days(hours)),
+    next: (hours: number) => hours <= 1 ? t('next in about an hour') : hours < 48
+      ? format('next in about {0} hours', hours) : format('next in about {0} days', days(hours)),
     long: (hours: number) => hours <= 1 ? t('About an hour') : hours < 48
       ? format('About {0} hours', hours) : format('About {0} days', days(hours)),
     returned: (hours: number) => hours <= 1 ? t('They return to your balance in about an hour') : hours < 48
@@ -26,6 +28,8 @@ export function stakingTime(t: Display['t'], format: Display['format']) {
 // Native checks and Orien Network's validator diagnostics arrive as sentences.
 // Only substitute captured data, keeping exact values and unknown messages.
 const diagnostics: [RegExp, Template][] = [
+  [/^Your validator needs version 1\.13\.2 first\. It's on (\S+)\.$/, "Your validator needs version 1.13.2 first. It's on {0}."],
+  [/^Only the first ([0-9.,]+) ORN adds room right now\.$/, 'Only the first {0} ORN adds room right now.'],
   [/^Only ([0-9.,]+) ORN fits\.$/,
     'Only {0} ORN fits.'],
   [/^The last checkpoint shows ([0-9.,]+) behind that validator\. Coins staked since then can be released after the next one\.$/,
@@ -40,10 +44,6 @@ const diagnostics: [RegExp, Template][] = [
     '{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.'],
   [/^Miners in (\d+) of (\d+) reports could not reach this validator at (\S+) this hour\. Open that port to everyone, and allow enough connections for all of them\.$/,
     'Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.'],
-  [/^New: it has been a validator for (\d+) checkpoint\(s\)\. It needs (\d+) to show it keeps up\.$/,
-    'New validator. It has served at {0} of the {1} checkpoints needed to assess reliability.'],
-  [/^Agreed on only (\d+) of its last (\d+) checkpoints\. It is often offline or behind\.$/,
-    'It agreed on {0} of the last {1} checkpoints. It is often offline or behind.'],
   [/^It runs release (\S+); the newest is (\S+)\. Update it with `orien update`\.$/,
     'It runs {0}. The latest version is {1}. Run orien update.'],
   [/^Its own stake is ([0-9.,]+) ORN, under the ([0-9.,]+) ORN a validator needs\. Coins behind it would earn nothing\.$/,
@@ -55,6 +55,10 @@ const diagnostics: [RegExp, Template][] = [
   [/^Its commission rises from ([0-9.,]+)% to ([0-9.,]+)% with epoch (\d+)\. Staking opens again once it has\.$/,
     'The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.'],
 ];
+
+export function checkText({ label, values }: CheckLine, t: Display['t'], format: Display['format']) {
+  return values ? format(label as Template, ...values) : t(label);
+}
 
 /** Says that a validator has no room for what is about to go behind it. */
 export function crowdedMessage(crowded: { full: true } | { full: false; room: string }, t: Display['t'], format: Display['format']) {

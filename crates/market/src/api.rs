@@ -921,6 +921,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())
         .route("/api/market/validators", get(crate::validators::list).options(open_preflight))
+        .route("/api/market/validators/stopped", get(crate::validator_stops::list).options(open_preflight))
         .route("/api/explorer/overview", get(crate::explorer::overview))
         .route("/api/explorer/checkpoints", get(crate::explorer::checkpoints))
         .route("/api/explorer/checkpoints/{epoch}", get(crate::explorer::checkpoint))
@@ -1145,7 +1146,7 @@ async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let listings = store.listings_of(id)?;
     let unread = store.unread(id)?;
     let notices = store.unseen_notices(id)?;
-    let room_read = store.room_read(id)?;
+    let room_read = store.room_read_past_spins(id)?;
     // Groups apart: apps from before group chats couldn't clear them.
     let group_unread = store.groups_unread(id)?;
     Ok(Json(json!({ "account": account, "listings": listings, "unread": unread, "notices": notices, "room_read": room_read, "group_unread": group_unread }))

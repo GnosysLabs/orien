@@ -32,7 +32,7 @@
   const status = $derived(snapshot.loading ? 'Connecting' : snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected'
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
   // Rigs mining for this person, from the Market (the iPhone itself never mines).
-  const rate = $derived(!settings.hidden && miner && miner.total > 0 ? hashrate(miner.total) : undefined);
+  const rate = $derived(!settings.hidden && miner?.ready && miner.total > 0 ? hashrate(miner.total) : undefined);
   const staked = $derived(!settings.hidden ? snapshot.overview.staked : null);
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);

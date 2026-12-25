@@ -123,9 +123,18 @@ export function checkFleet(fleet: Fleet) {
   return fleet;
 }
 
+/** Whether reads of the rigs have failed for long enough, since `failing`, that the last answer no longer counts. */
+export function lostRigs(failing: number | undefined, now: number) {
+  return failing !== undefined && now - failing > 25_000;
+}
+
 // Wallet and CLI can report the same machine. Prefer the mining, online,
 // then most recent entry. Two untagged rigs with identical names can be distinct.
-export function machines(fleet: Fleet, local: Status | undefined, now: number) {
+// The Market says which rigs are online, by its own clock. That stands until its
+// next answer: a reading is not aged here, or rigs would drop out of the total
+// while the window is in the background and climb back in afterwards. `lost` is
+// for when the Market has not answered for a while.
+export function machines(fleet: Fleet, local: Status | undefined, now: number, lost = false) {
   const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
   const score = (r: Rig) => (r.mining ? 2 : 0) + Number(r.online);
   const tags = new Map(fleet.rigs.filter(r => r.machine).map(r => [named(r), r.machine]));
@@ -143,7 +152,7 @@ export function machines(fleet: Fleet, local: Status | undefined, now: number) {
     if (rig.id === fleet.this && local) {
       rig = { ...rig, online: true, mining: speed(local) > 0, threads: local.threads,
         tries_per_second: speed(local), last_seen: Math.floor(now / 1000) };
-    } else if (!rig.last_seen || !rig.online || now / 1000 - rig.last_seen > (fleet.online_for || 20) + 3) {
+    } else if (lost || !rig.online) {
       rig = { ...rig, online: false, mining: false, tries_per_second: 0 };
     }
     const tag = rig.machine || tags.get(named(rig));

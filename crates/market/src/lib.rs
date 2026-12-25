@@ -80,6 +80,7 @@ pub mod trades_goal;
 pub mod traffic;
 pub mod validator_pages;
 mod validator_health;
+pub mod validator_stops;
 pub mod validators;
 pub mod vaults;
 pub mod wallets;

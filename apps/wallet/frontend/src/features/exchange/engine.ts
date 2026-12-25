@@ -251,6 +251,11 @@ export const engineTexts = [
   '{0} keeps saving its settings file. Close {0}, then try again.',
   'Use the line under Another app instead.',
   'Remove "orien" in that app\'s own settings.',
+  // alerts/stops.rs, and the bell: a validator the person staked behind stopped
+  '{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.',
+  '{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.',
+  'A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.',
+  'A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.',
 ] as const;
 
 type Labels = Pack['labels'];

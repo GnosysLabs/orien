@@ -36,26 +36,55 @@ export interface Listed {
   account: string; address: string; own_stake: string; staked_behind: string; backers: number; room: string;
   commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
+  /** The release it runs, if it says. */
+  release?: string | null;
 }
-export interface Directory { epoch: number; open: boolean; validators: Listed[] }
+export interface Directory { epoch: number; open: boolean; min_stake?: string; validators: Listed[]; /** The newest release any listed validator runs. */ newest_release?: string | null }
 
-/** Keep the owner and existing positions out of the discovery lists. */
-export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefined, wallet: string, directory: Listed[]) {
+/** Passes every check but the one for room. */
+const onlyFull = (v: Listed) => v.checks.some(c => c.id === 'room' && !c.ok) && v.checks.every(c => c.ok || c.id === 'room');
+
+/**
+ * Keep the owner and existing positions out of the discovery lists. Full
+ * validators stay in the main list, after the ones with room; only those
+ * that fail another check are unavailable.
+ */
+export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefined, wallet: string, directory: Listed[],
+  room: (account: string) => bigint | undefined = () => undefined) {
   const held = now?.behind.map(b => b.validator) ?? [];
   const excluded = new Set([wallet, now?.address ?? wallet, ...held]);
   const size = (v: Listed) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
   const others = directory.filter(v => !excluded.has(v.account))
     .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+  const shown = others.filter(v => v.stakeable || onlyFull(v));
+  const open = shown.filter(v => v.stakeable && room(v.account) !== 0n);
   return {
-    accounts: [...held, ...others.filter(v => v.stakeable).map(v => v.account)],
-    unavailable: others.filter(v => !v.stakeable).map(v => v.account),
+    accounts: [...held, ...[...open, ...shown.filter(v => !open.includes(v))].map(v => v.account)],
+    unavailable: others.filter(v => !shown.includes(v)).map(v => v.account),
   };
 }
 
-export interface Checked { caution: string | null; fee?: string }
+export interface Checked {
+  caution: string | null; fee?: string;
+  /** For 'add': the room behind the wallet's own validator, now and with the amount added. */
+  room?: { before: string; after: string } | null;
+  /** For 'add', in whole ORN: how much more still adds room, and how much more still earns. */
+  helps?: string; fits?: string;
+  own?: OwnNode | null;
+}
+/** What this wallet's own validator says about itself. */
+export interface OwnNode {
+  release: string | null;
+  /** Null from a release that can't say. */
+  updates_itself: boolean | null;
+  /** Why nothing can be added to its stake right now. */
+  issue: string | null;
+}
 export interface Sent { earlier?: boolean }
 export type Order =
   | { action: 'stake' | 'unstake'; validator: string; amount: string }
+  /** More of the wallet's own stake, on the validator it runs. Without an amount, only asks whether and how much. */
+  | { action: 'add'; amount?: string }
   | { action: 'commission'; percent: string };
 
 export interface ValidatorPage {
@@ -73,6 +102,26 @@ export interface Stakes {
   save?(account: string, page: { name: string; bio: string; website: string }): Promise<ValidatorPage>;
   picture?(account: string, data: string): Promise<ValidatorPage>;
   removePicture?(account: string): Promise<ValidatorPage>;
+}
+
+/**
+ * Asks for the outcome of an order while its amount is being typed: once the
+ * typing pauses, and only the latest answer counts.
+ */
+export function previewer(check: (order: Order) => Promise<Checked>, shown: (result: Checked) => void, failed: (reason: unknown) => void, pause = 400) {
+  let turn = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => { turn++; clearTimeout(timer); };
+  return {
+    cancel,
+    ask(order: Order) {
+      cancel();
+      const mine = turn;
+      timer = setTimeout(() => check(order).then(
+        result => { if (mine === turn) shown(result); },
+        reason => { if (mine === turn) failed(reason); }), pause);
+    },
+  };
 }
 
 // Amounts are counted in whole units (a billionth of an ORN), never as
@@ -101,7 +150,6 @@ export const failing: Record<string, Label> = {
   sync: 'Out of sync.',
   public: 'Public access is limited.',
   suspended: 'Voting power suspended.',
-  agreeing: 'It is new, or it has missed recent checkpoints.',
   current: 'It runs an old release.',
   chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
   room: 'This validator is full.',
@@ -131,6 +179,35 @@ export function directoryRateSet(listed?: Listed): boolean | null {
 export function checkLabel(check: Check, status: boolean | null): Label | undefined {
   if (!check.ok && check.id === 'priced' && status !== false) return 'The commission status is temporarily unavailable.';
   return (check.ok ? passing : failing)[check.id];
+}
+
+export interface CheckLine { label: Label; values?: string[]; waiting?: boolean }
+
+/**
+ * A check in the app's own words, with its numbers. A new validator has to be
+ * part of a few checkpoints before it is offered: that is a wait (`waiting`),
+ * not a fault, so it reads differently from one that missed checkpoints.
+ */
+export function checkLine(check: Check, listed: Listed | undefined, status: boolean | null): CheckLine | undefined {
+  if (check.id === 'agreeing' && !check.ok) {
+    const { served = 0, agreed = served } = listed ?? {};
+    if (agreed < served) return { label: 'Missed {0} of its last {1} checkpoints.', values: [String(served - agreed), String(served)] };
+    // How many it needs is the Market's to say (SERVED_ENOUGH in crates/market/src/validators.rs).
+    const fresh = /^New: it has been a validator for (\d+) checkpoint\(s\)\. It needs (\d+) /.exec(check.says);
+    return fresh ? { label: 'New validator: {0} of {1} hourly checkpoints done.', values: fresh.slice(1), waiting: true }
+      : { label: 'It has not been one of the validators in the last day.' };
+  }
+  const label = checkLabel(check, status);
+  return label && { label };
+}
+
+/**
+ * Whether this wallet's validator was staked this hour and joins at the next
+ * checkpoint. Until then the network doesn't list it, so it can't be managed.
+ */
+export function joining(now: Staking | undefined, directory?: Directory): boolean {
+  if (!now?.agreed || now.own || !now.own_stake?.fresh) return false;
+  return (toUnits(now.own_stake.amount) ?? 0n) >= BigInt(directory?.min_stake || '0');
 }
 
 // Some miners fail to connect now and then wherever they mine from, so the
@@ -195,6 +272,57 @@ export function healthRows(v?: Listed, all = false) {
   }
   if (all && v.served && v.agreed != null) count('Checkpoint participation', v.agreed, v.served, false);
   return rows;
+}
+
+/** What a stopped validator means for the ORN someone has behind it. It has no {0} when nobody named the validator. */
+export function stoppedLabel(why: 'left' | 'down' | undefined, named: boolean): Label {
+  if (named) return why === 'left' ? '{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.' : '{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.';
+  return why === 'left' ? 'A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.' : 'A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.';
+}
+
+/** Updates a validator set up as the guide says, and starts it again. */
+export const updateCommand = 'sudo -u orien /home/orien/.orien/bin/orien update && sudo systemctl restart orien-validator';
+
+/** Compares two releases by their numbers: 1.9.0 is older than 1.13.2. */
+function compareReleases(a: string, b: string): number {
+  const [x, y] = [a, b].map(release => release.split('.').map(part => parseInt(part, 10) || 0)) as [number[], number[]];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const difference = (x[i] ?? 0) - (y[i] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+const needed = /^Your validator needs version (\d[\d.]*\d) first\./;
+/** Whether more stake waits for the validator to be updated. */
+export const outdated = (issue: string | null | undefined) => !!issue && needed.test(issue);
+
+export interface VersionLine {
+  label?: Label; values?: string[];
+  /** The version it runs, where the sentence doesn't name it. */
+  running?: string;
+  /** Whether to show the command that updates it. */
+  command?: boolean;
+}
+
+/** What to say about the version this wallet's validator runs. Undefined until something is known. */
+export function versionLine(own: OwnNode | null | undefined, listed?: Listed, newestSeen?: string | null): VersionLine | undefined {
+  const running = own?.release ?? listed?.release ?? undefined;
+  const wanted = needed.exec(own?.issue ?? '')?.[1];
+  const newest = [newestSeen, wanted].filter(release => !!release).reduce<string | undefined>((most, release) =>
+    !most || compareReleases(release!, most) > 0 ? release! : most, undefined);
+  const unsaid: VersionLine = { label: "Most validators update themselves. If yours doesn't, run this on its server:", command: true };
+  if (!running) return wanted ? unsaid : own ? { label: "Your validator isn't answering right now." } : undefined;
+  if (!newest) return { running };
+  if (compareReleases(running, newest) >= 0) return { label: 'Version {0}, up to date', values: [running] };
+  // Without the validator's own answer, whether it updates itself isn't known yet.
+  if (!own) return { running };
+  if (own.updates_itself === null) return { ...unsaid, running };
+  if (!own.updates_itself) return { label: 'Version {0}. Update needed.', values: [running], command: true };
+  // Orien Network fails this check once the newest release has been out for a day.
+  const late = !!listed?.release && listed.checks.some(check => check.id === 'current' && !check.ok);
+  return late ? { label: 'Yours should have updated by now.', running, command: true }
+    : { label: 'Version {0} is out. Yours will update itself soon.', values: [newest] };
 }
 
 export function website(listed: Listed | undefined): string | null {

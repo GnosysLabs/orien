@@ -9,7 +9,7 @@
   import { banner, video } from '../../services/community.ts';
   import { messageText, wheelWin, type Message, type Messenger, type Person } from '../../services/messages.ts';
   import { emojiCount, mentionsOf, messageWords, type Panel } from './model.ts';
-  import Avatar from './Avatar.svelte';
+  import Mention from './Mention.svelte';
   import Picture from './Picture.svelte';
   import PostCard from './PostCard.svelte';
   import YouTube from './YouTube.svelte';
@@ -76,9 +76,7 @@
 
 {#snippet body()}
   <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as { text, url, person }}
-    {#if person}{@const still = !!(person.bot || person.pet)}<svelte:element this={still ? 'span' : 'button'} class="mention" class:me={!!viewer && person.id === viewer}
-      title={still ? undefined : '@' + person.name} role={still ? undefined : 'button'} onclick={still ? undefined : () => open({ kind: 'profile', person })}><Avatar name={person.name} id={person.id} file={person.picture}
-        kind={person.bot ? 'room' : 'direct'} look={null} load={picture} size={18} pet={person.pet}/><bdi>{person.name}</bdi></svelte:element>{:else if url}<button class="link" onclick={() => open({ kind: 'link', url })}>{url}</button>{:else}{text}{/if}
+    {#if person}<Mention {person} me={!!viewer && person.id === viewer} {picture} open={person.bot || person.pet ? undefined : () => open({ kind: 'profile', person })}/>{:else if url}<button class="link" onclick={() => open({ kind: 'link', url })}>{url}</button>{:else}{text}{/if}
   {/each}</span>
   {#if translation}
     <button class="translate" onclick={() => original = !original}><Globe size={11}/>{#if original}<span>{t('Show translation')}</span>{:else}<span>{t('Translated')}</span><span class="dot">·</span><span>{t('Show original')}</span>{/if}</button>
@@ -163,18 +161,6 @@
   .link { color: var(--accent); text-align: left; }
   .link:hover { opacity: .75; }
   .link:focus-visible { background: var(--selected); border-radius: 4px; }
-  /* Someone named: a pill with their face and name, as on the phone. It is made of the
-     bubble's own text colour, so it reads on every theme and bubble skin. */
-  .mention { display: inline-flex; align-items: center; gap: 5px; vertical-align: bottom; max-width: 100%; margin: 0 1px -1px; padding: 1px 8px 1px 2px; border: 0; border-radius: 999px;
-    background: color-mix(in srgb, currentColor 15%, transparent); color: inherit; font: inherit; font-size: .93em; font-weight: 600; line-height: 1.35; text-align: left; white-space: nowrap; }
-  .mention bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .mention.me { background: color-mix(in srgb, currentColor 32%, transparent); }
-  /* The skins that are dark on every theme (looks.css): OrienBot's mark stays dark on its light face. */
-  :global(:is(.look-stars, .look-twinkle, .look-deepsky, .look-goldleaf, .look-rain)) .mention { --background: #14121f; --accent: var(--ink); }
-  button.mention { cursor: pointer; }
-  button.mention:hover { background: color-mix(in srgb, currentColor 23%, transparent); }
-  button.mention.me:hover { background: color-mix(in srgb, currentColor 40%, transparent); }
-  button.mention:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .translate { display: flex; align-items: center; gap: 5px; width: fit-content; height: calc(22px * var(--chat-text, 1)); margin-top: 6px; padding: 0 9px; white-space: nowrap;
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; background: none; color: inherit; opacity: .75; font: inherit; font-size: calc(11.5px * var(--chat-text, 1)); cursor: pointer; }
   .translate :global(svg) { flex: none; }

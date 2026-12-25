@@ -33,7 +33,7 @@ use orien_ledger::versions::{Lag, MOST_NOTICES, Notice, Release, Version};
 use orien_ledger::work::Math;
 use orien_ledger::{
     Accepted, AccountId, Applied, Certificate, Committee, Confirmation, Genesis, Income, Kind, Order, Proofs, Reject,
-    SignedBy, SignedOrder, State, Vote, confirmation_item,
+    SignedBy, SignedOrder, State, Validator, Vote, confirmation_item, sign_stake_proof,
 };
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
@@ -70,6 +70,9 @@ pub struct NodeConfig {
     /// The unit of every wait while closing an epoch. A round's proposer is
     /// given six of them; later rounds get more.
     pub close_pace: Duration,
+    /// How long a validator that is behind may ask this one how the same
+    /// epoch ended before its answers come less and less often.
+    pub catch_up_grace: Duration,
     /// How many seconds a proposed checkpoint's time may differ from this
     /// validator's clock.
     pub clock_tolerance: u64,
@@ -119,6 +122,9 @@ pub struct NodeConfig {
     /// stops on a fault, so that the service starting it again brings it
     /// back, instead of it running on unable to answer. Off in tests.
     pub exit_on_fault: bool,
+    /// Whether whoever runs this validator has it install new releases by
+    /// itself. It does nothing here but answer those who ask.
+    pub updates_itself: bool,
 }
 
 /// How many connections a validator takes, and how long it waits on them.
@@ -160,6 +166,10 @@ pub struct ConnectionStats {
     pub total_limit: u64,
     pub address_limit: u64,
     pub wallet_probe_refused: u64,
+    /// Old checkpoints held back from an address that has had many.
+    pub history_refused: u64,
+    /// Validators behind, told to wait before they try the same again.
+    pub catch_up_refused: u64,
     pub accept_errors: u64,
     pub clone_errors: u64,
     pub thread_errors: u64,
@@ -231,12 +241,28 @@ const HISTORY_READS: u64 = 16;
 /// Checkpoints newer than this many epochs are never held back: following
 /// the network takes only those.
 const RECENT_EPOCHS: u64 = 24;
+/// How many addresses' share one address range gets in a day, asking as
+/// releases before 1.13.1 did. Some of those start the whole download over
+/// every few seconds, and a provider can give each try another address.
+const RANGE_SHARE: u64 = 4;
 
 /// How many old checkpoints each address has asked for today.
 #[derive(Default)]
 pub struct HistoryReads {
     day: u64,
     asked: HashMap<IpAddr, u64>,
+    /// The same by address range, for older releases only: they ask for
+    /// more than `CHECKPOINTS_PAGE` at once.
+    ranges: HashMap<IpAddr, u64>,
+}
+
+/// The first `v4` or `v6` bits of an address, for counting the addresses
+/// that share them together.
+fn range_of(address: IpAddr, v4: u32, v6: u32) -> IpAddr {
+    match address.to_canonical() {
+        IpAddr::V4(address) => IpAddr::V4((u32::from(address) >> (32 - v4) << (32 - v4)).into()),
+        IpAddr::V6(address) => IpAddr::V6((u128::from(address) >> (128 - v6) << (128 - v6)).into()),
+    }
 }
 
 impl HistoryReads {
@@ -250,19 +276,82 @@ impl HistoryReads {
         if day != self.day {
             self.day = day;
             self.asked.clear();
+            self.ranges.clear();
         }
+        let share = HISTORY_READS * epoch;
+        let page = u64::from(max.min(CHECKPOINTS_PAGE));
         // One home or server has a whole range of IPv6 addresses.
-        let from = match from {
-            IpAddr::V6(address) if address.to_ipv4_mapped().is_none() => {
-                IpAddr::V6((u128::from(address) >> 64 << 64).into())
-            }
-            address => address,
-        };
-        let asked = self.asked.entry(from).or_default();
-        if *asked >= HISTORY_READS * epoch {
+        let asked = self.asked.entry(range_of(from, 32, 64)).or_default();
+        if *asked >= share {
             return false;
         }
-        *asked += u64::from(max.min(CHECKPOINTS_PAGE));
+        if max > CHECKPOINTS_PAGE {
+            let range = self.ranges.entry(range_of(from, 16, 40)).or_default();
+            if *range >= RANGE_SHARE * share {
+                return false;
+            }
+            *range += page;
+        }
+        *asked += page;
+        true
+    }
+}
+
+/// How long a validator that is behind may ask how the same epoch ended as
+/// often as it likes. One that is only catching up needs seconds.
+const CATCH_UP_GRACE: Duration = Duration::from_secs(2 * 60);
+/// The longest it then waits for the next answer. One whose operator has
+/// just repaired it waits this long at most.
+const CATCH_UP_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How many of these to keep in mind before the stale ones are dropped.
+const CATCH_UPS_KEPT: usize = 4096;
+
+/// Who has been asking how an epoch ended, over and over. Each answer has a
+/// validator that is behind fetch every checkpoint since and the latest
+/// state. One that can do nothing with them, such as one on a release from
+/// before the network's rules changed, asks again at once, for ever.
+pub struct CatchUps {
+    grace: Duration,
+    /// By address and the epoch asked about.
+    asked: HashMap<(IpAddr, u64), Asked>,
+}
+
+/// When an address first and last asked about an epoch, and was last told.
+struct Asked {
+    first: Instant,
+    last: Instant,
+    told: Instant,
+}
+
+impl CatchUps {
+    pub fn new(grace: Duration) -> CatchUps {
+        CatchUps { grace, asked: HashMap::new() }
+    }
+
+    /// Whether `from`, still in `epoch`, may be told at `now` that the
+    /// network has moved on. For `grace` it always is. From then on it waits
+    /// for a quarter of the time it has been at it, so what holds back one
+    /// that can't be helped costs one that can little. Asking about a later
+    /// epoch, or after a long silence, starts afresh.
+    pub fn allow(&mut self, from: IpAddr, epoch: u64, now: Instant) -> bool {
+        let stale = |asked: &Asked| now.saturating_duration_since(asked.last) >= 2 * CATCH_UP_WAIT;
+        if self.asked.len() >= CATCH_UPS_KEPT {
+            self.asked.retain(|_, asked| !stale(asked));
+            if self.asked.len() >= CATCH_UPS_KEPT {
+                self.asked.clear();
+            }
+        }
+        let fresh = || Asked { first: now, last: now, told: now };
+        let asked = self.asked.entry((from.to_canonical(), epoch)).or_insert_with(fresh);
+        if stale(asked) {
+            *asked = fresh();
+        }
+        asked.last = now;
+        let trying = now.saturating_duration_since(asked.first);
+        if trying >= self.grace && now.saturating_duration_since(asked.told) < (trying / 4).min(CATCH_UP_WAIT) {
+            return false;
+        }
+        asked.told = now;
         true
     }
 }
@@ -280,6 +369,7 @@ impl NodeConfig {
             durable: true,
             key_reserve: 128,
             close_pace: Duration::from_millis(500),
+            catch_up_grace: CATCH_UP_GRACE,
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
             check_every: Duration::from_secs(30),
@@ -293,6 +383,7 @@ impl NodeConfig {
             release_version: None,
             notices: Vec::new(),
             exit_on_fault: false,
+            updates_itself: false,
         }
     }
 }
@@ -448,6 +539,7 @@ struct Shared {
     longest_log: u64,
     admission: Mutex<Admission>,
     history_reads: Mutex<HistoryReads>,
+    catch_ups: Mutex<CatchUps>,
     idle: Duration,
     next_connection: AtomicU64,
     /// The addresses the current validators' names stand for, looked up
@@ -1281,6 +1373,11 @@ struct Core {
     closing: Arc<AtomicBool>,
     tree: KeyTree,
     leaves: LeafCounter,
+    /// The last proof given that this validator backs a stake, to answer the
+    /// same question again without signing (see `Core::stake_proof`).
+    stake_proof: Option<(AccountId, Validator, TreeSignature)>,
+    /// See `NodeConfig::updates_itself`.
+    updates_itself: bool,
     /// A key tree built to replace `tree`, with its secret. It is named in
     /// this validator's closing statements until a checkpoint adopts it.
     next_key: Option<(ValidatorKey, KeyTree)>,
@@ -2518,6 +2615,8 @@ impl Core {
                 operators: self.operators.get_or_insert_with(|| self.start.operators()).clone(),
             },
             Request::Release => Response::Release(env!("CARGO_PKG_VERSION").to_string()),
+            Request::StakeProof(id) => self.stake_proof(&id),
+            Request::UpdatesItself => Response::UpdatesItself(self.updates_itself),
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(
@@ -2529,6 +2628,34 @@ impl Core {
             | Request::SubmitShare(_)
             | Request::Close { .. } => Response::Invalid("not a query".into()),
         }
+    }
+
+    /// The proof that this validator backs `account`'s stake, for the
+    /// account's wallet to add to it. The first stake order carried the same
+    /// one, for all to see, but no validator keeps an epoch's orders once the
+    /// epoch is over.
+    ///
+    /// Safe to give to anyone: it is good for that account alone, at the
+    /// address its stake already names, and is made with the one-time key set
+    /// apart for it (`STAKE_PROOF_LEAF`), which gives the same signature
+    /// every time. Nothing the asker sends is signed.
+    fn stake_proof(&mut self, account: &AccountId) -> Response {
+        let named = self.state.account(account).and_then(|account| account.validator.as_ref());
+        let Some(named) = named.filter(|named| named.root == self.tree.root() && named.height == self.tree.height()) else {
+            return Response::StakeProof(None);
+        };
+        // A stake order names the key tree, and would put this one back if it
+        // became final after a checkpoint had replaced it: the validator
+        // would then lose its place, signing with a key nobody lists.
+        if self.next_key.is_some() || self.building_key {
+            return Response::Unavailable("this validator is about to change its signing keys".into());
+        }
+        let known = self.stake_proof.as_ref().is_some_and(|(id, validator, _)| id == account && validator == named);
+        if !known {
+            let proof = sign_stake_proof(&self.tree, self.committee.network(), account, &named.address);
+            self.stake_proof = Some((*account, named.clone(), proof));
+        }
+        Response::StakeProof(self.stake_proof.clone().map(|(_, validator, proof)| (validator, proof)))
     }
 
     /// The checkpoint that closed `epoch`, with its proof, if it is on disk.
@@ -2635,7 +2762,16 @@ fn serve_requests(
                     !shared.history_reads.lock().unwrap().allow(from, first, max, epoch, day)
                 } =>
             {
+                shared.admission.lock().unwrap().stats.history_refused += 1;
                 Response::Unavailable("this address has had the old checkpoints many times today".into())
+            }
+            // The asker takes this for no answer, and fetches nothing.
+            Ok(Request::Sync { epoch, .. })
+                if epoch < shared.committee().epoch()
+                    && !shared.catch_ups.lock().unwrap().allow(from, epoch, Instant::now()) =>
+            {
+                shared.admission.lock().unwrap().stats.catch_up_refused += 1;
+                Response::Unavailable("this epoch is over, as this address has been told many times".into())
             }
             Ok(request) => {
                 held = false;
@@ -3446,6 +3582,7 @@ impl Node {
             longest_log: config.genesis.epoch_payments.saturating_mul(4).max(LONG_LOG),
             admission: Mutex::new(Admission::new(config.limits)),
             history_reads: Mutex::default(),
+            catch_ups: Mutex::new(CatchUps::new(config.catch_up_grace)),
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
@@ -3462,6 +3599,8 @@ impl Node {
             closing,
             tree,
             leaves,
+            stake_proof: None,
+            updates_itself: config.updates_itself,
             next_key,
             building_key: false,
             data_dir,
@@ -3939,6 +4078,57 @@ mod tests {
         while reads.allow("2001:db8::1".parse().unwrap(), 0, 64, epoch, 2) {}
         assert!(!reads.allow("2001:db8::2".parse().unwrap(), 0, 64, epoch, 2));
         assert!(reads.allow("2001:db8:0:1::1".parse().unwrap(), 0, 64, epoch, 2));
+    }
+
+    #[test]
+    fn older_releases_changing_addresses_share_what_their_range_gets() {
+        let mut reads = HistoryReads::default();
+        let epoch = 10 * u64::from(CHECKPOINTS_PAGE);
+        let address = |n: u32| IpAddr::from([112, 64, (n >> 8) as u8, n as u8]);
+        // A new address for every page.
+        let mut pages = 0;
+        while reads.allow(address(pages), 0, 64, epoch, 1) {
+            pages += 1;
+        }
+        assert_eq!(u64::from(pages), RANGE_SHARE * HISTORY_READS * 10);
+        assert!(!reads.allow(address(60_000), 0, 64, epoch, 1));
+        // Following the network, a current release there, an older one
+        // elsewhere and the next day are as ever.
+        assert!(reads.allow(address(60_000), epoch - RECENT_EPOCHS, 64, epoch, 1));
+        assert!(reads.allow(address(60_000), 0, CHECKPOINTS_PAGE, epoch, 1));
+        assert!(reads.allow("112.65.0.1".parse().unwrap(), 0, 64, epoch, 1));
+        assert!(reads.allow(address(60_000), 0, 64, epoch, 2));
+    }
+
+    #[test]
+    fn a_validator_stuck_in_one_epoch_is_answered_less_and_less_often() {
+        let mut catch_ups = CatchUps::new(CATCH_UP_GRACE);
+        let (stuck, other): (IpAddr, IpAddr) = ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap());
+        let start = Instant::now();
+        // It asks once a second for a day.
+        let told: Vec<u64> =
+            (0..86_400).filter(|at| catch_ups.allow(stuck, 932, start + Duration::from_secs(*at))).collect();
+        let grace = CATCH_UP_GRACE.as_secs();
+        assert!(told[..grace as usize].iter().copied().eq(0..grace), "at first it is always told");
+        assert!(told.len() < grace as usize + 300, "{} answers", told.len());
+        // Never longer than this, so once repaired it is soon back.
+        assert!(told.windows(2).all(|pair| pair[1] - pair[0] <= CATCH_UP_WAIT.as_secs()));
+        // Nor long next to the time it has been trying.
+        assert!(told.windows(2).all(|pair| pair[1] - pair[0] <= pair[1] / 4 + 1));
+        let now = start + Duration::from_secs(told.last().unwrap() + 1);
+        assert!(!catch_ups.allow(stuck, 932, now));
+        // Another validator, and this one once it has got further, are not
+        // held back.
+        assert!(catch_ups.allow(other, 932, now));
+        assert!(catch_ups.allow(stuck, 933, now));
+        // One that was off for a while starts afresh.
+        let later = now + 2 * CATCH_UP_WAIT;
+        assert!((0..grace).all(|at| catch_ups.allow(stuck, 932, later + Duration::from_secs(at))));
+        // Made-up epochs do not pile up.
+        for epoch in 0..3 * CATCH_UPS_KEPT as u64 {
+            catch_ups.allow(other, epoch, later);
+        }
+        assert!(catch_ups.asked.len() <= CATCH_UPS_KEPT);
     }
 
     #[test]

@@ -4,7 +4,7 @@ import { rewards, chime, enabled } from './rewards.ts';
 import {
   append, cursor, freshPosts, lit, peopleOnly, unseenPosts, problem, ready, unlit, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
-  type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
+  type List, type Look, type MessageTarget, type Named, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
 } from '../../services/community.ts';
 import { postingTip } from '../../services/posting.ts';
@@ -248,6 +248,21 @@ export class FeedState {
   cardNow(name: string): Card | undefined { return this.cards.get(name.toLowerCase())?.done; }
   /** Forget a card that changed (a follow), so the next one reads it fresh. */
   forgetCard(name: string) { this.cards.delete(name.toLowerCase()); }
+
+  /** Whom an @ in the composer offers at once: in a reply, whoever it answers (`to`), the
+   *  post's author and the others who replied, the latest first; then those on screen. */
+  near(parent?: number, to?: number): Person[] {
+    const posts = [...this.spotlit, ...this.posts];
+    const replies = parent ? this.replies[parent]?.items.filter(visible) ?? [] : [];
+    return [replies.find(r => r.id === to), posts.find(p => p.id === parent), ...[...replies].reverse(), ...posts]
+      .flatMap(p => p?.author?.name ? [p.author] : []);
+  }
+  /** Someone a post names, from their name alone: as they're shown on screen, if they are. */
+  known(name: string): Named {
+    const find = name.toLowerCase();
+    const seen = [...(this.you ? [this.you] : []), ...this.near(), ...Object.values(this.replies).flatMap(r => r.items.flatMap(p => p.author ?? []))];
+    return seen.find(p => p.name?.toLowerCase() === find) ?? { name };
+  }
 
   picture = (name: string): Promise<string> => {
     const old = this.memory.gifs.cachedImage(name) ?? this.pictures.get(name);

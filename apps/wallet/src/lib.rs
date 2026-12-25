@@ -2262,8 +2262,10 @@ async fn staking_send(
         let _ = vault::keys(&dir, &wallet_file, password.as_deref());
         let client = connect(&genesis)?;
         let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        asked.sendable()?;
         staking::check(&client, &address, &asked, balance, GENESIS)?;
-        let sent = send::send_order(&client, &mut wallet, money::fees(GENESIS), asked.kind, asked.to, asked.amount);
+        let kind = asked.order(&client, &address)?;
+        let sent = send::send_order(&client, &mut wallet, money::fees(GENESIS), kind, asked.to, asked.amount);
         if let Ok(sent) = &sent {
             record_sent(&dir, &address.to_string(), sent);
         }

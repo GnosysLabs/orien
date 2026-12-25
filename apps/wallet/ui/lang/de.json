@@ -1194,6 +1194,22 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden.",
   "_patterns": [
     [
+      "^(.+) is no longer a validator\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} ist kein Validator mehr. Deine ORN dahinter verdienen nichts mehr. Entstake sie, um woanders zu staken."
+    ],
+    [
+      "^(.+) has been down for a day\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} ist seit einem Tag offline. Deine ORN dahinter verdienen nichts mehr. Entstake sie, um woanders zu staken."
+    ],
+    [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "Neuer Validator: {0} von {1} stündlichen Checkpoints geschafft."
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "Hat {0} der letzten {1} Checkpoints verpasst."
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden, oder sende höchstens {0} SOL."
     ],
@@ -1480,6 +1496,26 @@
     [
       "^Only ([0-9.,]+) ORN fits\\.$",
       "Nur {0} ORN passen noch."
+    ],
+    [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Dein Validator braucht zuerst Version 1.13.2. Er läuft mit {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Nur die ersten {0} ORN schaffen gerade Platz."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Version {0}, aktuell"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Version {0} ist da. Deiner aktualisiert sich bald selbst."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Version {0}. Aktualisierung nötig."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3934,7 +3970,8 @@
   "Stake": "Staken",
   "ORN staked": "ORN gestaked",
   "Wallets can't reach it.": "Wallets können ihn nicht erreichen.",
-  "It is new, or it has missed recent checkpoints.": "Er ist neu oder hat kürzlich Checkpoints verpasst.",
+  "It has not been one of the validators in the last day.": "In den letzten 24 Stunden war er kein Validator.",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "Dein Validator kommt beim nächsten Checkpoint dazu, innerhalb einer Stunde. Dann kannst du ihn hier verwalten.",
   "It runs an old release.": "Er läuft mit einer alten Version.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Er gehört nicht zu den Validatoren dieser Stunde, daher würden ORN hinter ihm nichts verdienen.",
   "This validator is full.": "Dieser Validator ist voll.",
@@ -3952,8 +3989,20 @@
   "It has a name.": "Er hat einen Namen.",
   "No commission raise is on the way.": "Keine Provisionserhöhung steht an.",
   "This validator has stopped. Unstake to get your ORN back.": "Dieser Validator hat aufgehört. Entstake, um deine ORN zurückzubekommen.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Ein Validator, hinter dem du gestaked hast, ist nicht mehr dabei. Deine ORN dort verdienen nichts mehr. Entstake sie, um woanders zu staken.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Ein Validator, hinter dem du gestaked hast, ist seit einem Tag offline. Deine ORN dort verdienen nichts mehr. Entstake sie, um woanders zu staken.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Er gehört nicht zu den Validatoren dieser Stunde, daher verdienen deine ORN hinter ihm gerade nichts.",
   "Stake more": "Mehr staken",
+  "How to update": "So aktualisierst du",
+  "Your validator isn't answering right now.": "Dein Validator antwortet gerade nicht.",
+  "Your validator needs version 1.13.2 first.": "Dein Validator braucht zuerst Version 1.13.2.",
+  "Yours should have updated by now.": "Deiner sollte inzwischen aktualisiert sein.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Die meisten Validatoren aktualisieren sich selbst. Falls deiner nicht, führe das auf seinem Server aus:",
+  "This won't add room right now.": "Das schafft gerade keinen Platz.",
+  "Your validator is changing its keys. Try again in an hour.": "Dein Validator wechselt gerade seine Schlüssel. Versuche es in einer Stunde noch einmal.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Dein Validator hat das nicht bestätigt. Prüfe, ob er richtig läuft.",
+  "Your stake can't be read right now. Try again in a minute.": "Dein Stake kann gerade nicht gelesen werden. Versuche es in einer Minute erneut.",
+  "Your validator isn't on the network right now.": "Dein Validator ist gerade nicht im Netzwerk.",
   "Unstake": "Entstaken",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Die Validatoren können gerade nicht geprüft werden, daher kann nichts Neues gestaked werden. Versuche es gleich noch einmal.",
   "Unavailable validators": "Nicht verfügbare Validatoren",
@@ -4186,5 +4235,10 @@
   "Check this address": "Prüfe diese Adresse",
   "This address": "Diese Adresse",
   "The one you know": "Die dir bekannte",
-  "I checked the full address": "Ich habe die vollständige Adresse geprüft"
+  "I checked the full address": "Ich habe die vollständige Adresse geprüft",
+  "Required": "Erforderlich",
+  "Optional": "Optional",
+  "For information": "Zur Information",
+  "Picture": "Bild",
+  "Until you add one, your profile's name shows.": "Bis du einen hinzufügst, wird der Name deines Profils angezeigt."
 }

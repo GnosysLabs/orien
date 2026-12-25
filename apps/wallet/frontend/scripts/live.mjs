@@ -11,6 +11,15 @@ const server = await createServer({
   mode: 'desktop',
   plugins: [{
     name: 'orien-live',
+    // After a restart of this server (an update with new texts restarts it), the open window waits for
+    // it in a worker made from a blob, which the wallet's CSP refuses: the window then stayed on its
+    // old code for good. Vite's other way, waiting in the page itself, is allowed.
+    transform(code, id) {
+      if (!id.split('?', 1)[0].endsWith('/vite/dist/client/client.mjs')) return;
+      const waits = 'typeof SharedWorker === "undefined"';
+      if (!code.includes(waits)) this.error('Vite reconnects another way now: check that Live still reloads after a restart (scripts/live.mjs).');
+      return { code: code.replace(waits, 'true'), map: null };
+    },
     configureServer(server) {
       // Vite hashes the HTML alone. A 304 omits the CSP, so WebKit can keep
       // an old frame-src or connect-src even after a Live rebuild.

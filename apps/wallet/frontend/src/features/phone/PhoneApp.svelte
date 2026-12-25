@@ -356,7 +356,7 @@
       : morePage === 'Staking' ? staking : undefined;
     active?.keyboard?.(event);
   }
-  const chips: Filter[] = ['All', 'Payments', 'Rewards', 'Mining', 'Staking'];
+  const chips: Filter[] = ['All', 'Payments', 'Rewards', 'Mining', 'Staking', 'Exchange'];
   const shown = $derived(transfer?.panel ?? (sheet === 'Payment details' && !selected ? undefined : sheet));
 </script>
 
@@ -416,7 +416,8 @@
           {#if controls?.community && viewer}
             {#key viewer}
               <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
-                message={openMessages} profile={showProfile} post={id => { sharedPost = id; tab = 'Community'; morePage = undefined; }}/>
+                message={openMessages} profile={showProfile} post={id => { sharedPost = id; tab = 'Community'; morePage = undefined; }}
+                stake={controls.staking ? () => open('Staking') : undefined}/>
             {/key}
           {/if}
           <button class="icon" aria-label={t(settings.hidden ? 'Show balance' : 'Hide balance')} onclick={togglePrivacy}>

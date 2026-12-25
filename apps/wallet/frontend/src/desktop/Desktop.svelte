@@ -239,6 +239,7 @@
 
   const stakeArgs = (order: Order) => order.action === 'commission'
     ? { action: 'commission', percent: order.percent }
+    : order.action === 'add' ? { action: 'add', amount: order.amount }
     : { action: order.action, validator: order.validator, amount: order.amount };
 
   const manager: WalletManager = {
