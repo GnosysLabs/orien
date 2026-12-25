@@ -9,7 +9,7 @@ use orien_crypto::Hash32;
 use orien_ledger::close::{self, Decided, Share};
 use orien_ledger::{
     Account, AccountId, Certificate, Committee, Confirmation, Delegations, Escrow, Genesis, Kind, Member, Operator, Order,
-    Receipt, Reject, Sale, SignedOrder, Signer, State, Vote, account_root, authorized, delegations_root, lock_hash,
+    Receipt, Reject, Sale, SignedOrder, Signer, State, Validator, Vote, account_root, authorized, delegations_root, lock_hash,
 };
 
 /// A locked payment as validators' signatures prove it, resting on no one's
@@ -486,6 +486,37 @@ impl fmt::Display for TransferError {
 
 impl std::error::Error for TransferError {}
 
+/// What the validator behind a stake says of itself, and the order that adds
+/// to the stake, or why there is none yet (see `Client::stake_again`).
+#[derive(Clone, Debug)]
+pub struct Backing {
+    /// The release it runs; `None` when it does not answer or is older than
+    /// that question.
+    pub release: Option<String>,
+    /// Whether it installs new releases by itself; `None` when it can't say.
+    pub updates_itself: Option<bool>,
+    pub kind: Result<Kind, NotReady>,
+}
+
+/// Why an account can't add to its stake just now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotReady {
+    /// The account has named no validator: its first stake does that, with
+    /// the validator's own key file.
+    NoValidator,
+    /// No validator could show the account just now, as in the moment a
+    /// checkpoint closes, or it is newer than the last one.
+    Unread,
+    /// Its validator does not answer.
+    Away,
+    /// Its validator runs a release from before `Request::StakeProof`.
+    OldRelease,
+    /// Its validator is replacing its key tree.
+    ChangingKeys,
+    /// What answers at its validator's address does not back this stake.
+    Refused,
+}
+
 impl Client {
     /// A client that knows only the genesis file. Call `follow` to bring
     /// it up to the network's current epoch.
@@ -839,6 +870,83 @@ impl Client {
                 if room < LEAST_ROOM { 0 } else { room }
             })
             .collect()
+    }
+
+    /// What the operator `account` can still add to its own stake: how much
+    /// of it makes room for others, and how much earns in full, as
+    /// `attendance::own_room` reckons it. `operators` is the whole list.
+    /// `None` when `account` is not one of them.
+    pub fn own_room(&self, account: &AccountId, operators: &[Operator]) -> Option<(u64, u64)> {
+        let operator = operators.iter().find(|operator| operator.account == *account)?;
+        let committee = self.committee();
+        // Without the cap on a validator's vote, every coin does both.
+        Some(if committee.resilient() {
+            orien_ledger::attendance::own_room(operator, operators, committee.members(), committee.seats())
+        } else {
+            (u64::MAX, u64::MAX)
+        })
+    }
+
+    /// The validator `account`'s stake names now, this hour's orders counted.
+    /// `None` inside `Ok` when it names none.
+    fn named_validator(&self, account: &AccountId) -> Result<Option<Validator>, NotReady> {
+        /// The most orders of the hour read back, to keep a look quick.
+        const MOST: u64 = 16;
+        let proven = self.proven(account);
+        let from = proven.as_ref().map_or(0, |account| account.seq);
+        let known = proven.is_some();
+        let mut named = proven.and_then(|account| account.validator);
+        for seq in from..from.saturating_add(MOST) {
+            let Some(certificate) = self.staking_certificate(account, seq) else { break };
+            if let Kind::Stake { validator, .. } = certificate.order.kind {
+                named = Some(validator);
+            }
+        }
+        // Between two checkpoints validators show no proofs for a moment.
+        if named.is_none() && !known { Err(NotReady::Unread) } else { Ok(named) }
+    }
+
+    /// The validator behind `account`'s stake, and what an order that adds
+    /// to that stake needs. The validator itself is asked for the proof, at
+    /// the address the stake names, and its answer checked: the order leaves
+    /// everything but the amount as it is.
+    pub fn stake_again(&self, account: &AccountId) -> Backing {
+        let mut backing = Backing { release: None, updates_itself: None, kind: Err(NotReady::Away) };
+        self.follow();
+        let named = match self.named_validator(account).and_then(|named| named.ok_or(NotReady::NoValidator)) {
+            Ok(named) => named,
+            Err(reason) => {
+                backing.kind = Err(reason);
+                return backing;
+            }
+        };
+        let ask = |request: &Request| rpc(&named.address, request, self.timeout);
+        let (proof, release, updates) = std::thread::scope(|scope| {
+            let release = scope.spawn(|| ask(&Request::Release));
+            let updates = scope.spawn(|| ask(&Request::UpdatesItself));
+            (ask(&Request::StakeProof(*account)), release.join().ok(), updates.join().ok())
+        });
+        if let Some(Ok(Response::Release(release))) = release {
+            backing.release = Some(release);
+        }
+        if let Some(Ok(Response::UpdatesItself(updates))) = updates {
+            backing.updates_itself = Some(updates);
+        }
+        backing.kind = match proof {
+            Err(_) => Err(NotReady::Away),
+            Ok(Response::StakeProof(Some((validator, proof)))) if validator == named => {
+                let kind = Kind::Stake { validator, proof };
+                if kind.stake_proof_holds(&self.network(), account) { Ok(kind) } else { Err(NotReady::Refused) }
+            }
+            // It signs with a key tree the last checkpoint does not know yet,
+            // or no longer does.
+            Ok(Response::Unavailable(_)) => Err(NotReady::ChangingKeys),
+            Ok(Response::StakeProof(_)) => Err(NotReady::Refused),
+            // What a release from before this request answers.
+            Ok(Response::Invalid(_)) => Err(NotReady::OldRelease),
+            Ok(_) => Err(NotReady::Refused),
+        };
+        backing
     }
 
     /// The coins `account` has locked for sale, as validators holding more

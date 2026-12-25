@@ -33,6 +33,9 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'A validator that can’t get past an epoch, for example because it still runs an old release, asked the others for the same catch-up data without end. The others now make it wait longer after each try, up to 5 minutes. Once it is repaired, it catches up as before.',
       'Old releases of orien and Orien Wallet that start the same download over every few seconds now share a daily limit with their address range, so changing addresses no longer gets around it. Current releases are not affected.',
+      'A validator can now sign for more stake when its owner’s wallet asks, so that a coming Orien Wallet can add to your own stake without the server. On the command line, orien stake --amount AMOUNT is now enough to add to a stake you already have.',
+      'orien stake with an old key file no longer takes a validator that has replaced its keys since off the list.',
+      'A validator now says whether it updates itself, which the wallet will show.',
       'A validator that the network has gone on without now restarts on a new release as soon as it has installed it. Before, it waited for a turn that never came.',
       'The rules of the network stay the same. Validators that update themselves need do nothing.',
     ],
