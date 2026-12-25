@@ -4020,6 +4020,8 @@ dependencies = [
  "orien-ledger",
  "serde",
  "serde_json",
+ "socket2",
+ "tokio",
  "windows-sys 0.61.2",
 ]
 

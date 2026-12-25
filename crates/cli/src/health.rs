@@ -98,7 +98,7 @@ impl Publisher {
         }
         self.last = Some(at);
         let (since, old) = self.history[0];
-        let mut resources = capacity::resources(limits, stats.open);
+        let mut resources = capacity::resources(limits);
         let mut lines = vec![
             format!(
                 "Connections       {} of {} open, peak {}, limit {} per IP",

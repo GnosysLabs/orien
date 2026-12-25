@@ -493,9 +493,11 @@ What someone holding or sending ORN should know:
 ### Running a validator
 
 - **Connections.** A validator takes at most 20,000 connections, 256 from
-  one address (the epoch's validators are exempt). Each uses a thread and
-  two open files, so allow about 45,000 open files (`ulimit -n`, or
-  `LimitNOFILE` in a systemd service) before putting real load on one.
+  one address (the epoch's validators are exempt). Each uses one open file,
+  so allow a few hundred more open files than that (`ulimit -n`, or
+  `LimitNOFILE` in a systemd service) before putting real load on one. A few
+  threads look after all of them, so many more fit on one server:
+  `crates/net/examples/crowd.py` measures how many.
 - **Validator keys sit unencrypted on disk**, readable only by their owner.
   Wallets, by contrast, can be sealed with a password, and Orien Wallet on
   Mac and iPhone can lock them with Touch ID or Face ID instead.
