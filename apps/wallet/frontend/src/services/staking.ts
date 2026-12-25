@@ -39,16 +39,26 @@ export interface Listed {
 }
 export interface Directory { epoch: number; open: boolean; validators: Listed[] }
 
-/** Keep the owner and existing positions out of the discovery lists. */
-export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefined, wallet: string, directory: Listed[]) {
+/** Passes every check but the one for room. */
+const onlyFull = (v: Listed) => v.checks.some(c => c.id === 'room' && !c.ok) && v.checks.every(c => c.ok || c.id === 'room');
+
+/**
+ * Keep the owner and existing positions out of the discovery lists. Full
+ * validators stay in the main list, after the ones with room; only those
+ * that fail another check are unavailable.
+ */
+export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefined, wallet: string, directory: Listed[],
+  room: (account: string) => bigint | undefined = () => undefined) {
   const held = now?.behind.map(b => b.validator) ?? [];
   const excluded = new Set([wallet, now?.address ?? wallet, ...held]);
   const size = (v: Listed) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
   const others = directory.filter(v => !excluded.has(v.account))
     .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+  const shown = others.filter(v => v.stakeable || onlyFull(v));
+  const open = shown.filter(v => v.stakeable && room(v.account) !== 0n);
   return {
-    accounts: [...held, ...others.filter(v => v.stakeable).map(v => v.account)],
-    unavailable: others.filter(v => !v.stakeable).map(v => v.account),
+    accounts: [...held, ...[...open, ...shown.filter(v => !open.includes(v))].map(v => v.account)],
+    unavailable: others.filter(v => !shown.includes(v)).map(v => v.account),
   };
 }
 

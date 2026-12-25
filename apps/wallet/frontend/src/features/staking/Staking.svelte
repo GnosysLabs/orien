@@ -111,7 +111,7 @@
     return () => clearInterval(timer);
   });
   let expanded = $state(false);
-  const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? []));
+  const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? [], account => session.room(account)));
   // Cards wait for both reads, so nothing on them moves once they appear.
   const ready = $derived((!!now || !!session.problem) && (!!session.dir || !!session.dirProblem));
   // The validator the calculator shows: picked on its card or in the calculator.
