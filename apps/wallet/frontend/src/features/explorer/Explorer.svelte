@@ -255,7 +255,7 @@
   :global(.phone) header > strong { display: block; max-width: none; flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: -.024em; }
   :global(.phone) header > strong + .drag { display: none; }
   :global(.phone) .back { margin-left: -12px; color: var(--ink); }
-  :global(.phone) .sheet { --gutter: 16px; }
+  :global(.phone) .sheet { --gutter: 16px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   :global(.phone) header { padding-right: 16px; }
   :global(.phone) form { min-height: 36px; margin: 0 0 8px; border-radius: 10px; background: var(--surface); border-color: transparent; }
   :global(.phone) form:focus-within { border-color: var(--accent); }
