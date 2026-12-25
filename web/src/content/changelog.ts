@@ -27,6 +27,20 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-25',
+    products: ['wallet'],
+    version: '2.9.3',
+    title: 'Add to your own validator’s stake, and an alert when a validator stops',
+    changes: [
+      'If you run a validator, Stake more adds ORN to your own stake from the wallet, without the server. It shows how much room for other people’s stake that adds. Your validator needs orien 1.13.2.',
+      'Manage shows which version your validator runs and whether it updates itself, and marks what is required and what is optional.',
+      'The wallet tells you when a validator you staked behind has left or has been down for a day, so that you can unstake and get your ORN back.',
+      'A long list of stakes shows the 3 biggest and your own validators, with the rest behind Show all.',
+      'Checkpoints, Top wallets and Validators in the Explorer look like buttons again, and show which one is open.',
+      'Lucky wheel wins no longer put a dot on Messages. Wins within 15 minutes share one card, so they don’t sit between messages.',
+    ],
+  },
+  {
+    date: '2026-12-25',
     products: ['orien', 'validators'],
     version: '1.13.2',
     title: 'A stuck validator no longer costs the others much of their traffic',
