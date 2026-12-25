@@ -2975,8 +2975,8 @@
       "{0} 位成員"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "本小時 {1} 份礦工報告中有 {0} 份連線失敗"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "{1} 份礦工報告中有 {0} 份連線失敗"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

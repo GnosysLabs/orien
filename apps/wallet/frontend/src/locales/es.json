@@ -158,7 +158,7 @@
   "Check the port and firewall for {0}.": "Revisa el puerto y el cortafuegos de {0}.",
   "Miners who can't reach it": "Mineros que no pueden conectarse",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Puede ser una mala ruta de internet, que no es culpa tuya. También puede ser que tu servidor se esté quedando sin conexiones. Para comprobarlo, ejecuta en él orien validator health.",
-  "Failed connections in {0} of {1} miner reports this hour": "Conexiones fallidas en {0} de {1} informes de mineros esta hora",
+  "Failed connections in {0} of {1} miner reports": "Conexiones fallidas en {0} de {1} informes de mineros",
   "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "{0} de {1} mineros ({2} % de la minería) no pudieron conectar con {3} esta hora. Abre ese puerto a todo el mundo y permite conexiones suficientes para todos.",
   "Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.": "En {0} de {1} informes, los mineros no pudieron conectar con {2} esta hora. Abre ese puerto a todo el mundo y permite conexiones suficientes para todos.",
   "It did not answer, so the release it runs is unknown.": "No respondió, por lo que se desconoce su versión.",

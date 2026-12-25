@@ -36,7 +36,7 @@ export const labels = [
   'Miner reports of failed connections',
   "Miners who can't reach it",
   "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.",
-  'Failed connections in {0} of {1} miner reports this hour',
+  'Failed connections in {0} of {1} miner reports',
   'External checks answered',
   'Up-to-date replies',
   'No recent external checks',

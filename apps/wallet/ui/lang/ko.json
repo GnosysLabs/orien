@@ -2975,8 +2975,8 @@
       "멤버 {0}명"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "채굴자 보고 {1}건 중 {0}건에서 연결 실패"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",
