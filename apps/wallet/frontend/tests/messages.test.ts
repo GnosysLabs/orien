@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { groupFaces, announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { problem as postProblem } from '../src/services/community.ts';
 import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, messageWords, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
@@ -442,4 +442,18 @@ test('words written to trick an AI go back in the box, and everywhere says why',
   await assert.rejects(sendPiece(invoke, () => true)('community', 'words', 'id'), e => e === 'ai-trick');
   const crew = crewClient({ invoke, viewer: 7, current: () => true });
   await assert.rejects(crew.request(7, { kind: 'crew_leave' }), e => e === 'ai-trick');
+});
+
+test('a group is drawn with whoever wrote last in front, then the other members, never you', () => {
+  const [mira, jules, river, kai] = ['mira', 'jules', 'river', 'kai'].map((name, i) => ({ id: i + 2, name }));
+  const said = (author: { id: number; name: string } | null, more = {}) => ({ id: 1, created: 1, body: 'hi', author, ...more });
+  const names = (last: Parameters<typeof groupFaces>[0]['last'], faces = [mira!, jules!, river!]) => groupFaces({ faces, last }, 1).map(p => p.name);
+  assert.deepEqual(names(null), ['mira', 'jules', 'river']);
+  assert.deepEqual(names(said(river!)), ['river', 'mira', 'jules']);
+  // Orien Network names three members; the one who wrote can be another.
+  assert.deepEqual(names(said(kai!)), ['kai', 'mira', 'jules']);
+  assert.deepEqual(names(said({ id: 1, name: 'rowan' }, { mine: true })), ['mira', 'jules', 'river']);
+  assert.deepEqual(names(said(kai!, { kind: 'system' })), ['mira', 'jules', 'river']);
+  assert.deepEqual(names(null, []), []);
+  assert.deepEqual(groupFaces({ last: null }, 1), []);
 });

@@ -138,7 +138,9 @@ export interface Conversation extends Summary {
 }
 /** A crew's chat is drawn as the crew's hexagon. */
 export type CrewEmblem = { emblem: string; colour?: string | null; animated?: boolean };
-export interface Group extends Summary { name: string; count: number; crew?: CrewEmblem | null }
+export interface Group extends Summary { name: string; count: number; crew?: CrewEmblem | null;
+  /** Up to three other members, for the group's picture. */
+  faces?: Person[] }
 
 export interface Thread {
   messages: Message[];
@@ -188,6 +190,8 @@ export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
   crew?: CrewEmblem | null;
+  /** A group's picture: whose faces to draw, the front one first. */
+  faces?: Person[];
   /** The Orien row: its face, or null for the egg. */
   pet?: PetSummary | null;
 };
@@ -351,6 +355,18 @@ export function announcementMessage(post: Announcement): Message {
     edited: post.edited ? 1 : undefined, pictures: post.pictures.map(name => ({ name, width: 0, height: 0 })) };
 }
 
+/** Whose pictures make up a group's icon: whoever wrote last in front, then the
+ *  others, three at most and never you. The phone app does the same (grpFaces in ui/index.html). */
+export function groupFaces(group: Pick<Group, 'faces' | 'last'>, me: number | null): Person[] {
+  const { last } = group;
+  const writer = last && !last.mine && last.kind !== 'system' ? last.author : null;
+  const faces: Person[] = [];
+  for (const person of [writer, ...group.faces ?? []]) {
+    if (person?.name && person.id !== me && !faces.some(face => face.name === person.name)) faces.push(person);
+  }
+  return faces.slice(0, 3);
+}
+
 export function rows(inbox: Inbox, room: string, adopt?: string, channel?: string): ThreadRow[] {
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
@@ -358,7 +374,7 @@ export function rows(inbox: Inbox, room: string, adopt?: string, channel?: strin
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({
-      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew,
+      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew, faces: groupFaces(g, inbox.me),
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];

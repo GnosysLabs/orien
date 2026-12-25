@@ -63,7 +63,7 @@
         const { id } = await act({ kind: 'create', name: title, members: picked.map(p => p.name) });
         if (!id) throw 'unconfirmed';
         close();
-        await changed(false, { chat: { kind: 'group', id }, name: title, count: picked.length + 1 });
+        await changed(false, { chat: { kind: 'group', id }, name: title, count: picked.length + 1, faces: picked.slice(0, 3) });
       } else {
         await act({ kind: 'rename', id: group!.id, name: title });
         await changed();
