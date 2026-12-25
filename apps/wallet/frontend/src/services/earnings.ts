@@ -26,6 +26,20 @@ export interface Held {
 /** What each address has staked; null when it couldn't be read. */
 export type Positions = Record<string, Held | null>;
 
+export interface StakeLine { wallet: string; validator: string; units: bigint; /** The wallet's own validator. */ own: boolean }
+export interface ReturnLine { wallet: string; validator: string; units: bigint; hours: number }
+/** Every wallet's stakes in one list, biggest first, and what is coming back, soonest first. */
+export function stakeLines(wallets: readonly { address: string; held: Held }[]): { stakes: StakeLine[]; returning: ReturnLine[] } {
+  const stakes = wallets.flatMap(({ address: wallet, held }) => [
+    ...BigInt(held.own) > 0n ? [{ wallet, validator: wallet, units: BigInt(held.own), own: true }] : [],
+    ...held.behind.map(b => ({ wallet, validator: b.validator, units: BigInt(b.units), own: false })),
+  ]);
+  const returning = wallets.flatMap(({ address: wallet, held }) => held.returning.map(r => ({ wallet, ...r, units: BigInt(r.units) })));
+  return { stakes: stakes.sort((a, b) => a.units < b.units ? 1 : a.units > b.units ? -1 : 0), returning: returning.sort((a, b) => a.hours - b.hours) };
+}
+/** The stakes a long list shows before it is opened: the 3 biggest and one's own validators. Up to 4 all show. */
+export const topStakes = (stakes: readonly StakeLine[]) => stakes.length < 5 ? stakes : stakes.filter((s, i) => i < 3 || s.own);
+
 /** What these wallets have staked, coming back and earned together, in units. */
 export function sums(wallets: readonly string[], positions: Positions): { staked: bigint; coming: bigint; earned: bigint } {
   const total = { staked: 0n, coming: 0n, earned: 0n };
