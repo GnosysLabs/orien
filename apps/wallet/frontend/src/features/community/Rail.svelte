@@ -14,6 +14,7 @@
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
+  import { tip } from '../battle/tip.ts';
   import Flag from '@lucide/svelte/icons/flag';
   import { onMount } from 'svelte';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
@@ -51,6 +52,11 @@
   });
 </script>
 
+<!-- An icon and its figure. What it is shows on hover, or on a tap. -->
+{#snippet stat(Icon: typeof Pickaxe | typeof Mark, value: string, says: string)}
+  <span class="ui-chip" role="img" aria-label={says} tabindex="-1" use:tip={says}><Icon size={12}/><b>{value}</b></span>
+{/snippet}
+
 <section class="group">
   {#if f.you}
     {@const you = f.you}
@@ -62,9 +68,9 @@
     {#if you.stats}
       {@const mined = Number(you.stats.mined || 0) / 1e9}
       <div class="chip-row stats">
-        <span class="ui-chip" title="#{you.stats.rank} miner"><Pickaxe size={12}/><b>#{you.stats.rank}</b><span class="word">miner</span></span>
-        <span class="ui-chip" title="{units(you.stats.mined)} ORN"><Mark size={12}/><b>{mined.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: mined < 1000 ? 0 : 1 })}</b><span class="word">ORN</span></span>
-        {#if you.stats.streak}<span class="ui-chip" title="{you.stats.streak}h streak"><Clock size={12}/><b>{you.stats.streak}h</b><span class="word">streak</span></span>{/if}
+        {@render stat(Pickaxe, '#' + you.stats.rank, format('Mining rank: #{0}', String(you.stats.rank)))}
+        {@render stat(Mark, mined.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: mined < 1000 ? 0 : 1 }), format('{0} ORN mined', units(you.stats.mined)))}
+        {#if you.stats.streak}{@render stat(Clock, you.stats.streak + 'h', format('Mining streak: {0} h', String(you.stats.streak)))}{/if}
       </div>
     {/if}
     {#if !you.verified}<button class="action tiny" onclick={() => f.dialog = {kind:'join'}}>{t('Link a wallet')}</button>{/if}
@@ -157,11 +163,9 @@
   .shop { width: 100%; height: 46px; justify-content: center; gap: 9px; font-size: 15px; margin-top: 14px; border-radius: 12px; }
   .streak { margin-top: 9px; }
   .stats { margin: 0 0 6px; }
-  /* One row always, at every column width: compact figures, and the words
-     drop out (the glyphs say what each is) when the column gets narrow. */
-  .stats { flex-wrap: nowrap; container-type: inline-size; }
+  /* One row always, at every column width: icons and compact figures only. */
+  .stats { flex-wrap: nowrap; }
   .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 12px; gap: 4px; color: var(--dim); white-space: nowrap; }
-  @container (max-width: 270px) { .stats .word { display: none; } }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
   i.lit { background: #db9a3c; }
 </style>
