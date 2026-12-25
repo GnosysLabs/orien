@@ -9,7 +9,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, stakingGroups, toUnits } from '../../services/staking.ts';
+  import { brief, grouped, joining, stakingGroups, toUnits } from '../../services/staking.ts';
   import type { ExplorerRead } from '../../services/explorer.ts';
   import type { WalletManager } from '../../services/management.ts';
   import type { Snapshot } from '../../services/wallet.ts';
@@ -82,6 +82,7 @@
   }
   // Ownership is independent of whether other wallets can delegate.
   const owner = $derived(now?.address ?? snapshot.overview.address);
+  const joins = $derived(joining(now, session.dir));
   const hasOwn = $derived(!!(now?.own_stake || now?.own || session.listed(owner)));
 
   // A validator asked for from someone's profile: scrolled to once the cards are drawn.
@@ -191,7 +192,7 @@
         <div class="cards">
           {#if hasOwn}
             <Card {session} {picture} {message} {profile} {explore} account={owner} amount={now?.own_stake?.amount}
-              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={!now || now.own ? manage : undefined}/>
+              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} {joins} own={!now || now.own || joins ? manage : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}

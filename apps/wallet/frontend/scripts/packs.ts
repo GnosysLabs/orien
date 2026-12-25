@@ -36,6 +36,8 @@ export function readPacks(): Record<string, Pack> {
         ...additionalLabels(code),
         ...raw,
         '{0} ORN of this starts earning next hour.': pattern('^(.+) ORN of this starts earning next hour\\.$'),
+        'New validator: {0} of {1} hourly checkpoints done.': pattern('^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$'),
+        'Missed {0} of its last {1} checkpoints.': pattern('^Missed (\\d+) of its last (\\d+) checkpoints\\.$'),
         'in about {0} days': pattern('^in about (\\d+) days?$'),
         'in about {0} hours': pattern('^in about (\\d+) hours?$'),
         'About {0} days': pattern('^About (\\d+) days?$'),
