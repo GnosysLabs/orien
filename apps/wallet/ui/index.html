@@ -1180,6 +1180,7 @@
   .sk-why li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
   .sk-why li > svg { flex: none; width: 15px; height: 15px; margin-top: 1px; color: #f2c57c; }
   .sk-why li.ok > svg { color: var(--good); }
+  .sk-why li.wait > svg { color: inherit; }
   .sk-why li > div { min-width: 0; }
   .sk-why li b { color: var(--ink); font-weight: 600; }
   .sk-why small { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); overflow-wrap: anywhere; }
@@ -27684,7 +27685,6 @@
     sync: "Out of sync.",
     public: "Public access is limited.",
     suspended: "Voting power suspended.",
-    agreeing: "It is new, or it has missed recent checkpoints.",
     current: "It runs an old release.",
     chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
     room: "This validator is full.",
@@ -27779,6 +27779,19 @@
   }
   const skCheckLabel = (c, rated) => !c.ok && c.id === "priced" && rated !== false
     ? skRateUnavailable : (c.ok ? SK_PASS : SK_FAIL)[c.id];
+  // A new validator has to be part of a few checkpoints before it is offered:
+  // that is a wait, not a fault, so it reads differently from one that missed some.
+  const skNew = (c) => c.id === "agreeing" && !c.ok ? /^New: it has been a validator for (\d+) checkpoint\(s\)\. It needs (\d+) /.exec(c.says) : null;
+  function skCheckLine(c, v, rated) {
+    if (c.id !== "agreeing" || c.ok) return { text: skCheckLabel(c, rated) || "" };
+    const served = Number(v.served) || 0, missed = served - (Number(v.agreed ?? served) || 0), fresh = skNew(c);
+    if (missed > 0) return { text: `Missed ${missed} of its last ${served} checkpoints.` };
+    if (fresh) return { text: `New validator: ${fresh[1]} of ${fresh[2]} hourly checkpoints done.`, waiting: true };
+    return { text: "It has not been one of the validators in the last day." };
+  }
+  // Staked this hour: the network lists it, and it can be managed, from the next checkpoint.
+  const skJoins = (n) => !!(n && n.agreed && !n.own && n.own_stake && n.own_stake.fresh
+    && (skUnits(n.own_stake.amount) ?? 0n) >= BigInt(sk.dir?.min_stake || "0"));
   const skRate = (account) => {
     const listed = skListed(account), net = skNet(account);
     if (listed && listed.commission_set && listed.commission_percent != null) return String(listed.commission_percent);
@@ -28002,8 +28015,10 @@
     // Keep current positions first, including ones missing from the directory.
     const operator = n?.address ?? view?.address;
     const ownListed = skListed(operator);
-    const ownFresh = n?.own_stake ? skFresh(n.own_stake) : "";
-    const manage = n?.own ? '<button class="pill" data-sk-own>Manage</button>' : "";
+    const joins = skJoins(n);
+    const ownFresh = joins ? `<ul class="sk-why"><li class="wait">${SK_CLOCK}<div>Your validator joins at the next checkpoint, within the hour. Then you can manage it here.</div></li></ul>`
+      : n?.own_stake ? skFresh(n.own_stake) : "";
+    const manage = n?.own || joins ? `<button class="pill" data-sk-own${joins ? " disabled" : ""}>Manage</button>` : "";
     const mine = ownListed
       ? skCard(ownListed, { yours: true, amount: n?.own_stake?.amount, fresh: ownFresh, acts: manage })
       : n?.own_stake || n?.own ? `<div class="sk-card">
@@ -28067,7 +28082,10 @@
     const failing = skFailing(v);
     const rated = skRateSet(v.account);
     const evidence = skHealth(v);
-    const why = failing.map((c) => `<li>${SK_BAD}<div>${skCheckLabel(c, rated) || esc(c.says)}</div></li>`);
+    const why = failing.map((c) => {
+      const line = skCheckLine(c, v, rated);
+      return `<li${line.waiting ? ' class="wait"' : ""}>${line.waiting ? SK_CLOCK : SK_BAD}<div>${line.text || esc(c.says)}</div></li>`;
+    });
     const room = skRoom(v.account);
     if (room === 0n && !failing.some((c) => c.id === "room")) why.push(`<li>${SK_BAD}<div>${SK_FAIL.room}</div></li>`);
     if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
@@ -28118,7 +28136,10 @@
     if (own.raise) $("sk-own-raise").textContent = `Rises to ${own.raise.percent}% ${skWhen(own.raise.hours)}`;
     const listed = skListed(own.account);
     $("sk-own-checks").innerHTML = listed
-      ? skHealth(listed, true) + (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${skCheckLabel(c, rated) || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
+      ? skHealth(listed, true) + (listed.checks || []).map((c) => {
+        const line = skCheckLine(c, listed, rated);
+        return `<li class="${c.ok ? "ok" : line.waiting ? "wait" : ""}">${c.ok ? SK_OK : line.waiting ? SK_CLOCK : SK_BAD}<div><span>${line.text}</span>${c.ok || c.id === "agreeing" ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`;
+      }).join("")
       : `<li>${SK_BAD}<div>The checks can't be loaded right now.</div></li>`;
     if (!$("sk-own").hidden && !sk.page) skLoadPage();
   }

@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden.",
   "_patterns": [
     [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "Neuer Validator: {0} von {1} stündlichen Checkpoints geschafft."
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "Hat {0} der letzten {1} Checkpoints verpasst."
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden, oder sende höchstens {0} SOL."
     ],
@@ -3932,7 +3940,8 @@
   "Stake": "Staken",
   "ORN staked": "ORN gestaked",
   "Wallets can't reach it.": "Wallets können ihn nicht erreichen.",
-  "It is new, or it has missed recent checkpoints.": "Er ist neu oder hat kürzlich Checkpoints verpasst.",
+  "It has not been one of the validators in the last day.": "In den letzten 24 Stunden war er kein Validator.",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "Dein Validator kommt beim nächsten Checkpoint dazu, innerhalb einer Stunde. Dann kannst du ihn hier verwalten.",
   "It runs an old release.": "Er läuft mit einer alten Version.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Er gehört nicht zu den Validatoren dieser Stunde, daher würden ORN hinter ihm nichts verdienen.",
   "This validator is full.": "Dieser Validator ist voll.",

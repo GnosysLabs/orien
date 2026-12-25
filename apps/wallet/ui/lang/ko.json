@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "지갑에 남는 SOL이 너무 적습니다. 최대를 눌러 전부 보내세요.",
   "_patterns": [
     [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "새 검증인: 매시간 체크포인트 {1}개 중 {0}개 완료."
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "최근 체크포인트 {1}개 중 {0}개를 놓쳤습니다."
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "지갑에 남는 SOL이 너무 적습니다. 최대를 눌러 전부 보내거나 {0} SOL 이하로 보내세요."
     ],
@@ -3932,7 +3940,8 @@
   "Stake": "스테이킹",
   "ORN staked": "ORN 스테이킹됨",
   "Wallets can't reach it.": "지갑이 연결할 수 없습니다.",
-  "It is new, or it has missed recent checkpoints.": "새 검증인이거나 최근 체크포인트를 놓쳤습니다.",
+  "It has not been one of the validators in the last day.": "지난 하루 동안 검증자로 선정되지 않았습니다.",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "내 검증인은 한 시간 안에 다음 체크포인트에서 참여합니다. 그 후 여기에서 관리할 수 있습니다.",
   "It runs an old release.": "오래된 릴리스를 실행 중입니다.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "이번 시간의 검증인이 아니어서 그 뒤의 ORN은 아무것도 벌지 못합니다.",
   "This validator is full.": "이 검증자는 가득 찼습니다.",

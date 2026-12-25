@@ -1,5 +1,5 @@
 import type { Display } from '../../preferences.svelte.ts';
-import type { Raise } from '../../services/staking.ts';
+import type { CheckLine, Raise } from '../../services/staking.ts';
 import { labels, type Template } from '../../labels.ts';
 
 // Translate the whole sentence, including the unit. Some languages put
@@ -40,10 +40,6 @@ const diagnostics: [RegExp, Template][] = [
     '{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.'],
   [/^Miners in (\d+) of (\d+) reports could not reach this validator at (\S+) this hour\. Open that port to everyone, and allow enough connections for all of them\.$/,
     'Miners in {0} of {1} reports could not reach {2} this hour. Open that port to everyone, and allow enough connections for all of them.'],
-  [/^New: it has been a validator for (\d+) checkpoint\(s\)\. It needs (\d+) to show it keeps up\.$/,
-    'New validator. It has served at {0} of the {1} checkpoints needed to assess reliability.'],
-  [/^Agreed on only (\d+) of its last (\d+) checkpoints\. It is often offline or behind\.$/,
-    'It agreed on {0} of the last {1} checkpoints. It is often offline or behind.'],
   [/^It runs release (\S+); the newest is (\S+)\. Update it with `orien update`\.$/,
     'It runs {0}. The latest version is {1}. Run orien update.'],
   [/^Its own stake is ([0-9.,]+) ORN, under the ([0-9.,]+) ORN a validator needs\. Coins behind it would earn nothing\.$/,
@@ -55,6 +51,10 @@ const diagnostics: [RegExp, Template][] = [
   [/^Its commission rises from ([0-9.,]+)% to ([0-9.,]+)% with epoch (\d+)\. Staking opens again once it has\.$/,
     'The rate rises from {0}% to {1}% at epoch {2}. Staking resumes then.'],
 ];
+
+export function checkText({ label, values }: CheckLine, t: Display['t'], format: Display['format']) {
+  return values ? format(label as Template, ...values) : t(label);
+}
 
 /** Says that a validator has no room for what is about to go behind it. */
 export function crowdedMessage(crowded: { full: true } | { full: false; room: string }, t: Display['t'], format: Display['format']) {

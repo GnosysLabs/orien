@@ -37,7 +37,7 @@ export interface Listed {
   commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
 }
-export interface Directory { epoch: number; open: boolean; validators: Listed[] }
+export interface Directory { epoch: number; open: boolean; min_stake?: string; validators: Listed[] }
 
 /** Passes every check but the one for room. */
 const onlyFull = (v: Listed) => v.checks.some(c => c.id === 'room' && !c.ok) && v.checks.every(c => c.ok || c.id === 'room');
@@ -111,7 +111,6 @@ export const failing: Record<string, Label> = {
   sync: 'Out of sync.',
   public: 'Public access is limited.',
   suspended: 'Voting power suspended.',
-  agreeing: 'It is new, or it has missed recent checkpoints.',
   current: 'It runs an old release.',
   chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
   room: 'This validator is full.',
@@ -141,6 +140,35 @@ export function directoryRateSet(listed?: Listed): boolean | null {
 export function checkLabel(check: Check, status: boolean | null): Label | undefined {
   if (!check.ok && check.id === 'priced' && status !== false) return 'The commission status is temporarily unavailable.';
   return (check.ok ? passing : failing)[check.id];
+}
+
+export interface CheckLine { label: Label; values?: string[]; waiting?: boolean }
+
+/**
+ * A check in the app's own words, with its numbers. A new validator has to be
+ * part of a few checkpoints before it is offered: that is a wait (`waiting`),
+ * not a fault, so it reads differently from one that missed checkpoints.
+ */
+export function checkLine(check: Check, listed: Listed | undefined, status: boolean | null): CheckLine | undefined {
+  if (check.id === 'agreeing' && !check.ok) {
+    const { served = 0, agreed = served } = listed ?? {};
+    if (agreed < served) return { label: 'Missed {0} of its last {1} checkpoints.', values: [String(served - agreed), String(served)] };
+    // How many it needs is the Market's to say (SERVED_ENOUGH in crates/market/src/validators.rs).
+    const fresh = /^New: it has been a validator for (\d+) checkpoint\(s\)\. It needs (\d+) /.exec(check.says);
+    return fresh ? { label: 'New validator: {0} of {1} hourly checkpoints done.', values: fresh.slice(1), waiting: true }
+      : { label: 'It has not been one of the validators in the last day.' };
+  }
+  const label = checkLabel(check, status);
+  return label && { label };
+}
+
+/**
+ * Whether this wallet's validator was staked this hour and joins at the next
+ * checkpoint. Until then the network doesn't list it, so it can't be managed.
+ */
+export function joining(now: Staking | undefined, directory?: Directory): boolean {
+  if (!now?.agreed || now.own || !now.own_stake?.fresh) return false;
+  return (toUnits(now.own_stake.amount) ?? 0n) >= BigInt(directory?.min_stake || '0');
 }
 
 // Some miners fail to connect now and then wherever they mine from, so the

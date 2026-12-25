@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "ウォレットに残る SOL が少なすぎます。「最大」を押してすべて送ってください。",
   "_patterns": [
     [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "新しいバリデータです。1時間ごとのチェックポイント {1} 回のうち {0} 回が完了しました。"
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "直近 {1} 回のチェックポイントのうち {0} 回を逃しました。"
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "ウォレットに残る SOL が少なすぎます。「最大」を押してすべて送るか、{0} SOL 以下を送ってください。"
     ],
@@ -3932,7 +3940,8 @@
   "Stake": "ステーク",
   "ORN staked": "ORN をステーク中",
   "Wallets can't reach it.": "ウォレットから接続できません。",
-  "It is new, or it has missed recent checkpoints.": "新しいか、最近のチェックポイントを逃しています。",
+  "It has not been one of the validators in the last day.": "過去24時間、バリデーターに選ばれていません。",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "あなたのバリデータは1時間以内の次のチェックポイントで参加します。その後、ここで管理できます。",
   "It runs an old release.": "古いリリースで動いています。",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "この1時間のバリデータではないため、後ろの ORN は何も獲得できません。",
   "This validator is full.": "このバリデーターは満杯です。",

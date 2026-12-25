@@ -7,7 +7,7 @@ import { labels } from '../src/labels.ts';
 import { pending } from '../src/labels-pending.ts';
 import { marketMessage, marketTemplates } from '../src/features/pets/copy.ts';
 import { byId, lookWords, signDates } from '../src/features/looks/looks.ts';
-import { stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
+import { checkText, stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
 import { sendMessage } from '../src/features/send/copy.ts';
 import { callDetails, say } from '../src/features/walletconnect/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
@@ -53,8 +53,9 @@ test('staking time and native warnings keep the values in each language', () => 
     const rendered = stakingMessage(warning, t, format);
     assert.ok(rendered.includes('14,225'));
     if (code !== 'en') assert.notEqual(rendered, warning);
-    const detail = stakingMessage('Agreed on only 13 of its last 24 checkpoints. It is often offline or behind.', t, format);
-    assert.equal(detail, format('It agreed on {0} of the last {1} checkpoints. It is often offline or behind.', '13', '24'));
+    const late = checkText({ label: 'Missed {0} of its last {1} checkpoints.', values: ['11', '24'] }, t, format);
+    assert.ok(late.includes('11') && late.includes('24'));
+    if (code !== 'en') assert.notEqual(late, 'Missed 11 of its last 24 checkpoints.');
     // The Market's reach check, counted in miners or, before anyone counts as one, in reports.
     const tail = 'this hour. Open that port to everyone, and allow enough connections for all of them.';
     const miners = stakingMessage(`61 of 85 miners (37% of the mining) could not reach this validator at 91.86.200.27:7101 ${tail}`, t, format);

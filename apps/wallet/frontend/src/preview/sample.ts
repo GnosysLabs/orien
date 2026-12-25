@@ -119,6 +119,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
   if (chatPicture) messages.picture = name => chatPicture(name).catch(() => community.picture(name));
   const exchange = sampleExchange(scenario !== 'Validators offline', () => selected().overview.balance,
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('placing'));
+  const stakes = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('stakes');
   return {
     controls: {
       sellable: exchange.sellable,
@@ -137,7 +138,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
         orien: exchange,
       },
       messages,
-      staking: sampleStakes(() => active.address, typeof location !== 'undefined' && new URLSearchParams(location.search).get('stakes') === 'operator'),
+      staking: sampleStakes(() => active.address, stakes === 'operator', stakes === 'joining'),
       settings: sampleSettings(),
       manager: sampleManager(),
       community,

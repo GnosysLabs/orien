@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "В кошельке останется слишком мало SOL. Нажмите «Макс.», чтобы отправить всё.",
   "_patterns": [
     [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "Новый валидатор: пройдено {0} из {1} ежечасных контрольных точек."
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "Пропущено контрольных точек: {0} из последних {1}."
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "В кошельке останется слишком мало SOL. Нажмите «Макс.», чтобы отправить всё, или отправьте не больше {0} SOL."
     ],
@@ -3932,7 +3940,8 @@
   "Stake": "Поставить",
   "ORN staked": "ORN в стейкинге",
   "Wallets can't reach it.": "Кошельки не могут до него достучаться.",
-  "It is new, or it has missed recent checkpoints.": "Он новый или пропустил недавние контрольные точки.",
+  "It has not been one of the validators in the last day.": "За последние сутки не был валидатором.",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "Ваш валидатор присоединится на следующей контрольной точке, в течение часа. После этого им можно будет управлять здесь.",
   "It runs an old release.": "Он работает на старой версии.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Он не входит в число валидаторов этого часа, поэтому ORN за ним ничего бы не заработали.",
   "This validator is full.": "Этот валидатор заполнен.",
