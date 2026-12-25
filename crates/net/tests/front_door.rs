@@ -1131,11 +1131,13 @@ fn past_the_limits_a_validators_address_has_to_open_as_a_validator_does() {
     wallet.write_all(&[framed(&Request::Info), framed(&checkpoints)].concat()).unwrap();
     ends(&mut wallet);
     wait_until("it is counted", || door.stats().wallet_probe_refused == 1);
+    door.wait_until_open(2);
     // Junk is answered as it is from anyone.
     let mut junk = door.knock();
     junk.write_all(&framed_bytes(b"junk")).unwrap();
     assert!(is_malformed(&answer(&mut junk)));
     ends_in_order(&mut junk);
+    door.wait_until_open(2);
 
     // The one that came while there was room was never held to this, and one
     // that came when there was none still is once there is.
