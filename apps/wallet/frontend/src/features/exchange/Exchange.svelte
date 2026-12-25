@@ -23,8 +23,8 @@
   import TradesGoal from './TradesGoal.svelte';
   import { engineText } from './engine.ts';
 
-  let { session, snapshot, menu, banner, exit, refreshWallet, others, usdt, swap }: {
-    session: ExchangeSession; snapshot: Snapshot; others?: NonNullable<WalletControls['exchanges']>; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
+  let { session, fresh, snapshot, menu, banner, exit, refreshWallet, others, usdt, swap }: {
+    session: ExchangeSession; /** Orders new since the last visit, to mark in the book. */ fresh?: ReadonlySet<string>; snapshot: Snapshot; others?: NonNullable<WalletControls['exchanges']>; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; refreshWallet?: () => Promise<void> | undefined;
     /** USDT's balance, from the portfolio client. */
     usdt?: () => Promise<string>;
@@ -152,7 +152,7 @@
           <div class="upper">
             <div class="cell chart"><Chart {session}/></div>
             <Grip line="book" {session}/>
-            <div class="cell book"><OrderBook {session} {pick} own={() => tab = 'open'}/></div>
+            <div class="cell book"><OrderBook {session} {fresh} {pick} own={() => tab = 'open'}/></div>
           </div>
           <Grip line="orders" {session}/>
           <div class="cell panel"><Orders {session} bind:tab open={id => detail = id} orn={snapshot.overview.balance} {sol}/></div>

@@ -1,5 +1,5 @@
 // Which orders on the Orien Exchange this device hasn't shown yet: what the
-// dot beside Exchange in the sidebar stands for.
+// dot beside Exchange in the sidebar stands for, and the yellow bars in the order book.
 
 /**
  * An open order: `key` tells sell offers and buy orders apart, as the market numbers each on its own.
@@ -31,9 +31,10 @@ export function openOrders(page: unknown): OpenOrder[] | null {
   });
 }
 
-/** Whether the Exchange lists an order that wasn't seen here and isn't this account's own. */
-export const anyNew = (orders: OpenOrder[], seen: ReadonlySet<string>, viewer?: number | null) =>
-  orders.some(o => o.shown && !seen.has(o.key) && !(o.same && seen.has(o.same)) && (viewer == null || o.account !== viewer));
+/** The keys of the orders the Exchange lists that weren't seen here and aren't this account's own. */
+export const newKeys = (orders: OpenOrder[], seen: ReadonlySet<string>, viewer?: number | null): ReadonlySet<string> =>
+  new Set(orders.filter(o => o.shown && !seen.has(o.key) && !(o.same && seen.has(o.same)) && (viewer == null || o.account !== viewer)).map(o => o.key));
+export const anyNew = (orders: OpenOrder[], seen: ReadonlySet<string>, viewer?: number | null) => newKeys(orders, seen, viewer).size > 0;
 
 /** The seen orders with these added, the longest unseen dropped first. */
 export function remember(seen: ReadonlySet<string>, orders: OpenOrder[]): Set<string> {

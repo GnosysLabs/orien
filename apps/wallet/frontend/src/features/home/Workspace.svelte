@@ -365,6 +365,11 @@
     if (market) return untrack(() => newOrders.watch(market));
   });
   $effect(() => { if (page === 'Exchange') return untrack(() => newOrders.visit()); });
+  $effect(() => {
+    if (page !== 'Exchange' || !exchangeSession) return;
+    const listed = [...exchangeSession.offers.map(o => 'sell' + o.id), ...(exchangeSession.book?.offers ?? []).map(o => 'buy' + o.id)];
+    untrack(() => newOrders.listed(listed));
+  });
   const newPosts = new NewPosts();
   $effect(() => {
     const client = !phone && network, who = viewer ?? null;
@@ -763,7 +768,7 @@
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
-          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}
+          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} fresh={newOrders.marked(viewer)} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}
             usdt={readUsdt} swap={transfers?.swap && !settings.hidden ? swapToSol : undefined}/>
         {/key}
       {:else if page === 'Orienverse' && controls?.messages?.world}
