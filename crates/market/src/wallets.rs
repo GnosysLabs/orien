@@ -275,12 +275,12 @@ pub struct MinersSay {
     /// reach it in most of their reports.
     pub miners: u64,
     pub miners_against: u64,
-    /// Whether that is enough for validators to count it out of reach.
+    /// Whether that is many enough to tell its operator about
+    /// (`orien_net::reach::Tally::out_of_reach`). It costs it nothing.
     pub out_of_reach: bool,
 }
 
-/// How many reports the validators wait for before they count (the node's
-/// `least_reports`).
+/// How many reports there must be before they say anything.
 const LEAST_REPORTS: u64 = 500;
 
 /// What a validator said when asked the way a wallet asks.
