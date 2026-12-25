@@ -1,5 +1,5 @@
 import { phone } from '../../platform.ts';
-import { checkFleet, checkView, machines, record, speed, validThreads,
+import { checkFleet, checkView, lostRigs, machines, record, speed, validThreads,
   type Fleet, type Miner, type MinerAction, type MinerView, type Point, type RigEdit } from '../../services/miner.ts';
 
 // Owned by the unlocked workspace, not by a tab. Navigating away keeps
@@ -17,18 +17,27 @@ export class MiningSession {
   editing = $state(false);
   listing = $state(false);
   pairing = $state(false);
-  rows = $derived(this.fleet ? machines(this.fleet, this.stale ? undefined : this.view?.status, this.now) : []);
+  /** Since when reads of the rigs have failed. */
+  private failing = $state<number>();
+  rows = $derived(this.fleet ? machines(this.fleet, this.stale ? undefined : this.view?.status, this.now,
+    lostRigs(this.failing, this.now)) : []);
   // Sum the deduplicated rows. Before this app's first successful report
   // (or while signed out) its local speed isn't in the list yet.
   missingLocal = $derived(!this.stale && speed(this.view?.status) > 0 &&
     !this.fleet?.rigs.some(r => r.id === this.fleet?.this));
   total = $derived(this.rows.reduce((sum, r) => r.mining ? sum + r.tries_per_second : sum,
     this.missingLocal ? speed(this.view?.status) : 0));
+  // Until both this computer and the rigs have answered, the total is only part of itself.
+  get ready() {
+    return (phone || this.stale || !!this.view) &&
+      (!this.client.list || this.fleet !== undefined || !!this.rigError);
+  }
   active = $derived(!!(this.view?.status.running || this.view?.paused));
   private serial = 0;
   private rigSerial = 0;
   private disposed = false;
   private polling = false;
+  private asked = 0;
 
   constructor(client: Miner) {
     this.client = client;
@@ -43,9 +52,10 @@ export class MiningSession {
       this.now = Date.now();
       ++ticks;
       if (ticks % (visible() ? 2 : 10) === 0) void this.refresh();
-      // Refresh active remote machines before the server's online window expires.
       const remote = this.rows.some(r => r.id !== this.fleet?.this && r.mining);
-      if (!hidden() && ticks % (this.rigsOpen ? 5 : remote ? 15 : 60) === 0) void this.loadRigs();
+      const every = this.rigsOpen ? 5 : remote || this.failing ? 15 : 60;
+      // By the clock, not by ticks: a window in the background ticks slowly, and should catch up as soon as it is back.
+      if (!hidden() && this.now - this.asked >= every * 1000) void this.loadRigs();
     }, 1000);
     return () => {
       this.disposed = true;
@@ -111,12 +121,14 @@ export class MiningSession {
     if (this.disposed || this.editing || !this.client.list || (this.listing && !force)) return;
     const id = ++this.rigSerial;
     this.listing = true;
+    this.asked = Date.now();
     this.pairing = pairing;
     if (!pairing && this.fleet?.code) this.fleet = { ...this.fleet, code: undefined };
     try {
       const next = checkFleet(await this.client.list(pairing));
       if (id !== this.rigSerial) return;
       this.rigError = '';
+      this.failing = undefined;
       if (this.fleet && this.fleet.viewer !== next.viewer) {
         this.pairing = false;
         this.fleet = { ...next, code: undefined };
@@ -128,6 +140,7 @@ export class MiningSession {
         this.pairing = false;
       } else {
         this.rigError = 'unavailable';
+        this.failing ??= Date.now();
         if (this.fleet) this.fleet = { ...this.fleet, code: undefined };
       }
     } finally { if (id === this.rigSerial) this.listing = false; }
