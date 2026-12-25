@@ -356,25 +356,28 @@ export function announcementMessage(post: Announcement): Message {
 }
 
 /** Whose pictures make up a group's icon: whoever wrote last in front, then the
- *  others, three at most and never you. The phone app does the same (grpFaces in ui/index.html). */
-export function groupFaces(group: Pick<Group, 'faces' | 'last'>, me: number | null): Person[] {
-  const { last } = group;
-  const writer = last && !last.mine && last.kind !== 'system' ? last.author : null;
+ *  others, three at most. You are among them only in a group of three, where everyone fits.
+ *  The phone app does the same (grpFaces in ui/index.html). */
+export function groupFaces(group: Pick<Group, 'faces' | 'last' | 'count'>, you: Person | null): Person[] {
+  const { last, count, faces: others = [] } = group;
+  const me = count === 3 && others.length === 2 ? you : null;
+  const writer = !last || last.kind === 'system' ? null : last.mine ? me : last.author;
   const faces: Person[] = [];
-  for (const person of [writer, ...group.faces ?? []]) {
-    if (person?.name && person.id !== me && !faces.some(face => face.name === person.name)) faces.push(person);
+  for (const person of [writer, ...others, me]) {
+    if (person?.name && (person === me || person.id !== you?.id) && !faces.some(face => face.name === person.name)) faces.push(person);
   }
   return faces.slice(0, 3);
 }
 
 export function rows(inbox: Inbox, room: string, adopt?: string, channel?: string): ThreadRow[] {
+  const you = inbox.me ? { id: inbox.me, name: inbox.name ?? inbox.room.you?.name ?? '', picture: inbox.room.you?.picture } : null;
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
       chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture, look: c.with_look,
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({
-      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew, faces: groupFaces(g, inbox.me),
+      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew, faces: groupFaces(g, you),
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];
