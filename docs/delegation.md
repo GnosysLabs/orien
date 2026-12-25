@@ -113,8 +113,8 @@ Its share goes to the validators that were there. This is part of what
 every validator must agree on.
 
 **It can be reached.** The address in a validator's stake is the one
-wallets and miners are given, so a validator that cannot be reached there
-is no use to them, however well it votes. Two things tell the others.
+wallets and miners are given, so a validator that does not answer there is
+no use to them, however well it votes.
 
 *It answers what a wallet asks.* Every half minute each validator checks
 each other one the way a wallet does (`check_like_a_wallet` in
@@ -130,39 +130,37 @@ address that a wallet would have been turned away from is served only if it
 opens with something validators ask each other (`between_validators`); one
 that opens with a wallet's question is closed as a wallet's would be.
 
-*Miners can reach it.* A validator whose firewall lets in only the other
-validators' addresses still answers every check they make. Miners find it
-out. A miner hands every share to every validator, and from 1.11.4 writes
-up to three of those that did not take its last shares into the top bits
-of each share's nonce (`crates/net/src/reach.rs`). A slot holding a place
-no list has (40 and up: a list holds at most 33) names nobody, and from
-1.11.8 a miner fills its spare slots with such places, and orders the
-slots, at random: below a report there are only 30 bits to count through,
-and with one top per report the machines mining for one account searched
-the same nonces and found the same shares. The work is done over
-the nonce, so a report counts for exactly as much work as the share it
-rides on and cannot be changed or moved to another share without redoing
-the work. Every validator holds nearly all of the hour's shares, so each
-tallies nearly the same reports. A staked validator is out of reach for
-the close, once at least 500 shares (`least_reports`) and a quarter of the
-hour's shares carry reports, when at least a quarter of the miners say they
-could not reach it and the reports naming it are at least a quarter of all,
-or when more than half of the reports name it. A miner is an account whose
-shares carry at least 10 reports this hour (`MINER_REPORTS`), and it says
-what most of its own reports say. Shares mined by the validator's own
-account are left out of the count for it.
+*What miners report costs nobody anything.* A miner hands every share to
+every validator, and from 1.11.4 writes up to three of those that did not
+take its last shares into the top bits of each share's nonce
+(`crates/net/src/reach.rs`). A slot holding a place no list has (40 and up:
+a list holds at most 33) names nobody, and from 1.11.8 a miner fills its
+spare slots with such places, and orders the slots, at random: below a
+report there are only 30 bits to count through, and with one top per report
+the machines mining for one account searched the same nonces and found the
+same shares.
 
-Counting miners matters because a validator can be half open: one that lets
-in only a few connections and hangs up on the rest is reached by the miners
-that hold a connection open and by nobody new. In epoch 785 one did that:
-37 of 76 miners could not reach it, with 39% of the reports, while healthy
-validators were named by about 1%. Weighted by work alone, one big miner
-that mostly got through outweighed the rest. Accounts are free to make, so
-the miners saying a validator cannot be reached must also carry a quarter of
-the reports: fake accounts cut nobody, and cutting a reachable validator
-takes a quarter of the reporting hashrate. The Staking list in Orien Wallet
-reads the same reports from a validator's shares, says how many miners
-could not reach it, and greys it out.
+From 1.11.4 to 1.13.2 validators left a staked validator out of the
+checkpoint, unpaid, when enough miners reported that they could not reach
+it: from 1.11.7, a quarter of the miners with a quarter of the reports. That
+is gone from 1.13.3. A report says that a miner and a validator did not get
+through to each other, not whose fault it was, and no validator should lose
+its pay to a route it has no say in. In epoch 976 (25 December 2026) every
+miner that could be placed and mostly failed The UnicORNs was with one
+Chinese provider, and every one that mostly failed The VanguORN with
+another, while everyone else got through; 29 of the 73 miners that counted
+sent shares from China, enough for one bad route from there to cut a healthy
+validator. The one validator the rule did cut had run out of connections
+without its operator knowing, and raising a limit put it right.
+
+What is given up: a validator whose firewall lets in only the other
+validators' addresses answers every check they make, and is paid. Miners'
+reports still show it. The Market tallies them from a validator's shares
+(`reach::Tally`), counting miners and not only work: a miner is an account
+whose shares carry at least 10 reports this hour (`MINER_REPORTS`), it says
+what most of its own reports say, and shares mined by the validator's own
+account are left out of the count for it. The operator sees the count in
+Orien Wallet.
 
 Then, in `crates/net/src/closer.rs`:
 

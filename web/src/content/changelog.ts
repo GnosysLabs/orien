@@ -27,6 +27,19 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-25',
+    products: ['orien', 'validators'],
+    version: '1.13.3',
+    title: 'Validators no longer lose pay over bad internet routes',
+    unreleased: true,
+    changes: [
+      'A validator no longer loses an hour’s pay because miners report they can’t reach it. A bad internet route, for example from one provider in China, isn’t the validator’s fault, and it could have cut a healthy one.',
+      'Going offline or missing checkpoints still costs a validator its pay, as before. So does not answering the other validators, who ask it the way a wallet does, for fifteen minutes.',
+      'Miners still report which validators they can’t reach, so that operators can see it and fix what is on their side.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-25',
     products: ['wallet'],
     version: '2.9.3',
     title: 'Add to your own validator’s stake, and an alert when a validator stops',

@@ -8,26 +8,27 @@
 //! share without redoing the work: a report counts for as much work as the
 //! share it rides on, and no more.
 //!
-//! Every validator holds nearly every share of the hour, so every validator
-//! tallies nearly the same reports. A staked validator is out of reach of
-//! the miners, and so of wallets too, once there are enough reports and
-//! either at least a quarter of the miners that report say they cannot
-//! reach it, with at least a quarter of the reports naming it, or more than
-//! half of the reports name it. Whatever it answers the other validators,
-//! its statement is then left out of the hour's checkpoint (see "No work,
-//! no pay" in docs/delegation.md). Shares its own account mined are left
-//! out of the count for it.
+//! The reports are there to be read, not to punish. Up to release 1.13.2
+//! validators tallied them at every close, and left out of the checkpoint,
+//! unpaid, a staked validator that a quarter of the miners could not reach.
+//! But a report says only that the two did not get through to each other,
+//! not whose fault it was. In epoch 976 every miner that could be placed and
+//! mostly failed one validator was with one Chinese provider, whose route to
+//! that validator's host was dropping packets, while everyone else got
+//! through; and about four in ten miners were in China, enough for a bad
+//! route from there alone to cut a healthy validator. So from the release
+//! after, they cost nobody anything. The Market still tallies them
+//! (`Tally`), and the wallet shows a validator's operator how many miners
+//! cannot reach it.
 //!
-//! Counting miners, not only work, matters: a validator that lets in a few
+//! The tally counts miners, not only work: a validator that lets in a few
 //! connections and hangs up on the rest is reached by the miners that hold
-//! a connection open and by nobody new. In epoch 785 one did that: about
-//! half the miners failed it, carrying 39% of the reports, while a healthy
-//! validator is named by about 1%. Miners are accounts, though, and
-//! accounts cost nothing, so a miner counts only once its shares carry
-//! `MINER_REPORTS` reports this hour, and the miners saying a validator
-//! cannot be reached must also carry a quarter of the reports: fake
-//! accounts alone cut nobody, and cutting a reachable validator takes a
-//! quarter of the mining.
+//! a connection open and by nobody new. In epoch 785 one did that, out of
+//! connections: about half the miners failed it, carrying 39% of the
+//! reports, while a healthy validator is named by about 1%. Miners are
+//! accounts, though, and accounts cost nothing, so a miner counts only once
+//! its shares carry `MINER_REPORTS` reports this hour. Shares its own
+//! account mined are left out of the count for a validator.
 //!
 //! The layout of a nonce that carries a report, from the top bit down:
 //!
@@ -166,7 +167,7 @@ impl Count {
     }
 }
 
-/// The reports in the shares a validator holds for the hour under way.
+/// The reports in the shares of one hour.
 #[derive(Default)]
 pub struct Tally {
     all: Count,
@@ -180,10 +181,6 @@ impl Tally {
         let named = read(nonce);
         self.all.add(named.as_ref());
         self.by_account.entry(*account).or_default().add(named.as_ref());
-    }
-
-    pub fn clear(&mut self) {
-        *self = Tally::default();
     }
 
     /// What the shares others mined say of the validator at `place`, staked
@@ -216,7 +213,8 @@ impl Tally {
     /// others made; or more than half of those reports name it. Only once
     /// the reports number at least `least`, and ride on at least a quarter
     /// of the shares others mined: a few miners alone, perhaps the only ones
-    /// yet on a release that reports, do not decide.
+    /// yet on a release that reports, do not decide. That is worth telling
+    /// its operator. It costs the validator nothing.
     pub fn out_of_reach(&self, place: u16, account: &AccountId, least: u64) -> bool {
         let (shares, reports, against) = self.of(place, account);
         if reports < least.max(1) || reports * 4 < shares {
@@ -319,12 +317,10 @@ mod tests {
             tally.add(&miner, plain(count));
         }
         assert!(!tally.out_of_reach(4, &owner, 20));
-        tally.clear();
-        assert_eq!(tally.of(4, &owner), (0, 0, 0));
     }
 
     #[test]
-    fn most_miners_failing_it_cut_it_though_their_work_is_less() {
+    fn most_miners_failing_it_put_it_out_of_reach_though_their_work_is_less() {
         // As validator 6 in epoch 785: it hangs up on newcomers, so the two
         // big miners holding a connection reach it and the many small ones
         // do not. 6 of 8 miners fail it, with 40% of the work.
@@ -341,14 +337,14 @@ mod tests {
             }
         }
         let (_, reports, against) = tally.of(6, &owner);
-        assert!(against * 2 < reports, "the work alone would not cut it");
+        assert!(against * 2 < reports, "the work alone would not say so");
         assert_eq!(tally.miners(6, &owner), (8, 6));
         assert!(tally.out_of_reach(6, &owner, 500));
         assert!(!tally.out_of_reach(5, &owner, 500), "nobody named 5");
     }
 
     #[test]
-    fn half_the_miners_failing_it_cut_it() {
+    fn half_the_miners_failing_it_put_it_out_of_reach() {
         // Epoch 785 as it was: 37 of the 76 miners that reported enough
         // could not reach validator 5, with 39% of the reports; a few
         // miners with a bad line named healthy validators too, about 1%.
@@ -369,11 +365,11 @@ mod tests {
         assert_eq!((reports, against * 100 / reports), (24_830, 38));
         assert_eq!(tally.miners(5, &owner), (76, 37));
         assert!(tally.out_of_reach(5, &owner, 500));
-        assert!(!tally.out_of_reach(7, &owner, 500), "one miner's bad line cuts nobody");
+        assert!(!tally.out_of_reach(7, &owner, 500), "one miner's bad line says little");
     }
 
     #[test]
-    fn fake_accounts_cut_nobody() {
+    fn fake_accounts_put_nobody_out_of_reach() {
         let owner = Hash32([250; 32]);
         let honest = |tally: &mut Tally| {
             for miner in 0..5u8 {

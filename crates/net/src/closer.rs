@@ -1585,6 +1585,32 @@ mod tests {
     }
 
     #[test]
+    fn one_validator_that_counts_another_out_of_reach_never_costs_it_the_hour() {
+        // Releases up to 1.13.2 also counted a validator out of reach on
+        // what miners report, and later ones do not, with no epoch at which
+        // they all change. While one validator of four, under a third of the
+        // vote, is still on the older release, nobody loses an hour to it,
+        // whoever's turn it is to propose.
+        let mut tried = 0;
+        for seed in 1..=60 {
+            let mut sim = Sim::new("older-release", 4, 8, seed);
+            sim.committee = sim.committee.with_delegation_from(0);
+            sim.unreached[0].insert(3);
+            sim.run(|_| {});
+            sim.assert_consistent();
+            let checkpoint = sim.assert_agreed();
+            let has = checkpoint.merged.iter().any(|(validator, _)| *validator == 3);
+            tried += usize::from(sim.said.iter().any(|(from, message)| {
+                *from == 0
+                    && matches!(message, Message::Proposal(signed)
+                        if !signed.body.checkpoint.merged.iter().any(|(validator, _)| *validator == 3))
+            }));
+            assert!(has, "seed {seed}: left out by one validator alone");
+        }
+        assert!(tried > 0, "the older release never had its turn to leave it out");
+    }
+
+    #[test]
     fn validators_that_never_agree_on_who_can_be_reached_close_all_the_same() {
         for seed in 1..=5 {
             let mut sim = Sim::new("never", 9, 6, seed);

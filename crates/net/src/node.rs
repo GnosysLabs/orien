@@ -83,9 +83,6 @@ pub struct NodeConfig {
     /// How often this validator checks, as a wallet would, that each other
     /// validator answers at its address.
     pub check_every: Duration,
-    /// How many of the hour's shares must carry miners' reports of the
-    /// validators they reach before those reports count (see `reach`).
-    pub least_reports: u64,
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
@@ -373,7 +370,6 @@ impl NodeConfig {
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
             check_every: Duration::from_secs(30),
-            least_reports: 500,
             log: false,
             limits: Limits::default(),
             resilience_from: None,
@@ -739,15 +735,6 @@ fn gather_shares(
 /// Opens the current epoch's share log, putting the shares already in it
 /// into `shares` and what checking each found back in the remembered
 /// judgments, as if they had just arrived.
-/// What the miners of `shares` report about reaching validators.
-fn tally_of(shares: &BTreeSet<Share>) -> crate::reach::Tally {
-    let mut tally = crate::reach::Tally::default();
-    for share in shares {
-        tally.add(&share.account, share.nonce);
-    }
-    tally
-}
-
 fn open_share_log(epochs: &Epochs, seed: &Hash32, durable: bool, shares: &mut BTreeSet<Share>) -> io::Result<Journal> {
     let (log, records) = Journal::open(&epochs.shares(), durable)?;
     for record in records {
@@ -1435,9 +1422,6 @@ struct Core {
     /// The release this validator runs and the upgrades it announces, named
     /// in its statements once the network notes releases.
     release: Release,
-    /// What the miners of those shares report about reaching validators.
-    reach: crate::reach::Tally,
-    least_reports: u64,
     /// The same shares on disk, each with what checking it found, so that
     /// a restart forgets none of them and checks none again.
     share_log: Journal,
@@ -1624,34 +1608,16 @@ impl Core {
         }
     }
 
-    /// The staked validators that the miners' reports in this hour's shares
-    /// say they could not reach (`reach::Tally::out_of_reach`: a quarter of
-    /// the miners with a quarter of the reports, or more than half of the
-    /// reports), by their place in the list. A validator that lets in only
-    /// the other validators, or too few connections for everyone, answers
-    /// their checks, but not the miners, nor the wallets. Launch seats are
-    /// never among them: they earn nothing to begin with.
-    fn miners_cannot_reach(&self) -> BTreeSet<u16> {
-        self.committee
-            .members()
-            .iter()
-            .enumerate()
-            .filter(|(_, member)| member.seat.is_none())
-            .filter_map(|(place, member)| Some((place as u16, member.account?)))
-            .filter(|(place, account)| self.reach.out_of_reach(*place, account, self.least_reports))
-            .map(|(place, _)| place)
-            .collect()
-    }
-
     /// Runs one step of the closer, lending it what it needs from here.
     fn close_step<R>(&mut self, step: impl FnOnce(&mut Closer, &mut Env) -> R) -> R {
-        let miners_cannot_reach = self.miners_cannot_reach();
         let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, shared, .. } =
             self;
         let (committee, tree, held, applied): (&Committee, &KeyTree, &HashMap<Hash32, u32>, &Vec<Order>) =
             (committee, tree, held, applied);
-        let mut unreached = shared.unreached(committee);
-        unreached.extend(miners_cannot_reach);
+        // What miners report about reaching validators (see `reach`) has no
+        // part in this: a route that fails between them says nothing about
+        // the validator, and must not cost it the hour's pay.
+        let unreached = shared.unreached(committee);
         // A validator outside the list is never asked to sign.
         let mut sign = |items: &[Hash32]| sign_batch(tree, leaves, committee, index.unwrap_or(u16::MAX), items);
         let order = |digest: &Hash32| held.get(digest).map(|place| &applied[*place as usize]);
@@ -1986,7 +1952,6 @@ impl Core {
         self.caught.clear();
         // Shares are for the epoch whose seed they were found against.
         self.shares.clear();
-        self.reach.clear();
         self.share_log = open_share_log(&self.epochs, &self.previous, self.durable, &mut BTreeSet::new())
             .expect("cannot open the share log; stopping");
         self.root = None;
@@ -2412,7 +2377,6 @@ impl Core {
             return Response::Unavailable("this epoch has all the shares it takes".into());
         }
         self.shares.insert(share);
-        self.reach.add(&share.account, share.nonce);
         let number = orien_ledger::work::judged(math, &self.previous, &share).unwrap_or(0);
         let record = borsh::to_vec(&(share, number)).expect("writing to memory cannot fail");
         // Not forced to disk share by share: a crash loses at most the last
@@ -2813,7 +2777,8 @@ fn between_validators(request: &Request) -> bool {
 /// gives this validator over their own connections prove nothing of the
 /// kind: a validator lets the others in where it may turn wallets away.
 /// (One that lets in only the validators' addresses passes this check all
-/// the same; what miners report finds it out: see `MinersReach`.)
+/// the same. Miners report that they cannot reach it, which its operator is
+/// shown, but which costs it nothing: see `reach`.)
 fn check_like_a_wallet(shared: Arc<Shared>, address: String) {
     const WAIT: Duration = Duration::from_secs(10);
     let member = || shared.committee().members().iter().any(|m| m.address == address);
@@ -3627,10 +3592,8 @@ impl Node {
             share_peers: HashMap::new(),
             cheats: Vec::new(),
             caught: Vec::new(),
-            reach: tally_of(&shares),
             shares,
             release,
-            least_reports: config.least_reports,
             share_log,
             shared: shared.clone(),
             sync_interval: config.sync_interval,

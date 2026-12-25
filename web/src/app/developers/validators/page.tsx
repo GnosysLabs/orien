@@ -47,7 +47,7 @@ const SERVER: [string, string][] = [
 const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
   [
     'Wallets can reach it',
-    <>The address in your stake answers a wallet’s request from the Orien Network server, and at least three in four miners can reach it.</>,
+    <>The address in your stake answers a wallet’s request from the Orien Network server.</>,
     <>Open the port to every address (step 3), and stake with your public address, not a home network one.</>,
   ],
   [
@@ -460,11 +460,15 @@ export default function ValidatorsPage() {
               that did not sign the hour’s checkpoint earns nothing for that hour, and neither do the coins behind it.
               The same goes for one the other validators could not reach at the address it staked with, the one
               wallets and miners use: after fifteen minutes without an answer its signature is left out of the
-              checkpoint, and it earns nothing until it answers again. The others ask it the way a wallet does, and
-              miners report in their work shares the validators they could not reach, so one that lets only other
-              validators in, or too few connections for everyone, is left out too: a quarter of the miners failing
-              to reach it is enough. What it would have earned goes to the validators that were there.
-              Nothing is burned, and its stake and the coins behind it are untouched.
+              checkpoint, and it earns nothing until it answers again. The others ask it the way a wallet does. What
+              it would have earned goes to the validators that were there. Nothing is burned, and its stake and the
+              coins behind it are untouched.
+            </li>
+            <li>
+              <strong>Bad routes cost nothing.</strong> Miners report the validators they can’t reach. From orien
+              1.13.3 that no longer costs a validator its pay, because a bad internet route between them isn’t the
+              validator’s fault. If many miners can’t reach yours, check that its port is open to every address and
+              that it allows enough connections.
             </li>
             <li>
               <strong>Gone for six hours, out of the vote.</strong> From epoch 779 (orien 1.11.4), a validator whose
