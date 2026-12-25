@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "SOL yang tersisa di dompet Anda terlalu sedikit. Tekan Maks untuk mengirim semuanya.",
   "_patterns": [
     [
+      "^(.+) is no longer a validator\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} bukan lagi validator. ORN Anda di belakangnya sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain."
+    ],
+    [
+      "^(.+) has been down for a day\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} sudah sehari tidak aktif. ORN Anda di belakangnya sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain."
+    ],
+    [
       "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
       "Validator baru: {0} dari {1} checkpoint per jam selesai."
     ],
@@ -3959,6 +3967,8 @@
   "It has a name.": "Validator ini punya nama.",
   "No commission raise is on the way.": "Tidak ada kenaikan komisi yang akan datang.",
   "This validator has stopped. Unstake to get your ORN back.": "Validator ini telah berhenti. Cabut stake untuk mendapatkan kembali ORN Anda.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Validator tempat Anda stake sudah keluar. ORN Anda di sana sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Validator tempat Anda stake sudah sehari tidak aktif. ORN Anda di sana sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Ini bukan salah satu validator jam ini, jadi ORN Anda di belakangnya tidak menghasilkan apa pun saat ini.",
   "Stake more": "Tambah stake",
   "Unstake": "Cabut stake",

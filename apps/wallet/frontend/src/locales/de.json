@@ -2615,5 +2615,9 @@
   "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "Die mit deinem Profil verknüpften Wallets konnten nicht geladen werden. In der Summe können deshalb welche fehlen.",
   "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden, oder sende höchstens {0} SOL.",
   "This leaves too little SOL in your wallet. Press Max to send it all.": "So bleibt zu wenig SOL in deiner Wallet. Tippe auf Max, um alles zu senden.",
-  "That wallet is empty. Send it at least {0} SOL.": "Diese Wallet ist leer. Sende ihr mindestens {0} SOL."
+  "That wallet is empty. Send it at least {0} SOL.": "Diese Wallet ist leer. Sende ihr mindestens {0} SOL.",
+  "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} ist kein Validator mehr. Deine ORN dahinter verdienen nichts mehr. Entstake sie, um woanders zu staken.",
+  "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} ist seit einem Tag offline. Deine ORN dahinter verdienen nichts mehr. Entstake sie, um woanders zu staken.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Ein Validator, hinter dem du gestaked hast, ist nicht mehr dabei. Deine ORN dort verdienen nichts mehr. Entstake sie, um woanders zu staken.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Ein Validator, hinter dem du gestaked hast, ist seit einem Tag offline. Deine ORN dort verdienen nichts mehr. Entstake sie, um woanders zu staken."
 }

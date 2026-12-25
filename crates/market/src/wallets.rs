@@ -148,6 +148,12 @@ pub trait Payments: Send + Sync {
         None
     }
 
+    /// Who has coins behind whom in the epoch under way, unless it is still
+    /// the epoch `known`. None too when it can't be read and proven just now.
+    fn backing(&self, _known: Option<u64>) -> Option<crate::validator_stops::Backing> {
+        None
+    }
+
     /// The least stake of its own a validator needs.
     fn min_stake(&self) -> u64 {
         0
@@ -594,6 +600,22 @@ impl Payments for Network {
         Some(self.client.epoch())
     }
 
+    fn backing(&self, known: Option<u64>) -> Option<crate::validator_stops::Backing> {
+        self.client.follow();
+        let (committee, head) = (self.client.committee(), self.client.head());
+        // Both of one epoch, or read again at the next look.
+        if known == Some(head.epoch) || committee.epoch() != head.epoch {
+            return None;
+        }
+        let (root, members) = (head.state?, committee.members().to_vec());
+        // People are told what this says about their coins, so no validator
+        // is taken at its word: the state must be the checkpoint's.
+        self.client.endpoints().iter().find_map(|endpoint| {
+            let state = orien_ledger::State::from_snapshot(&snapshot(endpoint, head.epoch)?, self.fees).ok()?;
+            (state.root() == root).then(|| crate::validator_stops::Backing::of(&state, head.epoch, members.clone()))
+        })
+    }
+
     fn min_stake(&self) -> u64 {
         self.min_stake
     }
@@ -824,6 +846,8 @@ pub struct Fake {
     pub unpriced: Mutex<Vec<AccountId>>,
     /// This epoch's validators.
     pub members: Mutex<Vec<orien_ledger::Member>>,
+    /// Who has coins behind whom, when set.
+    pub backing: Mutex<Option<crate::validator_stops::Backing>>,
     /// How far the checkpoints have been followed, when set.
     pub followed: Mutex<Option<u64>>,
     /// The validators that answer, by address, with the release each runs.
@@ -987,6 +1011,10 @@ impl Payments for Fake {
 
     fn followed_epoch(&self) -> Option<u64> {
         *self.followed.lock().unwrap()
+    }
+
+    fn backing(&self, known: Option<u64>) -> Option<crate::validator_stops::Backing> {
+        self.backing.lock().unwrap().clone().filter(|backing| known != Some(backing.epoch))
     }
 
     fn min_stake(&self) -> u64 {

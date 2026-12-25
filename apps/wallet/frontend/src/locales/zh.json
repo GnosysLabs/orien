@@ -2615,5 +2615,9 @@
   "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "无法加载与你的个人资料关联的钱包，因此总额可能有遗漏。",
   "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送，或发送不超过 {0} SOL。",
   "This leaves too little SOL in your wallet. Press Max to send it all.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送。",
-  "That wallet is empty. Send it at least {0} SOL.": "对方钱包是空的，请至少发送 {0} SOL。"
+  "That wallet is empty. Send it at least {0} SOL.": "对方钱包是空的，请至少发送 {0} SOL。",
+  "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} 已不再是验证节点。你在它后面的 ORN 已停止产生收益。请取消质押，再质押到别处。",
+  "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} 已停止运行一天。你在它后面的 ORN 已停止产生收益。请取消质押，再质押到别处。",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你质押的一个验证节点已退出。你在那里的 ORN 已停止产生收益。请取消质押，再质押到别处。",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你质押的一个验证节点已停止运行一天。你在那里的 ORN 已停止产生收益。请取消质押，再质押到别处。"
 }

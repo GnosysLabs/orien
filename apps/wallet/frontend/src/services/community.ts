@@ -112,7 +112,9 @@ export type Notice = {
   super?: boolean;
   /** An OrienTube video by someone they follow. */
   video?: string;
-  conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
+  conversation?: number; message?: number; listing?: string; name?: string | null; picture?: string | null; orn?: number;
+  /** A validator they staked behind that stopped: its account, and how. `name` and `picture` are the validator's. */
+  validator?: string; why?: 'left' | 'down';
   /** A trade on the person's own order: which it was, how far it got, and what was paid (lamports, or sats). */
   side?: 'sell' | 'buy'; state?: 'taken' | 'done'; coin?: string; amount?: number;
 };

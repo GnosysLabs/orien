@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "Zo blijft er te weinig SOL in je wallet. Druk op Max om alles te versturen.",
   "_patterns": [
     [
+      "^(.+) is no longer a validator\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} is geen validator meer. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken."
+    ],
+    [
+      "^(.+) has been down for a day\\. Your ORN behind it has stopped earning\\. Unstake it to stake elsewhere\\.$",
+      "{0} is al een dag offline. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken."
+    ],
+    [
       "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
       "Nieuwe validator: {0} van {1} checkpoints gedaan, één per uur."
     ],
@@ -3959,6 +3967,8 @@
   "It has a name.": "Hij heeft een naam.",
   "No commission raise is on the way.": "Er komt geen commissieverhoging aan.",
   "This validator has stopped. Unstake to get your ORN back.": "Deze validator is gestopt. Unstake om je ORN terug te krijgen.",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is gestopt. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is al een dag offline. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Hij is geen validator van dit uur, dus je ORN erachter verdienen nu niets.",
   "Stake more": "Meer staken",
   "Unstake": "Unstaken",

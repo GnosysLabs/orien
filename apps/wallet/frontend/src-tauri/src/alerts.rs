@@ -13,6 +13,9 @@ use serde_json::Value;
 use std::{collections::{HashMap, HashSet}, sync::Mutex, time::Duration};
 use tauri::AppHandle;
 
+#[cfg(desktop)]
+mod stops;
+
 static OWNER: Mutex<Option<String>> = Mutex::new(None);
 pub fn select(owner: String) {
     *OWNER.lock().unwrap_or_else(|e| e.into_inner()) = Some(owner);
@@ -169,6 +172,12 @@ static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 /// Dock or taskbar icon asks for attention, which shows even where
 /// notifications are off.
 pub fn tell(app: &AppHandle, body: &str) {
+    tell_as(app, body, "orien-exchange-alert");
+}
+
+/// `tell`, naming the window's event, which decides the page a click opens
+/// (TradeAlert.svelte).
+fn tell_as(app: &AppHandle, body: &str, event: &str) {
     use tauri::Manager;
     if let Some(window) = app.get_webview_window("main") {
         #[cfg(desktop)]
@@ -180,7 +189,7 @@ pub fn tell(app: &AppHandle, body: &str) {
         if cfg!(target_os = "macos")
             && watching(app)
             && let Ok(text) = serde_json::to_string(body)
-            && window.eval(format!("window.dispatchEvent(new CustomEvent('orien-exchange-alert',{{detail:{text}}}))")).is_ok()
+            && window.eval(format!("window.dispatchEvent(new CustomEvent('{event}',{{detail:{text}}}))")).is_ok()
         {
             return;
         }
@@ -416,6 +425,8 @@ fn clip(text: &str) -> String {
 }
 
 pub fn start(app: AppHandle) {
+    #[cfg(desktop)]
+    stops::start(app.clone());
     std::thread::spawn(move || {
         let mut watch = Watch::default();
         let mut tick = 0u32;

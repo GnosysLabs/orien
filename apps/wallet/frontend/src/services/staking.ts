@@ -235,6 +235,12 @@ export function healthRows(v?: Listed, all = false) {
   return rows;
 }
 
+/** What a stopped validator means for the ORN someone has behind it. It has no {0} when nobody named the validator. */
+export function stoppedLabel(why: 'left' | 'down' | undefined, named: boolean): Label {
+  if (named) return why === 'left' ? '{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.' : '{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.';
+  return why === 'left' ? 'A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.' : 'A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.';
+}
+
 export function website(listed: Listed | undefined): string | null {
   const url = listed?.own_page ? listed.profile?.website : null;
   return url && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : null;

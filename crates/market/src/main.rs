@@ -570,6 +570,7 @@ async fn main() -> Result<()> {
     };
     orien_market::push::watch(app.clone(), orien_market::push::Phones { apple: apns, android: fcm });
     orien_market::community::watch(app.clone());
+    orien_market::validator_stops::watch(app.clone());
     orien_market::orientube::watch(app.clone());
     orien_market::proofs::watch(app.clone());
     orien_market::orders::watch(app.clone());

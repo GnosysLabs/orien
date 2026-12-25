@@ -5,29 +5,37 @@
   import { display } from '../../preferences.svelte.ts';
 
   /**
-   * What the exchange has to say while the wallet is in front on a Mac, which
-   * shows no notification then: the app (alerts.rs) sends it here instead,
-   * already in the person's language. The newest three stay for a while.
+   * What the exchange, or a stopped validator, has to say while the wallet is
+   * in front on a Mac, which shows no notification then: the app (alerts.rs)
+   * sends it here instead, already in the person's language. The newest three
+   * stay for a while. `open` goes to the Exchange, `stake` to Staking.
    */
-  let { open }: { open: () => void } = $props();
+  let { open, stake }: { open: () => void; stake: () => void } = $props();
   const { t } = display();
   const KEEP = 12_000;
-  let alerts = $state<{ id: number; text: string }[]>([]);
+  let alerts = $state<{ id: number; text: string; open: () => void }[]>([]);
   let next = 0;
 
   const close = (id: number) => { alerts = alerts.filter(a => a.id !== id); };
   onMount(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
-    const told = (event: Event) => {
+    const told = (event: Event, open: () => void) => {
       const text = (event as CustomEvent<unknown>).detail;
       if (typeof text !== 'string' || !text) return;
       const id = next++;
-      alerts = [...alerts, { id, text }].slice(-3);
+      alerts = [...alerts, { id, text, open }].slice(-3);
       const timer = setTimeout(() => { timers.delete(timer); close(id); }, KEEP);
       timers.add(timer);
     };
-    window.addEventListener('orien-exchange-alert', told);
-    return () => { window.removeEventListener('orien-exchange-alert', told); timers.forEach(clearTimeout); };
+    const trade = (event: Event) => told(event, open);
+    const stopped = (event: Event) => told(event, stake);
+    window.addEventListener('orien-exchange-alert', trade);
+    window.addEventListener('orien-staking-alert', stopped);
+    return () => {
+      window.removeEventListener('orien-exchange-alert', trade);
+      window.removeEventListener('orien-staking-alert', stopped);
+      timers.forEach(clearTimeout);
+    };
   });
 </script>
 
@@ -36,7 +44,7 @@
     <div class="alerts" role="status">
       {#each alerts as alert (alert.id)}
         <div class="alert">
-          <button class="say" onclick={() => { close(alert.id); open(); }}>{alert.text}</button>
+          <button class="say" onclick={() => { close(alert.id); alert.open(); }}>{alert.text}</button>
           <button class="icon" aria-label={t('Close')} onclick={() => close(alert.id)}><X size={14}/></button>
         </div>
       {/each}

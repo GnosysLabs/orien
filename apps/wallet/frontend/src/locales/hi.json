@@ -2615,5 +2615,9 @@
   "Couldn’t load the wallets linked to your profile, so the total may leave some out.": "आपकी प्रोफ़ाइल से लिंक किए गए वॉलेट लोड नहीं हुए, इसलिए कुल में कुछ छूट सकते हैं।",
   "This leaves too little SOL in your wallet. Press Max to send it all, or send {0} SOL or less.": "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ, या {0} SOL या उससे कम भेजें।",
   "This leaves too little SOL in your wallet. Press Max to send it all.": "इससे आपके वॉलेट में बहुत कम SOL बचेगा। सब भेजने के लिए अधिकतम दबाएँ।",
-  "That wallet is empty. Send it at least {0} SOL.": "वह वॉलेट खाली है। उसमें कम से कम {0} SOL भेजें।"
+  "That wallet is empty. Send it at least {0} SOL.": "वह वॉलेट खाली है। उसमें कम से कम {0} SOL भेजें।",
+  "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} अब वैलिडेटर नहीं है। इसके पीछे आपके ORN ने कमाना बंद कर दिया है। कहीं और स्टेक करने के लिए इन्हें अनस्टेक करें।",
+  "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} एक दिन से बंद है। इसके पीछे आपके ORN ने कमाना बंद कर दिया है। कहीं और स्टेक करने के लिए इन्हें अनस्टेक करें।",
+  "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "आपने जिस वैलिडेटर के पीछे स्टेक किया था, वह हट गया है। वहाँ आपके ORN ने कमाना बंद कर दिया है। कहीं और स्टेक करने के लिए इन्हें अनस्टेक करें।",
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "आपने जिस वैलिडेटर के पीछे स्टेक किया था, वह एक दिन से बंद है। वहाँ आपके ORN ने कमाना बंद कर दिया है। कहीं और स्टेक करने के लिए इन्हें अनस्टेक करें।"
 }

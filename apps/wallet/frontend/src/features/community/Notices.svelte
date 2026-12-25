@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
+  import ShieldUser from '@lucide/svelte/icons/shield-user';
   import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { headlines, problem, units, type CommunityClient, type MessageTarget, type Notice } from '../../services/community.ts';
@@ -8,15 +9,20 @@
   import { lookOf } from '../looks/known.svelte.ts';
   import Sign from '../looks/Sign.svelte';
   import Avatar from '../messages/Avatar.svelte';
+  import Face from '../staking/Face.svelte';
+  import Phrase from '../../components/Phrase.svelte';
+  import { stoppedLabel } from '../../services/staking.ts';
   import { phone } from '../../platform.ts';
 
-  let { client, viewer, picture, message, profile, post, video, trade, disabled = false }: {
+  let { client, viewer, picture, message, profile, post, video, trade, stake, disabled = false }: {
     client: CommunityClient; viewer: number; picture: CommunityClient['picture']; disabled?: boolean;
     message: (target: MessageTarget) => void; profile: (name: string) => void; post: (id: number) => void;
     /** Plays an OrienTube video. Without it, this app has none to announce. */
     video?: (id: string) => void;
     /** Opens the Exchange. Without it, this app has none, and trades aren't listed. */
     trade?: () => void;
+    /** Opens the Staking page at a validator. Without it, this app has none, and stopped validators aren't listed. */
+    stake?: (validator: string) => void;
   } = $props();
 
   const { t, format, settings } = display();
@@ -33,7 +39,7 @@
     try {
       const answer = await client.request(viewer, { kind: 'notices' });
       if (request !== revision) return;
-      const notices = answer.notices.filter(n => (video || n.kind !== 'video') && (trade || n.kind !== 'trade'));
+      const notices = answer.notices.filter(n => (video || n.kind !== 'video') && (trade || n.kind !== 'trade') && (stake || n.kind !== 'validator'));
       items = notices;
       // Direct messages already have a separate unread indicator in the sidebar.
       unread = notices.some(n => n.unseen && n.kind !== 'message');
@@ -74,6 +80,7 @@
     else if (n.kind.startsWith('room_')) message({ room: n.message ?? 0 });
     else if (n.kind === 'follow' && n.people?.[0]) profile(n.people[0].name);
     else if (n.kind === 'trade') trade?.();
+    else if (n.kind === 'validator') stake?.(n.validator ?? '');
     else if (n.kind === 'video' && n.video) video?.(n.video);
     else if (n.post) post(n.post);
   }
@@ -144,6 +151,8 @@
             <span class="faces">
               {#if n.kind === 'network'}
                 <Avatar name="Orien Network" kind="room" size={40}/>
+              {:else if n.kind === 'validator'}
+                <span class="validator">{#if n.name}<Face name={n.name} file={n.picture} load={picture} size={40}/>{:else}<ShieldUser size={20}/>{/if}</span>
               {:else}
                 {#each people.slice(0, 2) as person, i}
                   {#if i}
@@ -157,6 +166,8 @@
             <span class="body">
               {#if n.kind === 'network'}
                 <b>Orien Network</b> posted about you: <b>{headlines[n.post_kind ?? ''] || 'news'}</b>
+              {:else if n.kind === 'validator'}
+                <Phrase text={t(stoppedLabel(n.why, !!n.name))} values={[n.name ?? '']} bold={[0]}/>
               {:else}
                 {#each people as person, i}
                   {#if i}{i === people.length - 1 && !n.others ? ' and ' : ', '}{/if}{#if n.people?.length}<b use:named={lookOf(person)}>{person.name}</b><Sign look={lookOf(person)} size={13}/>{:else}<b>{person.name}</b>{/if}
@@ -196,6 +207,8 @@
   .unseen, .entry:is(:hover, :focus-visible) { background: var(--selected); }
   .entry:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--stroke); }
   .faces { position: relative; }
+  .validator { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--quiet);
+    box-shadow: 0 0 0 1px var(--stroke); }
   /* The second face sits small on the first one's corner, in a ring of the
      sheet's colour. Its frame is drawn at that size, whole: its horns, ears,
      hat or wings may rest on the first face (as in the phone app). */

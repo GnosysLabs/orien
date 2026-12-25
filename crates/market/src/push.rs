@@ -362,7 +362,7 @@ fn deliver_events(app: &App, notify: &dyn Notify) -> Result<usize> {
     for (account, body, post) in fresh {
         app.tell(Event { account, address: None, body, kind: "community", open: json!({ "post": post }) });
     }
-    let mut sent = 0;
+    let mut sent = crate::validator_stops::tell_phones(app, notify)?;
     for event in app.take_events() {
         // Messages are "market", tips and the bell's community lines
         // "community", swap steps "swaps", as the phone mutes them.
