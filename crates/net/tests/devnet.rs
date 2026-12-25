@@ -2372,6 +2372,23 @@ fn a_validator_away_for_many_epochs_catches_up_by_the_checkpoints() {
     net.wait_until_level();
 }
 
+/// A validator that cannot get past an epoch, such as one on a release from
+/// before the network's rules changed, asks how it ended for ever. After a
+/// while it hears nothing most of the time, and so fetches nothing.
+#[test]
+fn a_validator_stuck_in_one_epoch_is_not_answered_for_ever() {
+    let net = TestNet::with_epochs("stuck", 1);
+    net.wait_for_epoch(3);
+    let ask = |epoch: u64| net.ask(0, &Request::Sync { epoch, certs: 0, messages: 0, max: 256 });
+    let answers = (0..200).filter(|_| matches!(ask(1), Response::Sync { decided: Some(_), .. })).count();
+    assert!((60..70).contains(&answers), "{answers} answers");
+    assert!(net.nodes[0].as_ref().unwrap().connection_stats().catch_up_refused >= 130);
+    // Once it gets on to the next epoch, it is answered as anyone is.
+    assert!(matches!(ask(2), Response::Sync { decided: Some(_), .. }));
+    // Checkpoints go on closing meanwhile.
+    net.wait_for_epoch(net.info(0).epoch + 2);
+}
+
 #[test]
 fn connections_are_counted_per_address_and_in_total() {
     let mut admission = Admission::new(Limits { total: 5, per_address: 2, idle: Duration::from_secs(1) });

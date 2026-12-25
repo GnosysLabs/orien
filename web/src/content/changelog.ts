@@ -27,6 +27,19 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-25',
+    products: ['orien', 'validators'],
+    version: '1.13.2',
+    title: 'A stuck validator no longer costs the others most of their traffic',
+    changes: [
+      'A validator that can’t get past an epoch, for example because it still runs an old release, asked the others for the same catch-up data without end. The others now make it wait longer after each try, up to 5 minutes. Once it is repaired, it catches up as before.',
+      'Old releases of orien and Orien Wallet that start the same download over every few seconds now share a daily limit with their address range, so changing addresses no longer gets around it. Current releases are not affected.',
+      'A validator that the network has gone on without now restarts on a new release as soon as it has installed it. Before, it waited for a turn that never came.',
+      'The rules of the network stay the same. Validators that update themselves need do nothing.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-25',
     products: ['wallet'],
     version: '2.9.2',
     title: 'Group pictures, and new orders marked',

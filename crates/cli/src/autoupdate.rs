@@ -8,7 +8,9 @@
 //! has to be caught up. Other validators must answer with enough voting
 //! weight to make a checkpoint without this one. This is a local readiness
 //! check, never a vote. Validators sharing a file each notice the new version
-//! and wait for their own turn.
+//! and wait for their own turn. One that the rest have left behind, as on a
+//! release from before the network's rules changed, has no turn to wait for
+//! and restarts at once.
 //!
 //! `orien node --no-auto-update` turns it off.
 //!
@@ -91,9 +93,27 @@ fn current_peer(local: &NodeInfo, seat: u16, peer: &NodeInfo) -> bool {
         && !peer.closing
 }
 
+/// Only count a reply on our network from past the epoch after ours: a
+/// checkpoint we are merely late for is not enough. Its seat may have changed.
+fn peer_ahead(local: &NodeInfo, peer: &NodeInfo) -> bool {
+    peer.network == local.network && peer.epoch > local.epoch.saturating_add(1)
+}
+
+/// Whether validators holding more than two thirds of the vote, as this one
+/// last knew it, have gone on without it. It then votes on nothing, so
+/// nobody misses it while it restarts.
+fn left_behind(local: &NodeInfo, committee: &Committee) -> bool {
+    committee.has_quorum(info_weight(local, committee, |_, peer| peer_ahead(local, peer)))
+}
+
+/// The weight of the other validators whose answers count for a restart.
+fn ready_weight(local: &NodeInfo, committee: &Committee) -> u64 {
+    info_weight(local, committee, |seat, peer| current_peer(local, seat, peer))
+}
+
 /// Probe in parallel with one deadline for the whole committee. A broken
 /// endpoint (including a stalled name lookup) cannot hold up a quorum.
-fn ready_weight(local: &NodeInfo, committee: &Committee) -> u64 {
+fn info_weight(local: &NodeInfo, committee: &Committee, counts: impl Fn(u16, &NodeInfo) -> bool) -> u64 {
     let timeout = Duration::from_secs(3);
     let deadline = Instant::now() + timeout;
     let (tx, rx) = mpsc::channel();
@@ -114,7 +134,7 @@ fn ready_weight(local: &NodeInfo, committee: &Committee) -> u64 {
     drop(tx);
     let mut weight = 0;
     while let Ok((seat, peer)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        if current_peer(local, seat, &peer) {
+        if counts(seat, &peer) {
             weight += committee.stake_of(seat);
             if committee.has_quorum(weight) {
                 break;
@@ -206,6 +226,16 @@ impl Updater {
             thread::sleep(Duration::from_secs(delay));
             delay = poll;
             let Some((info, committee)) = self.node.local_status(Duration::from_secs(1)) else { continue };
+            let late = now().saturating_sub(info.epoch_started) > 2 * epoch;
+            if late && left_behind(&info, &committee) {
+                self.say(&format!(
+                    "the network has gone on without this validator since epoch {}; restarting on orien {version}",
+                    info.epoch
+                ));
+                self.start_again();
+                delay = epoch / 2;
+                continue;
+            }
             let Some(slot) = restart_slot(&info, &committee, epoch) else { continue };
             if announced != Some(info.epoch) {
                 self.say(&format!(
@@ -420,6 +450,39 @@ mod tests {
             NodeInfo { validator: None, ..peer },
         ] {
             assert!(!current_peer(&local, 1, &bad));
+        }
+    }
+
+    #[test]
+    fn only_a_network_that_has_gone_on_counts_as_leaving_us_behind() {
+        let (_, local) = fixture(&[1; 4]);
+        let at = |epoch: u64| NodeInfo { epoch, ..local.clone() };
+        assert!(!peer_ahead(&local, &at(7)));
+        assert!(!peer_ahead(&local, &at(8)), "one checkpoint late is not left behind");
+        assert!(peer_ahead(&local, &at(9)));
+        assert!(!peer_ahead(&local, &NodeInfo { network: Hash32([0; 32]), ..at(9) }));
+
+        // Real sockets: the other three have moved on, or only one has.
+        for (epochs, behind) in [([47, 47, 47], true), ([47, 7, 7], false)] {
+            let (base, local) = fixture(&[1; 4]);
+            let mut members = base.members().to_vec();
+            let mut threads = vec![];
+            for (member, epoch) in members.iter_mut().skip(1).zip(epochs) {
+                let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+                member.address = listener.local_addr().unwrap().to_string();
+                let peer = NodeInfo { epoch, ..local.clone() };
+                threads.push(thread::spawn(move || {
+                    let (mut socket, _) = listener.accept().unwrap();
+                    socket.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                    read_frame(&mut socket).unwrap().unwrap();
+                    write_frame(&mut socket, &borsh::to_vec(&Response::Info(peer)).unwrap()).unwrap();
+                }));
+            }
+            let committee = base.with(local.epoch, members);
+            assert_eq!(left_behind(&local, &committee), behind, "{epochs:?}");
+            for t in threads {
+                t.join().unwrap();
+            }
         }
     }
 

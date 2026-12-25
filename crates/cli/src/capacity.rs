@@ -291,7 +291,7 @@ pub fn monitor(node: &Node, limits: Limits, data: &std::path::Path, live: bool) 
 
 fn report(node: &Node, limits: Limits, s: ConnectionStats) {
     println!(
-        "[{}] connections {}/{} peak={} since startup: total_limit={} per_ip_limit={} wallet_probe_refused={} accept_errors={} clone_errors={} thread_errors={} timeouts={}",
+        "[{}] connections {}/{} peak={} since startup: total_limit={} per_ip_limit={} wallet_probe_refused={} history_refused={} catch_up_refused={} accept_errors={} clone_errors={} thread_errors={} timeouts={}",
         node.name,
         s.open,
         limits.total,
@@ -299,6 +299,8 @@ fn report(node: &Node, limits: Limits, s: ConnectionStats) {
         s.total_limit,
         s.address_limit,
         s.wallet_probe_refused,
+        s.history_refused,
+        s.catch_up_refused,
         s.accept_errors,
         s.clone_errors,
         s.thread_errors,
