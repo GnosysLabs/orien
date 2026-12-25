@@ -98,7 +98,7 @@
 
 <div class="sections">
   {#each tabs as section}
-    <button aria-pressed={tab === section} onclick={() => changeTab(section)}>{t(section)}</button>
+    <button class="ui-chip" aria-pressed={tab === section} onclick={() => changeTab(section)}>{t(section)}</button>
   {/each}
   <span class="context"><Clock size={13}/>{t('Next checkpoint')}
     <b title={dateTime(next, settings.language)}>{new Date(next * 1000).toLocaleTimeString(settings.language, { hour: 'numeric', minute: '2-digit' })}</b>
