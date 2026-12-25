@@ -49,7 +49,7 @@
   const quick = $derived(!slim && !settings.hidden && miner?.view &&
     (miner.active || (miner.view.configured && !snapshot.overview.offline && !miner.stale)));
   const rate = $derived(!miner ? snapshot.hashrate : miner.stale ? t('Not available')
-    : miner.total > 0 ? hashrate(miner.total) : undefined);
+    : miner.ready && miner.total > 0 ? hashrate(miner.total) : undefined);
 
   async function toggleMining() {
     if (!miner?.view) return;

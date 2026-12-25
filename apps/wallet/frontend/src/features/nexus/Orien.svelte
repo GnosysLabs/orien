@@ -57,7 +57,7 @@
   {#if full && miner}
     <MiningDetail {miner} {snapshot} {rewards} {total} {toggle} {manageRigs} settings={() => open('Mining')}/>
   {:else if miner?.view && status}
-    <div class="lead"><strong>{miner.stale ? '—' : hashrate(miner.total)}</strong>{#if status.running}<small>{status.threads} threads</small>{/if}</div>
+    <div class="lead"><strong>{miner.stale || !miner.ready ? '—' : hashrate(miner.total)}</strong>{#if status.running}<small>{status.threads} threads</small>{/if}</div>
     {#if miner.active && miner.points.length > 1}<Spark neutral tall values={miner.points.slice(-60).map(p => p.speed)}/>{/if}
     <div class="line mining-controls">
       <div>
