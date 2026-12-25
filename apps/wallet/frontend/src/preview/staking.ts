@@ -57,7 +57,7 @@ export function sampleStakes(wallet = () => 'sample-main-only', operator?: Sampl
     const v = make(4, 'Riverbend', 'Two servers, one river.', 12_000n);
     const failed = { late: 'current', offline: 'reachable' }[operator as string];
     listed.push({ ...v, account: mining, room: String(roomFor(mineNow)), release: nodes[operator].release, served: 24, agreed: 24,
-      miner_reports: { against: 640, reports: 11_020, shares: 11_300, observed_at: 0, out_of_reach: false, miners: 82, miners_against: 5 },
+      operator_reports: { against: 640, reports: 11_020, shares: 11_300, observed_at: 0, out_of_reach: false, miners: 82, miners_against: 5 },
       checks: v.checks.map(c => c.id === failed ? check(false, c.id) : c), stakeable: !failed });
   }
   let page: Page = { name: 'Riverbend', bio: 'Two servers, one river.', website: 'https://riverbend.example', picture: null };

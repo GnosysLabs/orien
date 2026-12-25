@@ -316,7 +316,7 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     match seen.probe {
         // What miners report about reaching it is not held against it: a
         // bad route between them is no fault of the validator. Its operator
-        // sees it in `Listed::miner_reports`.
+        // sees it in `Listed::operator_reports`.
         Some(_) => check("reachable", true, "It answered the directory server.".into()),
         None => check(
             "reachable",

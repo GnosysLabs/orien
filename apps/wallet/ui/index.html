@@ -28151,7 +28151,7 @@
   const SK_UNREACHED = "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.";
   function skHealth(v, all = false) {
     if (!v) return "";
-    const a = v.public_access, m = v.miner_reports;
+    const a = v.public_access, m = v.operator_reports;
     const rows = [];
     const tip = (hint) => hint ? ' title="' + esc(hint) + '"' : "";
     function count(label, n, total, warn, hint, note) {
