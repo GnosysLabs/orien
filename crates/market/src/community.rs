@@ -36,6 +36,8 @@ pub const POLL_OPTIONS: std::ops::RangeInclusive<usize> = 2..=4;
 pub const MAX_OPTION: usize = 25;
 /// How long a poll may run, in hours: a day, three days or a week.
 pub const POLL_HOURS: [u64; 3] = [24, 72, 168];
+/// Straight after an @: people who posted or replied in this many days are offered.
+const OFFER_DAYS: u64 = 30;
 const POSTS_AN_HOUR: i64 = 20;
 pub(crate) const PAGE: i64 = 30;
 /// The reactions offered first, one tap away. Any emoji in EMOJI may be
@@ -888,9 +890,11 @@ impl Store {
             if let Some(poll) = self.poll(id, viewer, mine)? {
                 post["poll"] = poll;
             }
-            let named = self.post_mentions(id)?;
+            let named = self.post_named(id)?;
             if !named.is_empty() {
-                post["mentions"] = json!(named);
+                // Older apps read only the names.
+                post["mentions"] = named.iter().map(|person| person["name"].clone()).collect();
+                post["named"] = json!(named);
             }
             if self.ai_checked(post)? {
                 post["ai_checked"] = json!(true);
@@ -1593,9 +1597,44 @@ impl Community {
             let id: i64 = row.get(0)?;
             Ok((id, row.get::<_, String>(1)?, row.get::<_, Option<String>>(2)?, row.get::<_, bool>(3)?))
         })?;
+        self.member_rows(store, rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whom to offer as someone starts an @ in a post, before there are
+    /// enough letters to search everyone: the people `viewer` follows, then
+    /// those who posted or replied lately, the latest first. Names that start
+    /// with `text` (nothing, or a letter) come before names that hold it.
+    pub(crate) fn offer_members(&self, store: &Store, text: &str, viewer: Option<i64>) -> Result<Vec<Value>> {
+        let since = crate::store::now().saturating_sub(OFFER_DAYS * 24 * 3600) as i64;
+        let mut statement = store.db.prepare_cached(
+            "WITH recent AS (
+                 SELECT author AS account, MAX(created) AS latest FROM posts
+                 WHERE created > ?1 AND removed = 0 AND author IS NOT NULL AND kind = 'post'
+                   -- Not plain reposts, which say nothing.
+                   AND (repost IS NULL OR body <> '')
+                 GROUP BY author
+             ), followed AS (SELECT followed AS account FROM follows WHERE follower = ?2)
+             SELECT a.id, a.name, a.picture,
+                    EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = a.id AND v.proven IS NOT NULL)
+             FROM (SELECT account FROM recent UNION SELECT account FROM followed) o
+             JOIN accounts a ON a.id = o.account LEFT JOIN recent r ON r.account = a.id
+             WHERE a.id <> ?2 AND instr(lower(a.name), ?3) > 0 AND a.id NOT IN (SELECT account FROM suspended)
+               AND a.id NOT IN (SELECT blocker FROM blocks WHERE blocked = ?2 UNION SELECT blocked FROM blocks WHERE blocker = ?2)
+             ORDER BY substr(lower(a.name), 1, length(?3)) = ?3 DESC, a.id IN (SELECT account FROM followed) DESC,
+                      COALESCE(r.latest, 0) DESC, lower(a.name), a.id
+             LIMIT 8",
+        )?;
+        let rows = statement.query_map(params![since, viewer.unwrap_or(-1), text.to_lowercase()], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?;
+        self.member_rows(store, rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Members as the @ list and search show them: name, picture, whether they
+    /// verified a wallet, given their rank, badges and look.
+    fn member_rows(&self, store: &Store, rows: Vec<(i64, String, Option<String>, bool)>) -> Result<Vec<Value>> {
         let mut found = Vec::new();
-        for row in rows {
-            let (id, name, picture, verified) = row?;
+        for (id, name, picture, verified) in rows {
             let rank = self.stats_of(id).map(|stats| stats.rank);
             let badges = store.badges(id).unwrap_or_default();
             let look = store.look(id).unwrap_or(Value::Null);
@@ -1702,7 +1741,13 @@ pub struct Find {
 
 async fn members(State(app): State<Arc<App>>, headers: HeaderMap, Query(find): Query<Find>) -> Result<Response, Failure> {
     let me = viewer(&app, &headers);
-    let found = app.community().find_members(&app.store(), &find.q, me)?;
+    let typed = find.q.trim();
+    let start = typed.strip_prefix('@').unwrap_or(typed);
+    let found = if start.chars().count() < 2 {
+        app.community().offer_members(&app.store(), start, me)?
+    } else {
+        app.community().find_members(&app.store(), &find.q, me)?
+    };
     // Each viewer's answer leaves out who blocked them: kept by their browser only.
     Ok(([(axum::http::header::CACHE_CONTROL, "private, max-age=30")], Json(json!({ "members": found }))).into_response())
 }
@@ -2099,6 +2144,50 @@ async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i
         return Ok(Json(store.super_answer(account)?).into_response());
     }
     Ok(Json(json!({ "on": reacted.on() })).into_response())
+}
+
+#[cfg(test)]
+mod offer_tests {
+    use super::*;
+
+    #[test]
+    fn an_at_offers_followed_people_then_recent_posters() {
+        let store = Store::in_memory().unwrap();
+        let make = |name: &str| store.create_account(name, &name.to_lowercase()).unwrap().id;
+        let [maya, sam, ana, mel, tom, old, rude, gone] = ["Maya", "Sam", "Ana", "Mel", "Tom", "Olga", "Mo_rude", "Mo_gone"].map(make);
+        let wrote = |who: i64, ago: u64| {
+            store.db.execute("INSERT INTO posts (author, kind, body, created) VALUES (?1, 'post', 'gm', ?2)", params![who, (crate::store::now() - ago) as i64]).unwrap();
+            store.db.last_insert_rowid()
+        };
+        for (who, ago) in [(maya, 1), (sam, 300), (ana, 200), (old, 40 * 24 * 3600), (rude, 5), (gone, 5)] {
+            wrote(who, ago);
+        }
+        // Mel wrote only a reply; Tom's one post was taken down.
+        let reply = wrote(mel, 100);
+        store.db.execute("UPDATE posts SET parent = 1 WHERE id = ?1", [reply]).unwrap();
+        let removed = wrote(tom, 1);
+        store.remove_post(removed).unwrap();
+        store.db.execute("INSERT INTO blocks (blocker, blocked) VALUES (?1, ?2)", [rude, maya]).unwrap();
+        store.suspend(gone, "spam").unwrap();
+        store.db.execute("INSERT INTO follows (follower, followed, at) VALUES (?1, ?2, 1), (?1, ?3, 1)", [maya, old, sam]).unwrap();
+
+        let community = Community::default();
+        let names = |text: &str, viewer: Option<i64>| -> Vec<String> {
+            let found = community.offer_members(&store, text, viewer).unwrap();
+            found.iter().map(|p| p["name"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(names("", Some(maya)), ["Sam", "Olga", "Mel", "Ana"], "followed first, the latest poster first");
+        assert_eq!(names("M", Some(maya)), ["Mel", "Sam"], "names that start with it first");
+        assert_eq!(names("a", Some(maya)), ["Ana", "Sam", "Olga"]);
+        assert!(names("_", Some(maya)).is_empty(), "an underscore is only itself");
+        assert_eq!(names("", None), ["Maya", "Mo_rude", "Mel", "Ana", "Sam"], "signed out: recent posters");
+        // The search page still wants two letters.
+        assert!(community.find_members(&store, "m", Some(maya)).unwrap().is_empty());
+        assert_eq!(
+            community.offer_members(&store, "Me", None).unwrap()[0].as_object().unwrap().keys().collect::<Vec<_>>(),
+            community.find_members(&store, "Me", None).unwrap()[0].as_object().unwrap().keys().collect::<Vec<_>>()
+        );
+    }
 }
 
 #[cfg(test)]

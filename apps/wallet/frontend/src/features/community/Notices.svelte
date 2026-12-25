@@ -55,7 +55,7 @@
     return () => { revision++; clearInterval(timer); };
   });
 
-  function position(panel: HTMLElement, button: HTMLButtonElement) {
+  function position(panel: HTMLElement, button: HTMLElement) {
     const rect = button.getBoundingClientRect();
     panel.style.setProperty('--bell-left', Math.round(rect.left) + 'px');
     panel.style.setProperty('--bell-top', Math.round(rect.bottom + 10) + 'px');

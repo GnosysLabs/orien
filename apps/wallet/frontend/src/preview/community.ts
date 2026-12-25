@@ -101,7 +101,7 @@ export function sampleCommunity(
     reactions:[], ...extra,
   });
   const first = make(100, 2, 'Seven days of mining without missing a checkpoint. Thanks for helping me set it up, @alex_m! #mining', {
-    mentions:['alex_m'], replies:2, reposts:1, rays:4,
+    mentions:['alex_m'], named:[people[1]!], replies:2, reposts:1, rays:4,
     reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m'],super:2,super_at:now - 5},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
@@ -310,7 +310,7 @@ export function sampleCommunity(
         const post = make(++next,1,meme ? meme.words.filter(Boolean).join('\n') : body,{
           ...(meme && { meme: made(meme, from) }),created:Math.floor(Date.now()/1000),parent,reply_to,
           quote:quote ? find(quote) : undefined, gif, pictures:pictures?.map(name => ({name})),
-          mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name),
+          mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name), named:all.filter(p => body.includes('@'+p.name)),
           poll:poll && {voted:null,closed:false,ends:now+poll.hours*3600,total:0,options:poll.options.map(text => ({text,votes:0}))},
         });
         if (parent) {

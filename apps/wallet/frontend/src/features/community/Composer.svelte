@@ -4,8 +4,9 @@
   import Image from '@lucide/svelte/icons/image';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import { ready, type Face } from '../../services/community.ts';
+  import { offers, ready, type Face } from '../../services/community.ts';
   import { feed } from './feed.svelte.ts';
+  import { lift, popup } from '../../components/popup.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import Name from '../looks/Name.svelte';
@@ -20,9 +21,11 @@
   const available = $derived(!draft.gif && !draft.poll && !draft.photos.length);
   const count = $derived(Array.from(draft.body).length);
   const placeholder = $derived(reply ? t('Replying to') + ' ' + name : t(parent ? 'Post your reply' : draft.poll ? 'Ask a question' : 'What’s happening?'));
-  let text: HTMLTextAreaElement;
+  let text = $state() as HTMLTextAreaElement;
   let files: HTMLInputElement;
   let suggestions = $state<Face[]>([]);
+  let list = $state<HTMLElement>();
+  let near: Face[] | undefined;
   let selected = $state(0);
   let reading = $state(false);
   let seq = 0;
@@ -39,25 +42,36 @@
     if (body) text.style.height = text.scrollHeight + 'px';
   });
 
-  function at() { return /(?:^|\s)@([A-Za-z0-9_]{2,20})$/.exec(text.value.slice(0, text.selectionStart))?.[1]; }
-  function clear() { ++seq; clearTimeout(timer); suggestions = []; }
+  function at() { return /(?:^|\s)@([A-Za-z0-9_]{0,20})$/.exec(text.value.slice(0, text.selectionStart))?.[1]; }
+  function clear() { ++seq; clearTimeout(timer); suggestions = []; near = undefined; }
+  // As in the group chat, the list opens on the @ itself: those in the conversation
+  // at once, then whom the Market finds. Whoever is chosen stays chosen.
   function suggest() {
-    clear();
     const term = at();
-    if (!term) return;
-    const token = seq;
+    if (term == null) { clear(); return; }
+    const token = ++seq;
+    clearTimeout(timer);
+    near ??= f.near(parent, to ?? reply);
+    const people = near;
+    const you = f.you?.name;
+    selected = 0;
+    suggestions = offers(term, people, [], you);
     timer = setTimeout(async () => {
       try {
         const found = await f.call({ kind: 'members', term });
         if (token !== seq || term !== at()) return;
-        selected = 0;
-        suggestions = found.members.slice(0,6);
-      } catch { /* A mention can still be typed by hand. */ }
+        const chosen = suggestions[selected]?.name;
+        suggestions = offers(term, people, found.members, you);
+        selected = Math.max(0, suggestions.findIndex(p => p.name === chosen));
+        await tick();
+        reveal();
+      } catch { /* Those on screen are still offered, and a name can be typed by hand. */ }
     }, 150);
   }
+  function reveal() { list?.querySelector('.highlight')?.scrollIntoView({ block: 'nearest' }); }
   function insert(person: Face) {
     const word = at();
-    if (!word) return;
+    if (word == null) return;
     const end = text.selectionStart;
     const prefix = text.value.slice(0, end - word.length) + person.name + ' ';
     draft.body = prefix + text.value.slice(end).replace(/^ /, '');
@@ -68,6 +82,7 @@
     if (!suggestions.length || event.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+      void tick().then(reveal);
     } else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') insert(suggestions[selected]!);
     else if (event.key === 'Escape') clear();
     else return;
@@ -104,10 +119,11 @@
     <textarea rows="1" bind:this={text} bind:value={draft.body} {placeholder} aria-label={placeholder}
       oninput={suggest} onclick={suggest} onkeydown={keys} onblur={clear}></textarea>
     {#if suggestions.length}
-      <div class="suggestions">
-        {#each suggestions as person, i}
-          <button class="row" class:active={selected === i} onpointerdown={e => e.preventDefault()} onclick={() => insert(person)}>
-            <Avatar name={person.name} file={person.picture} look={lookOf(person)} size={23} load={f.picture}/><Name name={person.name} look={lookOf(person)} sign={13}/>
+      <!-- Outside the feed, so neither the next post nor the feed's edge covers it. -->
+      <div bind:this={list} class="dropdown people" role="listbox" aria-label={t('Mention')} use:lift use:popup={{ trigger: text, close: clear }}>
+        {#each suggestions as person, i (person.name)}
+          <button role="option" aria-selected={selected === i} class:highlight={selected === i} onpointerdown={e => e.preventDefault()} onclick={() => insert(person)}>
+            <Avatar name={person.name} file={person.picture} look={lookOf(person)} size={24} load={f.picture}/><span class="who"><Name name={person.name} look={lookOf(person)} sign={13}/></span>
           </button>
         {/each}
       </div>
@@ -189,8 +205,10 @@
   strong { font-size: 11px; }
   small { text-align: right; margin-right: 8px; }
   .over { color: #e58178; }
-  .suggestions { position: absolute; top: 35px; z-index: 1; width: min(260px,100%); padding: 6px 12px; background: var(--rail); border: 1px solid var(--stroke); border-radius: 9px; box-shadow: 0 6px 20px #0003; }
-  .active { color: var(--accent); }
+  .people { width: 250px; }
+  .people button { gap: 9px; }
+  /* Holds a glowing name, whose room to glow would else change the row's own padding. */
+  .who { min-width: 0; }
   .poll { display: grid; justify-items: start; gap: 8px; margin: 8px 0 16px; font-size: 13px; }
   .poll .line { width: 100%; }
   .poll .action[aria-pressed=true] { background: var(--selected); color: var(--accent); }

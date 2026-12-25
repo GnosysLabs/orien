@@ -629,7 +629,15 @@ impl Store {
         let rows = statement.query_map([message], |row| {
             Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
         })?;
-        let mut people: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
+        self.named_faces(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// People named with @, as `{id, name, picture}`, given what they wear
+    /// and what sets OrienBot and Oriens apart.
+    pub(crate) fn named_faces(&self, mut people: Vec<Value>) -> Result<Vec<Value>> {
+        if people.is_empty() {
+            return Ok(people);
+        }
         let bot = self.room_bot_id()?;
         for person in &mut people {
             self.dress(person)?;

@@ -149,14 +149,16 @@ impl Store {
         Ok(())
     }
 
-    /// The people a post names, as they're called now.
-    pub(crate) fn post_mentions(&self, post: i64) -> Result<Vec<String>> {
-        let mut query = self.db.prepare(
-            "SELECT a.name FROM post_mentions m JOIN accounts a ON a.id = m.account
+    /// The people a post names, as they're called now, with their faces.
+    pub(crate) fn post_named(&self, post: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare_cached(
+            "SELECT a.id, a.name, a.picture FROM post_mentions m JOIN accounts a ON a.id = m.account
              WHERE m.post = ?1 AND a.id NOT IN (SELECT account FROM suspended) ORDER BY a.name",
         )?;
-        let names = query.query_map([post], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(names)
+        let rows = query.query_map([post], |row| {
+            Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
+        })?;
+        self.named_faces(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The post a repost or quote of `post` shares: the post itself, or for
@@ -607,7 +609,12 @@ mod tests {
     fn mentions_and_tags_are_kept_and_told() {
         let (store, maya, sam, ana) = people();
         let post = store.add_post(maya, "gm @Sam and @nobody, #Staking is live", None).unwrap();
-        assert_eq!(store.post_mentions(post).unwrap(), vec!["Sam"]);
+        // Old apps read the names, newer ones the faces too.
+        let shown = store.one_post(None, post).unwrap().unwrap();
+        assert_eq!(shown["mentions"], json!(["Sam"]));
+        assert_eq!(shown["named"], json!([{ "id": sam, "name": "Sam", "picture": null, "look": null }]));
+        let plain = store.add_post(ana, "gm", None).unwrap();
+        assert!(store.one_post(None, plain).unwrap().unwrap().get("named").is_none());
         let lines = store.notices_social_for_tests(sam).unwrap();
         assert_eq!(lines[0]["kind"], "mention");
         assert!(store.notices_social_for_tests(ana).unwrap().is_empty());
