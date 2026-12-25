@@ -217,6 +217,7 @@
     <h4>{t('For information')}</h4>
     {#each facts as row}
       <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span>{#if row.count}<b>{row.count}</b>{/if}</div>
+      {#if row.note}<p>{t(row.note)}</p>{/if}
     {/each}
   {/if}
 </section>

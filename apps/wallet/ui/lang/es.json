@@ -14,6 +14,7 @@
   "Voting power suspended.": "Poder de voto suspendido.",
   "Miner reports of failed connections": "Informes de mineros con fallos de conexión",
   "Miners who can't reach it": "Mineros que no pueden conectarse",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Puede ser una mala ruta de internet, que no es culpa tuya. También puede ser que tu servidor se esté quedando sin conexiones. Para comprobarlo, ejecuta en él orien validator health.",
   "External checks answered": "Pruebas externas con respuesta",
   "Up-to-date replies": "Respuestas al día",
   "No recent external checks": "Sin pruebas externas recientes",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "{0} miembros"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} de {1} mineros no pueden conectarse a él"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

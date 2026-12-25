@@ -14,6 +14,7 @@
   "Voting power suspended.": "投票権が停止されています。",
   "Miner reports of failed connections": "接続失敗を報告したマイナーのレポート",
   "Miners who can't reach it": "接続できないマイナー",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "インターネットの経路が悪いだけの場合があり、それはあなたのせいではありません。サーバーの接続数が足りなくなっている場合もあります。確認するには、サーバーで orien validator health を実行してください。",
   "External checks answered": "外部チェックへの応答",
   "Up-to-date replies": "最新の状態での応答",
   "No recent external checks": "最近の外部チェックなし",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "メンバー{0}人"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{1} 人中 {0} 人のマイナーが接続できません"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

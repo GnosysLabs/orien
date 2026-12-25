@@ -215,9 +215,8 @@ export function joining(now: Staking | undefined, directory?: Directory): boolea
 // reports this hour, that can't reach a validator when most of its own
 // reports say so (orien_net::reach::Tally::miners). Healthy validators sit
 // at 0 or 1 of them. Warn from 1 miner in 20, and at least 2, since one
-// miner's bad line is not the validator's fault: well before the validators
-// cut it (a quarter of the miners with a quarter of the reports, or more
-// than half of the reports; see orien_net::reach), and always once they do.
+// miner's bad line is not the validator's fault, and always once it is
+// reported out of reach. Only the validator's operator is told.
 export const MINERS_WARN_SHARE = 20;
 export const MINERS_WARN_LEAST = 2;
 // Markets that send only reports: from 1 report in 20, of at least 100.
@@ -235,23 +234,25 @@ export function minersWarn(m?: MinerReports | null): boolean {
   return m.reports >= REPORTS_WARN_LEAST && m.against * MINERS_WARN_SHARE >= m.reports;
 }
 
+const unreachedNote: Label = "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.";
+
 export interface HealthRow {
   label: Label; count: string; warn: boolean;
-  /** For a sentence: the numbers its {0}, {1} stand for. */
-  values?: string[];
   /** Said on hover: the reports behind a count of miners. */
   hint?: { label: Template; values: string[] };
+  /** Said under it: what it can mean, and what to check. */
+  note?: Label;
 }
 
-// Show partial failures even when the directory still allows staking. A
-// validator's card says how many miners can't reach it; its operator's
-// list gives the same as a count. The reports, one per share, are behind
-// both on hover.
+// Show partial failures even when the directory still allows staking. Only
+// a validator's operator (`all`) sees how many miners can't reach it: that
+// can be a bad route between them, no fault of the validator's, so its card
+// leaves it out. The reports, one per share, are behind the count on hover.
 export function healthRows(v?: Listed, all = false) {
   const rows: HealthRow[] = [];
   const show = (n: number) => n.toLocaleString();
-  function count(label: Label, n: number, total: number, warn: boolean, hint?: HealthRow['hint']) {
-    if (counted(n, total)) rows.push({ label, count: show(n) + ' / ' + show(total), warn, ...(hint && { hint }) });
+  function count(label: Label, n: number, total: number, warn: boolean, more?: Pick<HealthRow, 'hint' | 'note'>) {
+    if (counted(n, total)) rows.push({ label, count: show(n) + ' / ' + show(total), warn, ...more });
   }
   if (!v) return rows;
   const a = v.public_access, m = v.miner_reports;
@@ -259,16 +260,14 @@ export function healthRows(v?: Listed, all = false) {
     if (all || a.answered < a.tested) count('External checks answered', a.answered, a.tested, a.answered < a.tested);
     if (a.current < a.answered) count('Up-to-date replies', a.current, a.answered, true);
   } else if (all) rows.push({ label: 'No recent external checks', count: '', warn: false });
-  if (m && (all || minersWarn(m))) {
+  if (m && all) {
     const warn = minersWarn(m);
     if (byMiner(m)) {
-      const hint = counted(m.against, m.reports)
-        ? { label: 'Failed connections in {0} of {1} miner reports this hour' as const, values: [show(m.against), show(m.reports)] }
-        : undefined;
-      if (all) count("Miners who can't reach it", m.miners_against!, m.miners!, warn, hint);
-      else rows.push({ label: "{0} of {1} miners can't reach it", count: '', warn,
-        values: [show(m.miners_against!), show(m.miners!)], ...(hint && { hint }) });
-    } else count('Miner reports of failed connections', m.against, m.reports, warn);
+      count("Miners who can't reach it", m.miners_against!, m.miners!, warn, {
+        ...(counted(m.against, m.reports) && { hint: { label: 'Failed connections in {0} of {1} miner reports this hour', values: [show(m.against), show(m.reports)] } }),
+        ...(m.miners_against! > 0 && { note: unreachedNote }),
+      });
+    } else count('Miner reports of failed connections', m.against, m.reports, warn, m.against > 0 ? { note: unreachedNote } : undefined);
   }
   if (all && v.served && v.agreed != null) count('Checkpoint participation', v.agreed, v.served, false);
   return rows;

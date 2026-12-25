@@ -14,6 +14,7 @@
   "Voting power suspended.": "투표권이 정지되었습니다.",
   "Miner reports of failed connections": "연결 실패를 나타낸 채굴자 보고",
   "Miners who can't reach it": "연결할 수 없는 채굴자",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "인터넷 경로가 나빠서일 수 있으며, 이는 운영자의 잘못이 아닙니다. 서버의 연결 수가 부족해서일 수도 있습니다. 확인하려면 서버에서 orien validator health를 실행하세요.",
   "External checks answered": "응답한 외부 검사",
   "Up-to-date replies": "최신 상태의 응답",
   "No recent external checks": "최근 외부 검사 없음",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "멤버 {0}명"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "채굴자 {1}명 중 {0}명이 연결할 수 없습니다"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

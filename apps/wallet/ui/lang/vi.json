@@ -14,6 +14,7 @@
   "Voting power suspended.": "Quyền biểu quyết bị tạm ngưng.",
   "Miner reports of failed connections": "Báo cáo của thợ đào về lỗi kết nối",
   "Miners who can't reach it": "Thợ đào không kết nối được",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Có thể do đường truyền internet kém, và đó không phải lỗi của bạn. Cũng có thể máy chủ của bạn đang hết kết nối. Để kiểm tra, hãy chạy orien validator health trên máy chủ đó.",
   "External checks answered": "Lượt kiểm tra bên ngoài có phản hồi",
   "Up-to-date replies": "Phản hồi đã đồng bộ",
   "No recent external checks": "Không có kiểm tra bên ngoài gần đây",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "{0} thành viên"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} trên {1} thợ đào không kết nối được"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

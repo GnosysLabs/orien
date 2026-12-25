@@ -14,7 +14,6 @@
   import { brief, checkLine, failing, healthRows, grouped, site } from '../../services/staking.ts';
   import { checkText, stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
-  import Phrase from '../../components/Phrase.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import type { StakingSession } from './session.svelte.ts';
   import { phone } from '../../platform.ts';
@@ -116,8 +115,7 @@
   {:else if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
   {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
   {#each healthRows(listed) as row}
-    <p class="note warn" title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><CircleAlert size={15}/>
-      <span>{#if row.values}<Phrase text={t(row.label)} values={row.values} bold={[0, 1]}/>{:else}{t(row.label)} <strong>{row.count}</strong>{/if}</span></p>
+    <p class="note warn"><CircleAlert size={15}/><span>{t(row.label)} <strong>{row.count}</strong></span></p>
   {/each}
   {#if reasons.length}
     <ul>{#each reasons as reason}<li class:wait={reason.waiting}>{#if reason.waiting}<Clock size={15}/>{:else}<CircleAlert size={15}/>{/if}<span>{reason.text}</span></li>{/each}</ul>

@@ -14,6 +14,7 @@
   "Voting power suspended.": "Право голоса приостановлено.",
   "Miner reports of failed connections": "Отчёты майнеров о сбоях подключения",
   "Miners who can't reach it": "Майнеры, которые не могут подключиться",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "Причиной может быть плохой интернет-маршрут, и это не ваша вина. Возможно также, что вашему серверу не хватает подключений. Чтобы проверить, выполните на нём orien validator health.",
   "External checks answered": "Ответы на внешние проверки",
   "Up-to-date replies": "Актуальные ответы",
   "No recent external checks": "Недавних внешних проверок нет",
@@ -2972,10 +2973,6 @@
     [
       "^(\\d+) members$",
       "Участников: {0}"
-    ],
-    [
-      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
-      "{0} из {1} майнеров не могут к нему подключиться"
     ],
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",

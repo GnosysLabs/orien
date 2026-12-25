@@ -14,6 +14,7 @@
   "Voting power suspended.": "Voting power suspended.",
   "Miner reports of failed connections": "Miner reports of failed connections",
   "Miners who can't reach it": "Miners who can't reach it",
+  "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.": "This can be a bad internet route, which isn't your fault. It can also be your server running out of connections. To check, run orien validator health on it.",
   "External checks answered": "External checks answered",
   "Up-to-date replies": "Up-to-date replies",
   "No recent external checks": "No recent external checks",
