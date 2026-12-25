@@ -65,7 +65,8 @@ pub struct Checkpoint {
     pub released: String,
     /// Which validators hold this very checkpoint, by seat, and how many
     /// there were. The checkpoint keeps only the signatures it needed (more
-    /// than two thirds of the stake), so each validator is asked.
+    /// than two thirds of the stake), so each validator is asked. One whose
+    /// vote is suspended is in neither figure.
     pub agreed: Vec<u16>,
     /// Statements actually used for attendance and rewards. Holding a copy
     /// after catch-up does not count as participating in the close.
@@ -76,6 +77,11 @@ pub struct Checkpoint {
     /// The root of every account's state after it, and its own digest.
     pub state: String,
     pub digest: String,
+    /// Every seat of its hour, suspended ones too, and which were suspended.
+    #[serde(skip)]
+    seats: usize,
+    #[serde(skip)]
+    out: Vec<u16>,
     /// Validators named for the next epoch.
     #[serde(skip)]
     next: Vec<orien_ledger::Member>,
@@ -90,6 +96,14 @@ impl Checkpoint {
     /// Expected tries per share for the epoch following this checkpoint.
     pub(crate) fn difficulty(&self) -> Option<f64> {
         (self.target > 0).then(|| (u64::MAX as f64 / self.target as f64).round())
+    }
+
+    /// Adds validators found to hold it, by seat; suspended ones don't count.
+    fn agree(&mut self, seats: impl IntoIterator<Item = u16>) {
+        self.agreed.extend(seats);
+        self.agreed.retain(|seat| !self.out.contains(seat));
+        self.agreed.sort_unstable();
+        self.agreed.dedup();
     }
 }
 
@@ -445,28 +459,30 @@ impl Explorer {
                 {
                     break;
                 }
-                let of = previous.as_ref().map_or_else(|| payments.launch_seats().len(), |p| p.next.len());
+                let (seats, out) = previous
+                    .as_ref()
+                    .map_or_else(|| (payments.launch_seats().len(), vec![]), |p| (p.next.len(), suspended_seats(&p.next)));
                 let digest = checkpoint.digest();
-                // Those whose signatures it carries, and those of its hour holding it.
-                let mut agreed: Vec<u16> = decided.precommits.iter().map(|vote| vote.validator).collect();
-                agreed.extend(holders(&holds, checkpoint.epoch, &digest, of));
-                agreed.sort_unstable();
-                agreed.dedup();
-                let row = Checkpoint {
+                let mut row = Checkpoint {
                     epoch: checkpoint.epoch,
                     time: checkpoint.time,
                     payments: checkpoint.payments,
                     released: checkpoint.released.to_string(),
-                    agreed,
+                    agreed: vec![],
                     merged: checkpoint.merged.iter().map(|(place, _)| *place).collect(),
-                    of,
+                    of: seats - out.len(),
                     round: decided.round,
                     state: hex::encode(checkpoint.state.as_bytes()),
                     digest: hex::encode(digest.as_bytes()),
+                    seats,
+                    out,
                     next: checkpoint.validators.clone(),
                     target: checkpoint.target,
                     digest_bytes: digest,
                 };
+                // Those whose signatures it carries, and those of its hour holding it.
+                row.agree(decided.precommits.iter().map(|vote| vote.validator));
+                row.agree(holders(&holds, checkpoint.epoch, &digest, seats));
                 kept.insert(row.epoch, row.clone());
                 previous = Some(row);
                 added = true;
@@ -500,10 +516,8 @@ impl Explorer {
             let mut kept = self.checkpoints.lock().unwrap();
             for checkpoint in kept.range_mut(from..from + u64::from(CHECKPOINTS_PAGE)).map(|(_, c)| c) {
                 let digest = checkpoint.digest_bytes;
-                let of = checkpoint.of;
-                checkpoint.agreed.extend(holders(&holds, checkpoint.epoch, &digest, of));
-                checkpoint.agreed.sort_unstable();
-                checkpoint.agreed.dedup();
+                let seats = checkpoint.seats;
+                checkpoint.agree(holders(&holds, checkpoint.epoch, &digest, seats));
             }
         }
     }
@@ -692,6 +706,12 @@ fn holdings(answers: &[Option<Vec<orien_ledger::close::Decided>>]) -> Vec<(u16, 
             Some((seat as u16, found.iter().map(|d| (d.checkpoint.epoch, d.checkpoint.digest())).collect()))
         })
         .collect()
+}
+
+/// The seats, among validators named for an hour, whose vote is suspended.
+fn suspended_seats(members: &[orien_ledger::Member]) -> Vec<u16> {
+    let out = members.iter().enumerate().filter(|(_, member)| crate::validators::suspended(member));
+    out.map(|(seat, _)| seat as u16).collect()
 }
 
 /// The seats of its hour (the first `of`) holding the checkpoint of
@@ -985,6 +1005,8 @@ mod tests {
             agreed: vec![],
             merged: vec![],
             of: 1,
+            seats: 1,
+            out: vec![],
             round: 0,
             state: String::new(),
             digest: String::new(),
@@ -1006,6 +1028,16 @@ mod tests {
         assert_eq!(shown, vec![(None, false), (units(73_600), true), (units(50_000), false), (None, true)]);
         // Its weight stays as the vote counts it.
         assert_eq!(found[1].stake, "1");
+
+        // The next checkpoint counts neither of the two as one of its
+        // validators, nor as agreeing when it holds the checkpoint anyway.
+        let mut kept = explorer.checkpoints.lock().unwrap();
+        let next = kept.get_mut(&0).unwrap();
+        next.out = suspended_seats(&next.next);
+        assert_eq!(next.out, vec![1, 3]);
+        next.agree([2, 1, 0, 2]);
+        next.agree([3]);
+        assert_eq!(next.agreed, vec![0, 2]);
     }
 }
 
