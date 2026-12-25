@@ -28001,13 +28001,17 @@
     const candidates = (sk.dir?.validators || [])
       .filter(v => v.account !== view?.address && v.account !== operator && !skBehind(v.account))
       .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-    const unavailable = candidates.filter(v => !v.stakeable);
+    // Full validators stay in the main list, after the ones with room.
+    const onlyFull = (v) => { const failing = skFailing(v); return failing.length > 0 && failing.every((c) => c.id === "room"); };
+    const shown = candidates.filter(v => v.stakeable || onlyFull(v));
+    const open = shown.filter(v => v.stakeable && skRoom(v.account) !== 0n);
+    const unavailable = candidates.filter(v => !shown.includes(v));
     toggle.hidden = !unavailable.length;
     other.hidden = toggle.hidden || toggle.getAttribute("aria-expanded") !== "true";
     $("sk-count").textContent = `(${unavailable.length})`;
     other.innerHTML = unavailable.map(v => skCard(v, {})).join("");
-    const available = candidates.filter(v => v.stakeable)
-      .map(v => skCard(v, { acts: n && !sk.dirError ? `<button class="pill pearl" data-sk-stake="${v.account}"${skRoom(v.account) === 0n ? " disabled" : ""}>Stake</button>` : "" })).join("");
+    const available = [...open, ...shown.filter(v => !open.includes(v))]
+      .map(v => skCard(v, { acts: n && !sk.dirError ? `<button class="pill pearl" data-sk-stake="${v.account}"${!open.includes(v) ? " disabled" : ""}>Stake</button>` : "" })).join("");
     $("sk-intro").hidden = !!(mine || held || !available || sk.rest?.others);
     box.innerHTML = mine + held + available || (unavailable.length ? "" : sk.dir && n ? '<div class="empty">No validators to stake behind yet.</div>'
       : sk.dirError || !$("sk-problem").hidden ? "" : '<div class="empty">Loading…</div>');

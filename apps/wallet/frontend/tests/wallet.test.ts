@@ -56,19 +56,25 @@ test('staking keeps held and owned validators out of the unavailable group', asy
   const now = await sample.now();
   const { validators } = await sample.validators();
   const held = validators[0]!, available = validators[1]!, unavailable = validators[2]!;
-  // One with no room left is unavailable too.
+  // One that is only full stays in the main list, after the ones with room.
   const full = validators[3]!;
   assert.equal(full.room, '0');
   held.stakeable = false;
   now.address = 'owner';
   validators.push({ ...unavailable, account: now.address });
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account], unavailable: [full.account, unavailable.account],
+    accounts: [held.account, available.account, full.account], unavailable: [unavailable.account],
   });
   unavailable.stakeable = true;
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account, unavailable.account], unavailable: [full.account],
+    accounts: [held.account, available.account, unavailable.account, full.account], unavailable: [],
   });
+  // Full by the network's own reading, though the list still offers it.
+  assert.deepEqual(stakingGroups(now, now.address, validators, account => account === available.account ? 0n : undefined).accounts,
+    [held.account, unavailable.account, full.account, available.account]);
+  // Full and failing another check: still unavailable.
+  full.checks.find(c => c.id === 'reachable')!.ok = false;
+  assert.deepEqual(stakingGroups(now, now.address, validators).unavailable, [full.account]);
 });
 
 test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {
