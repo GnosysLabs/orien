@@ -39,7 +39,6 @@ export const CHANGELOG: Entry[] = [
       'A validator that the network has gone on without now restarts on a new release as soon as it has installed it. Before, it waited for a turn that never came.',
       'The rules of the network stay the same. Validators that update themselves need do nothing.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-25',
