@@ -246,6 +246,32 @@ fn was_dropped(error: &io::Error) -> bool {
     matches!(error.kind(), ConnectionReset | ConnectionAborted | BrokenPipe | UnexpectedEof)
 }
 
+/// One request over a fresh connection, and the connection, to ask more on.
+/// A validator whose accept queue is momentarily full drops new connections:
+/// then this backs off briefly, with jitter, and tries up to `again` times
+/// more.
+pub(crate) fn ask_afresh(
+    address: &str,
+    request: &Request,
+    timeout: Duration,
+    again: u32,
+) -> io::Result<(Response, TcpStream)> {
+    let mut attempt = 0u32;
+    loop {
+        let result = connect(address, timeout).and_then(|mut stream| Ok((exchange(&mut stream, request)?, stream)));
+        match result {
+            Err(error) if attempt < again && was_dropped(&error) => {
+                attempt += 1;
+                let base = 10u64 << attempt;
+                let jitter =
+                    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |now| now.subsec_nanos() as u64 % base);
+                thread::sleep(Duration::from_millis(base + jitter));
+            }
+            other => return other,
+        }
+    }
+}
+
 /// Idle connections kept per validator.
 const MAX_IDLE: usize = 8;
 
@@ -378,10 +404,6 @@ pub struct Client {
     /// linger in the operating system and a busy client runs out of local
     /// ports.
     idle: Mutex<HashMap<String, Vec<TcpStream>>>,
-    /// Whether each validator, by address, took the last work share this
-    /// client handed it: what a miner reports in the shares it finds next
-    /// (see `reach`).
-    took_shares: Mutex<HashMap<String, bool>>,
 }
 
 /// The addresses of the validators serving the head's epoch.
@@ -537,7 +559,6 @@ impl Client {
             endpoints: RwLock::new(endpoints),
             timeout: Duration::from_secs(5),
             idle: Mutex::new(HashMap::new()),
-            took_shares: Mutex::new(HashMap::new()),
         }
     }
 
@@ -611,22 +632,57 @@ impl Client {
                         .collect::<Vec<_>>()
                 }));
             }
-            // Validators may offer different lengths. Take the longest run
-            // that checks out.
-            let mut best = head.clone();
-            for answer in answers {
-                let Ok(Response::Checkpoints(checkpoints)) = answer else { continue };
-                let reached = self.advanced(&head, &checkpoints);
-                if reached.epoch > best.epoch {
-                    best = reached;
-                }
-            }
+            let best = self.furthest(&head, answers);
             if best.epoch == head.epoch {
                 return moved;
             }
             moved += best.epoch - head.epoch;
             self.move_to(best);
         }
+    }
+
+    /// `follow`, asking only the validators at `addresses`: a checkpoint
+    /// proves itself, so one that sends it is enough. They can all be behind
+    /// or keep a new one to themselves, though, which `follow` would notice.
+    /// Says which of them answered.
+    pub(crate) fn follow_with(&self, addresses: &[String]) -> Vec<bool> {
+        loop {
+            let head = self.head();
+            let answers = self.ask(addresses, &Request::Checkpoints { from: head.epoch, max: CHECKPOINTS_PAGE });
+            let answered = answers.iter().map(|answer| answer.is_ok()).collect();
+            let best = self.furthest(&head, answers);
+            if best.epoch == head.epoch {
+                return answered;
+            }
+            self.move_to(best);
+        }
+    }
+
+    /// When the current epoch is due to end, in seconds since 1970.
+    pub(crate) fn next_checkpoint_due(&self) -> u64 {
+        self.head.read().unwrap().time.saturating_add(self.epoch_seconds)
+    }
+
+    pub(crate) fn epoch_seconds(&self) -> u64 {
+        self.epoch_seconds
+    }
+
+    pub(crate) fn timeout(&self) -> Duration {
+        self.timeout
+    }
+
+    /// How far the checkpoints in `answers` take `head`. Validators may
+    /// offer different lengths: the longest run that checks out counts.
+    fn furthest(&self, head: &Head, answers: Vec<io::Result<Response>>) -> Head {
+        let mut best = head.clone();
+        for answer in answers {
+            let Ok(Response::Checkpoints(checkpoints)) = answer else { continue };
+            let reached = self.advanced(head, &checkpoints);
+            if reached.epoch > best.epoch {
+                best = reached;
+            }
+        }
+        best
     }
 
     /// `head` moved on through as many of `checkpoints` as check out.
@@ -715,16 +771,29 @@ impl Client {
         }
     }
 
-    fn network(&self) -> Hash32 {
+    pub(crate) fn network(&self) -> Hash32 {
         self.head.read().unwrap().network
     }
 
     /// The account as the latest checkpoint left it, with proof. In the
     /// first epoch that is what the genesis file says.
     pub fn proven(&self, id: &AccountId) -> Option<Account> {
+        self.proven_by(&self.endpoints(), id)
+    }
+
+    /// `proven`, asking only the validators this client has a connection
+    /// open to. For a miner that shows its balance at every checkpoint: all
+    /// miners do so at the same moment, and would have a connection to every
+    /// validator then. `None` also when none of these shows it.
+    pub fn proven_nearby(&self, id: &AccountId) -> Option<Account> {
+        let open: Vec<String> = self.idle.lock().unwrap().keys().cloned().collect();
+        self.proven_by(&open, id)
+    }
+
+    fn proven_by(&self, addresses: &[String], id: &AccountId) -> Option<Account> {
         let head = self.head();
         let Some(root) = head.state else { return self.genesis_state.account(id).cloned() };
-        self.ask_all(&Request::Proof(*id)).into_iter().find_map(|answer| match answer {
+        self.ask(addresses, &Request::Proof(*id)).into_iter().find_map(|answer| match answer {
             Ok(Response::Proof { account: Some((account, path)), .. })
                 if account_root(id, &account, &path) == Some(root) =>
             {
@@ -1249,34 +1318,11 @@ impl Client {
         secrets.iter().max_by_key(|secret| secrets.iter().filter(|other| other == secret).count()).copied()
     }
 
-    /// Hands a work share to every validator. Returns how many took it.
+    /// Hands a work share to every validator. Returns how many took it. A
+    /// miner hands its own to a few only (see `few`).
     pub fn submit_share(&self, share: Share) -> usize {
-        let endpoints = self.endpoints();
         let answers = self.ask_all(&Request::SubmitShare(share));
-        // Any answer at all shows that it can be reached: one that already
-        // holds all the shares it takes still answered.
-        if answers.len() == endpoints.len() {
-            let mut took = self.took_shares.lock().unwrap();
-            for (address, answer) in endpoints.into_iter().zip(&answers) {
-                took.insert(address, answer.is_ok());
-            }
-        }
         answers.into_iter().filter(|answer| matches!(answer, Ok(Response::Share { .. }))).count()
-    }
-
-    /// The places, in the current list of validators, of those that did not
-    /// answer when last handed a share by this client. None until it has
-    /// handed one to every validator now on the list.
-    pub fn missed_shares(&self) -> Option<Vec<u16>> {
-        let took = self.took_shares.lock().unwrap();
-        let endpoints = self.endpoints();
-        let mut missed = Vec::new();
-        for (place, address) in endpoints.iter().enumerate() {
-            if !*took.get(address)? {
-                missed.push(place as u16);
-            }
-        }
-        Some(missed)
     }
 
     pub fn validators(&self) -> usize {
@@ -1297,50 +1343,43 @@ impl Client {
     pub fn call(&self, index: usize, request: &Request) -> io::Result<Response> {
         let address = self.endpoints.read().unwrap().get(index).cloned();
         let Some(address) = address else { return Err(io::Error::other("the validator list changed")) };
-        let reused = self.idle.lock().unwrap().get_mut(&address).and_then(Vec::pop);
+        self.call_at(&address, request)
+    }
+
+    /// `call`, by the validator's address.
+    fn call_at(&self, address: &str, request: &Request) -> io::Result<Response> {
+        let reused = self.idle.lock().unwrap().get_mut(address).and_then(Vec::pop);
         if let Some(mut stream) = reused
             && let Ok(response) = exchange(&mut stream, request)
         {
-            self.keep(&address, stream);
+            self.keep(address, stream);
             return Ok(response);
         }
         // One that hung up on every try lately: not asked for a while, then
         // tried once without the retries.
-        let known = hung_up().get(&address).copied();
+        let known = hung_up().get(address).copied();
         if known.is_some_and(|at| at.elapsed() < SKIP_FOR) {
             return Err(io::Error::new(io::ErrorKind::ConnectionReset, "this validator has been hanging up"));
         }
-        let tries = if known.is_some() { 0 } else { 5 };
-        // A validator whose accept queue is momentarily full drops new
-        // connections. Back off briefly, with jitter, and try again.
-        let mut attempt = 0u32;
-        loop {
-            let result = connect(&address, self.timeout).and_then(|mut stream| {
-                let response = exchange(&mut stream, request)?;
-                self.keep(&address, stream);
-                Ok(response)
-            });
-            match &result {
-                Ok(_) if known.is_some() => {
-                    hung_up().remove(&address);
-                }
-                Err(error) if attempt >= tries && was_dropped(error) => {
-                    hung_up().insert(address.clone(), std::time::Instant::now());
-                }
-                _ => {}
+        let result = ask_afresh(address, request, self.timeout, if known.is_some() { 0 } else { 5 });
+        match &result {
+            Ok(_) if known.is_some() => {
+                hung_up().remove(address);
             }
-            match result {
-                Err(error) if attempt < tries && was_dropped(&error) => {
-                    attempt += 1;
-                    let base = 10u64 << attempt;
-                    let jitter = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map_or(0, |now| now.subsec_nanos() as u64 % base);
-                    thread::sleep(Duration::from_millis(base + jitter));
-                }
-                other => return other,
+            Err(error) if was_dropped(error) => {
+                hung_up().insert(address.to_string(), std::time::Instant::now());
             }
+            _ => {}
         }
+        let (response, stream) = result?;
+        self.keep(address, stream);
+        Ok(response)
+    }
+
+    /// Closes the connections open to validators other than those at
+    /// `addresses`.
+    pub(crate) fn hang_up_on_others(&self, addresses: &[String]) {
+        self.idle.lock().unwrap().retain(|address, _| addresses.contains(address));
     }
 
     fn keep(&self, address: &str, stream: TcpStream) {
@@ -1353,10 +1392,14 @@ impl Client {
 
     /// Sends the same request to every validator at once.
     fn ask_all(&self, request: &Request) -> Vec<io::Result<Response>> {
+        self.ask(&self.endpoints(), request)
+    }
+
+    /// Sends the same request to the validators at `addresses` at once.
+    pub(crate) fn ask(&self, addresses: &[String], request: &Request) -> Vec<io::Result<Response>> {
         thread::scope(|scope| {
-            let workers: Vec<_> = (0..self.validators())
-                .map(|index| scope.spawn(move || self.call(index, request)))
-                .collect();
+            let workers: Vec<_> =
+                addresses.iter().map(|address| scope.spawn(move || self.call_at(address, request))).collect();
             workers
                 .into_iter()
                 .map(|worker| worker.join().unwrap_or_else(|_| Err(io::Error::other("request failed"))))

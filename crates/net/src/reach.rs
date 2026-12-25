@@ -1,9 +1,10 @@
 //! What miners report about the validators they could not reach, carried in
 //! the work shares they find.
 //!
-//! A miner hands every share to every validator, and so learns which of
-//! them take its shares and which do not. It writes up to three of those
-//! that did not into the top of each share's nonce. The work is done over
+//! A miner asks every validator, every two minutes or so, what a wallet asks
+//! first, over a connection of its own (see `few`), and so learns which of
+//! them can be reached and which cannot. It writes up to three of those that
+//! cannot into the top of each share's nonce. The work is done over
 //! the nonce, so a report cannot be changed or attached to someone else's
 //! share without redoing the work: a report counts for as much work as the
 //! share it rides on, and no more.

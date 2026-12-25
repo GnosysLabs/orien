@@ -368,7 +368,8 @@ The rules below were accepted on 2026-11-14.
   1,977 coins in the first hour.
 - A **work share** is an account, an epoch and a number whose hash together
   with the epoch's seed falls below a target. Validators accept shares
-  until they freeze and pass them to each other. A statement pins its
+  until they freeze and pass them to each other, so a miner hands its own
+  to three of them, picked at random (`crates/net/src/few.rs`). A statement pins its
   validator's shares the way it pins certificates, so the tally is a fixed
   result of the merged statements and no proposer can tilt it.
 - The checkpoint pays the coins released since the last one in proportion

@@ -132,9 +132,13 @@ that opens with a wallet's question is closed as a wallet's would be.
 
 *Miners can reach it.* A validator whose firewall lets in only the other
 validators' addresses still answers every check they make. Miners find it
-out. A miner hands every share to every validator, and from 1.11.4 writes
-up to three of those that did not take its last shares into the top bits
-of each share's nonce (`crates/net/src/reach.rs`). A slot holding a place
+out. From 1.11.4 it writes up to three of the validators it could not
+reach into the top bits of each share's nonce (`crates/net/src/reach.rs`).
+Up to 1.13.2 a miner handed every share to every validator, and those were
+the ones that did not take its last share. From 1.13.3 it hands its shares
+to three validators, which pass them on to the others, and checks every
+validator about every two minutes instead, asking what a wallet asks first
+over a connection of its own (`crates/net/src/few.rs`). A slot holding a place
 no list has (40 and up: a list holds at most 33) names nobody, and from
 1.11.8 a miner fills its spare slots with such places, and orders the
 slots, at random: below a report there are only 30 bits to count through,
