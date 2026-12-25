@@ -3,6 +3,7 @@
 
 pub mod client;
 pub mod closer;
+mod few;
 pub mod history;
 pub mod keys;
 pub mod machine;

@@ -1,9 +1,11 @@
 //! Proof-of-work for an account, as `orien mine` and Orien Wallet do it: a
 //! few seconds of searching at a time on several threads, each share found
-//! handed to every validator, with the epoch's seed and target taken from
-//! checkpoints the client checks itself.
+//! handed to a few validators, which pass it on to the others (see `few`),
+//! with the epoch's seed and target taken from checkpoints the client checks
+//! itself.
 
 use crate::client::Client;
+use crate::few::Few;
 use crate::reach;
 use orien_crypto::Hash32;
 use orien_ledger::AccountId;
@@ -263,9 +265,10 @@ pub fn run_adjustable(
     let mut shown_epoch = None;
     let mut prepared: Option<(Hash32, Arc<MiningMemory>)> = None;
     let mut workers: Option<Workers> = None;
-    let submit = |share: Share, sent: &mut u64, taken: &mut u64| {
+    let mut few = Few::new(client);
+    let submit = |few: &mut Few, share: Share, sent: &mut u64, taken: &mut u64| {
         *sent += 1;
-        if client.submit_share(share) > 0 {
+        if few.submit(client, share) {
             *taken += 1;
         }
     };
@@ -274,7 +277,7 @@ pub fn run_adjustable(
         // The seed and target come from the checkpoints this client checks
         // itself, so nobody can send it off doing worthless work. The
         // threads keep searching meanwhile.
-        client.follow();
+        few.follow(client);
         let (epoch, seed, target) = client.followed_work();
         if shown_epoch != Some(epoch) {
             report(client, Event::Epoch { epoch, target });
@@ -284,9 +287,9 @@ pub fn run_adjustable(
         let want = threads.load(Ordering::Relaxed).clamp(1, cores());
         let fresh = prepared.as_ref().is_none_or(|(key, ready)| *key != seed || ready.sets[0].math() != math);
         // What the shares found next report: the validators that did not
-        // take this miner's last ones, by their place in the list. Three
-        // fit; when more missed, which three changes every minute or so.
-        let says = client.missed_shares().map(|mut missed| {
+        // answer when last checked, by their place in the list. Three fit;
+        // when more missed, which three changes every minute or so.
+        let says = few.missed(client).map(|mut missed| {
             if !missed.is_empty() {
                 let turn = (rounds / 12) as usize % missed.len();
                 missed.rotate_left(turn);
@@ -303,7 +306,7 @@ pub fn run_adjustable(
             let (carry_on, left) = workers.take().expect("checked above").stop(next, batch);
             next = carry_on;
             for share in left {
-                submit(share, &mut sent, &mut taken);
+                submit(&mut few, share, &mut sent, &mut taken);
             }
         }
         if fresh {
@@ -342,7 +345,7 @@ pub fn run_adjustable(
         let (started, before) = (Instant::now(), running.tries.load(Ordering::Relaxed));
         while started.elapsed() < ROUND && !stop.load(Ordering::Relaxed) {
             if let Ok(share) = running.shares.recv_timeout(Duration::from_millis(200)) {
-                submit(share, &mut sent, &mut taken);
+                submit(&mut few, share, &mut sent, &mut taken);
             }
         }
         let tries = running.tries.load(Ordering::Relaxed) - before;
@@ -352,7 +355,7 @@ pub fn run_adjustable(
     if let Some(running) = workers.take() {
         let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.sets[0].batch());
         for share in running.stop(next, batch).1 {
-            let _ = client.submit_share(share);
+            let _ = few.submit(client, share);
         }
     }
 }
