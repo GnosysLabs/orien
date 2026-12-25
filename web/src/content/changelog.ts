@@ -27,6 +27,18 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-25',
+    products: ['orien', 'validators'],
+    version: '1.13.3',
+    title: 'Miners spread out over the validators',
+    unreleased: true,
+    changes: [
+      'A mining computer now stays connected to 3 validators, picked at random, and no longer to all of them. Each validator has far fewer connections to carry, and every new validator takes some of the load.',
+      'Miners earn the same: validators pass every share on to each other. If one of the 3 stops answering, another takes its place and gets the share too.',
+      'Miners still check every validator every couple of minutes, and report the ones they can’t reach.',
+    ],
+  },
+  {
+    date: '2026-12-25',
     products: ['wallet'],
     version: '2.9.3',
     title: 'Add to your own validator’s stake, and an alert when a validator stops',

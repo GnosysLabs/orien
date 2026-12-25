@@ -3946,6 +3946,9 @@ mod scale;
 #[path = "devnet/sales.rs"]
 mod sales;
 
+#[path = "devnet/few.rs"]
+mod few;
+
 /// What the account `id` has at stake, and behind which validator, by the
 /// last checkpoint.
 fn stake_of(client: &Client, id: &AccountId) -> (u64, Option<Validator>) {
