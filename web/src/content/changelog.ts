@@ -26,6 +26,24 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-25',
+    products: ['wallet'],
+    version: '2.9.2',
+    title: 'Group pictures, and new orders marked',
+    changes: [
+      'A private group’s icon is made of its members’ pictures.',
+      'People added to a private group later see its whole history.',
+      'Adding someone to a group takes one click, and you can add several in a row.',
+      'Typing @ in a Community post, reply or quote suggests people right away. Names in posts show with the person’s face.',
+      'Orders that are new since your last visit to the Exchange have a yellow bar in the order book.',
+      'Exchange entries in Activity show only under All and Exchange, and phones have an Exchange tab for them.',
+      'The wallet stops a SOL send that would leave too little SOL behind for Solana to accept, and says how much you can send.',
+      'Mining speed in Nexus shows the full number at once instead of climbing to it.',
+      'Full validators stay in the main Staking list, greyed out. A new validator shows how many of its first 3 checkpoints are done.',
+      'The Explorer keeps validators whose vote is suspended in a section of their own, and the network map shows validators by name.',
+    ],
+  },
+  {
     date: '2026-12-24',
     products: ['wallet'],
     version: '2.9.1',
