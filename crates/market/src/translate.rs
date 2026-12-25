@@ -298,13 +298,13 @@ impl Store {
             Place::Group { .. } => {
                 "SELECT m.body, t.body, t.message IS NOT NULL
                  FROM group_messages m LEFT JOIN group_translations t ON t.message = m.id AND t.lang = ?2
-                 WHERE m.id = ?1 AND m.grp = ?3 AND m.id > ?4 AND m.kind = 'text' AND m.sender IS NOT NULL
+                 WHERE m.id = ?1 AND m.grp = ?3 AND ?4 = 0 AND m.kind = 'text' AND m.sender IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM translation_off o WHERE o.account = m.sender)"
             }
         };
         let (conversation, cleared) = match place {
             Place::Conversation { id, cleared } => (id, cleared),
-            Place::Group { id, since } => (id, since),
+            Place::Group { id } => (id, 0),
             _ => (0, 0),
         };
         for &id in ids {
@@ -388,14 +388,14 @@ impl Store {
     }
 
     /// Where `reader` may have this group's messages translated: one of
-    /// its members, from the messages there were when they joined.
+    /// its members.
     fn group_place(&self, group: i64, reader: i64) -> Result<Place> {
-        let since: Option<i64> = self
-            .db
-            .query_row("SELECT since FROM group_members WHERE grp = ?1 AND account = ?2", params![group, reader], |r| r.get(0))
-            .optional()?;
-        let Some(since) = since else { bail!("there is no such group of yours") };
-        Ok(Place::Group { id: group, since })
+        let member: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM group_members WHERE grp = ?1 AND account = ?2", params![group, reader], |r| r.get(0))?;
+        if !member {
+            bail!("there is no such group of yours");
+        }
+        Ok(Place::Group { id: group })
     }
 
     fn translation_spent_today(&self) -> Result<f64> {
@@ -570,7 +570,7 @@ pub(crate) enum Place {
     TubeDescription,
     Bio,
     Conversation { id: i64, cleared: i64 },
-    Group { id: i64, since: i64 },
+    Group { id: i64 },
 }
 
 impl Place {

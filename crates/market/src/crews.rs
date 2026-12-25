@@ -381,11 +381,7 @@ impl Store {
                  active INTEGER NOT NULL, newcomers INTEGER NOT NULL, retained_four INTEGER,
                  quiet_hours INTEGER NOT NULL, covered INTEGER NOT NULL, largest_share REAL,
                  growth INTEGER NOT NULL, PRIMARY KEY (crew, week)
-             );
-             -- Existing Crew members get history too. Preserve read receipts
-             -- and leave the join boundary of private group chats intact.
-             UPDATE group_members SET since = 0
-             WHERE since > 0 AND grp IN (SELECT grp FROM crews WHERE grp IS NOT NULL);",
+             );",
         )?;
         Ok(())
     }
@@ -1602,13 +1598,7 @@ mod tests {
         let group = store.crew_of(maya).unwrap().unwrap().group.unwrap();
         let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None, None).unwrap();
         assert_eq!(store.crew_join(sam, Join::Link(&link), None, NOW).unwrap(), owls);
-        let sees_history = || store.group_page(group, sam, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == before);
-        assert!(sees_history());
-        // Simulate a member who joined before Crew chats shared their history.
-        store.db.execute("UPDATE group_members SET since=?1 WHERE grp=?2 AND account=?3", params![before, group, sam]).unwrap();
-        assert!(!sees_history());
-        store.create_crew_tables().unwrap();
-        assert!(sees_history());
+        assert!(store.group_page(group, sam, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == before), "joiners see the history");
         assert_eq!(store.db.query_row("SELECT read FROM group_members WHERE grp=?1 AND account=?2", params![group, sam], |r| r.get::<_, i64>(0)).unwrap(), before);
         store.group_send(group, sam, "Thanks!", None, &[], Some(before), None).unwrap();
         let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
