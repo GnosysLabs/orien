@@ -24,6 +24,7 @@ export function sampleSettings(): SettingsService {
       can_invite: true, can_claim: false, invited: 4, completed: 2, invite_limit: 20, paid: 14, hours_required: 10, claim: null,
     }),
     pair: () => ({ token: 'sample', emoji: '🌙 🚀 🪐', wallets: [{ name: 'Main wallet', address: 'sample-main-only' }] }),
+    pair_send: () => ({ count: 1 }),
     pair_cancel: () => null,
     report: () => null,
   } as Record<string, (request: never) => unknown>;
