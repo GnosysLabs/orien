@@ -160,6 +160,10 @@ pub struct ConnectionStats {
     pub total_limit: u64,
     pub address_limit: u64,
     pub wallet_probe_refused: u64,
+    /// Old checkpoints held back from an address that has had many.
+    pub history_refused: u64,
+    /// Validators behind, told to wait before they try the same again.
+    pub catch_up_refused: u64,
     pub accept_errors: u64,
     pub clone_errors: u64,
     pub thread_errors: u64,
@@ -231,12 +235,28 @@ const HISTORY_READS: u64 = 16;
 /// Checkpoints newer than this many epochs are never held back: following
 /// the network takes only those.
 const RECENT_EPOCHS: u64 = 24;
+/// How many addresses' share one address range gets in a day, asking as
+/// releases before 1.13.1 did. Some of those start the whole download over
+/// every few seconds, and a provider can give each try another address.
+const RANGE_SHARE: u64 = 4;
 
 /// How many old checkpoints each address has asked for today.
 #[derive(Default)]
 pub struct HistoryReads {
     day: u64,
     asked: HashMap<IpAddr, u64>,
+    /// The same by address range, for older releases only: they ask for
+    /// more than `CHECKPOINTS_PAGE` at once.
+    ranges: HashMap<IpAddr, u64>,
+}
+
+/// The first `v4` or `v6` bits of an address, for counting the addresses
+/// that share them together.
+fn range_of(address: IpAddr, v4: u32, v6: u32) -> IpAddr {
+    match address.to_canonical() {
+        IpAddr::V4(address) => IpAddr::V4((u32::from(address) >> (32 - v4) << (32 - v4)).into()),
+        IpAddr::V6(address) => IpAddr::V6((u128::from(address) >> (128 - v6) << (128 - v6)).into()),
+    }
 }
 
 impl HistoryReads {
@@ -250,19 +270,69 @@ impl HistoryReads {
         if day != self.day {
             self.day = day;
             self.asked.clear();
+            self.ranges.clear();
         }
+        let share = HISTORY_READS * epoch;
+        let page = u64::from(max.min(CHECKPOINTS_PAGE));
         // One home or server has a whole range of IPv6 addresses.
-        let from = match from {
-            IpAddr::V6(address) if address.to_ipv4_mapped().is_none() => {
-                IpAddr::V6((u128::from(address) >> 64 << 64).into())
-            }
-            address => address,
-        };
-        let asked = self.asked.entry(from).or_default();
-        if *asked >= HISTORY_READS * epoch {
+        let asked = self.asked.entry(range_of(from, 32, 64)).or_default();
+        if *asked >= share {
             return false;
         }
-        *asked += u64::from(max.min(CHECKPOINTS_PAGE));
+        if max > CHECKPOINTS_PAGE {
+            let range = self.ranges.entry(range_of(from, 16, 40)).or_default();
+            if *range >= RANGE_SHARE * share {
+                return false;
+            }
+            *range += page;
+        }
+        *asked += page;
+        true
+    }
+}
+
+/// How often a validator that is behind may ask how the same epoch ended
+/// before it has to wait. One that is only catching up asks a few times.
+const CATCH_UP_TRIES: u32 = 60;
+/// The longest it then waits for the next answer. One whose operator has
+/// just repaired it waits this long at most.
+const CATCH_UP_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How many of these to keep in mind before the stale ones are dropped.
+const CATCH_UPS_KEPT: usize = 4096;
+
+/// Who has been asking how an epoch ended, over and over. Each answer has a
+/// validator that is behind fetch every checkpoint since and the latest
+/// state. One that can do nothing with them, such as one on a release from
+/// before the network's rules changed, asks again at once, for ever.
+#[derive(Default)]
+pub struct CatchUps {
+    /// By address and the epoch asked about: how many answers it has had,
+    /// when the last was, and how long the next has to wait.
+    asked: HashMap<(IpAddr, u64), (u32, Instant, Duration)>,
+}
+
+impl CatchUps {
+    /// Whether `from`, still in `epoch`, may be told at `now` that the
+    /// network has moved on. The first `CATCH_UP_TRIES` answers come at
+    /// once, and then each wait is twice the one before it. Asking about a
+    /// later epoch starts afresh: it has got somewhere.
+    pub fn allow(&mut self, from: IpAddr, epoch: u64, now: Instant) -> bool {
+        if self.asked.len() >= CATCH_UPS_KEPT {
+            self.asked.retain(|_, (_, last, _)| now.saturating_duration_since(*last) < 2 * CATCH_UP_WAIT);
+            if self.asked.len() >= CATCH_UPS_KEPT {
+                self.asked.clear();
+            }
+        }
+        let (answers, last, wait) =
+            self.asked.entry((from.to_canonical(), epoch)).or_insert((0, now, Duration::ZERO));
+        if now.saturating_duration_since(*last) < *wait {
+            return false;
+        }
+        *answers = answers.saturating_add(1);
+        *last = now;
+        if *answers >= CATCH_UP_TRIES {
+            *wait = (*wait * 2).clamp(Duration::from_secs(1), CATCH_UP_WAIT);
+        }
         true
     }
 }
@@ -448,6 +518,7 @@ struct Shared {
     longest_log: u64,
     admission: Mutex<Admission>,
     history_reads: Mutex<HistoryReads>,
+    catch_ups: Mutex<CatchUps>,
     idle: Duration,
     next_connection: AtomicU64,
     /// The addresses the current validators' names stand for, looked up
@@ -2635,7 +2706,16 @@ fn serve_requests(
                     !shared.history_reads.lock().unwrap().allow(from, first, max, epoch, day)
                 } =>
             {
+                shared.admission.lock().unwrap().stats.history_refused += 1;
                 Response::Unavailable("this address has had the old checkpoints many times today".into())
+            }
+            // The asker takes this for no answer, and fetches nothing.
+            Ok(Request::Sync { epoch, .. })
+                if epoch < shared.committee().epoch()
+                    && !shared.catch_ups.lock().unwrap().allow(from, epoch, Instant::now()) =>
+            {
+                shared.admission.lock().unwrap().stats.catch_up_refused += 1;
+                Response::Unavailable("this epoch is over, as this address has been told many times".into())
             }
             Ok(request) => {
                 held = false;
@@ -3446,6 +3526,7 @@ impl Node {
             longest_log: config.genesis.epoch_payments.saturating_mul(4).max(LONG_LOG),
             admission: Mutex::new(Admission::new(config.limits)),
             history_reads: Mutex::default(),
+            catch_ups: Mutex::default(),
             idle: config.limits.idle,
             next_connection: AtomicU64::new(0),
             validator_ips: RwLock::new(std::collections::HashSet::new()),
@@ -3939,6 +4020,51 @@ mod tests {
         while reads.allow("2001:db8::1".parse().unwrap(), 0, 64, epoch, 2) {}
         assert!(!reads.allow("2001:db8::2".parse().unwrap(), 0, 64, epoch, 2));
         assert!(reads.allow("2001:db8:0:1::1".parse().unwrap(), 0, 64, epoch, 2));
+    }
+
+    #[test]
+    fn older_releases_changing_addresses_share_what_their_range_gets() {
+        let mut reads = HistoryReads::default();
+        let epoch = 10 * u64::from(CHECKPOINTS_PAGE);
+        let address = |n: u32| IpAddr::from([112, 64, (n >> 8) as u8, n as u8]);
+        // A new address for every page.
+        let mut pages = 0;
+        while reads.allow(address(pages), 0, 64, epoch, 1) {
+            pages += 1;
+        }
+        assert_eq!(u64::from(pages), RANGE_SHARE * HISTORY_READS * 10);
+        assert!(!reads.allow(address(60_000), 0, 64, epoch, 1));
+        // Following the network, a current release there, an older one
+        // elsewhere and the next day are as ever.
+        assert!(reads.allow(address(60_000), epoch - RECENT_EPOCHS, 64, epoch, 1));
+        assert!(reads.allow(address(60_000), 0, CHECKPOINTS_PAGE, epoch, 1));
+        assert!(reads.allow("112.65.0.1".parse().unwrap(), 0, 64, epoch, 1));
+        assert!(reads.allow(address(60_000), 0, 64, epoch, 2));
+    }
+
+    #[test]
+    fn a_validator_stuck_in_one_epoch_is_answered_less_and_less_often() {
+        let mut catch_ups = CatchUps::default();
+        let (stuck, other): (IpAddr, IpAddr) = ("10.0.0.1".parse().unwrap(), "10.0.0.2".parse().unwrap());
+        let start = Instant::now();
+        // It asks once a second for a day.
+        let answered: Vec<u64> =
+            (0..86_400).filter(|at| catch_ups.allow(stuck, 932, start + Duration::from_secs(*at))).collect();
+        assert!(answered[..CATCH_UP_TRIES as usize].iter().copied().eq(0..u64::from(CATCH_UP_TRIES)));
+        assert!(answered.len() < 60 + 10 + 288 + 1, "{} answers", answered.len());
+        // Never longer than this, so once repaired it is soon back.
+        assert!(answered.windows(2).all(|pair| pair[1] - pair[0] <= CATCH_UP_WAIT.as_secs()));
+        let now = start + Duration::from_secs(answered.last().unwrap() + 1);
+        assert!(!catch_ups.allow(stuck, 932, now));
+        // Another validator, and this one once it has got further, are not
+        // held back.
+        assert!(catch_ups.allow(other, 932, now));
+        assert!(catch_ups.allow(stuck, 933, now));
+        // Made-up epochs do not pile up.
+        for epoch in 0..3 * CATCH_UPS_KEPT as u64 {
+            catch_ups.allow(other, epoch, now);
+        }
+        assert!(catch_ups.asked.len() <= CATCH_UPS_KEPT);
     }
 
     #[test]
