@@ -1953,6 +1953,20 @@
   .ch-jump[hidden] { display: none; }
   .ch-jump.fresh { background: var(--pearl); background-size: 300% 100%; border-color: transparent; color: var(--pearl-ink); }
   .ch-jump b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* Where you left off in the group chat: a pill on top of the messages that
+     takes you there, and a line across the chat at that point. */
+  .ch-left { position: absolute; left: 0; right: 0; z-index: 5; display: flex; align-items: center; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; border: 1px solid var(--line); border-radius: 24px;
+    background: var(--surface); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .ch-left[hidden] { display: none; }
+  .ch-left button { position: relative; display: flex; align-items: center; justify-content: center; min-height: calc(38px * min(var(--chat-text, 1), 1.35)); border: 0; background: none; color: inherit; font: inherit; font-size: calc(12.5px * var(--chat-text, 1)); line-height: 1.25; cursor: pointer; }
+  .ch-left button::after { content: ""; position: absolute; inset: -4px 0; }
+  .ch-left svg { flex: none; }
+  #ch-left-go { gap: 7px; padding: 5px 4px 5px 14px; text-align: left; font-weight: 600; }
+  #ch-left-x { flex: none; width: 44px; color: var(--faint); }
+  .ch-left[aria-busy="true"] #ch-left-go svg { animation: left-busy .7s ease-in-out infinite alternate; }
+  @keyframes left-busy { from { transform: translateY(2px); opacity: .45; } to { transform: translateY(-2px); } }
+  .rm-left { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: calc(11px * var(--chat-text, 1)); font-weight: 600; color: var(--accent); text-align: center; }
+  .rm-left::before, .rm-left::after { content: ""; flex: 1; min-width: 16px; height: 1px; background: currentColor; opacity: .45; }
   .ch-log { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; padding-bottom: 14px; }
   .bubble { max-width: 78%; padding: 8px 12px; border-radius: 16px; font-size: calc(13.5px * var(--chat-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
     -webkit-user-select: text; user-select: text; align-self: flex-start; background: var(--surface); border-bottom-left-radius: 6px; }
@@ -6951,6 +6965,7 @@
         </div>
       </div>
       <div class="scroll ch-log" id="ch-log"></div>
+      <div class="ch-left" id="ch-left" hidden><button type="button" id="ch-left-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><span>Jump to where you left off</span></button><button type="button" id="ch-left-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
       <div class="ch-askbox" id="ch-askbox" hidden>
         <div class="ch-ask-head"><div class="ch-ask-title" id="ch-ask-title"></div><button class="ch-ask-x" id="ch-ask-cancel" aria-label="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
@@ -18656,7 +18671,7 @@
       log.scrollTop = top;
       // Placed at the newest message: stay there while late content grows.
       // Placed anywhere else (older page, kept place): don't follow.
-      logPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      logPinned = !roomAway() && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     }
     if (phone) chatRefreshTop = log.scrollTop;
   }
@@ -20796,6 +20811,8 @@
   // which the next send doesn't wait for.
   function pendAdd(scope, p, line, post) {
     Object.assign(p, { n: ++pend.n, scope, line, post, viewer: board.me?.id, at: Date.now(), id: null, failed: false });
+    // Sending from far back in the group chat takes you to its newest messages.
+    if (scope === "room") roomToNewest();
     pend.list.push(p);
     pendRun(p);
     pendShow(scope, true);
@@ -22582,7 +22599,15 @@
     // Shout: the message on top of the chat now (or null), when it ends by
     // this phone's clock, and what one costs. `shoutOn`: the server knows
     // Shout (null until it has answered). `shouting`: the box is writing one.
-    shout: null, shoutEnds: 0, shoutOn: null, shoutCfg: { price: 50, minutes: 5, free: false, at: 0 }, shouting: false, shoutArmed: null, shoutAsk: false };
+    shout: null, shoutEnds: 0, shoutOn: null, shoutCfg: { price: 50, minutes: 5, free: false, at: 0 }, shouting: false, shoutArmed: null, shoutAsk: false,
+    // Where you left off: the last message you had read before the newest
+    // ones came (0: nothing to go back to), whether you've been back there
+    // (`leftSeen`), and whether by its button (`jumped`).
+    // `ahead`: `msgs` is a stretch of older messages with newer ones past it
+    // that aren't loaded; `live` keeps the newest ones meanwhile, and
+    // `newest` stays theirs. `turn` counts each change between the two, so
+    // an answer asked for before one is dropped.
+    left: 0, leftSeen: false, leftAt: 0, leftBusy: false, leftHold: 0, jumped: false, ahead: false, live: null, turn: 0, loadingNewer: false, newerAt: 0 };
   // The server marks your own reactions `mine`; Community's say `me`.
   const rmMine = (r) => !!(r.mine || r.me);
   // The Orien sunrise, as beside the wordmark.
@@ -22754,7 +22779,9 @@
     // too, even ones not loaded here.
     const want = [];
     for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body && !m.envelope && !m.sticker) want.push(m.id); }
-    const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
+    // Back where you left off, what comes after that point is read first.
+    const order = room.jumped && room.left ? [...want.filter((id) => id > room.left), ...want.filter((id) => id <= room.left).reverse()] : want.reverse();
+    const ids = [...new Set(order)].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;
     for (const id of ids) { tried[id] = Date.now(); room.trPending.add(id); }
@@ -23182,6 +23209,9 @@
     if (chat.grp) grpLeaveMode();
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) return;
+    roomLeftKeep();
+    roomLive();
+    roomLeftReset();
     chat.room = false;
     $("chat").classList.remove("room");
     for (const id of ["rm-reply", "rm-attach", "rm-mention", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "env-bar", "rm-bans-go", "rm-bans", "rm-mute", "rm-here", "rm-shout"]) $(id).hidden = true;
@@ -23641,7 +23671,11 @@
     document.addEventListener("scroll", (e) => { if (mp.hover && !mpCard.hidden && !mpCard.contains(e.target)) miniClose(); }, { capture: true, passive: true });
   }
   async function openRoom(from) {
-    if (!(chat.room && !$("chat").hidden)) superOpen("rm");
+    const outside = !(chat.room && !$("chat").hidden);
+    if (outside) superOpen("rm");
+    roomLive();
+    // Left halfway through what you were catching up on: that's where you left off.
+    if (outside) { roomLeftReset(); room.left = roomPlace(); room.leftAt = Date.now(); roomPlace(0); }
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) swapDraft("room");
@@ -23695,6 +23729,7 @@
     try {
       const a = await mk("GET", "/room/messages?limit=50" + roomHereAsk());
       roomTake(a);
+      room.ahead = false; room.live = null; room.turn++;
       room.msgs = a.messages || [];
       room.more = a.more !== undefined ? !!a.more : room.msgs.length >= 50;
       room.newest = room.msgs.length ? room.msgs[room.msgs.length - 1].id : 0;
@@ -23721,24 +23756,37 @@
       // Only what's new, and what changed since last time (reactions,
       // removals), by the room's version.
       if (!room.msgs.length || room.version === null) { const read = await roomLoad(); roomPaint(false); return read; }
+      const turn = room.turn;
+      // Reading far back: only what changed there, not the newest messages.
+      if (room.ahead) {
+        const end = room.msgs[room.msgs.length - 1].id;
+        const a = await mk("GET", `/room/messages?after=${end}&changes=${encodeURIComponent(room.version)}&limit=1${roomHereAsk()}`);
+        if (!chat.room || turn !== room.turn || end !== room.msgs[room.msgs.length - 1]?.id) return;
+        roomTake(a);
+        roomChanged(a.changed);
+        roomFreshFaces((room.here && room.here.people) || []);
+        roomPaint(false, true);
+        envOpenFetch();
+        return;
+      }
       const a = await mk("GET", `/room/messages?after=${room.newest}&changes=${encodeURIComponent(room.version)}&limit=100${roomHereAsk()}`);
-      if (!chat.room) return;
+      if (!chat.room || turn !== room.turn) return;
       // Away long enough that more than a page came in: don't crawl
       // forward from the old spot, jump straight to the newest messages.
       if (a.more) {
         const log = $("ch-log");
+        // Still catching up then: that spot is where you left off.
+        const at = room.jumped && !$("chat").hidden && log.clientHeight ? roomLastSeen() : 0;
         const read = await roomLoad();
         if (!chat.room) return;
+        if (at && read) { room.left = at; room.leftSeen = room.jumped = false; room.leftAt = Date.now(); roomPlace(0); }
         roomPaint(true);
         log.scrollTop = log.scrollHeight;
         envOpenFetch();
         return read;
       }
       roomTake(a);
-      for (const c of a.changed || []) {
-        if (c.removed) room.msgs = room.msgs.filter((m) => m.id !== c.id);
-        else { const i = room.msgs.findIndex((m) => m.id === c.id); if (i >= 0) room.msgs[i] = c; }
-      }
+      roomChanged(a.changed);
       const fresh = (a.messages || []).filter((m) => m.id > room.newest);
       if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
       roomFreshFaces(fresh.map((m) => m.author).concat((room.here && room.here.people) || []));
@@ -23748,6 +23796,153 @@
       return true;
     } catch {}
   }
+  function roomChanged(changed) {
+    for (const c of changed || []) {
+      if (c.removed) room.msgs = room.msgs.filter((m) => m.id !== c.id);
+      else { const i = room.msgs.findIndex((m) => m.id === c.id); if (i >= 0) room.msgs[i] = c; }
+    }
+  }
+  // ---- Where you left off. The chat opens at its newest message; with five
+  // or more missed, a button on top goes back to the first of them.
+  const LEFT_MIN = 5;
+  function roomAway() { return !!(chat.room && room.ahead); }
+  // Kept on this phone while you catch up, so leaving halfway keeps your place.
+  function roomPlace(id) {
+    if (id === undefined) return Number(localStorage.getItem("room-place")) || 0;
+    if (id) localStorage.setItem("room-place", String(id)); else localStorage.removeItem("room-place");
+  }
+  function roomLeftReset() {
+    room.left = 0; room.leftSeen = room.jumped = room.leftBusy = false; room.leftHold = 0;
+    clearTimeout(roomPlaceTimer);
+    $("ch-left").hidden = true;
+  }
+  // As the newest messages are about to be marked read: what was read last
+  // before them is where you left off.
+  function roomLeftArm(toBottom) {
+    if (room.ahead || $("chat").hidden || !(toBottom || logPinned) || (room.left && !room.leftSeen)) return;
+    const was = roomRead();
+    if (!was || !(room.newest > was)) return;
+    const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
+    if (room.msgs.filter((m) => m.id > was && !m.wheel && !m.wheel_rays && !mine(m)).length < LEFT_MIN) return;
+    room.left = was; room.leftSeen = room.jumped = false; room.leftAt = Date.now();
+  }
+  // The last message on screen: read this far.
+  function roomLastSeen() {
+    const log = $("ch-log"), rows = log.children, end = log.getBoundingClientRect().bottom - 24;
+    let lo = 0, hi = rows.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (rows[mid].getBoundingClientRect().top < end) lo = mid + 1; else hi = mid; }
+    for (let i = lo - 1; i >= 0; i--) if (rows[i].dataset.rm) return Number(rows[i].dataset.rm);
+    return 0;
+  }
+  var roomPlaceTimer = 0;
+  function roomLeftKeep() {
+    clearTimeout(roomPlaceTimer); roomPlaceTimer = 0;
+    if (!room.jumped || chatQuery() || $("chat").hidden || !$("ch-log").clientHeight) return;
+    const id = roomLastSeen();
+    if (id) roomPlace(id);
+  }
+  // Back to the newest messages, as they were when you went back.
+  function roomLive() {
+    if (!room.ahead) return false;
+    room.msgs = room.live.msgs; room.more = room.live.more; room.version = room.live.version;
+    room.ahead = false; room.live = null; room.turn++; room.key = "";
+    return true;
+  }
+  function roomToNewest() {
+    if (!chat.room) return;
+    room.leftHold = 0;
+    if (!roomLive()) return;
+    roomPaint(true);
+    $("ch-log").scrollTop = $("ch-log").scrollHeight;
+    logPinned = true;
+  }
+  // The line about a quarter down, so what follows it is what you read.
+  function roomLeftPlace() {
+    const log = $("ch-log"), line = log.querySelector(".rm-left");
+    if (!line || !log.clientHeight) return;
+    log.scrollTop += line.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 4;
+    if (phone) chatRefreshTop = log.scrollTop;
+  }
+  async function roomLeftGo() {
+    const left = room.left;
+    if (!left || room.leftBusy) return;
+    if (room.more && !(room.msgs.length && room.msgs[0].id <= left)) {
+      room.leftBusy = true; roomLeftPaint();
+      const turn = room.turn;
+      try {
+        const [was, then] = await Promise.all([
+          mk("GET", `/room/messages?before=${left + 1}&limit=50`),
+          mk("GET", `/room/messages?after=${left}&limit=100`)]);
+        if (!chat.room || room.left !== left || turn !== room.turn) return;
+        const first = was.messages || [], next = then.messages || [], end = next.length ? next[next.length - 1].id : left;
+        const more = was.more !== undefined ? !!was.more : first.length >= 50;
+        const on = then.more !== undefined ? !!then.more : next.length >= 100;
+        // Reaching the ones already here, it's one run up to the newest.
+        if (!on || (room.msgs.length && room.msgs[0].id <= end)) room.msgs = first.concat(next, room.msgs.filter((m) => m.id > end));
+        else {
+          room.live = { msgs: room.msgs, more: room.more, version: room.version };
+          room.msgs = first.concat(next);
+          room.ahead = true;
+          if (was.version !== undefined && then.version !== undefined) room.version = Math.min(was.version, then.version);
+        }
+        room.more = more;
+        room.turn++;
+        $("ch-problem").hidden = true;
+      } catch (e) { if (chat.room && room.left === left) problem("ch-problem", mkProblem(e)); return; }
+      finally { room.leftBusy = false; roomLeftPaint(); }
+    }
+    logPinned = false;
+    room.leftSeen = room.jumped = true;
+    // Pictures loading above the line must not push it away, until you scroll.
+    room.leftHold = Date.now() + 4000;
+    roomPaint(false, true);
+    roomLeftPlace();
+    logPinned = false;
+    roomPlace(left);
+    roomLeftPaint();
+  }
+  // Near the end of older messages: the ones after them, until they meet the newest.
+  async function roomNewer() {
+    if (!room.ahead || room.loadingNewer || !chat.room || Date.now() - room.newerAt < 2000) return;
+    room.loadingNewer = true;
+    const turn = room.turn, end = room.msgs.length ? room.msgs[room.msgs.length - 1].id : room.left;
+    let again = false;
+    try {
+      const a = await mk("GET", `/room/messages?after=${end}&limit=100`);
+      if (!chat.room || turn !== room.turn) return;
+      const next = a.messages || [];
+      room.msgs = room.msgs.concat(next.filter((m) => m.id > end));
+      if (a.more !== undefined ? a.more : next.length >= 100) again = true;
+      else {
+        room.ahead = false; room.live = null; room.turn++;
+        if (room.msgs.length) room.newest = Math.max(room.newest, room.msgs[room.msgs.length - 1].id);
+        room.last = room.msgs[room.msgs.length - 1] || room.last;
+        sfxAway();
+      }
+      roomPaint(false, true);
+    } catch { room.newerAt = Date.now(); }
+    finally { room.loadingNewer = false; }
+    // A page of wheel wins is one small card: still at the end, so on.
+    if (again && roomNearEnd()) void roomNewer();
+  }
+  const roomNearEnd = () => { const log = $("ch-log"); return log.clientHeight > 0 && log.scrollHeight - log.scrollTop - log.clientHeight < 900; };
+  function roomLeftPaint() {
+    const pill = $("ch-left"), log = $("ch-log");
+    if (!chat.room || $("chat").hidden || !log.clientHeight || !room.left || room.leftSeen || chatQuery()) { pill.hidden = true; return; }
+    const line = log.querySelector(".rm-left");
+    let above;
+    if (line) {
+      const at = line.getBoundingClientRect(), box = log.getBoundingClientRect();
+      above = at.bottom <= box.top;
+      // Seen: nothing to go back to. Not in the first moment, while pictures still make the chat taller.
+      if (!above && at.top < box.bottom && Date.now() - room.leftAt > 1500) room.leftSeen = true;
+    } else above = room.more && room.newest > room.left && !!room.msgs.length && room.msgs[0].id > room.left;
+    pill.hidden = !above;
+    pill.setAttribute("aria-busy", String(room.leftBusy));
+    if (above) pill.style.top = `${log.offsetTop + 8}px`;
+  }
+  $("ch-left-go").onclick = () => { feel("selection"); void roomLeftGo(); };
+  $("ch-left-x").onclick = () => { room.left = 0; room.leftBusy = false; roomLeftPaint(); roomPaint(false); };
   // Only new messages come with each look, so a person's earlier messages
   // keep the picture they had when first loaded: someone who just set one
   // (or changed it) showed the old face on those. The newest word on each
@@ -23765,8 +23960,10 @@
   async function roomOlder() {
     if (!room.more || room.loadingOlder || !room.msgs.length) return;
     room.loadingOlder = true;
+    const turn = room.turn, top = room.msgs[0].id;
     try {
-      const a = await mk("GET", `/room/messages?before=${room.msgs[0].id}&limit=50`);
+      const a = await mk("GET", `/room/messages?before=${top}&limit=50`);
+      if (turn !== room.turn || room.msgs[0]?.id !== top) return;
       const older = a.messages || [];
       room.more = a.more !== undefined ? !!a.more : older.length >= 50;
       const log = $("ch-log"), below = log.scrollHeight - log.scrollTop;
@@ -23781,7 +23978,7 @@
   var logPinned = true;
   {
     const log = $("ch-log");
-    const stick = () => { if (logPinned && !$("chat").hidden && log.clientHeight) { log.scrollTop = log.scrollHeight; if (phone) chatRefreshTop = log.scrollTop; } };
+    const stick = () => { if (chat.room && room.leftHold > Date.now()) return roomLeftPlace(); if (logPinned && !$("chat").hidden && log.clientHeight) { log.scrollTop = log.scrollHeight; if (phone) chatRefreshTop = log.scrollTop; } };
     // Only the reader scrolling up lets go. Content growing under a pinned
     // log (a picture loading) can leave it short of the bottom for a frame
     // without that counting as scrolling away.
@@ -23790,7 +23987,11 @@
       chatRefreshTop = null;
       if (!log.clientHeight) return;
       const top = log.scrollTop;
-      if (log.scrollHeight - top - log.clientHeight < 80) logPinned = true;
+      if (log.scrollHeight - top - log.clientHeight < 80 && !roomAway()) {
+        logPinned = true;
+        // Caught up.
+        if (chat.room && room.jumped && !(room.leftHold > Date.now())) { room.jumped = false; clearTimeout(roomPlaceTimer); roomPlaceTimer = 0; roomPlace(0); }
+      }
       else if (top < lastTop - 1) logPinned = false;
       lastTop = top;
     }, { passive: true });
@@ -23807,7 +24008,16 @@
     }).observe(log, { childList: true });
     watch();
   }
-  $("ch-log").addEventListener("scroll", () => { if (chat.room && !chatQuery() && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
+  $("ch-log").addEventListener("scroll", () => {
+    if (!chat.room || chatQuery()) return;
+    if ($("ch-log").scrollTop < 300) roomOlder();
+    if (room.ahead && roomNearEnd()) roomNewer();
+    if (room.jumped && !roomPlaceTimer) roomPlaceTimer = setTimeout(roomLeftKeep, 400);
+    if (room.left) roomLeftPaint();
+  }, { passive: true });
+  for (const kind of ["touchstart", "wheel", "pointerdown", "keydown"]) $("ch-log").addEventListener(kind, () => { room.leftHold = 0; }, { passive: true });
+  new MutationObserver(roomLeftPaint).observe($("ch-log"), { childList: true });
+  new ResizeObserver(roomLeftPaint).observe($("ch-log"));
   // "Jump to newest": when you've scrolled up in a chat, a button takes you
   // back down and counts the messages that arrived while you were away.
   {
@@ -23817,7 +24027,7 @@
     const newest = () => msgs().reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
     const upd = () => {
       const key = $("chat").hidden ? "" : chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}`;
-      const away = log.scrollHeight - log.scrollTop - log.clientHeight > 80;
+      const away = roomAway() || log.scrollHeight - log.scrollTop - log.clientHeight > 80;
       if (key !== scope || !away) { scope = key; seen = newest(); }
       const fresh = away ? msgs().filter((m) => !m.wheel && !m.wheel_rays && Number(m.id) > seen).length : 0;
       btn.hidden = !key || !away || !log.clientHeight;
@@ -23831,7 +24041,7 @@
     log.addEventListener("scroll", upd, { passive: true });
     new MutationObserver(upd).observe(log, { childList: true });
     new ResizeObserver(upd).observe(log);
-    btn.onclick = () => { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); };
+    btn.onclick = () => { if (roomAway()) { roomToNewest(); roomPoll(); return; } room.leftHold = 0; log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); };
   }
   function roomMsg(m, prev) {
     const a = m.author || {};
@@ -23916,25 +24126,29 @@
     if (!chat.room) return;
     const query = chatQuery();
     const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
-    const pends = query ? [] : pendDraw("room", room.msgs, mine);
-    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
+    roomLeftArm(toBottom);
+    const pends = query || room.ahead ? [] : pendDraw("room", room.msgs, mine);
+    const key = JSON.stringify([query, room.left, room.ahead, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
     roomPostsTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
     room.key = key;
     const log = $("ch-log");
-    const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const atBottom = toBottom || (!room.ahead && log.scrollHeight - log.scrollTop - log.clientHeight < 80);
     const blocks = room.more || query ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
     // Lucky wheel wins never break up the chat: those of one quarter hour
     // share the small card that stands where its first one landed, whatever
     // was said since. Cards with nothing between them are one card.
     let day = "", prev = null, tail = null;
+    // The line is drawn once the messages here reach back to it. Wins after it get a card of their own.
+    let line = !query && room.msgs.length && (!room.more || room.msgs[0].id <= room.left) ? room.left : 0;
     const cards = [], quarters = new Map();
     const matches = chatResults(room.msgs, query, room.more);
     for (const m of matches) {
       const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = tail = null; quarters.clear(); }
+      if (line && m.id > line) { blocks.push([`left:${line}`, '<div class="rm-left"><span>You left off here</span></div>']); line = 0; prev = tail = null; quarters.clear(); }
       if (roomSpin(m)) {
         // ORN wins from before the wheel paid Rays get a card of their own.
         const rays = !!m.wheel_rays, quarter = `${Math.floor(m.created / 900)}:${rays}`;
@@ -23966,7 +24180,8 @@
     }
     // OrienBot answers in a few seconds; a minute at most.
     if (room.botWait && (Date.now() - room.botWait.at > 60000 || room.msgs.some((m) => m.id > room.botWait.id && m.author && m.author.bot))) room.botWait = null;
-    if (room.botWait) blocks.push(["typing", '<div class="rm-typing">OrienBot is writing<i></i><i></i><i></i></div>']);
+    if (room.ahead) { /* Who's writing shows under the newest messages, not here. */ }
+    else if (room.botWait) blocks.push(["typing", '<div class="rm-typing">OrienBot is writing<i></i><i></i><i></i></div>']);
     else if ((room.typing || []).length) {
       const t = room.typing.map((p) => p.name);
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
@@ -24537,6 +24752,7 @@
       wh.status = s; wh.due = !!s.can_spin;
       whDot();
       feel("success");
+      roomToNewest();
       if (chat.room) roomPoll();
       if (whIsRays(s.today)) ryLoad();
     } catch (err) {
@@ -24925,6 +25141,7 @@
       envCloseSend();
       feel("success");
       refresh();
+      roomToNewest();
       if (chat.room) await roomPoll(); else await refreshChat(true);
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
     } catch (error) {
@@ -25502,6 +25719,7 @@
       else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
       const sent = await mkSend("/room/messages", msg);
+      roomToNewest();
       typingState.where = null;
       shoutSent(sent);
       mentionClose();

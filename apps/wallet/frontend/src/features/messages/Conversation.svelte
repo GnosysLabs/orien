@@ -4,6 +4,7 @@
   import { useWalletSettings } from '../settings/navigation.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { readingPosition } from './scroll.ts';
+  import { reaches } from './leftOff.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import MessageTools from './MessageTools.svelte';
@@ -12,6 +13,7 @@
   import Bell from '@lucide/svelte/icons/bell';
   import BellOff from '@lucide/svelte/icons/bell-off';
   import Down from '@lucide/svelte/icons/arrow-down';
+  import Up from '@lucide/svelte/icons/arrow-up';
   import Languages from '@lucide/svelte/icons/languages';
   import Users from '@lucide/svelte/icons/users';
   import UserIcon from '@lucide/svelte/icons/user';
@@ -51,7 +53,13 @@
 
   let { active, viewer, you, quick, page, read, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, posts, translating, translate, shouted, effects,
-    outgoing = [], retry, discard }: {
+    outgoing = [], retry, discard, left, found, seenLeft, dismiss, catchUp, onward, newest, keep }: {
+    /** The group chat's last message read before this visit, when enough was missed. `found` once its line has been on screen. */
+    left?: number; found: boolean; seenLeft: () => void; dismiss: () => void;
+    /** Loads the chat around `left`, then what follows it, and goes back to the newest messages. */
+    catchUp: () => Promise<void>; onward: () => Promise<void>; newest: () => void;
+    /** Keeps the place of someone still catching up, for their next visit. */
+    keep: (id?: number) => void;
     /** Your messages on their way, drawn after the chat's own until it shows them. */
     outgoing?: { message: Message; failed?: string }[];
     retry?: (local: number) => void; discard?: (local: number) => void;
@@ -265,8 +273,9 @@
   });
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
-  // Messages, with the lucky wheel's wins gathered by quarter hour.
-  const entries = $derived(chatEntries(visible));
+  // Messages, with the lucky wheel's wins gathered by quarter hour,
+  // and the line where the reader left off.
+  const entries = $derived(chatEntries(visible, !query && left != null && reaches(page, left) ? left : undefined));
 
   // Send effects. When a message with one lands while this chat is open, it
   // plays over the chat from that message. Opening a chat, or coming back to
@@ -468,7 +477,12 @@
   let waiting = $state(false);
 
   function bottom() {
+    if (page.ahead) {
+      newest();
+      firstId = (results.at(-100) ?? results[0])?.id;
+    }
     pinned = true;
+    if (chasing) keepReading();
     measureShift = undefined;
     if (!log) return;
     log.scrollTop = log.scrollHeight;
@@ -502,10 +516,14 @@
 
   function scrolled() {
     if (!log || !log.clientHeight) return;
+    if (left != null && !found) lookLeft();
     if (pinned && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; return; }
     if (pinned && log.scrollTop >= pinnedTop - 1) { bottom(); waiting = false; return; }
     if (!pinned) keepPlace(log);
-    pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const below = log.scrollHeight - log.scrollTop - log.clientHeight;
+    pinned = !page.ahead && below < 80;
+    if (page.ahead && below < Math.max(600, log.clientHeight)) void onward();
+    if (chasing) keepReading();
     if (pinned) measureShift = undefined;
     else if (!measureShift) measureShift = readingPosition(log);
     if (!pinned && nearTop(log) && (!query || start)) void earlier();
@@ -523,7 +541,69 @@
   $effect(() => {
     void query;
     waiting = false;
-    bottom();
+    untrack(bottom);
+  });
+
+  // Where the reader left off: a button over the messages while that point is
+  // above, and a line at it.
+  let line = $state<HTMLElement>();
+  let above = $state(false);
+  let jumping = $state(false);
+  // Catching up since the jump, until the newest message is reached.
+  let chasing = false;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  let noting: ReturnType<typeof setTimeout> | undefined;
+  export const atNewest = () => pinned;
+
+  function lookLeft() {
+    if (!log?.clientHeight || left == null || found || query) { above = false; return; }
+    const top = log.getBoundingClientRect().top;
+    const box = line?.getBoundingClientRect();
+    // Not drawn: it's further up, unless nothing came after it.
+    above = box ? box.bottom <= top : page.messages.some(m => m.id > left!);
+    const seen = () => { const at = line?.getBoundingClientRect(); return !!at && !!log && at.bottom > log.getBoundingClientRect().top && at.top < log.getBoundingClientRect().bottom; };
+    // In sight for a moment, not just while the chat opens and its pictures arrive.
+    if (seen()) settle ??= setTimeout(() => { settle = undefined; if (seen()) seenLeft(); }, 800);
+  }
+  $effect(() => { void [left, found, entries]; untrack(() => void tick().then(lookLeft)); });
+
+  async function jumpLeft() {
+    if (jumping || left == null) return;
+    jumping = true;
+    issue = '';
+    try {
+      await catchUp();
+      const index = page.messages.findIndex(m => m.id > left!);
+      if (index < 0) { dismiss(); return; }
+      pinned = false;
+      measureShift = undefined;
+      firstId = page.messages[Math.max(0, index - 15)]?.id;
+      await tick();
+      if (!log || !line) return;
+      log.scrollTop += line.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight * .25;
+      chasing = true;
+      seenLeft();
+      scrolled();
+    } catch (error) { if (error !== 'locked') issue = problem(error); }
+    finally { jumping = false; }
+  }
+
+  function keepReading() {
+    clearTimeout(noting);
+    if (pinned) { chasing = false; keep(); return; }
+    noting = setTimeout(() => {
+      if (!log) return;
+      const end = log.getBoundingClientRect().bottom;
+      const rows = [...log.querySelectorAll<HTMLElement>('[data-id]')].reverse();
+      const last = rows.find(row => row.getBoundingClientRect().bottom <= end + 1);
+      if (last && Number(last.dataset.id) > 0) keep(Number(last.dataset.id));
+    }, 300);
+  }
+  onMount(() => () => { clearTimeout(settle); clearTimeout(noting); });
+  // The end of a stretch can come into sight while a read is on its way.
+  $effect(() => {
+    if (loading || !page.ahead) return;
+    untrack(() => { if (log && !pinned && log.scrollHeight - log.scrollTop - log.clientHeight < Math.max(600, log.clientHeight)) void onward(); });
   });
 
   function follow(box: HTMLDivElement) {
@@ -535,6 +615,7 @@
       seenHeight = box.clientHeight;
       if (pinned) bottom();
       else keepPlace(box);
+      lookLeft();
       if (!query && box.scrollHeight <= box.clientHeight + 80) void earlier();
     });
     observer.observe(list);
@@ -684,6 +765,12 @@
       <button class="icon" aria-label={t('Close')} onclick={closeSearch}><X size={14}/></button>
     </div>
   {/if}
+  {#if above && !found}
+    <div class="left-off"><div>
+      <button class="go" disabled={jumping} aria-busy={jumping} onclick={jumpLeft}><Up size={15}/>{t('Jump to where you left off')}</button>
+      <button class="shut" title={t('Close')} aria-label={t('Close')} onclick={dismiss}><X size={14}/></button>
+    </div></div>
+  {/if}
   <div class="transcript" bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
     onpointerup={tap} onscroll={scrolled} onwheel={event => { if ((!query || start) && event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
     <div class="history">
@@ -696,6 +783,7 @@
       {/if}
       {#each entries as entry (entry.id)}
         {#if entry.newDay}<div class="day">{day(new Date(entry.at * 1000))}</div>{/if}
+        {#if entry.here}<div class="day here" bind:this={line}>{t('You left off here')}</div>{/if}
         {#if entry.run}
           <Wins run={entry.run} {picture} {open} skin={wheelSkin}/>
         {:else if entry.message}
@@ -897,6 +985,18 @@
   .retry { display: block; margin: 14px auto; }
   .day, .system { justify-content: center; font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); text-align: center; margin: 20px 0 12px; }
   .day::before, .day::after { content: ''; height: 1px; background: var(--divider); flex: 1; }
+  .day.here { color: var(--ink); font-weight: 550; }
+  .day.here::before, .day.here::after { background: var(--quiet); opacity: .5; }
+  /* Over the messages, taking no room of its own, so nothing moves when it comes or goes. */
+  .left-off { position: relative; z-index: 3; height: 0; flex: none; }
+  .left-off > div { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100% - 24px);
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 20px; box-shadow: 0 4px 15px #0003; font-size: calc(12.5px * var(--chat-text, 1)); color: var(--ink); }
+  .left-off button { display: flex; align-items: center; min-height: 36px; color: inherit; }
+  .left-off .go { gap: 8px; padding: 6px 4px 6px 14px; font-weight: 550; text-align: left; }
+  .left-off .shut { padding: 0 12px 0 8px; color: var(--dim); }
+  .left-off :global(svg) { flex: none; }
+  .left-off button:hover { opacity: .75; }
+  :global(.phone) .left-off button { min-height: 44px; }
   article { position: relative; margin-top: 15px; gap: 9px; align-items: end; }
   article.same { margin-top: 4px; }
   .face { align-self: start; width: 28px; padding-top: 2px; flex: none; }

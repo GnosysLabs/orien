@@ -158,6 +158,8 @@ export interface Thread {
   typing?: boolean | Person[];
   here?: { count: number; people: Person[] };
   version?: number;
+  /** Set here, not by the Market: an older stretch of the group chat, with newer messages past its end. */
+  ahead?: boolean;
   changed?: (Message | { id: number; removed: true })[];
   conversation?: Conversation;
   /** In a direct chat, what each side wears from the Rays shop, by account id. */
@@ -205,7 +207,8 @@ export type MessageQuery =
   | { kind: 'world'; district?: number }
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
-export type Cursor = { after: number; changes: number };
+/** What came after a message, and what changed since a version. `few`: only the changes are wanted. */
+export type Cursor = { after: number; changes: number; few?: boolean };
 export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[];
   /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
   shout?: boolean;
@@ -448,7 +451,7 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
       return !update ? [message] : 'removed' in update ? [] : [update];
     });
     const after = previous.messages.at(-1)?.id ?? 0;
-    return { ...page, changed: undefined, more: previous.more,
+    return { ...page, changed: undefined, more: previous.more, ...previous.ahead && { ahead: true },
       messages: [...kept, ...page.messages.filter(message => message.id > after)] };
   }
   if (older) {

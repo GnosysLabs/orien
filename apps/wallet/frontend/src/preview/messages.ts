@@ -31,7 +31,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius', wheel: 'wheel-neon', envelope: 'envelope-sakura' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon', wheel: 'wheel-jade', envelope: 'envelope-aurora' };
   people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', wheel: 'wheel-chrome', envelope: 'envelope-gold' };
-  let next = 10;
+  // ?left=N: a longer group chat, last read N messages from its end and read in pages, as from the Market.
+  const missed = typeof location === 'undefined' ? 0 : Math.max(0, Number(new URLSearchParams(location.search).get('left')) || 0);
+  const history = missed ? missed + 150 : 0;
+  let next = 10 + history;
   const now = Math.floor(Date.now() / 1000);
   function message(author: Person, minutes: number, body: string): Message {
     return { id: ++next, kind: 'text', author, created: now - minutes * 60, body, mine: author.id === me.id, sender: author.id };
@@ -81,6 +84,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 1, ''), gif: squareGif },
   ] };
   room.messages[1]!.earned = 2;
+  const chatter = ['Morning everyone', 'My rig ran all night, no complaints', 'Same here. First checkpoint of the day looks good', 'Anyone else on a Mac mini?', 'Yes, quiet and cool so far', 'Welcome to all the new people! Ask anything, we were all new once and somebody will know the answer.'];
+  room.messages.unshift(...Array.from({ length: history }, (_, i) => ({ ...message(people[(i * 3) % 7]!, 190 + (history - i) * 3, chatter[i % chatter.length]!), id: 11 + i })));
   // OrienBot answering when @mentioned, as the group chat shows it.
   const orienBot: Person = { id: 39, name: 'OrienBot', bot: true };
   const question = { ...message(people[2]!, 1, '@OrienBot how often do mining rewards land?'), mentions: [orienBot] };
@@ -643,13 +648,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     }
     return {};
   }
+  if (missed) inbox.roomRead = room.messages.at(-missed - 1)!.id;
   return {
     sharePost(post, body) {
       const shared = { ...message(me, 0, body), post: copy(post) };
       room.messages.push(shared);
       return shared.id;
     },
-    async inbox() { return copy({ ...inbox, room: { ...room, shout: liveShout() } }); },
+    async inbox() { return copy({ ...inbox, room: { ...room, ...missed && { messages: room.messages.slice(-60), more: true, version: 1 }, shout: liveShout() } }); },
     async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = newestTalk(room.messages);
@@ -657,11 +663,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return { me: me.id, notice: unread ? { conversation: unread.id, message: unread.last!.id } : undefined, roomRead: inbox.roomRead ?? 0, latest: latest?.id, mine: latest?.mine,
         privateUnread: [...inbox.groups, ...inbox.conversations].filter(c => c.unread).length };
     },
-    async thread(_, chat, before, _cursor, open) {
+    async thread(_, chat, before, cursor, open) {
       const row = summary(chat);
       if (row && open && !before) row.unread = false;
       const page = copy(get(chat));
       if (chat.kind === 'room') page.shout = liveShout();
+      if (chat.kind === 'room' && missed) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const from = cursor && !before ? page.messages.filter(m => m.id > cursor.after) : page.messages.filter(m => !before || m.id < before);
+        const size = cursor && !before ? cursor.few ? 1 : 100 : 60;
+        Object.assign(page, { version: 1, more: from.length > size, messages: cursor && !before ? from.slice(0, size) : from.slice(-size) }, cursor && !before && { changed: [] });
+      }
       return page;
     },
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },

@@ -11,6 +11,7 @@
   import { notOpen } from './shout.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
     translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
+  import { around, leftOff, reaches } from './leftOff.ts';
   import { flush, received, type OutboxView } from './outbox.ts';
   import type { StickerMood } from '../pets/stickers.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
@@ -89,6 +90,12 @@
   let loadingOlder = $state(false);
   let olderFailed = $state(false);
   let seen = $state<Record<string, number>>({});
+  // The group chat's last message read before this visit, to jump back to.
+  // `found`: its line has been on screen, so a later absence can mark another.
+  let left = $state<number>();
+  let found = $state(false);
+  let opening = false;
+  let onwardAfter = 0;
   let chats = $state<Chats>();
   let conversation = $state<Conversation>();
   let channel = $state<Announcements>();
@@ -227,8 +234,15 @@
     if (!page || !selected || document.hidden || !document.hasFocus()) return;
     const last = page.messages.at(-1);
     if (!last) return;
-    seen[key] = last.id;
-    if (key === 'room') readRoom(last.id);
+    seen[key] = Math.max(seen[key] ?? 0, last.id);
+    if (key === 'room') {
+      // Someone scrolled up is still reading: nothing was left.
+      if ((left == null || found) && !page.ahead && (opening || conversation?.atNewest())) {
+        const mark = leftOff(page.messages, mailbox.read, viewer);
+        if (mark) { left = mark; found = false; }
+      }
+      readRoom(last.id);
+    }
     if (selected.chat.kind === 'direct' && selected.chat.id === mailbox.latest?.conversation) {
       mailbox.latest = mailbox.notice = undefined;
     }
@@ -407,7 +421,7 @@
     loadingOlder = older;
     loading = !older;
     const cursor = !older && key === 'room' && page?.version != null
-      ? { after: page.messages.at(-1)?.id ?? 0, changes: page.version } : undefined;
+      ? { after: page.messages.at(-1)?.id ?? 0, changes: page.version, ...page.ahead && { few: true } } : undefined;
     const open = !older && !document.hidden && document.hasFocus();
     try {
       const chat = selected.chat;
@@ -415,7 +429,8 @@
       if (id !== threadVersion || disposed) return;
       // Away long enough that more than a page came in: jump to the newest
       // messages instead of crawling forward from the old spot.
-      if (cursor && next.more) {
+      if (cursor?.few) next = { ...next, messages: [] };
+      else if (cursor && next.more) {
         next = await client.thread(viewer, chat, undefined, undefined, open);
         if (id !== threadVersion || disposed) return;
         page = undefined;
@@ -431,8 +446,10 @@
       page = mergeThread(page, next, older);
       if (key === 'room' && botWait && page.messages.some(m => m.author?.bot && m.reply_to?.id === botWait)) botWait = undefined;
       cache.set(key, page);
-      if (!older) read = asked;
+      // Far back in the chat, a read says nothing of what's landing at its end.
+      if (!older && !page.ahead) read = asked;
       if (open) markSeen();
+      if (!older) opening = false;
       issue = '';
     } catch (error) {
       if (id !== threadVersion || disposed || expired(error)) return;
@@ -442,6 +459,51 @@
     } finally {
       if (id === threadVersion) loading = loadingOlder = false;
     }
+  }
+
+  // The group chat where the reader left off. Far back, only that stretch is
+  // loaded, and it reads on from there (onward) until it meets the newest.
+  async function catchUp() {
+    if (!client || key !== 'room' || !page || left == null || reaches(page, left)) return;
+    const id = ++threadVersion, mark = left;
+    loading = true;
+    loadingOlder = false;
+    try {
+      const chat = { kind: 'room' } as const;
+      const [upto, after] = await Promise.all([client.thread(viewer, chat, mark + 1),
+        client.thread(viewer, chat, undefined, { after: mark, changes: page.version ?? 0 })]);
+      if (id !== threadVersion || disposed) throw 'locked';
+      page = around(page, upto, after);
+      cache.set(key, page);
+    } catch (error) {
+      if (id === threadVersion) expired(error);
+      throw error;
+    } finally { if (id === threadVersion) loading = false; }
+  }
+  async function onward() {
+    if (!client || key !== 'room' || !page?.ahead || loading || loadingOlder || Date.now() < onwardAfter) return;
+    const id = ++threadVersion;
+    loading = true;
+    try {
+      const next = await client.thread(viewer, { kind: 'room' }, undefined, { after: page.messages.at(-1)?.id ?? 0, changes: page.version ?? 0 });
+      if (id !== threadVersion || disposed) return;
+      page = { ...mergeThread(page, next), ahead: next.more || undefined };
+      cache.set(key, page);
+      if (!document.hidden && document.hasFocus()) markSeen();
+    } catch (error) {
+      if (id !== threadVersion || disposed || expired(error)) return;
+      onwardAfter = Date.now() + 4000;
+      issue = problem(error);
+    } finally { if (id === threadVersion) loading = false; }
+  }
+  /** Back from an older stretch of the group chat to its newest messages. */
+  function newest() {
+    if (key !== 'room' || !page?.ahead || !inbox) return;
+    ++threadVersion;
+    loading = loadingOlder = false;
+    page = inbox.room;
+    cache.set(key, page);
+    void loadThread();
   }
 
   async function choose(row?: ThreadRow, search?: string) {
@@ -459,12 +521,21 @@
     selected = row;
     page = undefined;
     read = 0;
+    left = undefined;
+    found = false;
+    opening = true;
     if (!row) return;
     drafts[key] ??= { body: '' };
     if (['person', 'pet', 'announcements'].includes(row.chat.kind)) page = { messages: [] };
     else {
-      page = cache.get(key) ?? (key === 'room' ? inbox?.room : undefined);
-      if (key === 'room') markSeen();
+      const kept = cache.get(key);
+      page = kept && !kept.ahead ? kept : key === 'room' ? inbox?.room : undefined;
+      if (key === 'room') {
+        // Stopped halfway through catching up last time: that's the place.
+        left = mailbox.place;
+        mailbox.keep();
+        markSeen();
+      }
       const pending = loadThread();
       if (!page) await pending;
     }
@@ -498,6 +569,7 @@
       if (!row) { issue = problem('not-found'); return; }
       choose(row);
       if ('room' in target && target.room) {
+        newest();
         await tick();
         void conversation?.jump(target.room);
       }
@@ -826,6 +898,8 @@
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}
+            left={key === 'room' ? left : undefined} {found} seenLeft={() => found = true} dismiss={() => { left = undefined; mailbox.keep(); }}
+            {catchUp} {onward} {newest} keep={id => mailbox.keep(id)}
             outgoing={sending} {retry} {discard}/>
         {/key}
       {:else if !narrow || selected}

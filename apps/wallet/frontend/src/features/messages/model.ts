@@ -237,10 +237,12 @@ export function mentionsOf(message: Pick<Message, 'body' | 'mentions'>, members?
  *  wins of one quarter hour share a card, where the first of them landed, so
  *  the talk after it isn't broken up. Cards with nothing between them join (a
  *  quiet night is one card). Rays and old ORN wins never share one, nor do two
- *  days. The phone app does the same (roomPaint in ui/index.html). */
-export function chatEntries(messages: Message[]) {
-  const out: { id: number; message?: Message; run?: Message[]; prior?: Message; at: number; newDay: boolean }[] = [];
-  let midnight = 0, nextDay = 0;
+ *  days. The first message after `left`, where the reader left off, is marked `here`
+ *  and wins from there on get cards of their own.
+ *  The phone app does the same (roomPaint in ui/index.html). */
+export function chatEntries(messages: Message[], left = Infinity) {
+  const out: { id: number; message?: Message; run?: Message[]; prior?: Message; at: number; newDay: boolean; here?: true }[] = [];
+  let midnight = 0, nextDay = 0, marked = false;
   let cards = new Map<string, Message[]>();
   for (const message of messages) {
     const newDay = message.created < midnight || message.created >= nextDay;
@@ -250,16 +252,18 @@ export function chatEntries(messages: Message[]) {
       nextDay = at.setHours(24, 0, 0, 0) / 1000;
       cards = new Map();
     }
-    const tail = out.at(-1), unit = wheelWin(message)?.unit;
+    const start = !marked && message.id > left ? { here: true as const } : undefined;
+    if (start) { marked = true; cards = new Map(); }
+    const tail = start ? undefined : out.at(-1), unit = wheelWin(message)?.unit;
     if (!unit) {
-      out.push({ id: message.id, message, prior: tail?.message, at: message.created, newDay });
+      out.push({ id: message.id, message, prior: tail?.message, at: message.created, newDay, ...start });
       continue;
     }
     const quarter = unit + Math.floor(message.created / 900);
     const beside = !newDay && tail?.run && wheelWin(tail.run[0]!)?.unit === unit ? tail.run : undefined;
     const card = cards.get(quarter) ?? beside;
     if (card) card.push(message);
-    else out.push({ id: message.id, run: [message], at: message.created, newDay });
+    else out.push({ id: message.id, run: [message], at: message.created, newDay, ...start });
     cards.set(quarter, card ?? out.at(-1)!.run!);
   }
   return out;
