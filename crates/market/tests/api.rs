@@ -9,7 +9,7 @@ use orien_market::mail::Mailer;
 use orien_market::prices::Prices;
 use orien_market::screen::Screener;
 use orien_market::store::Store;
-use orien_market::wallets::Fake;
+use orien_market::wallets::{Fake, MinersSay};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -2335,6 +2335,8 @@ async fn validators_are_listed_with_their_checks_and_their_operators_profile() {
         ],
         agreed: true,
     });
+    let say = MinersSay { shares: 900, reports: 900, against: 80, miners: 80, miners_against: 7, ..Default::default() };
+    fake.miners_say.lock().unwrap().insert(aurora, say);
 
     let (status, body) = market.ask("GET", "/api/market/validators", None, None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -2355,6 +2357,9 @@ async fn validators_are_listed_with_their_checks_and_their_operators_profile() {
     // go by; everything else about it is in order.
     assert_eq!(failing(first), ["agreeing"]);
     assert_eq!(first["stakeable"], false);
+    // Wallets that put `miner_reports` on every card are not sent it.
+    assert_eq!(first["operator_reports"]["miners_against"], 7);
+    assert!(first.get("miner_reports").is_none());
 
     let second = &body["validators"][1];
     assert_eq!(second["profile"], Value::Null);
