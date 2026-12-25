@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { append, problem, arrange, cursor, freshPosts, klipy, linked, ready, unseenPosts, video,
+import { append, problem, arrange, cursor, freshPosts, klipy, linked, offers, ready, unseenPosts, video,
   visible, type Draft, type Post } from '../src/services/community.ts';
 import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
 import { sampleCommunity } from '../src/preview/community.ts';
@@ -44,6 +44,15 @@ test('only names in the server mention list become profile links', () => {
   assert.equal(video('https://youtu.be/abcdefghijkX'), undefined);
   assert(klipy('https://static1.klipy.com/media/file.gif'));
   assert(!klipy('https://static.klipy.com.example.org/file.gif'));
+});
+
+test('an @ offers those near first, then whom the Market finds, each once and never yourself', () => {
+  const people = (...names: string[]) => names.map(name => ({ name }));
+  const names = (term: string, near: string[], found: string[]) => offers(term, people(...near), people(...found), 'Rowan').map(p => p.name);
+  assert.deepEqual(names('', ['mira', 'rowan', 'mira', 'alex_m'], ['Alex_M', 'jules']), ['mira', 'alex_m', 'jules']);
+  assert.deepEqual(names('l', ['alex_m', 'liam'], ['lena', 'jules', 'mira']), ['liam', 'lena', 'alex_m', 'jules']);
+  assert.deepEqual(names('LE', ['mira'], ['lena', 'alex_m']), ['lena', 'alex_m']);
+  assert.equal(names('', [], Array.from({ length: 20 }, (_, i) => 'member' + i)).length, 8);
 });
 
 test('one level of nested answers, including replies whose parents are gone', () => {

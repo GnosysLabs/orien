@@ -2307,6 +2307,8 @@
   span.rm-pill { cursor: default; }
   @media (hover: hover) { button.rm-pill:hover { background: rgba(122, 167, 255, 0.26); } }
   .rm-pill.me { background: rgba(122, 167, 255, 0.32); color: #fff; }
+  :is([data-theme="daylight"], [data-base="light"]) .rm-pill { background: rgba(60, 110, 230, 0.13); color: #2a55b8; }
+  :is([data-theme="daylight"], [data-base="light"]) .rm-pill.me { background: rgba(60, 110, 230, 0.26); color: #173a8a; }
   .rm-pill > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rm-pill .avatar { position: relative; overflow: hidden; flex: none; width: 1.35em; height: 1.35em; border-radius: 50%; display: grid; place-items: center;
     background: var(--surface-hover); color: var(--ink); font-size: 0.62em; font-weight: 700; }
@@ -4613,12 +4615,12 @@
   .cm-quoting { position: relative; margin-top: 6px; }
   .cm-quoting .cm-quote { cursor: default; }
   .cm-quoting .cm-unquote { position: absolute; top: 6px; right: 6px; }
-  .cm-at, .cm-tag { color: var(--ink); font-weight: 600; text-decoration: none; cursor: pointer; background: var(--pearl); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
-  @media (hover: hover) { .cm-tag:hover, .cm-at:hover { text-decoration: underline; text-decoration-color: var(--dim); } }
+  .cm-tag { color: var(--ink); font-weight: 600; text-decoration: none; cursor: pointer; background: var(--pearl); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+  @media (hover: hover) { .cm-tag:hover { text-decoration: underline; text-decoration-color: var(--dim); } }
   .cm-tagbar { display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
   .cm-tagbar b { font-size: 16px; }
   .cm-tag-sub { flex: 1; font-size: 13px; color: var(--dim); }
-  .cm-mention { margin: 4px 0 6px; }
+  .cm-mention { margin: 4px 0 6px; scroll-margin-block: 12px; }
   .cm-fresh { position: sticky; top: 8px; z-index: 6; display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; width: max-content; box-shadow: 0 10px 28px rgba(var(--shade), 0.45); }
   .cm-fresh .faces { display: flex; }
   .cm-fresh .faces .face { width: 22px; height: 22px; font-size: 10px; margin-left: -6px; border: 2px solid var(--surface); }
@@ -18141,8 +18143,9 @@
   // A post's words with each web address as a link, opened in the browser
   // the way a link preview is (through open_post_link). Punctuation that
   // ends a sentence stays out of the link.
-  // With `named` (a post's), its @names open their profiles and its #tags
-  // their posts.
+  // With `named` (whom a post names: people, or only their names from a
+  // Market that says no more), its @names are pills as in the group chat,
+  // which open their cards, and its #tags open their posts.
   function cmLinked(text, named) {
     const words = named ? (t) => cmWords(t, named) : esc;
     let out = "", at = 0;
@@ -18156,18 +18159,41 @@
     return out + words(text.slice(at));
   }
   function cmWords(text, named) {
-    const known = new Set((named || []).map((n) => n.toLowerCase()));
+    const known = new Map((named || []).map((p) => typeof p === "string" ? { name: p } : p).map((p) => [String(p.name).toLowerCase(), p]));
     let out = "", at = 0;
     for (const m of text.matchAll(/(^|[^A-Za-z0-9_@#])([@#])([A-Za-z0-9_]{1,30})/g)) {
       const start = m.index + m[1].length, sign = m[2], word = m[3];
       let link = "";
-      if (sign === "@" && known.has(word.toLowerCase())) link = `<b class="cm-at" data-user="${esc(word)}">@${esc(word)}</b>`;
+      if (sign === "@" && known.has(word.toLowerCase())) link = cmPill(known.get(word.toLowerCase()));
       else if (sign === "#" && /^[A-Za-z]/.test(word)) link = `<a class="cm-tag" href="#" data-tag="${esc(word.toLowerCase())}">#${esc(word)}</a>`;
       if (!link) continue;
       out += esc(text.slice(at, start)) + link;
       at = start + 1 + word.length;
     }
     return out + esc(text.slice(at));
+  }
+  // Someone a post names: the group chat's pill, their face and name.
+  // Without their picture from the Market, the one they show on screen.
+  function cmPill(p) {
+    const who = p.picture === undefined ? { ...cmKnownFace(p.name), ...p } : p;
+    const bot = who.bot || isOrienBot(who.name), me = !!cm.you && String(who.name).toLowerCase() === cm.you.name.toLowerCase();
+    const inner = `${who.pet ? petFace(who.pet, 20, who.name) : bot ? BOT_FACE : mkAvatar(who.name, who.picture, undefined, 20)}<span data-no-i18n>${esc(who.name)}</span>`;
+    return bot || who.pet ? `<span class="rm-pill">${inner}</span>`
+      : `<button type="button" class="rm-pill${me ? " me" : ""}" data-user="${esc(who.name)}" title="@${esc(who.name)}">${inner}</button>`;
+  }
+  // The people whose posts and replies are here, in that order, some twice.
+  function* cmFaces() {
+    for (const p of [cm.thread, cm.pinned, ...cm.spot, ...cm.posts, ...sl.posts]) if (p) {
+      if (p.author && p.author.name) yield p.author;
+      if (p.quote && p.quote.author && p.quote.author.name) yield p.quote.author;
+    }
+    for (const list of cm.repliesOf.values()) for (const r of list) if (r.author && r.author.name) yield r.author;
+  }
+  function cmKnownFace(name) {
+    const find = String(name).toLowerCase();
+    if (cm.you && cm.you.name.toLowerCase() === find) return cm.you;
+    for (const p of cmFaces()) if (p.name.toLowerCase() === find) return p;
+    return null;
   }
   function cmNames(faces, count) {
     // Each name opens that person's profile.
@@ -18536,7 +18562,7 @@
     const top = !inThread && !post.parent;
     return `<article class="cm-card${network ? " network" : ""}${spot ? " spot" : ""}" data-post="${post.id}">${art}
       <div class="cm-in">${spot ? cmSpotTag(post) : ""}${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
-      ${network ? cmNews(post) : `${text ? `<div class="cm-text">${cmLinked(text, post.mentions || [])}</div>${cmTrPill(post)}` : ""}${meme || cmYouTube(post.body)}${piece ? pieceSlot(piece) : cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
+      ${network ? cmNews(post) : `${text ? `<div class="cm-text">${cmLinked(text, post.named || post.mentions || [])}</div>${cmTrPill(post)}` : ""}${meme || cmYouTube(post.body)}${piece ? pieceSlot(piece) : cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
       ${post.mine && !network ? ryPostTag(post.id) : ""}
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
@@ -18559,7 +18585,7 @@
       return `<div class="cm-reply-row" data-post="${r.id}">
         <span data-user="${esc(name)}">${cmFace(r.author, 34)}</span>
         <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${lookName(name, look)}</b>${lookEmblem(look, 14)}${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
-        ${memeSlot(r) || (r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.mentions || [])}</div>${cmTrPill(r)}` : "") + cmYouTube(r.body)}${cmMedia(r)}
+        ${memeSlot(r) || (r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.named || r.mentions || [])}</div>${cmTrPill(r)}` : "") + cmYouTube(r.body)}${cmMedia(r)}
         <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}${superCls(x)}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${superData(x)}${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b>${superMark(x)}</button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
@@ -19344,7 +19370,7 @@
     for (const box of document.querySelectorAll("[data-reply-box]")) if (box.value) { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 240) + "px"; }
     if (feed && !feed.contains(el)) {
       const box = feed.querySelector(`[data-reply-box="${key}"]`);
-      if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(at[0], at[1]); }
+      if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(at[0], at[1]); cmAtKeep(box); }
     }
     return out;
   };
@@ -20131,49 +20157,93 @@
     if (posts.length) html += '<div class="cm-found-h">Posts</div>' + posts.map((p) => `<button class="cm-row" data-quote-open="${p.id}">${cmPerson(p.author && p.author.name, p.author && p.author.picture, lookFor(p.author), 32)}<span class="cm-rname"><span class="cm-rtext">${lookName((p.author && p.author.name) || "", lookFor(p.author))}</span>${lookEmblem(lookFor(p.author), 14)}<span class="cm-snip">${esc(cmShort(p.body, 90))}</span></span></button>`).join("");
     return html;
   }
-  // @ in the composer offers people by name; picking one writes @Name.
-  const cmAt = { open: false, list: [], on: 0, start: -1, ask: 0, timer: 0 };
+  // @ in a post, a reply or an answer offers people, as the group chat does,
+  // from the @ alone: those on screen at once, then whom the Market finds.
+  // Picking one writes @Name. One list, moved under the box being typed in.
+  const CM_AT_BOXES = "#cm-body, #cm-reply, [data-reply-box]";
+  const cmAt = { open: false, list: [], on: 0, start: -1, ask: 0, timer: 0, near: [], found: [], box: null, el: $("cm-mention") };
   function cmAtHere() {
-    const t = $("cm-body"), upto = t.value.slice(0, t.selectionStart || 0);
+    const t = cmAt.box;
+    if (!t) return null;
+    const upto = t.value.slice(0, t.selectionStart || 0);
     const hit = /(^|\s)@([A-Za-z0-9_]{0,20})$/.exec(upto);
     return hit ? { start: upto.length - hit[2].length - 1, q: hit[2] } : null;
   }
-  function cmAtClose() { cmAt.open = false; cmAt.list = []; $("cm-mention").hidden = true; }
-  function cmAtPaint() {
-    const box = $("cm-mention");
-    if (!cmAt.open || !cmAt.list.length) { box.hidden = true; return; }
-    box.innerHTML = cmAt.list.map((p, i) => `<button type="button" role="option" class="${i === cmAt.on ? "on" : ""}" data-cm-at="${i}">${mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b></button>`).join("");
-    box.hidden = false;
+  function cmAtClose() { clearTimeout(cmAt.timer); cmAt.ask++; cmAt.open = false; cmAt.list = []; cmAt.found = []; cmAt.near = []; cmAt.el.hidden = true; }
+  // Whom to offer first: those in the conversation being answered (whoever is
+  // answered, then the post's author, then the others, latest first), then
+  // those whose posts are in the feed.
+  function cmAtNear(box) {
+    const [post, reply] = (box.dataset.replyBox || (box.id === "cm-reply" && cm.thread ? String(cm.thread.id) : "")).split(":").map(Number);
+    const near = [];
+    if (post) {
+      const replies = cm.repliesOf.get(post) || [], top = cmPostById(post);
+      near.push(...replies.filter((r) => r.id === reply || r.reply_to === reply).map((r) => r.author), top && top.author, ...replies.slice().reverse().map((r) => r.author));
+    }
+    near.push(...[...cm.spot, ...cm.posts, ...(box.closest("#sl-feed") ? sl.posts : [])].map((p) => p.author));
+    return near.filter((p) => p && p.name);
   }
-  function cmAtLook() {
+  // Names that start with what's typed, then names that hold it. Whoever is
+  // chosen stays chosen as more people come in.
+  function cmAtFill(q, keep) {
+    const find = q.toLowerCase(), was = keep && cmAt.list[cmAt.on], seen = new Set(cm.you ? [cm.you.name.toLowerCase()] : []), starts = [], has = [];
+    for (const p of [...cmAt.near, ...cmAt.found]) {
+      const n = String(p.name).toLowerCase();
+      if (seen.has(n)) continue;
+      seen.add(n);
+      if (n.startsWith(find)) starts.push(p); else if (n.includes(find)) has.push(p);
+    }
+    cmAt.list = starts.concat(has).slice(0, 8);
+    cmAt.on = was ? Math.max(0, cmAt.list.findIndex((p) => p.name === was.name)) : 0;
+    cmAt.open = cmAt.list.length > 0;
+    cmAtPaint();
+  }
+  function cmAtPaint() {
+    const box = cmAt.el;
+    if (!cmAt.open || !cmAt.list.length || !cmAt.box) { box.hidden = true; return; }
+    box.innerHTML = cmAt.list.map((p, i) => `<button type="button" role="option" aria-selected="${i === cmAt.on}" class="${i === cmAt.on ? "on" : ""}" data-cm-at="${i}">${p.pet ? petFace(p.pet, 26, p.name) : p.bot ? BOT_FACE : mkAvatar(p.name, p.picture, lookFor(p), 26)}<b data-no-i18n>${esc(p.name)}</b>${p.pet ? "<small>Orien</small>" : ""}</button>`).join("");
+    hydrateLooks(box);
+    if (cmAt.box.nextElementSibling !== box) cmAt.box.after(box);
+    box.hidden = false;
+    // All of it in view, also as more people come in, then whoever is chosen.
+    for (const el of [box, box.children[cmAt.on]]) el.scrollIntoView({ block: "nearest" });
+  }
+  // The feed was painted again under an open list: back beside its box.
+  function cmAtKeep(box) { if (cmAt.open && document.activeElement === box) { cmAt.box = box; cmAtPaint(); } }
+  function cmAtLook(e) {
+    const box = e.target.closest && e.target.closest(CM_AT_BOXES);
+    if (!box) return;
+    if (box !== cmAt.box) { cmAtClose(); cmAt.box = box; }
     const here = cmAtHere();
-    if (!here || here.q.length < 2) { cmAtClose(); return; }
+    if (!here) { cmAtClose(); return; }
+    if (!cmAt.open || here.start !== cmAt.start) { cmAt.near = cmAtNear(box); cmAt.found = []; }
     cmAt.start = here.start;
+    cmAtFill(here.q);
     clearTimeout(cmAt.timer);
+    const ask = ++cmAt.ask;
     cmAt.timer = setTimeout(async () => {
-      const ask = ++cmAt.ask;
       try {
-        const a = await cmCall("GET", `/members?q=${encodeURIComponent(here.q)}`);
-        if (ask !== cmAt.ask || !cmAtHere()) return;
-        cmAt.list = (a.members || []).slice(0, 6); cmAt.on = 0; cmAt.open = true;
-        cmAtPaint();
-      } catch { cmAtClose(); }
+        const a = await cmCall("GET", `/members?q=${encodeURIComponent(here.q)}`), now = cmAtHere();
+        if (ask !== cmAt.ask || !now) return;
+        cmAt.found = a.members || [];
+        cmAtFill(now.q, true);
+      } catch { /* Whoever is on screen is still offered. */ }
     }, 150);
   }
   function cmAtPick(i) {
-    const p = cmAt.list[i], t = $("cm-body");
-    if (!p) return;
+    const p = cmAt.list[i], t = cmAt.box;
+    if (!p || !t) return;
     const end = t.selectionStart || 0, before = t.value.slice(0, cmAt.start), after = t.value.slice(end);
     const put = `@${p.name} `;
     t.value = before + put + after.replace(/^ /, "");
     const caret = before.length + put.length;
     t.setSelectionRange(caret, caret);
-    cmAtClose(); t.focus(); t.dispatchEvent(new Event("input"));
+    cmAtClose(); t.focus(); t.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  $("cm-body").addEventListener("input", cmAtLook);
-  $("cm-body").addEventListener("click", cmAtLook);
-  $("cm-body").addEventListener("keydown", (e) => {
-    if (!cmAt.open || !cmAt.list.length || e.isComposing) return;
+  document.addEventListener("input", cmAtLook);
+  document.addEventListener("click", cmAtLook);
+  document.addEventListener("keydown", (e) => {
+    if (!cmAt.open || !cmAt.list.length || e.target !== cmAt.box || e.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault(); e.stopImmediatePropagation();
       cmAt.on = (cmAt.on + (e.key === "ArrowDown" ? 1 : cmAt.list.length - 1)) % cmAt.list.length;
@@ -20181,9 +20251,9 @@
     } else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); cmAtPick(cmAt.on); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cmAtClose(); }
   }, true);
-  $("cm-body").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("cm-body")) cmAtClose(); }, 150));
-  for (const kind of ["pointerdown", "mousedown"]) $("cm-mention").addEventListener(kind, (e) => e.preventDefault());
-  $("cm-mention").onclick = (e) => { const b = e.target.closest("[data-cm-at]"); if (b) cmAtPick(Number(b.dataset.cmAt)); };
+  document.addEventListener("focusout", (e) => { if (e.target === cmAt.box) setTimeout(() => { if (document.activeElement !== cmAt.box) cmAtClose(); }, 150); });
+  for (const kind of ["pointerdown", "mousedown"]) cmAt.el.addEventListener(kind, (e) => e.preventDefault());
+  cmAt.el.onclick = (e) => { const b = e.target.closest("[data-cm-at]"); e.stopPropagation(); if (b) cmAtPick(Number(b.dataset.cmAt)); };
   // New posts: looked for while the feed is open; a pill at the top shows
   // them, rather than the feed jumping under the reader.
   let cmFreshPage = null;

@@ -8,6 +8,7 @@
   import { sharedVideo } from '../orientube/share.ts';
   import OfferCard from '../exchange/OfferCard.svelte';
   import { sharedOffer } from '../exchange/share.ts';
+  import Mention from '../messages/Mention.svelte';
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
@@ -28,6 +29,8 @@
   const meme = $derived(drawable(post.meme) ? post.meme : undefined);
   const text = $derived(meme ? '' : captionOf(piece ?? tube ?? offer, f.text(post)));
   const link = $derived(post.link);
+  // An older Market sends only the names.
+  const who = (name: string) => post.named?.find(p => p.name.toLowerCase() === name.toLowerCase()) ?? f.known(name);
   function open(url: string) {
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
     void f.run('link', async () => { await f.call({ kind: 'open', url }); });
@@ -53,7 +56,8 @@
 </script>
 
 {#if text}
-  <p dir="auto">{#each linked(text, post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}<button class="link" onclick={() => f.dialog = {kind:'card', name:part.name!}}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+  <p dir="auto">{#each linked(text, post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}{@const person = who(part.name)}<Mention {person} me={person.name.toLowerCase() === f.you?.name.toLowerCase()} picture={f.picture}
+    open={person.bot || person.pet ? undefined : () => f.dialog = {kind:'card', name:person.name}}/>{:else}{part.text}{/if}{/each}</p>
   {#if f.translated(post)}
     <button class="link muted" onclick={() => f.originals[post.id] = !f.originals[post.id]}>
       {t(f.originals[post.id] ? 'Show translation' : 'Show original')}
@@ -120,7 +124,7 @@
 
 <style>
   p { white-space: pre-wrap; line-height: 1.55; margin: 8px 0 0; user-select: text; -webkit-user-select: text; }
-  p button { display: inline; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+  p .link { display: inline; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
   .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 12px; border: 0; }
   /* Its own shape, the same as a lone photo (.photos.single in community.css). */
   .gif { width: min(100%, 520px, calc(440px * var(--ratio))); height: auto; aspect-ratio: var(--ratio); object-fit: cover; background: var(--surface); }

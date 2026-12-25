@@ -30,7 +30,7 @@
 
   // Open above when possible. Keep incoming reactions on the chat side
   // of the divider even when the smiley is close to the sender's avatar.
-  function position(card: HTMLElement, button: HTMLButtonElement) {
+  function position(card: HTMLElement, button: HTMLElement) {
     const rect = button.getBoundingClientRect();
     const view = window.visualViewport;
     const edge = 12;
