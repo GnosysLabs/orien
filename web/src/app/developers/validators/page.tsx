@@ -38,7 +38,7 @@ const SERVER: [string, string][] = [
   ['Connection', '100 Mbit/s or faster, both ways. Ours sent 40 Mbit/s in their busiest ten minutes.'],
   [
     'Monthly traffic',
-    '10 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 1 to 2 TB a month and receive far less.',
+    '5 TB a month, or a plan without a limit. Orien sets no traffic limit, but your host may. Ours usually send 0.7 to 1.5 TB a month and receive far less.',
   ],
 ]
 
@@ -125,7 +125,7 @@ RULES
 - Do one step at a time and check that it worked. If you can't run commands yourself, give them to me one at a time and wait for what they print.
 
 ASK ME FIRST, all in one message, then wait for my answers
-1. How do you reach the server, or are you already on it? It needs a fixed public address. Suggested: 4 processor cores, 4 GB of memory or more, a 40 GB SSD, 100 Mbit/s and 10 TB of traffic a month.
+1. How do you reach the server, or are you already on it? It needs a fixed public address. Suggested: 4 processor cores, 4 GB of memory or more, a 40 GB SSD, 100 Mbit/s and 5 TB of traffic a month.
 2. Which public address or domain name will others reach it at? Below, HOST stands for it.
 3. How much ORN will I stake? At least 10,000, all of it mine, with a little more in the wallet for fees. Unstaking takes a week. Below, AMOUNT stands for it.
 4. What commission do I want, from 0 to 50 percent? Below, PERCENT stands for it.
