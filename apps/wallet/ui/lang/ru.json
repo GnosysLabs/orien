@@ -2975,8 +2975,8 @@
       "Участников: {0}"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Сбои подключения в {0} из {1} отчётов майнеров за этот час"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Сбои подключения в {0} из {1} отчётов майнеров"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

@@ -28170,7 +28170,7 @@
       const warn = skMinersWarn(m);
       if (skByMiner(m)) {
         const hint = skCounted(m.against, m.reports)
-          ? `Failed connections in ${m.against.toLocaleString()} of ${m.reports.toLocaleString()} miner reports this hour` : "";
+          ? `Failed connections in ${m.against.toLocaleString()} of ${m.reports.toLocaleString()} miner reports` : "";
         count("Miners who can't reach it", m.miners_against, m.miners, warn, hint, m.miners_against > 0 && SK_UNREACHED);
       } else count("Miner reports of failed connections", m.against, m.reports, warn, "", m.against > 0 && SK_UNREACHED);
     }

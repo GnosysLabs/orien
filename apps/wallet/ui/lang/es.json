@@ -2975,8 +2975,8 @@
       "{0} miembros"
     ],
     [
-      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
-      "Conexiones fallidas en {0} de {1} informes de mineros esta hora"
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports$",
+      "Conexiones fallidas en {0} de {1} informes de mineros"
     ],
     [
       "^You need (\\d+) more settled Rays for this\\.$",

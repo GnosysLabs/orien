@@ -261,8 +261,8 @@ impl Clock {
     }
 }
 
-/// What miners say, in this hour's shares, about reaching one validator.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+/// What miners say, in one hour's shares, about reaching one validator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct MinersSay {
     pub shares: u64,
     pub observed_at: u64,
