@@ -359,6 +359,11 @@ export default function ValidatorsPage() {
               step 5, never <Code>0.0.0.0</Code> or a home network address like <Code>192.168.1.20</Code>. If the stake
               is among the 33 largest, the validator joins at the next checkpoint.
             </p>
+            <p>
+              To add to that stake later, run this from the same wallet. It needs no key file: your running validator
+              signs for it, from orien 1.13.2 on.
+            </p>
+            <CopyText text="orien stake --amount 1000" />
           </Step>
 
           <Step n={7} title="See it join">

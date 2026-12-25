@@ -1496,6 +1496,26 @@
       "Поместится только {0} ORN."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Сначала вашему валидатору нужна версия 1.13.2. Сейчас у него {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Сейчас место добавят только первые {0} ORN."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Версия {0}, последняя"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Вышла версия {0}. Ваш скоро обновится сам."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Версия {0}. Нужно обновить."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Последняя контрольная точка показывает {0} за этим валидатором. ORN, поставленные после неё, можно будет вывести после следующей."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Валидатор, за которого вы поставили ORN, не работает уже сутки. Ваши ORN там перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Он не входит в число валидаторов этого часа, поэтому ваши ORN за ним сейчас ничего не зарабатывают.",
   "Stake more": "Поставить ещё",
+  "How to update": "Как обновить",
+  "Your validator isn't answering right now.": "Ваш валидатор сейчас не отвечает.",
+  "Your validator needs version 1.13.2 first.": "Сначала вашему валидатору нужна версия 1.13.2.",
+  "Yours should have updated by now.": "Ваш уже должен был обновиться.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Большинство валидаторов обновляются сами. Если ваш нет, выполните это на его сервере:",
+  "This won't add room right now.": "Сейчас это не добавит места.",
+  "Your validator is changing its keys. Try again in an hour.": "Ваш валидатор меняет ключи. Попробуйте ещё раз через час.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Ваш валидатор это не подтвердил. Проверьте, что он работает правильно.",
+  "Your stake can't be read right now. Try again in a minute.": "Сейчас не удаётся прочитать ваш стейк. Попробуйте снова через минуту.",
+  "Your validator isn't on the network right now.": "Вашего валидатора сейчас нет в сети.",
   "Unstake": "Вывести",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Сейчас валидаторов нельзя проверить, поэтому ничего нового поставить нельзя. Повторите попытку через минуту.",
   "Unavailable validators": "Недоступные валидаторы",
@@ -4203,5 +4233,10 @@
   "Check this address": "Проверьте этот адрес",
   "This address": "Этот адрес",
   "The one you know": "Знакомый вам адрес",
-  "I checked the full address": "Я проверил(а) адрес целиком"
+  "I checked the full address": "Я проверил(а) адрес целиком",
+  "Required": "Обязательно",
+  "Optional": "Необязательно",
+  "For information": "Для сведения",
+  "Picture": "Изображение",
+  "Until you add one, your profile's name shows.": "Пока вы его не добавите, показывается имя вашего профиля."
 }

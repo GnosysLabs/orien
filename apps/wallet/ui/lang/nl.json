@@ -1496,6 +1496,26 @@
       "Er past maar {0} ORN bij."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Je validator heeft eerst versie 1.13.2 nodig. Hij draait {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Alleen de eerste {0} ORN maken nu extra ruimte."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Versie {0}, bijgewerkt"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Versie {0} is uit. Die van jou werkt zichzelf binnenkort bij."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Versie {0}. Bijwerken nodig."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Het laatste checkpoint toont {0} achter die validator. ORN die daarna zijn gestaket kunnen na het volgende worden vrijgegeven."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is al een dag offline. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Hij is geen validator van dit uur, dus je ORN erachter verdienen nu niets.",
   "Stake more": "Meer staken",
+  "How to update": "Zo werk je bij",
+  "Your validator isn't answering right now.": "Je validator reageert nu niet.",
+  "Your validator needs version 1.13.2 first.": "Je validator heeft eerst versie 1.13.2 nodig.",
+  "Yours should have updated by now.": "Die van jou had al bijgewerkt moeten zijn.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "De meeste validators werken zichzelf bij. Doet die van jou dat niet, voer dit dan uit op de server:",
+  "This won't add room right now.": "Dit maakt nu geen extra ruimte.",
+  "Your validator is changing its keys. Try again in an hour.": "Je validator wisselt van sleutels. Probeer het over een uur opnieuw.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Je validator heeft dit niet bevestigd. Controleer of hij goed draait.",
+  "Your stake can't be read right now. Try again in a minute.": "Je stake kan nu niet worden gelezen. Probeer het over een minuut opnieuw.",
+  "Your validator isn't on the network right now.": "Je validator is nu niet op het netwerk.",
   "Unstake": "Unstaken",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validators kunnen nu niet worden gecontroleerd, dus er kan niets nieuws worden gestaket. Probeer het zo nog eens.",
   "Unavailable validators": "Niet-beschikbare validators",
@@ -4203,5 +4233,10 @@
   "Check this address": "Controleer dit adres",
   "This address": "Dit adres",
   "The one you know": "Het adres dat je kent",
-  "I checked the full address": "Ik heb het volledige adres gecontroleerd"
+  "I checked the full address": "Ik heb het volledige adres gecontroleerd",
+  "Required": "Verplicht",
+  "Optional": "Optioneel",
+  "For information": "Ter informatie",
+  "Picture": "Afbeelding",
+  "Until you add one, your profile's name shows.": "Tot je er een toevoegt, wordt de naam van je profiel getoond."
 }

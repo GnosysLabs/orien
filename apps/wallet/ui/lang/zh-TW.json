@@ -1496,6 +1496,26 @@
       "最多只能再放 {0} ORN。"
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "你的驗證者需要先更新到 1.13.2 版本。現在是 {0}。"
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "現在只有前 {0} ORN 會增加空間。"
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "版本 {0}，已是最新"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "版本 {0} 已發布。你的驗證者很快會自動更新。"
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "版本 {0}。需要更新。"
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "上一個檢查點顯示該驗證節點後面有 {0}。此後質押的 ORN 可在下一個檢查點之後釋放。"
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你質押的一個驗證節點已停止運作一天。你在那裡的 ORN 已停止產生收益。請取消質押，再質押到別處。",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "它不是本小時的驗證節點，所以你在它後面的 ORN 目前沒有收益。",
   "Stake more": "追加質押",
+  "How to update": "如何更新",
+  "Your validator isn't answering right now.": "你的驗證者現在沒有回應。",
+  "Your validator needs version 1.13.2 first.": "你的驗證者需要先更新到 1.13.2 版本。",
+  "Yours should have updated by now.": "你的驗證者現在應該已經更新了。",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "大多數驗證者會自動更新。如果你的沒有更新，請在它的伺服器上執行：",
+  "This won't add room right now.": "現在這不會增加空間。",
+  "Your validator is changing its keys. Try again in an hour.": "你的驗證者正在更換金鑰。請一小時後再試。",
+  "Your validator didn't confirm this. Check that it runs as it should.": "你的驗證者沒有確認此操作。請檢查它是否正常運作。",
+  "Your stake can't be read right now. Try again in a minute.": "現在無法讀取你的質押。請一分鐘後再試。",
+  "Your validator isn't on the network right now.": "你的驗證者現在不在網路上。",
   "Unstake": "取消質押",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "目前無法檢查驗證節點，所以暫時不能新增質押。請稍後再試。",
   "Unavailable validators": "暫時無法使用的驗證節點",
@@ -4203,5 +4233,10 @@
   "Check this address": "請核對此地址",
   "This address": "此地址",
   "The one you know": "您認識的地址",
-  "I checked the full address": "我已核對完整地址"
+  "I checked the full address": "我已核對完整地址",
+  "Required": "必需",
+  "Optional": "可選",
+  "For information": "僅供參考",
+  "Picture": "圖片",
+  "Until you add one, your profile's name shows.": "在你新增之前，會顯示你的個人資料名稱。"
 }

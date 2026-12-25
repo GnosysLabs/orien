@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
@@ -6,13 +7,13 @@
   import { ornText } from '../../components/format.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped, plain, toUnits, type Checked, type Order } from '../../services/staking.ts';
+  import { brief, grouped, plain, previewer, toUnits, type Checked, type Order } from '../../services/staking.ts';
   import { crowdedMessage, stakingTime, stakingMessage } from './copy.ts';
   import Avatar from './Face.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
-  export type Ask = { action: 'stake' | 'unstake'; validator: string } | { action: 'commission' };
+  export type Ask = { action: 'stake' | 'unstake'; validator: string } | { action: 'add' } | { action: 'commission' };
   let { session, ask, balance, picture, close, done }: {
     session: StakingSession; ask: Ask; balance: string | null; picture?: Messenger['picture'];
     close: () => void; done: () => void;
@@ -27,23 +28,39 @@
   let checked = $state.raw<Checked>();
   let issue = $state('');
   let finished = $state<{ title: string; say: string }>();
-  const validator = $derived(ask.action === 'commission' ? undefined : ask.validator);
+  // 'add' is for the validator this wallet runs itself.
+  const validator = $derived(ask.action === 'commission' ? undefined : ask.action === 'add' ? now.address : ask.validator);
+  const stakes = $derived(ask.action === 'stake' || ask.action === 'add');
+  const owned = $derived(toUnits(now.own_stake?.plain ?? '') ?? 0n);
+  // An amount the network just refused: the button waits for another one.
+  let refused = $state(false);
   const who = $derived(validator ? session.who(validator) : undefined);
   const behind = $derived(validator ? session.behind(validator) : undefined);
   const net = $derived(validator ? session.net(validator) : undefined);
   const fee = $derived(now.fee);
   const rated = $derived(now.own ? session.rateSet(now.own.account) : null);
 
-  const room = $derived(ask.action === 'stake' ? session.room(ask.validator) : undefined);
+  const room = $derived(stakes && validator ? session.room(validator) : undefined);
 
-  // The most the box can hold: the balance less the fee, within the room there is, or what is behind the validator.
+  // What the wallet can stake: its balance less the fee.
+  const held = $derived.by(() => {
+    const have = balance ? toUnits(balance.replace(/,/g, '')) : null;
+    const cost = toUnits(fee) ?? 0n;
+    return have === null ? null : have > cost ? have - cost : 0n;
+  });
+  // What Max fills in: that, within the room there is, or what is behind the validator.
   const most = $derived.by(() => {
     if (ask.action === 'unstake') return behind ? toUnits(behind.plain) : 0n;
     if (ask.action === 'commission') return null;
-    const have = balance ? toUnits(balance.replace(/,/g, '')) : null;
-    const cost = toUnits(fee) ?? 0n;
-    const holds = have === null ? null : have > cost ? have - cost : 0n;
-    return holds !== null && room !== undefined && room < holds ? room - room % 1_000_000_000n : holds;
+    const holds = held;
+    if (ask.action === 'add') {
+      // More than helps would add no room, so Max stops there. With next to nothing left that helps, at what still earns.
+      const { helps, fits } = checked?.helps ? checked : session.more ?? {};
+      const useful = toUnits(helps ?? '') ?? 0n;
+      const limit = useful >= 10n * 1_000_000_000n ? useful : toUnits(fits ?? '');
+      return holds !== null && limit !== null && limit < holds ? limit : holds;
+    }
+    return ask.action === 'stake' && holds !== null && room !== undefined && room < holds ? room - room % 1_000_000_000n : holds;
   });
   const wrong = $derived.by(() => {
     const value = text.trim();
@@ -56,35 +73,46 @@
     const amount = toUnits(value);
     const least = toUnits(now.least) ?? 0n;
     if (amount === null || amount === 0n) return t('Enter an amount, such as 12 or 0.25.');
-    if (ask.action === 'stake' && amount < least) return format('The least you can stake is {0} ORN.', now.least);
+    if (stakes && amount < least) return format('The least you can stake is {0} ORN.', now.least);
     const crowded = ask.action === 'stake' && session.crowded(ask.validator, amount);
     if (crowded) return crowdedMessage(crowded, t, format);
-    if (most !== null && amount > most) return ask.action === 'stake'
+    if (ask.action === 'add' ? held !== null && amount > held : most !== null && amount > most) return stakes
       ? t('That is more than this wallet holds once the fee is added.') : t('That is more than you have behind this validator.');
     return '';
   });
-  const ready = $derived(!!text.trim() && !wrong && now.open && !busy);
-  const title = $derived(t(ask.action === 'stake' ? 'Stake ORN' : ask.action === 'unstake' ? 'Unstake ORN' : 'Set commission'));
+  const ready = $derived(!!text.trim() && !wrong && now.open && !busy && !refused);
+  const added = $derived(ask.action === 'add' && !wrong ? toUnits(text) : null);
+  // More of one's own stake changes the room, so that is looked up while typing and shown before anything is sent.
+  const preview = previewer(order => session.stakes.check(order), result => checked = result,
+    reason => { issue = stakingMessage(message(reason), t, format); refused = true; });
+  onDestroy(preview.cancel);
+  const title = $derived(t(ask.action === 'stake' ? 'Stake ORN' : ask.action === 'add' ? 'Stake more' : ask.action === 'unstake' ? 'Unstake ORN' : 'Set commission'));
   const label = $derived(t(checked?.caution
-    ? (ask.action === 'stake' ? 'Stake anyway' : 'Unstake anyway')
-    : ask.action === 'stake' ? 'Stake' : ask.action === 'unstake' ? 'Unstake' : 'Set commission'));
+    ? (stakes ? 'Stake anyway' : 'Unstake anyway')
+    : stakes ? 'Stake' : ask.action === 'unstake' ? 'Unstake' : 'Set commission'));
 
-  function edit() { checked = undefined; issue = ''; }
+  function edit() {
+    checked = undefined; issue = ''; refused = false;
+    preview.cancel();
+    if (ask.action === 'add' && ready) preview.ask(order());
+  }
   function fill() { if (most !== null && most !== undefined) { text = plain(most); edit(); } }
   function order(): Order {
     return ask.action === 'commission'
       ? { action: 'commission', percent: text.trim().replace('%', '').replace(',', '.') }
+      : ask.action === 'add' ? { action: 'add', amount: text.trim() }
       : { action: ask.action, validator: ask.validator, amount: text.trim() };
   }
   async function submit() {
     if (!ready) return;
+    preview.cancel();
     busy = true; issue = '';
     try {
       // Asked of the network first. Something worth knowing is shown, and
       // pressing the button again goes ahead.
       if (!checked) {
         checked = await session.stakes.check(order());
-        if (checked.caution) return;
+        if (checked.caution || checked.room) return;
       }
       const sent = await session.stakes.send(order(), asking ? password : null);
       password = '';
@@ -95,7 +123,7 @@
         return;
       }
       const shown = ask.action === 'commission' ? order().action === 'commission' ? (order() as { percent: string }).percent : '' : grouped(toUnits(text.trim()) ?? 0n);
-      finished = ask.action === 'stake'
+      finished = stakes
         ? { title: format('{0} ORN staked', shown), say: t('They start earning from the next hour.') }
         : ask.action === 'unstake'
           ? { title: format('{0} ORN on their way back', shown), say: returned(now.wait_hours) }
@@ -109,6 +137,10 @@
     } finally { busy = false; }
   }
 </script>
+
+{#snippet change(before: string, after?: string)}
+  {brief(before)}{#if after}{' '}→ <b>{brief(after)}</b>{/if} ORN
+{/snippet}
 
 {#snippet foot()}
   {#if finished}
@@ -140,7 +172,7 @@
     <Amount bind:value={text} unit={ask.action === 'commission' ? '%' : 'ORN'} disabled={busy} invalid={!!wrong} label={t(ask.action === 'commission' ? 'Commission' : 'Amount')}
       placeholder={ask.action === 'commission' && now.own && rated ? session.rate(now.own.account) ?? '0' : '0'} oninput={edit}
       max={ask.action !== 'commission' ? { label: t('Max'), pick: fill, disabled: busy || most === null } : undefined}
-      note={wrong || (ask.action === 'stake' && balance ? format('{0} ORN available', ornText(balance)) : ask.action === 'unstake' && behind ? format('{0} ORN staked', ornText(behind.amount)) : undefined)}/>
+      note={wrong || (stakes && balance ? format('{0} ORN available', ornText(balance)) : ask.action === 'unstake' && behind ? format('{0} ORN staked', ornText(behind.amount)) : undefined)}/>
       </div>
       <div class="col">
     <dl>
@@ -148,6 +180,12 @@
         {#if net}<div><dt>{t('Commission')}</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
         {#if room !== undefined}<div><dt>{t('Room left')}</dt><dd>{brief(grouped(room))} ORN</dd></div>{/if}
         {#if net?.raise}<div><dt>{rise(net.raise)}</dt><dd></dd></div>{/if}
+        <div><dt>{t('Unstaking takes')}</dt><dd>{long(now.wait_hours)}</dd></div>
+        <div><dt>{t('If it cheats')}</dt><dd>{t('You lose at least 10%')}</dd></div>
+      {:else if ask.action === 'add'}
+        <div><dt>{t('Your stake')}</dt><dd>{@render change(grouped(owned), added ? grouped(owned + added) : undefined)}</dd></div>
+        {#if checked?.room}<div><dt>{t('Room left')}</dt><dd>{@render change(checked.room.before, checked.room.after)}</dd></div>
+        {:else if room !== undefined}<div><dt>{t('Room left')}</dt><dd>{@render change(grouped(room))}</dd></div>{/if}
         <div><dt>{t('Unstaking takes')}</dt><dd>{long(now.wait_hours)}</dd></div>
         <div><dt>{t('If it cheats')}</dt><dd>{t('You lose at least 10%')}</dd></div>
       {:else if ask.action === 'unstake'}
@@ -167,7 +205,7 @@
       {/if}
       <div><dt>{t('Fee')}</dt><dd>{brief(fee)} ORN</dd></div>
     </dl>
-    <p class="fine">{ask.action === 'stake' ? t('Staked ORN leave your balance and earn from the next hour.')
+    <p class="fine">{stakes ? t('Staked ORN leave your balance and earn from the next hour.')
       : ask.action === 'unstake' ? t('Until they are back, these ORN can still be lost if the validator cheats.')
       : t('A raise waits, so people staked behind you can leave first.')}</p>
     {#if checked?.caution}<p class="caution" role="status">{stakingMessage(checked.caution, t, format)}</p>{/if}
@@ -191,7 +229,8 @@
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
   dl div:last-child { border-bottom: 0; }
   dt { color: var(--dim); }
-  dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; text-wrap: balance; }
+  dd b { font-weight: 600; }
   .fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   .caution, .problem { padding: 11px 14px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; line-height: 1.5; color: var(--ink); }
   .password { display: grid; gap: 7px; color: var(--quiet); font-size: 12.5px; }

@@ -1496,6 +1496,26 @@
       "Hanya muat {0} ORN."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Validator Anda memerlukan versi 1.13.2 dulu. Sekarang versi {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Saat ini hanya {0} ORN pertama yang menambah ruang."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Versi {0}, sudah terbaru"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "Versi {0} sudah keluar. Milik Anda akan segera memperbarui diri."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Versi {0}. Perlu diperbarui."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "Checkpoint terakhir menunjukkan {0} di belakang validator itu. ORN yang di-stake setelahnya dapat dilepas setelah checkpoint berikutnya."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Validator tempat Anda stake sudah sehari tidak aktif. ORN Anda di sana sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Ini bukan salah satu validator jam ini, jadi ORN Anda di belakangnya tidak menghasilkan apa pun saat ini.",
   "Stake more": "Tambah stake",
+  "How to update": "Cara memperbarui",
+  "Your validator isn't answering right now.": "Validator Anda tidak merespons saat ini.",
+  "Your validator needs version 1.13.2 first.": "Validator Anda memerlukan versi 1.13.2 dulu.",
+  "Yours should have updated by now.": "Milik Anda seharusnya sudah diperbarui.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "Sebagian besar validator memperbarui diri sendiri. Jika milik Anda tidak, jalankan ini di servernya:",
+  "This won't add room right now.": "Ini tidak menambah ruang saat ini.",
+  "Your validator is changing its keys. Try again in an hour.": "Validator Anda sedang mengganti kuncinya. Coba lagi dalam satu jam.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Validator Anda tidak mengonfirmasi ini. Periksa apakah berjalan dengan baik.",
+  "Your stake can't be read right now. Try again in a minute.": "Stake Anda belum bisa dibaca saat ini. Coba lagi dalam satu menit.",
+  "Your validator isn't on the network right now.": "Validator Anda sedang tidak ada di jaringan.",
   "Unstake": "Cabut stake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validator tidak dapat diperiksa saat ini, jadi tidak ada stake baru yang bisa dibuat. Coba lagi sebentar lagi.",
   "Unavailable validators": "Validator yang tidak tersedia",
@@ -4203,5 +4233,10 @@
   "Check this address": "Periksa alamat ini",
   "This address": "Alamat ini",
   "The one you know": "Yang Anda kenal",
-  "I checked the full address": "Saya sudah memeriksa alamat lengkapnya"
+  "I checked the full address": "Saya sudah memeriksa alamat lengkapnya",
+  "Required": "Wajib",
+  "Optional": "Opsional",
+  "For information": "Sebagai informasi",
+  "Picture": "Gambar",
+  "Until you add one, your profile's name shows.": "Sampai kamu menambahkannya, nama profilmu yang ditampilkan."
 }

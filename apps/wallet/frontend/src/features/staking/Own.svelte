@@ -1,19 +1,27 @@
 <script lang="ts">
   import { autoGrow } from '../../components/autoGrow.ts';
-  import { untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { pictureProblem, pictureTypes, readPicture } from '../../services/profilePicture.ts';
-  import { brief, checkLine, healthRows, grouped, type Page } from '../../services/staking.ts';
+  import { brief, checkLine, healthRows, grouped, updateCommand, versionLine, type Page } from '../../services/staking.ts';
+  import type { Template } from '../../labels.ts';
   import { checkText, stakingTime, stakingMessage } from './copy.ts';
+  import CopyButton from '../../components/CopyButton.svelte';
   import Loading from '../../components/Loading.svelte';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
 
-  let { session, picture, commission }: { session: StakingSession; picture?: Messenger['picture']; commission: () => void } = $props();
+  let { session, picture, commission, add, issue, updating = false }: {
+    session: StakingSession; picture?: Messenger['picture']; commission: () => void;
+    /** The button that stakes more, and why it can't right now. */
+    add: Snippet; issue?: string;
+    /** Opened to see how to update the validator. */
+    updating?: boolean;
+  } = $props();
   const { t, format } = display();
   const { rise } = stakingTime(t, format);
   const own = $derived(session.now!.own!);
@@ -21,6 +29,14 @@
   const units = (text: string | undefined) => brief(grouped(BigInt(text || '0')));
   const rated = $derived(session.rateSet(own.account));
   const stakes = $derived(session.stakes);
+  const version = $derived(versionLine(session.more?.own, live, session.dir?.newest_release));
+  let versionPart = $state<HTMLElement>();
+  onMount(() => {
+    if (!updating) return;
+    versionPart?.scrollIntoView({ block: 'center' });
+    versionPart?.animate([{ background: 'var(--selected)' }, { background: 'var(--selected)', offset: .6 }, {}], 1800);
+  });
+  const facts = $derived(healthRows(live, true));
   const canEdit = $derived(!!stakes.page && !!stakes.save);
 
   // The validator's own name, words and picture, kept by Orien Network.
@@ -47,6 +63,8 @@
     mode = 'ready';
     name = page.name ?? ''; bio = page.bio ?? ''; site = page.website ?? '';
   }
+  // With no name of its own, a validator goes by its owner's profile.
+  const borrowed = $derived(!page?.name && !name.trim() && !!live?.profile?.name);
   $effect(() => { untrack(() => void load()); });
   function note(text: string, kind = false) { say = text; bad = kind; }
   async function save(leaving: boolean) {
@@ -105,8 +123,9 @@
   }
 </script>
 
+{#snippet tag(word: 'Required' | 'Optional')}<span class="tag">{t(word)}</span>{/snippet}
+
 <div class="figs">
-  <div><span>{t('Your stake')}</span><b>{live ? units(live.own_stake) : brief(own.own)}</b></div>
   <div><span>{t('Staked behind you')}</span><b>{live ? units(live.staked_behind) : brief(own.delegated)}</b></div>
   <div><span>{t('Backers')}</span><b>{live ? live.backers : own.backers}</b></div>
   <div><span>{t('Room left')}</span><b>{units(String(session.room(own.account) ?? 0n))}</b></div>
@@ -114,7 +133,23 @@
 </div>
 
 <section>
-  <h3>{t('Commission')}</h3>
+  <h3>{t('Your stake')}</h3>
+  <div class="rate">
+    <b>{live ? units(live.own_stake) : brief(own.own)} ORN</b>
+    {@render add()}
+  </div>
+  {#if issue}<p>{issue}</p>{/if}
+</section>
+
+<section bind:this={versionPart}>
+  <div class="head"><h3>{t('Version')}</h3>{#if version?.running}<b class="running">{version.running}</b>{/if}</div>
+  {#if version?.label}<p>{version.values ? format(version.label as Template, ...version.values) : t(version.label)}</p>
+  {:else if !version}<small><Loading/></small>{/if}
+  {#if version?.command}<div class="command"><code>{updateCommand}</code><CopyButton text={updateCommand} label={t('Copy command')}/></div>{/if}
+</section>
+
+<section>
+  <h3>{t('Commission')} {@render tag('Required')}</h3>
   <p>{t('The share you keep of what ORN staked behind you earn.')}</p>
   <div class="rate">
     <div><b>{rated === null ? t('The commission status is temporarily unavailable.') : rated ? session.rate(own.account) + '%' : t('Not set')}</b>{#if own.raise}<small>{rise(own.raise)}</small>{/if}</div>
@@ -131,6 +166,7 @@
     {:else}
       <div class="page">
         <div class="pic">
+          <span class="named">{t('Picture')} {@render tag('Optional')}</span>
           <Avatar name={name || '?'} file={page?.picture} load={picture} size={64}/>
           {#if stakes.picture}
             <input type="file" accept={pictureTypes} hidden bind:this={input} onchange={chosen}/>
@@ -143,11 +179,12 @@
           {#if pictureError}<small class="bad" role="alert">{pictureError}</small>{/if}
         </div>
         <div class="fields">
-          <label>{t('Name')}<input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('Such as Aurora Node')} oninput={typing} onblur={() => void save(true)}
-            onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
-          <label>{t('About your validator')}<textarea use:autoGrow={bio} bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
+          <label><span class="named">{t('Name')} {@render tag('Required')}</span><input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('Such as Aurora Node')} oninput={typing} onblur={() => void save(true)}
+            onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
+            {#if borrowed}<small>{t("Until you add one, your profile's name shows.")}</small>{/if}</label>
+          <label><span class="named">{t('About your validator')} {@render tag('Optional')}</span><textarea use:autoGrow={bio} bind:value={bio} maxlength="300" rows="3" oninput={typing} onblur={() => void save(true)}
             placeholder={t('Where it runs, who looks after it, why people can rely on it')}></textarea></label>
-          <label>{t('Website')}<input bind:value={site} maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" oninput={typing} onblur={() => void save(true)}
+          <label><span class="named">{t('Website')} {@render tag('Optional')}</span><input bind:value={site} maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" oninput={typing} onblur={() => void save(true)}
             onkeydown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/></label>
           <small class:bad>{say}</small>
         </div>
@@ -159,9 +196,7 @@
 <section>
   <div class="head"><h3>{t('Health checks')}</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>{t('Check again')}</button></div>
   <p>{t('People can stake behind your validator only while it passes every check.')}</p>
-  {#each healthRows(live, true) as row}
-    <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span><b>{row.count}</b></div>
-  {/each}
+  <h4>{t('Required')}</h4>
   <ul>
     {#if live}
       {#each live.checks as check}
@@ -176,10 +211,16 @@
       {/each}
     {:else}<li><span><CircleAlert size={15}/></span><div>{t("The checks can't be loaded right now.")}</div></li>{/if}
   </ul>
+  {#if facts.length}
+    <h4>{t('For information')}</h4>
+    {#each facts as row}
+      <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span>{#if row.count}<b>{row.count}</b>{/if}</div>
+    {/each}
+  {/if}
 </section>
 
 <style>
-  .evidence { display:flex; gap:12px; justify-content:space-between; font-size:13px; color:var(--dim); }
+  .evidence { display:flex; gap:8px; font-size:12.5px; color:var(--dim); }
   .evidence b { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .evidence.warning b { color:#f2c57c; }
   .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 22px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
@@ -187,16 +228,22 @@
   .figs b { display: block; margin-top: 4px; font-size: 21px; font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
   section { display: grid; gap: 8px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   h3 { margin: 0; font-size: 14px; font-weight: 560; }
+  h4 { margin: 8px 0 0; color: var(--quiet); font-size: 12.5px; font-weight: 560; }
+  .tag { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--stroke); border-radius: 999px; color: var(--dim); font-size: 11.5px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
   p { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   small { color: var(--dim); font-size: 12px; }
   .bad { color: var(--ink); }
   .head, .rate { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .rate b { font-size: 20px; font-weight: 505; letter-spacing: -.03em; display: block; }
+  .running { font-size: 13px; font-weight: 505; font-variant-numeric: tabular-nums; }
+  .command { display: flex; align-items: flex-start; gap: 10px; padding: 8px 8px 8px 12px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; }
+  .command code { flex: 1; min-width: 0; padding-block: 3px; font: 12px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   .page { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; margin-top: 6px; align-items: start; }
   .pic { display: grid; gap: 8px; justify-items: start; }
   .pic small { max-width: 20ch; overflow-wrap: anywhere; }
   .fields { display: grid; gap: 12px; }
-  label { display: grid; gap: 5px; color: var(--quiet); font-size: 12.5px; }
+  label { display: grid; gap: 5px; }
+  .named { color: var(--quiet); font-size: 12.5px; }
   input, textarea { padding: 9px 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; }
   input:focus, textarea:focus { outline: none; border-color: var(--accent); }
   ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }

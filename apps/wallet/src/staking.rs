@@ -13,7 +13,7 @@
 use crate::money;
 use orien_ledger::delegation::{MAX_BACKED, MAX_COMMISSION, WEIGHT_CAP};
 use orien_ledger::{Account, AccountId, Delegations, Genesis, Income, Kind, Operator};
-use orien_net::client::{Caution, Client};
+use orien_net::client::{Backing, Caution, Client, NotReady};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -514,14 +514,52 @@ pub fn positions_of(client: &Client, addresses: Vec<String>, genesis: &str) -> R
 
 /// An order the Staking screens make.
 pub struct Asked {
-    pub kind: Kind,
+    pub kind: Asking,
     pub to: AccountId,
     /// What the order names: the coins to stake or to release, nothing for
     /// a commission.
     pub amount: u64,
 }
 
-/// Reads what the window asked for: "stake" or "unstake" with a validator
+/// The orders as asked for. More of the wallet's own stake needs its
+/// validator's word before it is an order (see `Asked::order`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asking {
+    Delegate,
+    Undelegate,
+    Commission { rate: u32 },
+    /// More of the wallet's own stake, on the validator it already runs.
+    /// Without an amount, the window only wants to know whether and how much.
+    Add,
+}
+
+impl Asked {
+    /// Refuses to sign what only asked how much can be added.
+    pub fn sendable(&self) -> Result<(), String> {
+        if self.kind == Asking::Add && self.amount == 0 {
+            return Err(format!("The least you can stake is {} ORN.", money::show(LEAST as i128)));
+        }
+        Ok(())
+    }
+
+    /// The order to sign. For more own stake, the wallet's validator is
+    /// asked to sign that it backs it, and its answer is checked.
+    pub fn order(&self, client: &Client, own: &AccountId) -> Result<Kind, String> {
+        Ok(match self.kind {
+            Asking::Delegate => Kind::Delegate,
+            Asking::Undelegate => Kind::Undelegate,
+            Asking::Commission { rate } => Kind::Commission { rate },
+            Asking::Add => {
+                let backing = client.stake_again(own);
+                let issue = not_ready(&backing);
+                backing.kind.map_err(|_| issue.unwrap_or_default())?
+            }
+        })
+    }
+}
+
+/// Reads what the window asked for: "add" with an amount, or without one to
+/// learn how much can be added, "stake" or "unstake" with a validator
 /// and an amount, or "commission" with a percentage.
 pub fn asked(action: &str, own: &AccountId, validator: Option<&str>, amount: Option<&str>, rate: Option<&str>) -> Result<Asked, String> {
     let named = || -> Result<AccountId, String> {
@@ -533,10 +571,17 @@ pub fn asked(action: &str, own: &AccountId, validator: Option<&str>, amount: Opt
             if amount < LEAST {
                 return Err(format!("The least you can stake is {} ORN.", money::show(LEAST as i128)));
             }
-            Ok(Asked { kind: Kind::Delegate, to: named()?, amount })
+            Ok(Asked { kind: Asking::Delegate, to: named()?, amount })
         }
-        "unstake" => Ok(Asked { kind: Kind::Undelegate, to: named()?, amount: money::read(amount.unwrap_or_default())? }),
-        "commission" => Ok(Asked { kind: Kind::Commission { rate: read_percent(rate.unwrap_or_default())? }, to: *own, amount: 0 }),
+        "add" => {
+            let amount = amount.map_or(Ok(0), money::read)?;
+            if amount != 0 && amount < LEAST {
+                return Err(format!("The least you can stake is {} ORN.", money::show(LEAST as i128)));
+            }
+            Ok(Asked { kind: Asking::Add, to: *own, amount })
+        }
+        "unstake" => Ok(Asked { kind: Asking::Undelegate, to: named()?, amount: money::read(amount.unwrap_or_default())? }),
+        "commission" => Ok(Asked { kind: Asking::Commission { rate: read_percent(rate.unwrap_or_default())? }, to: *own, amount: 0 }),
         _ => Err("not a staking order".into()),
     }
 }
@@ -559,18 +604,126 @@ pub struct Checked {
     pub fee: String,
     /// Something the owner should know first, when there is something.
     pub caution: Option<String>,
+    /// For more of the wallet's own stake.
+    #[serde(flatten)]
+    pub adding: Option<Adding>,
+}
+
+/// What adding to the wallet's own stake does, and whether its validator is
+/// ready to sign for it.
+#[derive(Serialize)]
+pub struct Adding {
+    pub room: Room,
+    /// In whole ORN, plainly written: how much more still makes room for
+    /// others, and how much more still earns.
+    pub helps: String,
+    pub fits: String,
+    pub own: OwnNode,
+}
+
+/// The room behind the wallet's validator now, and with the amount added.
+#[derive(Serialize)]
+pub struct Room {
+    pub before: String,
+    pub after: String,
+}
+
+/// What the wallet's own validator says of itself.
+#[derive(Serialize)]
+pub struct OwnNode {
+    pub release: Option<String>,
+    /// None from a release that can't say.
+    pub updates_itself: Option<bool>,
+    /// Why nothing can be added to its stake right now.
+    pub issue: Option<String>,
+}
+
+/// The first release of orien whose validators sign for more stake.
+const SIGNS_FROM: &str = "1.13.2";
+
+const UNREAD: &str = "Your stake can't be read right now. Try again in a minute.";
+
+/// Why the wallet's validator can't sign for more stake, in the window's words.
+fn not_ready(backing: &Backing) -> Option<String> {
+    let reason = backing.kind.as_ref().err()?;
+    Some(match (reason, &backing.release) {
+        (NotReady::OldRelease, Some(release)) => {
+            format!("Your validator needs version {SIGNS_FROM} first. It's on {release}.")
+        }
+        (NotReady::OldRelease, None) => format!("Your validator needs version {SIGNS_FROM} first."),
+        (NotReady::Away, _) => "Your validator isn't answering right now.".into(),
+        (NotReady::ChangingKeys, _) => "Your validator is changing its keys. Try again in an hour.".into(),
+        (NotReady::Refused, _) => "Your validator didn't confirm this. Check that it runs as it should.".into(),
+        (NotReady::NoValidator, _) => "Your validator isn't on the network right now.".into(),
+        (NotReady::Unread, _) => UNREAD.into(),
+    })
+}
+
+/// What adding `amount` to the stake of the wallet's own validator does.
+/// Nothing is refused here when no amount is given: what is in the way is
+/// told in `own.issue`, for a window that wants to know before it asks for
+/// one.
+fn adding(client: &Client, own: &AccountId, amount: u64) -> Result<(Adding, Option<String>), String> {
+    let backing = client.stake_again(own);
+    let listed = client.operators();
+    let known = listed.is_some();
+    let mut operators = listed.map(|listed| listed.operators).unwrap_or_default();
+    let place = operators.iter().position(|operator| operator.account == *own);
+    let mut issue = not_ready(&backing);
+    let (mut before, mut after, mut helps, mut fits) = (0, 0, 0, 0);
+    if let Some(place) = place {
+        // The list is of the last checkpoint: what was staked and released
+        // since counts from the next one, and has taken its room already.
+        let account = client.proven(own);
+        let since = fresh(client, own, account.as_ref().map_or(0, |account| account.seq), None);
+        if let Some(account) = &account {
+            let (staked, _) = since.own_position(Some(account));
+            operators[place].own = staked;
+        }
+        let whole = |units: u64| units - units % orien_ledger::COIN;
+        before = client.rooms(&operators)[place];
+        (helps, fits) = client.own_room(own, &operators).unwrap_or_default();
+        (helps, fits) = (whole(helps), whole(fits));
+        operators[place].own = operators[place].own.saturating_add(amount);
+        after = client.rooms(&operators)[place];
+    }
+    issue = issue.or_else(|| match place {
+        None if !known => Some(UNREAD.into()),
+        None => Some("Your validator isn't on the network right now.".into()),
+        Some(_) if fits < LEAST => Some("This validator is full.".into()),
+        Some(_) => None,
+    });
+    if amount > 0 {
+        if let Some(issue) = issue {
+            return Err(issue);
+        }
+        if amount > fits {
+            return Err(format!("Only {} ORN fits.", money::show(fits as i128)));
+        }
+    }
+    let caution = (amount > helps).then(|| match helps {
+        helps if helps < LEAST => "This won't add room right now.".into(),
+        helps => format!("Only the first {} ORN adds room right now.", money::show(helps as i128)),
+    });
+    let plain = |units: u64| orien_ledger::coins(units as i128);
+    let own = OwnNode { release: backing.release, updates_itself: backing.updates_itself, issue };
+    let room = Room { before: money::show(before as i128), after: money::show(after as i128) };
+    Ok((Adding { room, helps: plain(helps), fits: plain(fits), own }, caution))
 }
 
 /// Whether validators would take the order, as far as the last checkpoint
 /// shows, and whether the balance covers it. Nothing is signed.
 pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i128>, genesis: &str) -> Result<Checked, String> {
-    let fee = money::fees(genesis).on(&asked.kind, asked.amount);
-    let spends = if matches!(asked.kind, Kind::Delegate) { asked.amount as i128 + fee as i128 } else { fee as i128 };
+    // Each of these orders pays the same flat fee.
+    let fee = money::fees(genesis).on(&Kind::Delegate, asked.amount);
+    let stakes = matches!(asked.kind, Asking::Delegate | Asking::Add);
+    let spends = if stakes { asked.amount as i128 + fee as i128 } else { fee as i128 };
     if let Some(balance) = balance
         && balance < spends
+        && !(asked.kind == Asking::Add && asked.amount == 0)
     {
         return Err(match asked.kind {
-            Kind::Delegate => format!(
+            Asking::Delegate | Asking::Add => format!(
                 "That is more than this wallet holds once the fee of {} is added. It holds {}.",
                 money::show(fee as i128),
                 money::show(balance)
@@ -578,7 +731,17 @@ pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i1
             _ => format!("This wallet needs {} ORN for the fee, and holds {}.", money::show(fee as i128), money::show(balance)),
         });
     }
-    let caution = client.before_delegating(own, &asked.kind, &asked.to, asked.amount).map_err(sentence)?;
+    let kind = match asked.kind {
+        Asking::Delegate => Kind::Delegate,
+        Asking::Undelegate => Kind::Undelegate,
+        Asking::Commission { rate } => Kind::Commission { rate },
+        Asking::Add => {
+            client.follow();
+            let (adding, caution) = adding(client, own, asked.amount)?;
+            return Ok(Checked { fee: money::show(fee as i128), caution, adding: Some(adding) });
+        }
+    };
+    let caution = client.before_delegating(own, &kind, &asked.to, asked.amount).map_err(sentence)?;
     // The network would take it, but it would only lower what everyone behind
     // that validator earns, so the app does not send it.
     match caution {
@@ -590,13 +753,13 @@ pub fn check(client: &Client, own: &AccountId, asked: &Asked, balance: Option<i1
         }
         _ => {}
     }
-    Ok(Checked { fee: money::show(fee as i128), caution: caution.map(|caution| sentence(caution.to_string())) })
+    Ok(Checked { fee: money::show(fee as i128), caution: caution.map(|caution| sentence(caution.to_string())), adding: None })
 }
 
 /// What is recorded beside a staking order in the wallet's activity.
 pub fn note(kind: &Kind) -> &'static str {
     match kind {
-        Kind::Delegate => "staked",
+        Kind::Delegate | Kind::Stake { .. } => "staked",
         Kind::Undelegate => "unstake",
         _ => "commission",
     }
@@ -633,15 +796,20 @@ mod tests {
         let own = id(1);
         let other = id(2).to_string();
         let stake = asked("stake", &own, Some(&other), Some("25"), None).unwrap();
-        assert!(matches!(stake.kind, Kind::Delegate) && stake.amount == 25_000_000_000 && stake.to.to_string() == other);
+        assert!(matches!(stake.kind, Asking::Delegate) && stake.amount == 25_000_000_000 && stake.to.to_string() == other);
         // Under the app's least, nothing is staked.
         assert!(asked("stake", &own, Some(&other), Some("9.99"), None).is_err());
         // Any amount can come back.
         let back = asked("unstake", &own, Some(&other), Some("0.5"), None).unwrap();
-        assert!(matches!(back.kind, Kind::Undelegate) && back.amount == 500_000_000);
+        assert!(matches!(back.kind, Asking::Undelegate) && back.amount == 500_000_000);
         // A commission names the wallet's own account and no coins.
         let rate = asked("commission", &own, None, None, Some("12.5")).unwrap();
-        assert!(matches!(rate.kind, Kind::Commission { rate: 125_000 }) && rate.to == own && rate.amount == 0);
+        assert!(matches!(rate.kind, Asking::Commission { rate: 125_000 }) && rate.to == own && rate.amount == 0);
+        // More of its own names no validator, and no amount only asks.
+        let more = asked("add", &own, None, Some("25"), None).unwrap();
+        assert!(more.kind == Asking::Add && more.amount == 25_000_000_000 && more.to == own);
+        assert_eq!(asked("add", &own, None, None, None).unwrap().amount, 0);
+        assert!(asked("add", &own, None, Some("9.99"), None).is_err());
         assert!(asked("stake", &own, Some("nobody"), Some("25"), None).is_err());
         assert!(asked("spend", &own, Some(&other), Some("25"), None).is_err());
         let record = Delegations { behind: vec![(id(2), 40), (id(3), 2)], ..Delegations::default() };

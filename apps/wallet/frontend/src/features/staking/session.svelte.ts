@@ -1,5 +1,5 @@
 import { shortAddress } from '../../services/explorer.ts';
-import { directoryRateSet, grouped, toUnits, website, type Behind, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
+import { directoryRateSet, grouped, toUnits, website, type Behind, type Checked, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
 import type { ActivityEntry } from '../../services/wallet.ts';
 
 export interface Who {
@@ -38,6 +38,11 @@ export class StakingSession {
   problem = $state('');
   dirProblem = $state('');
   loading = $state(false);
+  /** Whether this wallet can add to its own validator's stake, how much more helps, and what that validator says about itself. */
+  more = $state.raw<Checked>();
+  /** Why that isn't known. */
+  moreProblem = $state('');
+  private asked = 0;
   private nowAt = 0;
   private dirAt = 0;
   constructor(readonly stakes: Stakes, private entries: () => readonly ActivityEntry[], private address: string) {}
@@ -46,7 +51,7 @@ export class StakingSession {
   open() {
     if (this.loading) return;
     const cutoff = Date.now() - refreshInterval;
-    if (this.nowAt < cutoff) this.now = undefined;
+    if (this.nowAt < cutoff) this.now = this.more = undefined;
     if (this.dirAt < cutoff) this.dir = undefined;
     this.problem = this.dirProblem = '';
     void this.load();
@@ -67,6 +72,18 @@ export class StakingSession {
       reason => { this.dirProblem = message(reason); });
     await Promise.allSettled([mine, list]);
     this.loading = false;
+  }
+
+  /** Asks this wallet's own validator, if it runs one, whether more can be staked on it: before anyone types an amount. */
+  async askMore() {
+    const mine = ++this.asked;
+    if (!this.now?.own_stake && !this.now?.own) { this.more = undefined; this.moreProblem = ''; return; }
+    try {
+      const found = await this.stakes.check({ action: 'add' });
+      if (mine === this.asked) { this.more = found; this.moreProblem = ''; }
+    } catch (error) {
+      if (mine === this.asked) { this.more = undefined; this.moreProblem = message(error); }
+    }
   }
 
   listed = (account: string): Listed | undefined => this.dir?.validators.find(v => v.account === account);

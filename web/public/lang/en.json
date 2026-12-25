@@ -4202,6 +4202,7 @@
   "the port isn’t open yet. Check the server’s firewall, your hosting company’s firewall, and that the validator is running.": "the port isn’t open yet. Check the server’s firewall, your hosting company’s firewall, and that the validator is running.",
   "A systemd service starts the validator with the server and brings it back if it stops. Save this as": "A systemd service starts the validator with the server and brings it back if it stops. Save this as",
   "Moving to a new server:": "Moving to a new server:",
+  "To add to that stake later, run this from the same wallet. It needs no key file: your running validator signs for it, from orien 1.13.2 on.": "To add to that stake later, run this from the same wallet. It needs no key file: your running validator signs for it, from orien 1.13.2 on.",
   "Shut down your validator": "Shut down your validator",
   "Tell the people staking behind you": "Tell the people staking behind you",
   "In Orien Wallet, open Staking, then “Your validator”, and say it in “About your validator”. Once your validator leaves, their ORN earns nothing. It comes back only if they unstake it, which takes a week.": "In Orien Wallet, open Staking, then “Your validator”, and say it in “About your validator”. Once your validator leaves, their ORN earns nothing. It comes back only if they unstake it, which takes a week.",

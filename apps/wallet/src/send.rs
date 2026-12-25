@@ -122,7 +122,7 @@ fn finish(client: &Client, wallet: &mut Signing, signed: &SignedOrder, earlier: 
         seconds: started.elapsed().as_secs_f64(),
         earlier,
         seq: signed.order.seq,
-        note: signed.order.kind.is_delegation().then(|| crate::staking::note(&signed.order.kind)),
+        note: (signed.order.kind.is_delegation() || matches!(signed.order.kind, Kind::Stake { .. })).then(|| crate::staking::note(&signed.order.kind)),
     })
 }
 

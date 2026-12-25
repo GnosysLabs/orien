@@ -1496,6 +1496,26 @@
       "Só cabem {0} ORN."
     ],
     [
+      "^Your validator needs version 1\\.13\\.2 first\\. It's on ([0-9.]+)\\.$",
+      "Seu validador precisa primeiro da versão 1.13.2. Ele está na {0}."
+    ],
+    [
+      "^Only the first ([0-9.,]+) ORN adds room right now\\.$",
+      "Agora só os primeiros {0} ORN aumentam o espaço."
+    ],
+    [
+      "^Version ([0-9.]+), up to date$",
+      "Versão {0}, atualizada"
+    ],
+    [
+      "^Version ([0-9.]+) is out\\. Yours will update itself soon\\.$",
+      "A versão {0} saiu. O seu vai se atualizar sozinho em breve."
+    ],
+    [
+      "^Version ([0-9.]+)\\. Update needed\\.$",
+      "Versão {0}. Precisa atualizar."
+    ],
+    [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
       "O último checkpoint mostra {0} atrás desse validador. ORN colocados depois disso podem ser liberados após o próximo."
     ],
@@ -3971,6 +3991,16 @@
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Um validador atrás do qual você fez stake está fora do ar há um dia. Seus ORN lá pararam de render. Retire-os do stake para fazer stake em outro lugar.",
   "It isn't one of this hour's validators, so your ORN behind it earn nothing right now.": "Ele não é um dos validadores desta hora, então seus ORN atrás dele não ganham nada no momento.",
   "Stake more": "Fazer mais stake",
+  "How to update": "Como atualizar",
+  "Your validator isn't answering right now.": "Seu validador não está respondendo agora.",
+  "Your validator needs version 1.13.2 first.": "Seu validador precisa primeiro da versão 1.13.2.",
+  "Yours should have updated by now.": "O seu já deveria ter atualizado.",
+  "Most validators update themselves. If yours doesn't, run this on its server:": "A maioria dos validadores se atualiza sozinha. Se o seu não, execute isto no servidor dele:",
+  "This won't add room right now.": "Isso não aumenta o espaço agora.",
+  "Your validator is changing its keys. Try again in an hour.": "Seu validador está trocando as chaves. Tente de novo em uma hora.",
+  "Your validator didn't confirm this. Check that it runs as it should.": "Seu validador não confirmou. Verifique se ele está funcionando bem.",
+  "Your stake can't be read right now. Try again in a minute.": "Seu stake não pode ser lido agora. Tente de novo em um minuto.",
+  "Your validator isn't on the network right now.": "Seu validador não está na rede no momento.",
   "Unstake": "Retirar do stake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Os validadores não podem ser verificados agora, então nenhum stake novo pode ser feito. Tente de novo em instantes.",
   "Unavailable validators": "Validadores indisponíveis",
@@ -4203,5 +4233,10 @@
   "Check this address": "Confira este endereço",
   "This address": "Este endereço",
   "The one you know": "O que você conhece",
-  "I checked the full address": "Conferi o endereço completo"
+  "I checked the full address": "Conferi o endereço completo",
+  "Required": "Obrigatório",
+  "Optional": "Opcional",
+  "For information": "Para informação",
+  "Picture": "Imagem",
+  "Until you add one, your profile's name shows.": "Até você adicionar um, aparece o nome do seu perfil."
 }
