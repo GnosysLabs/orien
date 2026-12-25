@@ -76,8 +76,6 @@ struct Options {
     patience: Duration,
     /// How often validators check each other the way a wallet would.
     check: Duration,
-    /// How many shares must carry miners' reports before they count.
-    least_reports: u64,
 }
 
 impl Default for Options {
@@ -110,7 +108,6 @@ impl Default for Options {
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
             check: Duration::from_secs(1),
-            least_reports: 500,
         }
     }
 }
@@ -284,7 +281,6 @@ impl TestNet {
         config.limits = self.options.limits;
         config.reach_patience = self.options.patience;
         config.check_every = self.options.check;
-        config.least_reports = self.options.least_reports;
         config
     }
 
@@ -3338,7 +3334,6 @@ fn three_staked(name: &str) -> (TestNet, Proxy) {
         delegation_from: Some(0),
         patience: Duration::from_secs(1),
         check: Duration::from_millis(100),
-        least_reports: 20,
         ..Options::default()
     };
     let net = TestNet::start_with(name, options);
@@ -3427,16 +3422,16 @@ impl Drop for StopsOnDrop<'_> {
 }
 
 #[test]
-fn a_validator_most_miners_cannot_reach_earns_nothing() {
+fn a_validator_miners_cannot_reach_is_paid_all_the_same() {
     use orien_ledger::close::Share;
     use std::sync::atomic::{AtomicBool, Ordering};
     let (net, door) = three_staked("miners-say");
     wait_until("each of the three is paid", || three_earned(&net, 2).iter().all(|earned| *earned > 0));
 
     // v3 answers the other validators, and the checks that look like a
-    // wallet's. But carol, mining, says in every share she finds that she
-    // could not reach it: as miners would of a validator whose firewall
-    // lets in only the validators.
+    // wallet's. But carol, the only miner, says in every share she finds
+    // that she could not reach it: as miners would behind a route that
+    // drops what they send it. Up to release 1.13.2 that cost v3 its pay.
     let carol = net.address("carol");
     let done = AtomicBool::new(false);
     let client = net.client();
@@ -3462,16 +3457,27 @@ fn a_validator_most_miners_cannot_reach_earns_nothing() {
                 thread::sleep(Duration::from_millis(100));
             }
         });
-        wait_until("v3 is paid nothing, out of the miners' reach", || {
-            let [to_alice, to_bob, to_w0] = three_earned(&net, 2);
-            to_alice > 0 && to_bob > 0 && to_w0 == 0
-        });
-        let [to_alice, to_bob, to_w0] = three_earned(&net, 4);
-        assert_eq!(to_w0, 0, "v3 was paid, though the miners could not reach it");
-        assert!(to_alice > 0 && to_bob > 0);
-        // Once miners reach it again, it earns again.
+        // Once the hour's shares say, by the measure validators used to go
+        // by, that miners cannot reach it, every close still pays it.
+        let w0 = net.address("w0");
+        let said = || {
+            client.follow();
+            let epoch = client.epoch();
+            let place = client.committee().members().iter().position(|member| member.address == door.address);
+            let Response::Shares { shares, .. } = net.ask(0, &Request::Shares { epoch, after: None, max: 20_000 }) else {
+                return false;
+            };
+            let mut tally = orien_net::reach::Tally::default();
+            shares.iter().for_each(|share| tally.add(&share.account, share.nonce));
+            place.is_some_and(|place| tally.out_of_reach(place as u16, &w0, 20))
+        };
+        for _ in 0..3 {
+            wait_until("the miners' reports say v3 is out of reach", said);
+            let [to_alice, to_bob, to_w0] = three_earned(&net, 1);
+            assert!(to_alice > 0 && to_bob > 0);
+            assert!(to_w0 > 0, "v3 lost its pay over what miners report");
+        }
     });
-    wait_until("v3 is paid again", || three_earned(&net, 2)[2] > 0);
 }
 
 #[test]
@@ -3945,6 +3951,9 @@ mod scale;
 
 #[path = "devnet/sales.rs"]
 mod sales;
+
+#[path = "devnet/few.rs"]
+mod few;
 
 /// What the account `id` has at stake, and behind which validator, by the
 /// last checkpoint.
