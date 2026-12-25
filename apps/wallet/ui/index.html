@@ -25439,12 +25439,15 @@
     return body || "";
   }
   // Whose pictures make up a group's icon, as on desktop: whoever wrote last
-  // in front, then the others, three at most and never you.
+  // in front, then the others, three at most. You are among them only in a
+  // group of three, where everyone fits.
   function grpFaces(g) {
-    const m = g && g.last, last = m && !m.mine && m.kind !== "system" ? m.author : null, me = board.me && board.me.id;
+    const m = g && g.last, my = board.me, others = ((g && g.faces) || []).filter((p) => p && (!my || String(p.id) !== String(my.id)));
+    const me = my && g && g.count === 3 && others.length === 2 ? { id: my.id, name: my.name, picture: my.picture } : null;
+    const last = !m || m.kind === "system" ? null : m.mine ? me : m.author;
     const out = [];
-    for (const p of [last, ...((g && g.faces) || [])]) {
-      if (p && p.name && String(p.id) !== String(me) && !out.some((x) => x.name === p.name)) out.push(p);
+    for (const p of [last, ...others, me]) {
+      if (p && p.name && (p === me || !my || String(p.id) !== String(my.id)) && !out.some((x) => x.name === p.name)) out.push(p);
     }
     return out.slice(0, 3);
   }
@@ -25498,7 +25501,7 @@
     const row = grp.list.find((x) => x.id === chat.grp), a = grp.data;
     const g = (a && a.group) || row || { name: "", count: 0 };
     // The page has members, not faces: the list's own are used, so both show the same people.
-    const shown = { crew: g.crew, faces: row ? row.faces : a && a.members, last: (a && (a.messages || []).at(-1)) || (row && row.last) };
+    const shown = { crew: g.crew, count: g.count, faces: row ? row.faces : a && a.members, last: (a && (a.messages || []).at(-1)) || (row && row.last) };
     $("ch-who").innerHTML = `${grpIcon(shown)}<div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
     $("ch-text").placeholder = `Write to ${g.name}`;
   }

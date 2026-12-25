@@ -444,10 +444,11 @@ test('words written to trick an AI go back in the box, and everywhere says why',
   await assert.rejects(crew.request(7, { kind: 'crew_leave' }), e => e === 'ai-trick');
 });
 
-test('a group is drawn with whoever wrote last in front, then the other members, never you', () => {
+test('a group is drawn with whoever wrote last in front, then the other members, and you only in a group of three', () => {
   const [mira, jules, river, kai] = ['mira', 'jules', 'river', 'kai'].map((name, i) => ({ id: i + 2, name }));
+  const rowan = { id: 1, name: 'rowan' };
   const said = (author: { id: number; name: string } | null, more = {}) => ({ id: 1, created: 1, body: 'hi', author, ...more });
-  const names = (last: Parameters<typeof groupFaces>[0]['last'], faces = [mira!, jules!, river!]) => groupFaces({ faces, last }, 1).map(p => p.name);
+  const names = (last: Parameters<typeof groupFaces>[0]['last'], faces = [mira!, jules!, river!], count = 9) => groupFaces({ faces, last, count }, rowan).map(p => p.name);
   assert.deepEqual(names(null), ['mira', 'jules', 'river']);
   assert.deepEqual(names(said(river!)), ['river', 'mira', 'jules']);
   // Orien Network names three members; the one who wrote can be another.
@@ -455,5 +456,11 @@ test('a group is drawn with whoever wrote last in front, then the other members,
   assert.deepEqual(names(said({ id: 1, name: 'rowan' }, { mine: true })), ['mira', 'jules', 'river']);
   assert.deepEqual(names(said(kai!, { kind: 'system' })), ['mira', 'jules', 'river']);
   assert.deepEqual(names(null, []), []);
-  assert.deepEqual(groupFaces({ last: null }, 1), []);
+  // Three members: all of them, and you lead when you wrote last.
+  const three = [mira!, jules!];
+  assert.deepEqual(names(said(jules!), three, 3), ['jules', 'mira', 'rowan']);
+  assert.deepEqual(names(said(rowan, { mine: true }), three, 3), ['rowan', 'mira', 'jules']);
+  assert.deepEqual(names(said(mira!), [mira!], 2), ['mira']);
+  assert.deepEqual(names(null, three, 3), ['mira', 'jules', 'rowan']);
+  assert.deepEqual(groupFaces({ last: null, count: 3 }, rowan), []);
 });
