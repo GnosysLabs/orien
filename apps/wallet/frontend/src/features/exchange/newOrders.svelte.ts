@@ -1,7 +1,8 @@
-import { anyNew, newKeys, openOrders, ordersEvery, ordersPath, remember, type OpenOrder } from '../../services/newOrders.ts';
+import { anyNew, latestKeys, newKeys, openOrders, ordersEvery, ordersPath, remember, type OpenOrder } from '../../services/newOrders.ts';
 import { Poller, type OrienExchange } from '../../services/exchange.ts';
 
 const KEY = 'exchange-orders-seen';
+const DAY = 86_400;
 
 /** The dot beside Exchange: on until the Exchange is first opened on this device, then whenever someone places an order.
  *  While the Exchange is open, the orders it stood for are marked in the book, and those placed meanwhile. */
@@ -12,8 +13,8 @@ export class NewOrders {
   private watching = false;
   /** The next read counts as seen: the Exchange is open, or was a moment ago. */
   private catchUp = $state(false);
-  /** What was seen before this visit to the Exchange. Undefined while away, and on a first visit until its orders are read. */
-  private before = $state.raw<ReadonlySet<string>>();
+  /** What was seen before this visit to the Exchange, or on a first visit, since when (in seconds) orders count as new. Undefined while away. */
+  private before = $state.raw<ReadonlySet<string> | number>();
   /** Opened, but no order was ever read here: there is nothing yet to tell new ones from. */
   private blank = false;
   /** Orders of the book already looked up. */
@@ -34,7 +35,9 @@ export class NewOrders {
 
   /** The orders to mark in the book, by side and number ('sell12'). */
   marked(viewer?: number | null): ReadonlySet<string> {
-    return newKeys(this.before ? this.orders ?? [] : [], this.before ?? new Set(), viewer);
+    const orders = this.orders ?? [], before = this.before;
+    if (before === undefined) return new Set();
+    return typeof before === 'number' ? latestKeys(orders, before, viewer) : newKeys(orders, before, viewer);
   }
 
   /** The orders the book shows now: one not known here is looked up at once, so its mark doesn't come a minute late. */
@@ -64,7 +67,7 @@ export class NewOrders {
   /** While the Exchange is open every order is seen; one more read on leaving takes in the last ones it showed. */
   visit() {
     this.watching = this.catchUp = true;
-    this.before = this.blank ? undefined : this.seen;
+    this.before = this.blank || !this.seen ? Date.now() / 1000 - DAY : this.seen;
     this.see(this.orders);
     this.again();
     return () => { this.watching = false; this.before = undefined; this.asked.clear(); this.again(); };
@@ -73,8 +76,6 @@ export class NewOrders {
   private see(orders?: OpenOrder[]) {
     this.blank = !orders && (this.blank || !this.seen);
     this.seen = remember(this.seen ?? new Set(), orders ?? []);
-    // On a first visit everything there is the start, not news.
-    if (this.watching && !this.blank) this.before ??= this.seen;
     try { localStorage.setItem(KEY, JSON.stringify(orders || this.seen.size ? [...this.seen] : 'opened')); } catch { /* In-memory only. */ }
   }
 }
