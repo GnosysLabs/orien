@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimate, holdings, payouts, stakingPool, sums, type Pool } from '../src/services/earnings.ts';
+import { estimate, holdings, payouts, stakeLines, stakingPool, sums, topStakes, type Pool } from '../src/services/earnings.ts';
 import type { CheckpointInfo, Overview } from '../src/services/explorer.ts';
 import type { Listed } from '../src/services/staking.ts';
 
@@ -90,4 +90,19 @@ test('the totals add up every wallet once, own stake included, and leave out wha
   assert.deepEqual(sums(['operator', 'saver', 'saver', 'unread', 'unknown'], positions),
     { staked: 21_000_500_000_000n, coming: 250_000_000_001n, earned: 7_000_000_000n });
   assert.deepEqual(sums([], positions), { staked: 0n, coming: 0n, earned: 0n });
+});
+
+test('a long list of stakes shows the 3 biggest and your own validator', () => {
+  const behind = (...units: number[]) => units.map((u, i) => ({ validator: 'v' + i, units: String(u) }));
+  const wallets = [
+    { address: 'a', held: { ...none, behind: behind(5, 90, 20), returning: [{ validator: 'v0', units: '7', hours: 160 }] } },
+    { address: 'b', held: { ...none, own: '10', behind: behind(40), returning: [{ validator: 'v1', units: '3', hours: 30 }] } },
+  ];
+  const { stakes, returning } = stakeLines(wallets);
+  assert.deepEqual(stakes.map(s => Number(s.units)), [90, 40, 20, 10, 5]);
+  assert.deepEqual(topStakes(stakes).map(s => Number(s.units)), [90, 40, 20, 10]);
+  assert.deepEqual(returning.map(r => r.hours), [30, 160]);
+  // Four all show, whatever is coming back.
+  assert.equal(topStakes(stakes.slice(0, 4)).length, 4);
+  assert.equal(topStakes(stakes.map(s => ({ ...s, own: false }))).length, 3);
 });

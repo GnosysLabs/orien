@@ -9,6 +9,8 @@ export function stakingTime(t: Display['t'], format: Display['format']) {
   return {
     when: (hours: number) => hours <= 1 ? t('in about an hour') : hours < 48
       ? format('in about {0} hours', hours) : format('in about {0} days', days(hours)),
+    next: (hours: number) => hours <= 1 ? t('next in about an hour') : hours < 48
+      ? format('next in about {0} hours', hours) : format('next in about {0} days', days(hours)),
     long: (hours: number) => hours <= 1 ? t('About an hour') : hours < 48
       ? format('About {0} hours', hours) : format('About {0} days', days(hours)),
     returned: (hours: number) => hours <= 1 ? t('They return to your balance in about an hour') : hours < 48
