@@ -1,0 +1,27 @@
+# For one measurement on this branch only; not for main.
+name: One validator under a crowd
+on:
+  push:
+    branches: [claude/project-thread-5c9caj]
+    paths: [.github/workflows/crowd.yml]
+permissions:
+  contents: read
+jobs:
+  crowd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        connections: [50000, 100000, 150000]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: cargo build --locked --release -p orien-cli --bin orien && cargo build --locked --release -p orien-net --example crowd
+      - run: |
+          nproc; free -m; ulimit -Hn
+          sudo sysctl -w net.core.somaxconn=4096 fs.nr_open=1048576
+          sudo sysctl -w net.netfilter.nf_conntrack_max=1000000 || true
+          sudo prlimit --pid $$ --nofile=400000:400000
+          crates/net/examples/crowd.py --orien target/release/orien --connections ${{ matrix.connections }} --processes 4 \
+            --max-connections 200000 --rate 9000 --quiet 5 --hold 60 | grep -v '^{'
+          free -m
