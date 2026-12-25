@@ -365,7 +365,7 @@ enum Command {
         #[arg(long)]
         no_auto_update: bool,
         /// The most connections this validator takes at once, from
-        /// everyone together. Each uses a thread and two open files
+        /// everyone together. Each uses one open file
         #[arg(long, default_value_t = orien_net::node::Limits::default().total)]
         max_connections: usize,
         /// The most connections it takes from one internet address. Other

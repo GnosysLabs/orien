@@ -20,7 +20,7 @@ Group=orien
 ExecStart=/var/lib/orien/bin/orien node -g /var/lib/orien/genesis.json -k /var/lib/orien/v%i/validator.key -d /var/lib/orien/v%i/data --listen 0.0.0.0:710%i
 Restart=always
 RestartSec=5
-# Up to 20,000 connections at once, each a thread and two open files.
+# Up to 20,000 connections at once, each an open file.
 LimitNOFILE=65536
 TasksMax=24000
 # First in line for the processor and the disk on a shared server, and the

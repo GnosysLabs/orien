@@ -16,9 +16,14 @@ getrandom.workspace = true
 hex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# A validator's connections (node/front.rs).
+socket2 = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync"] }
 
 [dev-dependencies]
 sha2.workspace = true
+# For examples/crowd.rs.
+tokio = { version = "1", features = ["io-util", "macros"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"

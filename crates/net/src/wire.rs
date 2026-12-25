@@ -243,6 +243,18 @@ pub enum Response {
     UpdatesItself(bool),
 }
 
+/// `response` as the bytes of a frame, its length included.
+pub(crate) fn framed(response: &Response) -> io::Result<Vec<u8>> {
+    let mut frame = vec![0; 4];
+    response.serialize(&mut frame)?;
+    let length = frame.len() - 4;
+    if length > MAX_FRAME {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "frame too large"));
+    }
+    frame[..4].copy_from_slice(&(length as u32).to_le_bytes());
+    Ok(frame)
+}
+
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> io::Result<()> {
     if payload.len() > MAX_FRAME {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "frame too large"));
@@ -346,12 +358,6 @@ pub fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<Vec<u8>>> {
     read_paced(reader, None, FRAME_GRACE, FRAME_PACE)
 }
 
-/// Reads one frame, holding what it takes of a budget. An error if there is
-/// no room for it.
-pub fn read_frame_held<R: Read>(reader: &mut R, hold: &mut FrameHold) -> io::Result<Option<Vec<u8>>> {
-    read_paced(reader, Some(hold), FRAME_GRACE, FRAME_PACE)
-}
-
 /// Reads one frame, taking up memory only as its bytes arrive, whatever
 /// length it says it has. Each single read is bounded by the socket's
 /// timeout; `grace` and `pace` bound them all together, so that a byte now
@@ -362,55 +368,108 @@ fn read_paced<R: Read>(
     grace: Duration,
     pace: usize,
 ) -> io::Result<Option<Vec<u8>>> {
-    let mut started: Option<Instant> = None;
-    let mut read = |into: &mut [u8], received: usize| -> io::Result<usize> {
-        loop {
-            match reader.read(into) {
-                Ok(count) => {
-                    let started = *started.get_or_insert_with(Instant::now);
-                    let allowed = grace + Duration::from_secs_f64((received + count) as f64 / pace as f64);
-                    if started.elapsed() > allowed {
-                        return Err(io::Error::new(io::ErrorKind::TimedOut, "frame took too long to arrive"));
-                    }
-                    return Ok(count);
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) => return Err(error),
-            }
-        }
-    };
-    let mut length = [0u8; 4];
-    let mut have = 0;
-    while have < length.len() {
-        match read(&mut length[have..], have)? {
-            0 => return Ok(None),
-            count => have += count,
-        }
-    }
-    let length = u32::from_le_bytes(length) as usize;
-    if length > MAX_FRAME {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));
-    }
-    let mut payload = Vec::new();
+    let mut frame = Arriving::paced(grace, pace);
     let mut piece = [0u8; 16 << 10];
-    while payload.len() < length {
-        let left = length - payload.len();
-        let count = read(&mut piece[..left.min(16 << 10)], payload.len())?;
+    while !frame.whole() {
+        let wanted = frame.wants().min(piece.len());
+        let count = match reader.read(&mut piece[..wanted]) {
+            Ok(count) => count,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
         if count == 0 {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "connection closed within a frame"));
+            return frame.cut_off().map(|()| None);
         }
-        if let Some(hold) = hold.as_mut()
-            && !hold.grow_to(payload.len() + count)
+        frame.add(&piece[..count], hold.as_deref_mut())?;
+    }
+    Ok(Some(frame.payload))
+}
+
+/// One frame on its way in, put together from its bytes as they arrive.
+/// It takes up memory only for those that have, whatever length it says it
+/// has.
+pub(crate) struct Arriving {
+    grace: Duration,
+    pace: usize,
+    /// When its first byte was here.
+    started: Option<Instant>,
+    length: [u8; 4],
+    /// How many bytes of `length` are here.
+    have: usize,
+    /// How many bytes of the payload are still to come, once `length` says.
+    left: usize,
+    payload: Vec<u8>,
+}
+
+impl Arriving {
+    pub(crate) fn new() -> Arriving {
+        Arriving::paced(FRAME_GRACE, FRAME_PACE)
+    }
+
+    fn paced(grace: Duration, pace: usize) -> Arriving {
+        Arriving { grace, pace, started: None, length: [0; 4], have: 0, left: 0, payload: Vec::new() }
+    }
+
+    /// Whether all of it is here.
+    pub(crate) fn whole(&self) -> bool {
+        self.have == self.length.len() && self.left == 0
+    }
+
+    /// The most bytes it takes next: up to the end of its length, and then
+    /// up to its own end.
+    pub(crate) fn wants(&self) -> usize {
+        match self.length.len() - self.have {
+            0 => self.left,
+            length => length,
+        }
+    }
+
+    /// Adds the next bytes, at least one and no more than it `wants`. An
+    /// error if it is too large or too slow, or `hold` has no room for it.
+    pub(crate) fn add(&mut self, bytes: &[u8], hold: Option<&mut FrameHold>) -> io::Result<()> {
+        let started = *self.started.get_or_insert_with(Instant::now);
+        let length_known = self.have == self.length.len();
+        let received = if length_known { self.payload.len() } else { self.have } + bytes.len();
+        if started.elapsed() > self.grace + Duration::from_secs_f64(received as f64 / self.pace as f64) {
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "frame took too long to arrive"));
+        }
+        if !length_known {
+            self.length[self.have..received].copy_from_slice(bytes);
+            self.have = received;
+            if self.have == self.length.len() {
+                self.left = u32::from_le_bytes(self.length) as usize;
+                if self.left > MAX_FRAME {
+                    return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));
+                }
+            }
+            return Ok(());
+        }
+        if let Some(hold) = hold
+            && !hold.grow_to(received)
         {
             return Err(io::Error::other("too many large frames at once"));
         }
-        if payload.capacity() - payload.len() < count {
+        if self.payload.capacity() < received {
             // At most double what is here, and never past the frame's end.
-            payload.reserve_exact(payload.len().max(count).min(left));
+            self.payload.reserve_exact(self.payload.len().max(bytes.len()).min(self.left));
         }
-        payload.extend_from_slice(&piece[..count]);
+        self.payload.extend_from_slice(bytes);
+        self.left -= bytes.len();
+        Ok(())
     }
-    Ok(Some(payload))
+
+    /// What the end of the connection means now: an error within a frame's
+    /// payload, and otherwise that there is no further frame.
+    pub(crate) fn cut_off(&self) -> io::Result<()> {
+        match self.have == self.length.len() {
+            true => Err(io::Error::new(io::ErrorKind::UnexpectedEof, "connection closed within a frame")),
+            false => Ok(()),
+        }
+    }
+
+    pub(crate) fn payload(self) -> Vec<u8> {
+        self.payload
+    }
 }
 
 #[cfg(test)]
@@ -483,7 +542,7 @@ mod tests {
         let budget = Arc::new(FrameBudget::new(3000, 2000));
         let read = |from: IpAddr, bytes: &[u8]| {
             let mut hold = budget.hold(from);
-            read_frame_held(&mut &bytes[..], &mut hold).map(|_| hold)
+            read_paced(&mut &bytes[..], Some(&mut hold), FRAME_GRACE, FRAME_PACE).map(|_| hold)
         };
         let first = read(one, &large).unwrap();
         let _second = read(one, &large).unwrap();

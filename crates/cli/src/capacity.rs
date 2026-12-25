@@ -5,6 +5,13 @@ use std::time::{Duration, Instant};
 
 const MINUTE: Duration = Duration::from_secs(60);
 
+/// Open files besides one for each connection: logs, and the connections
+/// this validator opens to the others.
+const OTHER_FILES: usize = 256;
+/// Threads, however many connections are open: a few for each of the other
+/// validators, and some for each processor.
+const THREADS: usize = 512;
+
 pub(crate) fn warn(title: &str, details: &str) {
     let color = std::io::stderr().is_terminal()
         && std::env::var_os("NO_COLOR").is_none()
@@ -22,7 +29,7 @@ pub fn check(limits: Limits) {
         "connection limits: {} total, {} per address",
         limits.total, limits.per_address
     );
-    resources(limits, 0).warn();
+    resources(limits).warn();
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -39,7 +46,7 @@ impl Resources {
     }
 }
 
-pub(crate) fn resources(limits: Limits, open: usize) -> Resources {
+pub(crate) fn resources(limits: Limits) -> Resources {
     let mut status = Resources::default();
     if limits.total == 0 || limits.per_address == 0 {
         status.warnings.push((
@@ -48,19 +55,16 @@ pub(crate) fn resources(limits: Limits, open: usize) -> Resources {
         ));
     }
     #[cfg(target_os = "linux")]
-    linux(limits, open, &mut status);
+    linux(limits, &mut status);
     #[cfg(not(target_os = "linux"))]
-    {
-        let _ = open;
-        status
-            .lines
-            .push("Server limits     Unknown (Linux checks only)".into());
-    }
+    status
+        .lines
+        .push("Server limits     Unknown (Linux checks only)".into());
     status
 }
 
 #[cfg(target_os = "linux")]
-fn linux(limits: Limits, open: usize, status: &mut Resources) {
+fn linux(limits: Limits, status: &mut Resources) {
     use std::{fs, path::Path};
     let proc = fs::read_to_string("/proc/self/limits").unwrap_or_default();
     check_process_limits(&proc, limits.total, status);
@@ -98,7 +102,7 @@ fn linux(limits: Limits, open: usize, status: &mut Resources) {
                 {
                     tightest = Some((limit, used));
                 }
-                if let Some(message) = task_shortage(limits.total, open, limit, used) {
+                if let Some(message) = task_shortage(limit, used) {
                     status.warnings.push((
                         "RUNNING TASK LIMIT TOO LOW".into(),
                         format!("{message}\nCheck TasksMax for {}.", path.display()),
@@ -107,11 +111,11 @@ fn linux(limits: Limits, open: usize, status: &mut Resources) {
             }
         }
     }
-    let need = limits.total.saturating_sub(open).saturating_add(64);
     status.lines.push(match (tightest, group_usage) {
         (Some((cap, used)), _) => format!(
-            "Task group        {used} of {cap} used, {} free (about {need} free needed)",
-            cap.saturating_sub(used)
+            "Task group        {used} of {cap} used, {} free (about {} free needed)",
+            cap.saturating_sub(used),
+            THREADS / 2
         ),
         (None, Some(used)) => {
             format!("Task group        {used} running, no finite group limit detected")
@@ -131,7 +135,7 @@ fn check_process_limits(proc: &str, total: usize, status: &mut Resources) {
     };
     let mut emit =
         |title: &str, message: &str| status.warnings.push((title.into(), message.into()));
-    let files = total.saturating_mul(2).saturating_add(256);
+    let files = total.saturating_add(OTHER_FILES);
     status.lines.push(format!(
         "Open file limit   {} (about {files} needed)",
         soft("Max open files")
@@ -150,21 +154,20 @@ fn check_process_limits(proc: &str, total: usize, status: &mut Resources) {
             ),
         );
     }
-    let tasks = total.saturating_add(64);
     status.lines.push(format!(
-        "User task limit   {} (about {tasks} needed)",
+        "User task limit   {} (about {THREADS} needed)",
         soft("Max processes")
     ));
     if let Some(limit) = soft("Max processes")
         .parse::<usize>()
         .ok()
-        .filter(|n| *n < tasks)
+        .filter(|n| *n < THREADS)
     {
         emit(
             "USER LIMIT ON RUNNING TASKS TOO LOW",
             &format!(
-                "Wallets may be turned away. The per-user limit is {limit} tasks.\n\
-             For {total} connections, plan for about {tasks} tasks for this validator alone.\n\
+                "The validator may stop. The per-user limit is {limit} tasks.\n\
+             Plan for about {THREADS} tasks for this validator alone.\n\
              Check LimitNPROC and other services using the same account."
             ),
         );
@@ -172,15 +175,15 @@ fn check_process_limits(proc: &str, total: usize, status: &mut Resources) {
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn task_shortage(total: usize, open: usize, limit: usize, used: usize) -> Option<String> {
-    // pids.current already includes threads serving open connections.
-    let need = total.saturating_sub(open).saturating_add(64);
+fn task_shortage(limit: usize, used: usize) -> Option<String> {
+    // pids.current already includes the threads this validator runs now.
+    let need = THREADS / 2;
     let free = limit.saturating_sub(used);
     (free < need).then(|| {
         format!(
-            "Wallets may be turned away. This group uses {used} of {limit} tasks.\n\
-         Only {free} task slots are free. With {open} of {total} connections open,\n\
-         plan for about {need} free slots (a total limit of about {}).",
+            "The validator may stop. This group uses {used} of {limit} tasks.\n\
+         Only {free} task slots are free. Plan for about {need} free slots\n\
+         (a total limit of about {}).",
             used.saturating_add(need)
         )
     })
@@ -224,9 +227,7 @@ pub(crate) fn problems(
     let probes = s
         .wallet_probe_refused
         .saturating_sub(old.wallet_probe_refused);
-    let threads = s.thread_errors.saturating_sub(old.thread_errors);
     let accepts = s.accept_errors.saturating_sub(old.accept_errors);
-    let clones = s.clone_errors.saturating_sub(old.clone_errors);
     let mut lines = Vec::new();
     if total > 0 {
         lines.push(format!("{total} refused at the total limit of {}. Check server capacity and --max-connections.", limits.total));
@@ -239,11 +240,8 @@ pub(crate) fn problems(
                 "Wallet checks refused at capacity ({probes}). Check --max-connections and --max-per-address."
             ));
     }
-    if threads > 0 {
-        lines.push(format!("CHECK RUNNING TASK LIMITS. Connection threads failed to start ({threads}).\nCheck TasksMax, LimitNPROC and available memory."));
-    }
-    if accepts > 0 || clones > 0 {
-        lines.push(format!("CHECK OPEN FILE LIMITS. Socket errors while accepting ({accepts}) or copying ({clones}) connections.\nCheck open files and LimitNOFILE."));
+    if accepts > 0 {
+        lines.push(format!("CHECK OPEN FILE LIMITS. Socket errors while accepting connections ({accepts}).\nCheck open files and LimitNOFILE."));
     }
     // Idle timeouts are normal. A high open count alone is not a refusal.
     if lines.is_empty() {
@@ -271,7 +269,7 @@ pub fn monitor(node: &Node, limits: Limits, data: &std::path::Path, live: bool) 
             last_report = now;
         }
         if now.duration_since(last_check) >= MINUTE * 5 {
-            resources(limits, s.open).warn();
+            resources(limits).warn();
             last_check = now;
         }
         if let Some((title, reasons)) = alerts.check(now, s, limits) {
@@ -291,7 +289,7 @@ pub fn monitor(node: &Node, limits: Limits, data: &std::path::Path, live: bool) 
 
 fn report(node: &Node, limits: Limits, s: ConnectionStats) {
     println!(
-        "[{}] connections {}/{} peak={} since startup: total_limit={} per_ip_limit={} wallet_probe_refused={} history_refused={} catch_up_refused={} accept_errors={} clone_errors={} thread_errors={} timeouts={}",
+        "[{}] connections {}/{} peak={} since startup: total_limit={} per_ip_limit={} wallet_probe_refused={} history_refused={} catch_up_refused={} accept_errors={} timeouts={}",
         node.name,
         s.open,
         limits.total,
@@ -302,8 +300,6 @@ fn report(node: &Node, limits: Limits, s: ConnectionStats) {
         s.history_refused,
         s.catch_up_refused,
         s.accept_errors,
-        s.clone_errors,
-        s.thread_errors,
         s.timeouts
     );
 }
@@ -314,27 +310,27 @@ mod tests {
 
     #[test]
     fn resource_warnings_name_the_setting_current_limit_and_needed_capacity() {
-        let proc = "Max open files   1024  65536  files\nMax processes    4096  8192  processes";
+        let proc = "Max open files   1024  65536  files\nMax processes    300  8192  processes";
         let mut status = Resources::default();
         check_process_limits(proc, 20_000, &mut status);
         assert_eq!(status.warnings.len(), 2);
-        for item in ["OPEN FILE", "1024", "40256", "LimitNOFILE"] {
+        for item in ["OPEN FILE", "1024", "20256", "LimitNOFILE"] {
             assert!(format!("{:?}", status.warnings[0]).contains(item));
         }
-        for item in ["RUNNING TASKS", "4096", "20064", "LimitNPROC"] {
+        for item in ["RUNNING TASKS", "300", "512", "LimitNPROC"] {
             assert!(format!("{:?}", status.warnings[1]).contains(item));
         }
         let mut ok = Resources::default();
         check_process_limits(
-            "Max open files 40256 65536\nMax processes unlimited unlimited",
+            "Max open files 20256 65536\nMax processes unlimited unlimited",
             20_000,
             &mut ok,
         );
         assert!(ok.warnings.is_empty());
-        // Already-open sockets consume tasks. Never count those threads twice.
-        assert!(task_shortage(200, 100, 280, 116).is_none());
-        let shortage = task_shortage(200, 100, 150, 116).unwrap();
-        for item in ["116 of 150", "34 task slots", "164 free", "280"] {
+        // The same whatever the number of connections: they take no threads.
+        assert!(task_shortage(400, 116).is_none());
+        let shortage = task_shortage(150, 116).unwrap();
+        for item in ["116 of 150", "34 task slots", "256 free", "372"] {
             assert!(shortage.contains(item));
         }
     }
@@ -373,8 +369,6 @@ mod tests {
     fn server_errors_give_specific_advice_without_claiming_a_refusal() {
         let stats = ConnectionStats {
             accept_errors: 1,
-            clone_errors: 2,
-            thread_errors: 3,
             ..Default::default()
         };
         let (title, reason) = Alerts::default()
@@ -382,6 +376,5 @@ mod tests {
             .unwrap();
         assert!(!title.contains("REFUSED"));
         assert!(reason.contains("LimitNOFILE"));
-        assert!(reason.contains("TasksMax"));
     }
 }
