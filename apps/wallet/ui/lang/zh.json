@@ -1192,6 +1192,14 @@
   "This leaves too little SOL in your wallet. Press Max to send it all.": "这样钱包里剩下的 SOL 太少。点“最大”全部发送。",
   "_patterns": [
     [
+      "^New validator: (\\d+) of (\\d+) hourly checkpoints done\\.$",
+      "新验证节点：已完成 {0}/{1} 个每小时检查点。"
+    ],
+    [
+      "^Missed (\\d+) of its last (\\d+) checkpoints\\.$",
+      "最近 {1} 个检查点中错过了 {0} 个。"
+    ],
+    [
       "^This leaves too little SOL in your wallet\\. Press Max to send it all, or send ([0-9.]+) SOL or less\\.$",
       "这样钱包里剩下的 SOL 太少。点“最大”全部发送，或发送不超过 {0} SOL。"
     ],
@@ -3932,7 +3940,8 @@
   "Stake": "质押",
   "ORN staked": "ORN 已质押",
   "Wallets can't reach it.": "钱包无法连接到它。",
-  "It is new, or it has missed recent checkpoints.": "它是新节点，或错过了最近的检查点。",
+  "It has not been one of the validators in the last day.": "过去一天内未入选验证节点。",
+  "Your validator joins at the next checkpoint, within the hour. Then you can manage it here.": "你的验证节点会在一小时内的下一个检查点加入网络，之后就可以在这里管理。",
   "It runs an old release.": "它运行的是旧版本。",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "它不是本小时的验证节点，所以它后面的 ORN 不会有任何收益。",
   "This validator is full.": "该验证者已满。",

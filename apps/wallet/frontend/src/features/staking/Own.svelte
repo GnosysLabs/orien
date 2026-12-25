@@ -3,11 +3,12 @@
   import { untrack } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { pictureProblem, pictureTypes, readPicture } from '../../services/profilePicture.ts';
-  import { brief, checkLabel, healthRows, grouped, type Page } from '../../services/staking.ts';
-  import { stakingTime, stakingMessage } from './copy.ts';
+  import { brief, checkLine, healthRows, grouped, type Page } from '../../services/staking.ts';
+  import { checkText, stakingTime, stakingMessage } from './copy.ts';
   import Loading from '../../components/Loading.svelte';
   import Avatar from './Face.svelte';
   import { message, type StakingSession } from './session.svelte.ts';
@@ -164,11 +165,12 @@
   <ul>
     {#if live}
       {#each live.checks as check}
-        {@const label = checkLabel(check, rated)}
-        {@const detail = !check.ok && check.says ? stakingMessage(check.says, t, format) : ''}
-        <li><span class:ok={check.ok}>{#if check.ok}<CircleCheck size={15}/>{:else}<CircleAlert size={15}/>{/if}</span>
-          <div>{label ? t(label) : check.says}
-            {#if label && detail && detail !== t(label)}<small>{detail}</small>{/if}
+        {@const line = checkLine(check, live, rated)}
+        {@const label = line && checkText(line, t, format)}
+        {@const detail = !check.ok && check.says && check.id !== 'agreeing' ? stakingMessage(check.says, t, format) : ''}
+        <li><span class:ok={check.ok}>{#if check.ok}<CircleCheck size={15}/>{:else if line?.waiting}<Clock size={15}/>{:else}<CircleAlert size={15}/>{/if}</span>
+          <div>{label ?? check.says}
+            {#if label && detail && detail !== label}<small>{detail}</small>{/if}
           </div>
         </li>
       {/each}

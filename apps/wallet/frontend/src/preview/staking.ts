@@ -8,8 +8,8 @@ const id = (n: number) => n === 1 ? 'sample-orn-northstar-e74a1ba8' : String(n).
 const mining = 'sample-mining-only';
 /** The accounts of the sample validators, which the sample Explorer lists too. */
 export const stakingSamples = [id(1), id(2), mining, id(3)];
-/** With `operator`, the preview's Mining wallet runs a validator of its own (?stakes=operator). */
-export function sampleStakes(wallet = () => 'sample-main-only', operator = false): Stakes {
+/** With `operator`, the preview's Mining wallet runs a validator of its own (?stakes=operator); with `joining`, one staked this hour (?stakes=joining). */
+export function sampleStakes(wallet = () => 'sample-main-only', operator = false, joining = false): Stakes {
   const check = (ok: boolean, name: string) => ({ id: name, ok, says: ok ? 'ok' : 'Not meeting this check.' });
   const all = ['reachable', 'agreeing', 'current', 'chosen', 'room', 'named', 'priced', 'steady'];
   const make = (n: number, name: string, bio: string, stake: bigint, broken?: string): Listed => ({
@@ -24,6 +24,13 @@ export function sampleStakes(wallet = () => 'sample-main-only', operator = false
     make(3, 'Lowland', '', 2_000n, 'reachable'),
     make(5, 'Beacon', 'Earns the most a validator can.', 60_000n, 'room'),
   ];
+  // One on its way in, one that keeps missing.
+  const late = (v: Listed, served: number, agreed: number, says: string): Listed =>
+    ({ ...v, served, agreed, checks: v.checks.map(c => c.id === 'agreeing' ? { ...c, says } : c) });
+  listed.push(
+    late(make(6, 'Strawberry Node', 'A dedicated, always-on Orien validator.', 10_000n, 'agreeing'), 1, 1,
+      'New: it has been a validator for 1 checkpoint(s). It needs 3 to show it keeps up.'),
+    late(make(7, 'Driftwood', '', 7_000n, 'agreeing'), 24, 13, 'Agreed on only 13 of its last 24 checkpoints. It is often offline or behind.'));
   if (operator) listed.push({ ...make(4, 'Riverbend', 'Two servers, one river.', 12_000n), account: mining });
   const dir: Directory = { epoch: 812, open: true, validators: listed };
   const none = { behind: [], own: '0', returning: [], earned: '0' };
@@ -37,10 +44,12 @@ export function sampleStakes(wallet = () => 'sample-main-only', operator = false
   };
   const now = (): Staking => {
     const mine = held[wallet()] ?? none, total = (list: { units: string }[]) => grouped(list.reduce((sum, x) => sum + BigInt(x.units), 0n));
+    const fresh = joining && wallet() === mining;
     return {
       open: true, opens_at: null, epoch: 812, agreed: true, address: wallet(), staked: total(mine.behind), coming: total(mine.returning),
       behind: mine.behind.map(b => ({ validator: b.validator, amount: total([b]), plain: plain(BigInt(b.units)), fresh: null })),
-      returning: mine.returning.map(r => ({ validator: r.validator, amount: total([r]), hours: r.hours })), validators: [], own: null, own_stake: null,
+      returning: mine.returning.map(r => ({ validator: r.validator, amount: total([r]), hours: r.hours })), validators: [], own: null,
+      own_stake: fresh ? { validator: mining, amount: '10,000', plain: '10000', fresh: '10,000' } : null,
       rate_set: true, fee: '0.01', least: '10', most_validators: 4, wait_hours: 168, raise_hours: 168,
       weight_cap: 5, most_commission: '20',
     };

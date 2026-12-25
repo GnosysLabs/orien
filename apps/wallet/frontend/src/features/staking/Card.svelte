@@ -11,8 +11,8 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, checkLabel, failing, healthRows, grouped, site } from '../../services/staking.ts';
-  import { stakingTime } from './copy.ts';
+  import { brief, checkLine, failing, healthRows, grouped, site } from '../../services/staking.ts';
+  import { checkText, stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import Phrase from '../../components/Phrase.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
@@ -20,9 +20,9 @@
   import { phone } from '../../platform.ts';
 
   const { t, format } = display();
-  let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own, profile, message, explore, pick, picked = false }: {
+  let { session, picture, account, amount, fresh, notes = [], yours = false, joins = false, acts, openLink, own, profile, message, explore, pick, picked = false }: {
     session: StakingSession; picture?: Messenger['picture']; account: string; amount?: string | null; fresh?: string | null;
-    notes?: string[]; yours?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: (event: MouseEvent) => void;
+    notes?: string[]; yours?: boolean; /** Staked this hour: it joins at the next checkpoint. */ joins?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: (event: MouseEvent) => void;
     profile?: (name: string) => void; message?: (target: MessageTarget) => void; explore?: (address: string) => void;
     /** Shows this validator in the earnings calculator, from anywhere on the card that isn't a control. */
     pick?: () => void; picked?: boolean;
@@ -37,14 +37,14 @@
   const room = $derived(session.room(account));
   // Greyed out when nothing more can go behind it, whichever reading says so.
   const off = $derived(!yours && !!session.dir && (!listed?.stakeable || room === 0n));
-  const reasons = $derived.by(() => {
-    const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
-      const label = checkLabel(c, rated);
-      return label ? t(label) : c.says;
+  const reasons = $derived.by((): { text: string; waiting?: boolean }[] => {
+    const list: { text: string; waiting?: boolean }[] = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
+      const line = checkLine(c, listed, rated);
+      return line ? { text: checkText(line, t, format), waiting: line.waiting } : { text: c.says };
     });
-    if (listed && room === 0n && !listed.checks.some(c => c.id === 'room' && !c.ok)) list.push(t(failing.room!));
-    if (listed && !list.length && session.dir && !session.dir.open) list.push(t("Staking hasn't opened yet."));
-    return [...list, ...notes];
+    if (listed && room === 0n && !listed.checks.some(c => c.id === 'room' && !c.ok)) list.push({ text: t(failing.room!) });
+    if (listed && !list.length && session.dir && !session.dir.open) list.push({ text: t("Staking hasn't opened yet.") });
+    return [...list, ...notes.map(text => ({ text }))];
   });
   const earned = $derived(session.now && (amount || yours) ? session.earned(account) : 0n);
   const rate = $derived(session.rate(account));
@@ -112,19 +112,20 @@
       {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>
   {/if}
-  {#if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
+  {#if joins}<p class="note"><Clock size={15}/><span>{t('Your validator joins at the next checkpoint, within the hour. Then you can manage it here.')}</span></p>
+  {:else if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
   {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
   {#each healthRows(listed) as row}
     <p class="note warn" title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><CircleAlert size={15}/>
       <span>{#if row.values}<Phrase text={t(row.label)} values={row.values} bold={[0, 1]}/>{:else}{t(row.label)} <strong>{row.count}</strong>{/if}</span></p>
   {/each}
   {#if reasons.length}
-    <ul>{#each reasons as reason}<li><CircleAlert size={15}/><span>{reason}</span></li>{/each}</ul>
+    <ul>{#each reasons as reason}<li class:wait={reason.waiting}>{#if reason.waiting}<Clock size={15}/>{:else}<CircleAlert size={15}/>{/if}<span>{reason.text}</span></li>{/each}</ul>
   {:else if listed?.stakeable}
     <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
   {#if acts || own}
-    <div class="acts">{#if own}<button class="action" disabled={!session.now} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
+    <div class="acts">{#if own}<button class="action" disabled={!session.now || joins} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
 </article>
 
@@ -166,7 +167,7 @@
   ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
   li, .note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
   li :global(svg), .note :global(svg) { flex: none; margin-top: 1px; }
-  li :global(svg), .warn :global(svg) { color: #f2c57c; }
+  li:not(.wait) :global(svg), .warn :global(svg) { color: #f2c57c; }
   .good { margin-top: auto; align-items: center; }
   .good :global(svg) { color: var(--good); }
   .acts { display: flex; gap: 8px; margin-top: auto; }

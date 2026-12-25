@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkLabel, healthRows, type Listed } from '../src/services/staking.ts';
+import { checkLabel, checkLine, healthRows, joining, type Listed, type Staking } from '../src/services/staking.ts';
 
 test('a directory answer makes no promise about ordinary wallets', () => {
   assert.equal(checkLabel({id: 'reachable', ok: true, says: ''}, true), 'The directory received a reply.');
@@ -64,4 +64,32 @@ test('a Market that counts miners shows miners, not reports', () => {
   // Nobody has made enough reports to count as a miner yet: the reports.
   const early = { stakeable: true, miner_reports: { against: 600, reports: 900, shares: 900, out_of_reach: true, observed_at: 1, miners: 0, miners_against: 0 } } as Listed;
   assert.deepEqual(healthRows(early).map(r => [r.label, r.count]), [['Miner reports of failed connections', '600 / 900']]);
+});
+
+test('a new validator is waiting, one that missed checkpoints is not', () => {
+  // The Market's own words (checks in crates/market/src/validators.rs).
+  const line = (served: number, agreed: number, says: string) =>
+    checkLine({ id: 'agreeing', ok: false, says }, { served, agreed } as Listed, true);
+  const fresh = (n: number) => `New: it has been a validator for ${n} checkpoint(s). It needs 3 to show it keeps up.`;
+  for (const n of [0, 1, 2]) assert.deepEqual(line(n, n, fresh(n)),
+    { label: 'New validator: {0} of {1} hourly checkpoints done.', values: [String(n), '3'], waiting: true });
+  assert.deepEqual(line(2, 1, fresh(2)), { label: 'Missed {0} of its last {1} checkpoints.', values: ['1', '2'] });
+  assert.deepEqual(line(24, 0, 'Agreed on only 0 of its last 24 checkpoints. It is often offline or behind.'),
+    { label: 'Missed {0} of its last {1} checkpoints.', values: ['24', '24'] });
+  assert.deepEqual(line(0, 0, 'It has not been one of the validators in the last day.'),
+    { label: 'It has not been one of the validators in the last day.' });
+  assert.deepEqual(checkLine({ id: 'agreeing', ok: true, says: '' }, undefined, true), { label: 'It keeps up with the checkpoints.' });
+});
+
+test('a validator staked this hour joins at the next checkpoint', () => {
+  const now = (own: unknown, fresh: string | null, amount = '10,000', agreed = true) =>
+    ({ agreed, own, own_stake: { validator: 'a', amount, plain: amount, fresh } }) as Staking;
+  const dir = { epoch: 1, open: true, min_stake: '10000000000000', validators: [] };
+  assert.equal(joining(now(null, '10,000'), dir), true);
+  // Listed already, too small to join, no list to go by, or no longer new.
+  assert.equal(joining(now({}, '10,000'), dir), false);
+  assert.equal(joining(now(null, '9,999', '9,999'), dir), false);
+  assert.equal(joining(now(null, '10,000', '10,000', false), dir), false);
+  assert.equal(joining(now(null, null), dir), false);
+  assert.equal(joining(undefined, dir), false);
 });
