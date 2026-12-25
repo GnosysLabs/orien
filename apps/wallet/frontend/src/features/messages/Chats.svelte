@@ -140,7 +140,7 @@
             </button>
           {/if}
           <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item, hit ? term : undefined)}>
-          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew} faces={(item as any).faces}/>{/if}
+          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew} faces={item.faces}/>{/if}
           <span class="info">
             <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong>{#if official}<span class="official" title={t('Official')} aria-label={t('Official')} role="img"><Official size={14}/></span>{:else}<Sign {look} size={14}/>{/if}</span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
@@ -193,7 +193,8 @@
   .row.offset { padding-left: 57px; min-height: 62px; }
   .row:hover { background: var(--surface); }
   .row[aria-current] { background: var(--selected); }
-  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature, .crew, .hex)) { background: var(--surface); }
+  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature, .crew, .hex, .group)) { background: var(--surface); }
+  .row[aria-current] :global(.group > .badge) { background: var(--surface); }
   .info { min-width: 0; flex: 1; }
   .info > span { justify-content: space-between; gap: 5px; }
   /* Larger words: the time goes under a name that needs the whole line, so the name isn't shrunk for it. */

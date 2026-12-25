@@ -583,7 +583,7 @@
   <div class="heading" bind:clientWidth={headingWidth}>
     {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
     <button class="who" onclick={details}>
-      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36} crew={active.crew}/>
+      <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} size={36} crew={active.crew} faces={active.faces}/>
       <span>
         <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={16}/></span>{:else if active.peer}<Sign look={peerLook} size={16}/>{/if}</strong>
         <small>{room ? t('Public') + (count ? ' · ' + count + ' here' : '') : group
@@ -617,7 +617,7 @@
     <div class="heading" bind:clientWidth={headingWidth}>
       {#if narrow}<button class="icon" aria-label={t('Back')} onclick={back}><Back size={17}/></button>{/if}
       <button class="who" onclick={details}>
-        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} crew={active.crew}/>
+        <Avatar name={active.name} kind={active.chat.kind} file={active.picture} look={peerLook ?? null} load={picture} crew={active.crew} faces={active.faces}/>
         <span>
           <strong><span class="crop" use:named={peerLook}>{page.group?.name ?? active.name}</span>{#if official}<span class="official" aria-hidden="true"><Official size={15}/></span>{:else if active.peer}<Sign look={peerLook} size={15}/>{/if}</strong>
           <small>{room ? t('Public') + ' · ' + (count && !showCount ? count + ' here' : 'Orien Network') : group

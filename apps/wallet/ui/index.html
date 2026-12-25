@@ -2362,6 +2362,13 @@
   .gp-panel .pill.bad { color: var(--bad); }
   .avatar.gp-icon { background: var(--surface-hover); color: var(--ink); border: 1px solid var(--line); }
   .avatar.gp-icon svg { width: 56%; height: 56%; }
+  /* The other members' pictures, whoever wrote last in front. The ones
+     behind are cut away around it, so the row's own colour shows between. */
+  .avatar.gp-faces { background: none; border: 0; border-radius: 0; overflow: visible; }
+  .gp-faces > span { position: absolute; display: block; }
+  .gp-faces > span > .avatar { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gp-faces > .gp-badge { right: 0; bottom: 0; width: 46%; height: 46%; border-radius: 50%; display: grid; place-items: center; background: var(--surface-hover); color: var(--ink); }
+  .gp-badge svg { width: 62%; height: 62%; }
   .avatar.gp-crew { --crew-emblem: 100%; background: none; border: 0; border-radius: 0; overflow: visible; }
   .ch-day.gp-note { max-width: 80%; text-align: center; margin: 6px auto; }
   .rm-body.gone { color: var(--faint); font-style: italic; }
@@ -25355,12 +25362,38 @@
     for (const [re, key] of GRP_NOTES) { const m = re.exec(body || ""); if (m) return m.slice(1).reduce((s, v, i) => s.replace(`{${i}}`, v), say(key)); }
     return body || "";
   }
+  // Whose pictures make up a group's icon, as on desktop: whoever wrote last
+  // in front, then the others, three at most and never you.
+  function grpFaces(g) {
+    const m = g && g.last, last = m && !m.mine && m.kind !== "system" ? m.author : null, me = board.me && board.me.id;
+    const out = [];
+    for (const p of [last, ...((g && g.faces) || [])]) {
+      if (p && p.name && String(p.id) !== String(me) && !out.some((x) => x.name === p.name)) out.push(p);
+    }
+    return out.slice(0, 3);
+  }
+  // Where each face sits, by how many there are: left, top and width as
+  // shares of the icon, the front one first.
+  const GRP_SPOTS = [[], [[0, 0, 0.8]], [[0, 0.2, 0.8], [0.5, 0, 0.5]], [[0.12, 0.26, 0.74], [0.54, 0, 0.46], [0, 0, 0.46]]];
+  function grpFacesHtml(faces) {
+    const spots = GRP_SPOTS[faces.length], pct = (n) => `${+(n * 100).toFixed(2)}%`;
+    // Clear around the disc at `[a, b, e]`, as seen from the face at `[x, y, d]`.
+    const cut = ([x, y, d], [a, b, e]) => {
+      const r = pct((e / 2 + 0.05) / d), hole = `radial-gradient(ellipse ${r} ${r} at ${pct((a + e / 2 - x) / d)} ${pct((b + e / 2 - y) / d)}, transparent 98%, #000 100%)`;
+      return `-webkit-mask:${hole};mask:${hole}`;
+    };
+    // One other person: the group badge tells it from a direct message.
+    const over = faces.length === 1 ? [0.54, 0.54, 0.46] : spots[0];
+    return `<span class="avatar gp-faces">${faces.map((p, i) => `<span style="left:${pct(spots[i][0])};top:${pct(spots[i][1])};width:${pct(spots[i][2])};height:${pct(spots[i][2])};${i || faces.length === 1 ? cut(spots[i], over) : ""}">${avatar({ seller_name: p.name, seller_picture: p.picture, look: null })}</span>`).join("")}${faces.length === 1 ? `<span class="gp-badge">${GROUP_ICON}</span>` : ""}</span>`;
+  }
   // A crew's chat shows the crew's hexagon emblem, as on desktop; other
-  // groups the plain group icon.
+  // groups their members' pictures, or the plain group icon with nobody else.
   function grpIcon(g) {
     let crew = "";
     try { crew = g && g.crew && window.OrienV1?.crewIconHtml ? OrienV1.crewIconHtml(g.crew, "avatar gp-crew") : ""; } catch {}
-    return crew || `<span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>`;
+    if (crew) return crew;
+    const faces = grpFaces(g);
+    return faces.length ? grpFacesHtml(faces) : `<span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>`;
   }
   function grpRow(g) {
     const m = g.last, who = m && m.author ? (m.mine ? "You" : m.author.name || "Someone") : "";
@@ -25386,8 +25419,11 @@
   }
   function grpMsgs() { return grp.older.concat((grp.data && grp.data.messages) || []); }
   function grpHead() {
-    const g = (grp.data && grp.data.group) || grp.list.find((x) => x.id === chat.grp) || { name: "", count: 0 };
-    $("ch-who").innerHTML = `${grpIcon(g)}<div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
+    const row = grp.list.find((x) => x.id === chat.grp), a = grp.data;
+    const g = (a && a.group) || row || { name: "", count: 0 };
+    // The page has members, not faces: the list's own are used, so both show the same people.
+    const shown = { crew: g.crew, faces: row ? row.faces : a && a.members, last: (a && (a.messages || []).at(-1)) || (row && row.last) };
+    $("ch-who").innerHTML = `${grpIcon(shown)}<div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
     $("ch-text").placeholder = `Write to ${g.name}`;
   }
   async function openGroup(id, from) {

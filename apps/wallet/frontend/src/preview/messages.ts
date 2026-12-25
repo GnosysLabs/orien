@@ -284,7 +284,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct({ id: orienBot.id, name: orienBot.name }, [message(orienBot, 75, 'Sell orders now lock their ORN, so they sell while your wallet is closed. Your old sell orders stay up until December 30. To switch, cancel them and list again in the newest Orien Wallet.')]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
-  const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
+  const face = ({ id, name }: Person) => ({ id, name });
+  const group = { id: 2, name: 'Weekend projects', count: 4, faces: people.slice(2, 5).map(face), last, updated: last.created, unread: true };
   inbox.groups.push(group);
   // As the server does: group members come without their looks.
   threads.set('group:2', { group: { ...group, admin: true, max: 50 }, members: [me, ...people.slice(2, 5)].map(({ look: _, ...member }) => member), me: me.id, messages: [message(me, 322, 'How’s the game coming along?'),
@@ -292,15 +293,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),
     { ...pic(message(me, 30, 'Looks great, ship it'), 'sample-1'), reply_to: { id: last.id, body: last.body, author_name: people[4]!.name } }] });
-  const F = (name: string, picture?: string) => ({ id: 0, name, picture });
-  (group as any).faces = [F('jules'), F('jonah'), F('river')];
-  [['Orien friends', 12, ['kai', 'mira', 'theo'], ['ava-planet', '', 'ava-cat'], 'gm everyone', 14],
-   ['Beach trip', 4, ['noor', 'sam', 'ivy'], ['ava-sun', 'ava-flower', 'ava-wave'], 'I can drive on Saturday', 33],
-   ['Rig builders', 3, ['theo', 'lena'], ['ava-cat', ''], 'New fans arrived today', 95],
-   ['Me and Kai', 2, ['kai'], ['ava-planet'], 'See you there', 180]].forEach(([name, count, names, pics, body, ago]: any, i) => {
-    const l = message({ id: 90 + i, name: names[0], picture: pics[0] || undefined } as Person, ago, body);
-    inbox.groups.push({ id: 60 + i, name, count, last: l, updated: l.created, unread: i === 0, faces: names.map((x: string, j: number) => F(x, pics[j] || undefined)) } as any);
-  });
+  // Smaller groups, whose icons have fewer faces: two others, one other, nobody else.
+  for (const [id, name, others] of [[4, 'Rig builders', [5, 6]], [5, 'Lena and me', [6]], [6, 'Notes', []]] as [number, string, number[]][]) {
+    const said = message(people[others[0] ?? -1] ?? me, 190 + id, others.length ? 'New fans arrived today.' : 'Order more fans');
+    const small = { id, name, count: others.length + 1, faces: others.map(i => face(people[i]!)), last: said, updated: said.created, unread: false };
+    inbox.groups.push(small);
+    threads.set('group:' + id, { group: { ...small, admin: true, max: 50 }, members: [me, ...others.map(i => people[i]!)].map(({ look: _, ...member }) => member), me: me.id, messages: [said] });
+  }
   // A crew's chat: drawn as the crew's hexagon.
   const crewLast = message(people[1]!, 20, 'Two more hours and we hit round the clock 🌙');
   const crewChat = { id: 3, name: 'Night Shift', count: 9, last: crewLast, updated: crewLast.created, unread: false, crew: { emblem: 'moon', colour: 'violet' } };
@@ -403,7 +402,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         const members = [me, ...people.filter(p => a.members.includes(p.name))];
         if (!a.name.trim() || members.length < 2) throw 'invalid';
         const note = { ...message(me, 0, 'You created ' + a.name), kind: 'system' };
-        const group: Group = { id, name: a.name, count: members.length, updated: now, last: note, unread: false };
+        const group: Group = { id, name: a.name, count: members.length, faces: members.filter(m => m.id !== me.id).slice(0, 3).map(face), updated: now, last: note, unread: false };
         inbox.groups.push(group);
         threads.set('group:' + id, { group: { ...group, admin: true }, me: me.id, members, messages: [note] });
         return { id };
@@ -421,6 +420,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         if (a.kind === 'kick') data.members = data.members!.filter(p => p.id !== a.member);
         if (a.kind === 'add') data.members!.push({ ...people.find(p => p.name === a.name)! });
         data.group!.count = data.members!.length;
+        (data.group as Group).faces = data.members!.filter(m => m.id !== me.id).slice(0, 3).map(face);
         Object.assign(summary(chat)!, data.group);
         break;
       }
@@ -667,7 +667,6 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
       if (name.startsWith('data:image/')) return name;
-      if (name.startsWith('ava-')) return (globalThis as any).__ava[name];
       const image = images.get(name);
       if (!image) throw 'not-found';
       return image;
