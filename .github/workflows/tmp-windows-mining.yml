@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  speed:
+  wallet-and-command-line:
     runs-on: windows-2025
     timeout-minutes: 40
     defaults:
@@ -15,54 +15,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          fetch-depth: 2
       - run: |
           rustup update stable --no-self-update && rustup default stable
+          rustup target add x86_64-pc-windows-gnu
+          pip install ziglang cargo-zigbuild
           powershell -c "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed"
-          rustc -vV
-      - name: Build before and after
+      - name: Build with each compiler
         run: |
-          git show 363d03e:third_party/randomx-rs/build.rs > old.rs || { git fetch --depth 1 origin 363d03e84 || git fetch --depth 1 origin main; git show FETCH_HEAD:third_party/randomx-rs/build.rs > old.rs; }
-          cp third_party/randomx-rs/build.rs new.rs
-          cp old.rs third_party/randomx-rs/build.rs
-          CARGO_TARGET_DIR=t-old cargo test --locked --release -p orien-ledger --no-run
-          cp new.rs third_party/randomx-rs/build.rs
-          CARGO_TARGET_DIR=t-new cargo test --locked --release -p orien-ledger --no-run
-          for d in t-old t-new; do echo "$d has RandomX checks: $(grep -alF 'outputSize % 64 == 0' $d/release/deps/orien_ledger-*.exe | wc -l)"; done
+          (cargo test --locked --release -p orien-ledger --no-run --target-dir t-wallet > wallet.log 2>&1; echo "wallet build $?") &
+          (CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-C link-arg=-lc++" CMAKE_GENERATOR=Ninja cargo-zigbuild test --locked --release -p orien-ledger --no-run --target x86_64-pc-windows-gnu --target-dir t-cli > cli.log 2>&1; echo "command line build $?") &
+          wait
+          tail -15 wallet.log cli.log
+          cp t-wallet/release/deps/orien_ledger-*.exe wallet.exe
+          cp t-cli/x86_64-pc-windows-gnu/release/deps/orien_ledger-*.exe cli.exe
       - name: Speed, alternating
         run: |
-          for round in 1 2 3; do for d in t-old t-new; do
+          for round in 1 2 3; do for d in wallet cli; do
             echo "== $d"
-            CARGO_TARGET_DIR=$d cargo test --locked --release -p orien-ledger large_pages_speed -- --ignored --nocapture 2>/dev/null | grep tries
+            ./$d.exe large_pages_speed --ignored --nocapture 2>/dev/null | grep tries
           done; done
-      - name: The hashes stay the same
-        run: CARGO_TARGET_DIR=t-new cargo test --locked --release -p orien-ledger
-  wallet:
-    runs-on: windows-2025
-    timeout-minutes: 60
-    env:
-      PLATFORM: windows
-      VERSION: 2.9.4
-      IOS_BUILD: '0'
-      CARGO_INCREMENTAL: '0'
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24
-      - run: |
-          npm install -g pnpm@10.30.3 @tauri-apps/cli@2.12.4
-          rustup update stable --no-self-update
-          rustup default stable
-          mkdir candidate
-          bash apps/wallet/tools/release/build.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: windows-check
-          retention-days: 1
-          path: candidate/orien-wallet.exe
