@@ -48,6 +48,7 @@ export const CHANGELOG: Entry[] = [
     products: ['orien', 'validators'],
     version: '1.13.4',
     title: 'Validators no longer lose pay over bad internet routes, and miners spread out',
+    unreleased: true,
     changes: [
       'A validator no longer loses an hour’s pay because miners report they can’t reach it. A bad internet route, for example from one provider in China, isn’t the validator’s fault, and it could have cut a healthy one.',
       'Going offline or missing checkpoints still costs a validator its pay, as before. So does not answering the other validators, who ask it the way a wallet does, for fifteen minutes.',
