@@ -16,7 +16,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          rustup update stable --no-self-update && rustup default stable
+          set +e
           powershell -c "Get-CimInstance Win32_Processor | Format-List Name"
           git fetch -q --depth 1 origin main
           cp third_party/randomx-rs/build.rs new.rs
@@ -24,11 +24,11 @@ jobs:
             if [ $v = old ]; then git show FETCH_HEAD:third_party/randomx-rs/build.rs > third_party/randomx-rs/build.rs; else cp new.rs third_party/randomx-rs/build.rs; fi
             # The wallet's own build settings, not the root workspace's.
             (cd apps/wallet/frontend/src-tauri && cargo build --locked --release -p randomx-rs --target-dir "$GITHUB_WORKSPACE/t-$v") 2>&1 | tail -3
-            out=$(ls -d t-$v/release/build/randomx-rs-*/out | head -1)
+            out=$(dirname $(dirname $(find t-$v -path "*randomx*" -name CMakeCache.txt | head -1)))
             echo "== $v"; grep -E "CMAKE_(C|CXX)_FLAGS|CMAKE_GENERATOR:|BUILD_TYPE" $out/build/CMakeCache.txt
             grep -hE "<Optimization>|<InlineFunction|<PreprocessorDef" $out/build/randomx.vcxproj | sort | uniq -c
             cat $out/build/randomx.dir/Release/randomx.tlog/CL.command.1.tlog 2>/dev/null | tr -d '\000' | grep -m2 -iE "/O|/c "
-            lib=$(cygpath -m "$(find $PWD/$out/lib* -name randomx.lib | head -1)")
+            lib=$(cygpath -m "$(find $PWD/$out -name randomx.lib | head -1)")
             python3 -c "import sys;d=open(sys.argv[1],'rb').read();print('checks', d.count('outputSize % 64 == 0'.encode('utf-16-le')))" "$lib"
             cmake -S tmp-bench -B b-$v -DLIB="$lib" -DRX="$(cygpath -m $PWD/third_party/randomx-rs/RandomX)" > /dev/null && cmake --build b-$v --config Release | tail -1
           done
