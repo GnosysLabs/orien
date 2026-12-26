@@ -10779,7 +10779,8 @@
     $("wallet-forget-problem").hidden = true;
     show("wallet-forget");
   };
-  $("wallet-chip").onclick = showWallets;
+  // Not the bare function: the tap itself would count as `quiet` and keep old balances.
+  $("wallet-chip").onclick = () => showWallets();
 
   // ---- Mining ----
   // Android phones mine too: their own words, and the charging switch.
