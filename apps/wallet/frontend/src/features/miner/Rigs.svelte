@@ -132,6 +132,7 @@
         {/if}
       </section>
     {/if}
+    <div class="fleet"><div class="machines">
     {#each miner.rows as rig (rig.id)}
       {@const os = rig.system?.split('-')[0]}
       {@const perHour = rate(rig)}
@@ -181,6 +182,7 @@
     {:else}
       <div class="empty">{miner.missingLocal ? t('Waiting for its first report') : t('No machines yet. Mine in Orien Wallet while signed in, or add a rig.')}</div>
     {/each}
+    </div></div>
     <p class="note">{t('Each machine’s rewards go to the address it mines for, at every checkpoint.')}</p>
   {/if}
 {/if}
@@ -201,7 +203,16 @@
   .pair b { color: var(--ink); font: 550 20px ui-monospace, Menlo, monospace; letter-spacing: .1em; margin-right: auto; }
   .command { justify-content: space-between; margin: 10px 0 12px; background: var(--background); padding: 10px 10px 10px 14px; border-radius: 8px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
-  .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
+  .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); padding-inline: var(--gutter, 0px); }
+  /* Two machines side by side in a wide window, one under the other where
+     they would be squeezed. Lines still run edge to edge, one down the middle. */
+  .fleet { container-type: inline-size; margin-inline: calc(var(--gutter, 0px) * -1); }
+  @container (min-width: 960px) {
+    .machines:has(> .machine:nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .machines > .machine:nth-child(odd):not(:only-child) { padding-inline-end: 24px; border-inline-end: 1px solid var(--divider); }
+    .machines > .machine:nth-child(even) { padding-inline-start: 24px; }
+    .machines:has(> .machine:nth-child(2)):has(> .machine:last-child:nth-child(odd))::after { content: ''; border-bottom: 1px solid var(--divider); }
+  }
   .machine i { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
   .machine i.on { background: #22d05f; box-shadow: 0 0 7px #22d05f99; }
   .machine i.idle { background: #f5b82e; box-shadow: 0 0 7px #f5b82e80; }
