@@ -73,6 +73,15 @@ test('candles open where the last one closed and skip quiet periods', () => {
   assert.equal(localTime(7200, 60), 3600);
 });
 
+test('of trades in the same second, the one listed first is the latest', () => {
+  const list = [trade(100, 0.00055), trade(100, 0.00052), trade(50, 0.00045)];
+  assert.equal(candles(list, '1h')[0]!.c, 0.00055);
+  assert.equal(dayStats(list, 200).change!.toFixed(2), '22.22');
+  // One of them known already, the newer one read later; and an older page.
+  assert.deepEqual(mergeTrades(list.slice(1), list).map(t => t.price), [0.00055, 0.00052, 0.00045]);
+  assert.deepEqual(mergeTrades([trade(200, 0.0006), list[0]!], list.slice(1)).map(t => t.price), [0.0006, 0.00055, 0.00052, 0.00045]);
+});
+
 test('the price scale ignores one odd wick', () => {
   const list = [0.004, 0.0041, 0.0042, 0.004, 0.0041].map((p, i) => ({ t: i, o: p, h: p, l: p, c: p, v: 1 }));
   list[2]!.h = 0.05;

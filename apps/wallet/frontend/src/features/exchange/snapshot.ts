@@ -1,7 +1,7 @@
-import { CandlestickSeries, createChart, HistogramSeries, type UTCTimestamp } from 'lightweight-charts';
+import { type BarPrice, CandlestickSeries, createChart, HistogramSeries, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
 import { chartRange, type Candle } from '../../services/market.ts';
 import { chartPicture } from './chartPicture.ts';
-import { alpha, candleColors, tickText, type Palette } from './chartLook.ts';
+import { alpha, candleColors, priceFormat, tickText, type Palette } from './chartLook.ts';
 
 // The picture of the price chart people share: the candles they were looking at, redrawn at
 // one size (16:9) however small their chart is, with the price and the 24 hours' change over
@@ -11,7 +11,7 @@ import { alpha, candleColors, tickText, type Palette } from './chartLook.ts';
 
 // Its words are large because a chat shows it at less than a third of its size.
 const { width: WIDTH, height: HEIGHT } = chartPicture;
-const EDGE = 56, TOP = 236, BOTTOM = 12;
+const EDGE = 56, TOP = 236, BOTTOM = 12, LABELS = 34;
 
 export type Shot = {
   list: readonly Candle[];
@@ -65,16 +65,18 @@ export async function snapshot(shot: Shot): Promise<string> {
   document.body.append(stage);
   const chart = createChart(stage, {
     width: WIDTH, height: HEIGHT - TOP - BOTTOM,
-    layout: { background: { color: 'transparent' }, textColor: colors.dim, fontSize: 34, fontFamily: shot.font, attributionLogo: false },
+    layout: { background: { color: 'transparent' }, textColor: colors.dim, fontSize: LABELS, fontFamily: shot.font, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: alpha(colors.line, 0.55) } },
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.22 } },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, minBarSpacing: 1,
       tickMarkFormatter: (time: number, kind: number) => tickText(time, kind, list, 0, shot.language, shot.hour12) },
   });
   try {
-    const candles = chart.addSeries(CandlestickSeries, {
+    const labels = priceFormat(shot.scale, () => candles, LABELS);
+    let written: string[] = [];
+    const candles: ISeriesApi<'Candlestick'> = chart.addSeries(CandlestickSeries, {
       borderVisible: false, ...candleColors(colors), priceLineWidth: 2,
-      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : shot.scale(p)) },
+      priceFormat: { ...labels, tickmarksFormatter: (prices: BarPrice[]) => written = labels.tickmarksFormatter!(prices) },
       autoscaleInfoProvider: () => {
         const range = chartRange(list);
         return range ? { priceRange: { minValue: range.min, maxValue: range.max } } : null;
@@ -84,9 +86,19 @@ export async function snapshot(shot: Shot): Promise<string> {
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     candles.setData(list.map(c => ({ time: c.t as UTCTimestamp, open: c.o, high: c.h, low: c.l, close: c.c })));
     volume.setData(list.map(c => ({ time: c.t as UTCTimestamp, value: c.v, color: alpha(colors.dim, 0.3) })));
-    chart.timeScale().setVisibleLogicalRange(shot.view ?? { from: -0.5, to: list.length + 2 });
+    const show = () => chart.timeScale().setVisibleLogicalRange(shot.view ?? { from: -0.5, to: list.length + 2 });
+    show();
     if (shot.prices) chart.priceScale('right').setVisibleRange(shot.prices);
     // The chart sizes its canvases once the page has laid them out.
+    await frames(2);
+    // It makes room for its first and last price only: one between them can be wider.
+    const ruler = document.createElement('canvas').getContext('2d');
+    if (!ruler) throw 'unavailable';
+    ruler.font = `${LABELS}px ${shot.font}`;
+    chart.priceScale('right').applyOptions({ minimumWidth: Math.ceil(Math.max(0, ...written.map(words => ruler.measureText(words).width)) + LABELS * 1.2) });
+    show();
+    // The labels again, now that the candles in view are settled and the tag with them.
+    candles.applyOptions({ priceFormat: candles.options().priceFormat });
     await frames(2);
 
     const canvas = document.createElement('canvas');

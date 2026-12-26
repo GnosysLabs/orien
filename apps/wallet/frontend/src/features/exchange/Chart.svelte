@@ -3,7 +3,7 @@
   import { CandlestickSeries, createChart, CrosshairMode, HistogramSeries, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
   import { display } from '../../preferences.svelte.ts';
   import { candles, chartRange, dayStats, ornText, effective, localTime, namedPrice, priceIn, type Frame } from '../../services/market.ts';
-  import { alpha, candleColors, palette, tickText } from './chartLook.ts';
+  import { alpha, candleColors, palette, priceFormat, tickText } from './chartLook.ts';
   import ShareChart from './ShareChart.svelte';
   import { snapshot } from './snapshot.ts';
   import type { ExchangeSession } from './session.svelte.ts';
@@ -39,6 +39,8 @@
   const label = (frame: Frame) => frame.toUpperCase();
 
   const colors = () => palette(canvas!);
+  const LABELS = 11;
+  const labels = () => priceFormat(price, () => candleSeries, LABELS);
   const when = (time: number) => new Date(time * 1000).toLocaleString(settings.language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
   const tick = (time: number, kind: number) => tickText(time, kind, list, new Date().getTimezoneOffset(), settings.language, hour12);
 
@@ -63,7 +65,7 @@
     const col = colors();
     chart = createChart(canvas, {
       autoSize: true,
-      layout: { background: { color: 'transparent' }, textColor: col.dim, fontSize: 11, fontFamily: getComputedStyle(canvas).fontFamily, attributionLogo: true },
+      layout: { background: { color: 'transparent' }, textColor: col.dim, fontSize: LABELS, fontFamily: getComputedStyle(canvas).fontFamily, attributionLogo: true },
       grid: { vertLines: { visible: false }, horzLines: { color: col.line } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.22 } },
       localization: { timeFormatter: when },
@@ -74,7 +76,7 @@
     });
     candleSeries = chart.addSeries(CandlestickSeries, {
       borderVisible: false,
-      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : price(p)) },
+      priceFormat: labels(),
       autoscaleInfoProvider: () => {
         const range = chartRange(list);
         return range ? { priceRange: { minValue: range.min, maxValue: range.max } } : null;
@@ -86,6 +88,14 @@
     chart.timeScale().subscribeSizeChange(() => { if (fitting) fit(); });
     canvas.addEventListener('pointerdown', () => fitting = false);
     if (!inline) canvas.addEventListener('wheel', () => fitting = false, { passive: true });
+    // The tag stands at the last candle in view: when that is another one, the labels make way for it again.
+    let tagged: number | undefined;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      const last = candleSeries?.lastValueData(false), at = last && !last.noData ? last.price : undefined;
+      if (at === tagged) return;
+      tagged = at;
+      candleSeries?.applyOptions({ priceFormat: labels() });
+    });
     // Pointing at a candle: its open, high, low, close and volume in the header.
     chart.subscribeCrosshairMove(param => {
       const c = candleSeries && param.seriesData ? param.seriesData.get(candleSeries) : undefined;
@@ -106,7 +116,7 @@
     });
     candleSeries.applyOptions({
       ...candleColors(col),
-      priceFormat: { type: 'custom', minMove: 1e-9, formatter: (p: number) => (p < 0 ? '' : price(p)) },
+      priceFormat: labels(),
     });
     const end = list[list.length - 1];
     const next = JSON.stringify([session.frame, list.length, end?.t, end?.c, shownMoney, session.rates[shownMoney === 'sol' ? 'usd' : shownMoney]]);
