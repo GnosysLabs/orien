@@ -208,7 +208,7 @@
      they would be squeezed. Lines still run edge to edge, one down the middle. */
   .fleet { container-type: inline-size; margin-inline: calc(var(--gutter, 0px) * -1); }
   @container (min-width: 960px) {
-    .machines:has(> .machine:nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .machines:has(> .machine:nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--divider); }
     .machines > .machine:nth-child(odd):not(:only-child) { padding-inline-end: 24px; border-inline-end: 1px solid var(--divider); }
     .machines > .machine:nth-child(even) { padding-inline-start: 24px; }
     .machines:has(> .machine:nth-child(2)):has(> .machine:last-child:nth-child(odd))::after { content: ''; border-bottom: 1px solid var(--divider); }
