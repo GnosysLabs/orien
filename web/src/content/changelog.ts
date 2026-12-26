@@ -36,6 +36,7 @@ export const CHANGELOG: Entry[] = [
       'On phones, the Wallets list loads your balances every time you open it. Before, it kept the ones from the first time until the app was restarted, so it could disagree with the home screen. No coins were affected.',
       'When you mine, the wallet stays connected to 3 validators, picked at random, and no longer to all of them. You earn the same.',
       'Validator cards no longer say how many miners can’t reach them. The validator’s owner still sees it on Manage.',
+      'On computers, Your rigs lists your machines in two columns when the window is wide.',
       'Manage shows your stake, version and commission side by side, and the health checks in rows of four.',
       'Your stats in Community are icons and figures. Hover over one, or tap it, to see what it is.',
       'In Messages, the sender’s name is no longer cut off before a short message.',
