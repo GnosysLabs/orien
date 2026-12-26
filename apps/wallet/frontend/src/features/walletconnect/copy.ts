@@ -56,3 +56,16 @@ export function callDetails(text: string, words: Words): string {
     return words.tr(line);
   }).join('\n');
 }
+
+/**
+ * A decoded transaction in three: the lines that move money, what else must be read before approving,
+ * and the rest. Only a plain transfer of a coin the wallet knows has a rest, its contract and selector.
+ * Nothing is ever left out: what isn't recognised here stays in the middle.
+ */
+export function callParts(text: string): { money: string[]; main: string; more: string } {
+  const plain = /^(Transfer [\d.,]+ (?!raw units)\S+ to\n0x\w+)\n\n(Contract\n0x\w+\nNative value 0 \S+\nSelector [\s\S]*)$/.exec(text);
+  const lines = (plain?.[1] ?? text).split('\n');
+  const money: string[] = [];
+  while (lines.length && /^(You pay|You receive|Send|Transfer) \d/.test(lines[0]!)) money.push(lines.shift()!);
+  return { money, main: lines.join('\n').trim(), more: plain?.[2] ?? '' };
+}

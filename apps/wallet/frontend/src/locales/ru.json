@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "Не удалось доставить ответ. Проверьте Активность, прежде чем пробовать снова.",
   "Connected. Return to the app.": "Подключено. Вернитесь в приложение.",
   "Approved. Return to the app.": "Подтверждено. Вернитесь в приложение.",
-  "Merchant": "Продавец",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay требует дополнительные данные",
   "WalletConnect Pay information": "Данные для WalletConnect Pay",
   "Step {0} of {1}": "Шаг {0} из {1}",

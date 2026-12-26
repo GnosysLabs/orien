@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "Die Antwort konnte nicht zugestellt werden. Prüfe die Aktivität, bevor du es erneut versuchst.",
   "Connected. Return to the app.": "Verbunden. Kehre zur App zurück.",
   "Approved. Return to the app.": "Genehmigt. Kehre zur App zurück.",
-  "Merchant": "Händler",
   "Additional information required by WalletConnect Pay": "Von WalletConnect Pay benötigte zusätzliche Angaben",
   "WalletConnect Pay information": "Angaben für WalletConnect Pay",
   "Step {0} of {1}": "Schritt {0} von {1}",

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import Mark from './Mark.svelte';
+  import Sheet from './Sheet.svelte';
+  import Call from './Call.svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
-  import { callDetails, say } from './copy.ts';
+  import { say } from './copy.ts';
   import type { DappRequest, Network, Review } from '../../services/portfolio.ts';
   import { solanaChain, solanaResult, type SolanaAnswer } from './protocol.ts';
   import { amount, onSolana, paymentNetwork, paymentCall, solanaPaymentCall, formUrl, type Gateway, type Options, type Option } from './pay.ts';
@@ -15,7 +17,7 @@
 
   const words = display();
   const { t, format, settings } = words;
-  let dialog: HTMLDialogElement;
+  let sheet: Sheet;
   let frame = $state<HTMLIFrameElement>();
   let options = $state.raw<Options>();
   let option = $state.raw<Option>();
@@ -43,7 +45,7 @@
     if (!Number.isSafeInteger(expires) || expires <= now()) throw 'Payment expired. Request a new checkout.';
   }
   export function back() {
-    if (!signing) { alive = false; dialog.close(); close(); }
+    if (!signing) { alive = false; sheet?.hide(); close(); }
     return true;
   }
   async function run(fn: () => Promise<void>) {
@@ -60,7 +62,7 @@
   }
   onMount(() => {
     alive = true;
-    dialog.showModal();
+    sheet.show();
     void run(async () => {
       const response = await gateway.getPaymentOptions({
         paymentLink: link, includePaymentInfo: true,
@@ -76,7 +78,7 @@
       check();
       if (!choices.length) throw 'No payment options available for this account on the supported networks.';
     });
-    return () => { alive = false; dialog.close(); password = ''; data.length = 0; };
+    return () => { alive = false; sheet?.hide(); password = ''; data.length = 0; };
   });
 
   async function choose(item: Option) {
@@ -120,7 +122,7 @@
     check(expires);
     review = { ...prepared, binding, expires };
     await tick();
-    dialog.querySelector('section')?.scrollTo(0,0);
+    sheet.reset();
   }
   async function approve() {
     const item = review!;
@@ -129,7 +131,7 @@
     password = '';
     signing = true;
     // Host authentication must stay interactive outside the browser's top layer.
-    dialog.close();
+    sheet?.hide();
     try {
       consumed(item.binding, expiry);
       const answer = await request<string | {hash:string;status:string}>({
@@ -149,7 +151,7 @@
       }
     } finally {
       signing = false;
-      if (alive && current()) dialog.showModal();
+      if (alive && current()) sheet.show();
     }
     review = undefined;
     if (index + 1 < actions.length) { index++; await preview(); return; }
@@ -179,65 +181,62 @@
 </script>
 
 <svelte:window onmessage={message}/>
-<dialog class="wc-sheet" bind:this={dialog} data-no-i18n aria-label="WalletConnect Pay" oncancel={e => { e.preventDefault(); back(); }}>
-  <div class="pay-head"><Mark size={23}/>WalletConnect Pay</div>
-  <section>
-    {#if info}
-      <small>{t('Merchant')}</small><h2><bdi>{info.merchant.name}</bdi></h2>
-      <strong>{amount(info.amount)}</strong>
-      {#if option}<p>{amount(option.amount)} · {network?.name}</p>{/if}
-    {/if}
-    {#if error}<p role="alert">{say(error, words)}</p>
-    {:else if status}
-      <p role="status">{say(status, words)}</p>
-      {#if receipt}<code>{receipt}</code>{/if}
-    {:else if form}
-      <p>{t('Additional information required by WalletConnect Pay')}</p>
-      <iframe title={t('WalletConnect Pay information')} bind:this={frame} src={form} sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer"></iframe>
-    {:else if review}
-      <small>{format('Step {0} of {1}', index + 1, actions.length)} · {actions[index]?.method}</small>
-      <code>{account}</code>
-      <p>{t('Check the amounts, permissions and recipient. Approvals may allow future transfers.')}</p>
-      <pre>{review.summary.fee ? callDetails(review.details, words) : review.details}</pre>
-      {#if review.summary.fee}<p>{review.summary.estimate ? t('Estimated fee') : t('Maximum fee')} · {review.summary.fee}</p>{/if}
-      {#if passwordRequired}<input type="password" placeholder={t('Wallet password')} aria-label={t('Wallet password')} autocomplete="off" bind:value={password}/>{/if}
-    {:else if info && !option}
-      <small>{t('Pay with')}</small>
-      {#each choices as item}
-        <button disabled={busy} onclick={() => run(() => choose(item))}>
-          {amount(item.amount)} · {paymentNetwork(item, account, networks)?.name}
-          {#if item.collectData} · {t('Info required')}{/if}
-        </button>
-      {/each}
-      <small>{format('Expires {0}', new Date(info.expiresAt * 1000).toLocaleString(settings.language))}</small>
-    {:else}<p role="status">{t('Loading payment…')}</p>{/if}
-    {#if error && data.length > 0}<p>{t('Earlier approvals may remain active. Check Activity.')}</p>{/if}
-  </section>
-  <div class="pay-actions">
-    <button disabled={signing} onclick={back}>{error || done || submitted ? t('Close') : t('Cancel')}</button>
-    {#if review && !error}
-      <button class="pay" disabled={busy || (passwordRequired && !password)} onclick={() => run(approve)}>
-        {index + 1 === actions.length ? t('Approve and pay') : t('Approve step')}
+{#snippet more()}
+  {#if review}
+    {#if review.summary.fee}<Call details={review.details} part="more"/>{/if}
+    <dl class="wc-rows">
+      <div class="wc-long"><dt>{t('Account')}</dt><dd><code>{network === onSolana ? solana : account}</code></dd></div>
+      <div class="wc-long"><dt>{network?.name}</dt><dd><code>{actions[index]?.method}</code></dd></div>
+    </dl>
+  {/if}
+{/snippet}
+
+{#snippet buttons()}
+  <button disabled={signing} onclick={back}>{error || done || submitted ? t('Close') : t('Cancel')}</button>
+  {#if review && !error}
+    <button class="wc-primary" disabled={busy || (passwordRequired && !password)} onclick={() => run(approve)}>
+      {index + 1 === actions.length ? t('Approve and pay') : t('Approve step')}
+    </button>
+  {/if}
+{/snippet}
+
+<Sheet bind:this={sheet} label="WalletConnect Pay" {back} name={info?.merchant.name} more={review && !error ? more : undefined} actions={buttons}>
+  {#if info}<strong class="wc-amount">{amount(info.amount)}</strong>{/if}
+  {#if error}<p class="wc-warning" role="alert">{say(error, words)}</p>
+    {#if data.length > 0}<p>{t('Earlier approvals may remain active. Check Activity.')}</p>{/if}
+  {:else if status}
+    <p role="status">{say(status, words)}</p>
+    {#if receipt}<code class="receipt">{receipt}</code>{/if}
+  {:else if form}
+    <p>{t('Additional information required by WalletConnect Pay')}</p>
+    <iframe title={t('WalletConnect Pay information')} bind:this={frame} src={form} sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer"></iframe>
+  {:else if review}
+    {#if actions.length > 1}<p>{format('Step {0} of {1}', index + 1, actions.length)}</p>{/if}
+    <dl class="wc-rows">
+      {#if option}<div><dt>{t('Pay with')}</dt><dd>{amount(option.amount)} · {network?.name}</dd></div>{/if}
+      {#if review.summary.fee}<div><dt>{review.summary.estimate ? t('Estimated fee') : t('Maximum fee')}</dt><dd>{review.summary.fee}</dd></div>{/if}
+    </dl>
+    <p>{t('Check the amounts, permissions and recipient. Approvals may allow future transfers.')}</p>
+    {#if review.summary.fee}<Call details={review.details}/>{:else}<pre>{review.details}</pre>{/if}
+    {#if passwordRequired}<input type="password" placeholder={t('Wallet password')} aria-label={t('Wallet password')} autocomplete="off" bind:value={password}/>{/if}
+  {:else if info && !option}
+    <p class="with">{t('Pay with')}</p>
+    {#each choices as item}
+      <button class="choice" disabled={busy} onclick={() => run(() => choose(item))}>
+        <span>{amount(item.amount)}<small>{paymentNetwork(item, account, networks, solana)?.name}{item.collectData ? ' · ' + t('Info required') : ''}</small></span>
+        <ChevronRight size={17}/>
       </button>
-    {/if}
-  </div>
-</dialog>
+    {/each}
+    <p class="expires">{format('Expires {0}', new Date(info.expiresAt * 1000).toLocaleString(settings.language))}</p>
+  {:else}<p role="status">{t('Loading payment…')}</p>{/if}
+</Sheet>
 
 <style>
-  dialog { padding:0; width:min(440px,calc(100vw - 24px)); max-width:none; max-height:calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border:1px solid var(--line); border-radius:22px; color:var(--ink); background:var(--ground); font:15px/1.45 system-ui; overflow:hidden; }
-  dialog[open] { display:flex; flex-direction:column; }
-  dialog::backdrop { background:#060a14a8; backdrop-filter:blur(6px); }
-  .pay-head, .pay-actions { display:flex; gap:10px; align-items:center; padding:16px 20px; font-weight:620; }
-  .pay-head :global(svg) { color:#439cff; }
-  section { overflow:auto; overflow-wrap:anywhere; padding:16px 20px; border-block:1px solid var(--line); }
-  h2 { margin:3px 0; font:650 20px/1.3 system-ui; }
-  p, small { display:block; color:var(--dim); margin:12px 0 6px; }
-  button, input { width:100%; min-width:0; min-height:44px; border:0; padding:10px; border-radius:12px; background:var(--surface-hover); color:var(--ink); font:550 14px/1.3 system-ui; }
-  section button { margin-bottom:8px; }
-  button.pay { background:#439cff; color:#051427; }
-  button:disabled { opacity:.5; }
-  input { font-size:16px; }
-  code, pre { display:block; font:13px/1.5 monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text;-webkit-user-select:text; }
-  pre { padding:12px; border-radius:12px; background:var(--ground-deep); }
+  button.choice { justify-content:space-between; margin-bottom:8px; padding:11px 15px; text-align:start; }
+  .choice small { display:block; margin:1px 0 0; font-size:13px; font-weight:450; color:var(--dim); }
+  .choice :global(svg) { flex:none; color:var(--dim); }
+  p.with { margin-bottom:8px; text-align:start; }
+  p.expires { margin-top:14px; font-size:13px; }
+  .receipt { margin-bottom:14px; }
   iframe { width:100%; height:52vh; border:0; }
 </style>

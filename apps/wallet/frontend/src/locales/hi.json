@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "जवाब नहीं पहुँचाया जा सका। दोबारा कोशिश करने से पहले गतिविधि देखें।",
   "Connected. Return to the app.": "कनेक्ट हो गया। ऐप पर वापस जाएँ।",
   "Approved. Return to the app.": "स्वीकृत हो गया। ऐप पर वापस जाएँ।",
-  "Merchant": "व्यापारी",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay को अतिरिक्त जानकारी चाहिए",
   "WalletConnect Pay information": "WalletConnect Pay की जानकारी",
   "Step {0} of {1}": "चरण {0} / {1}",

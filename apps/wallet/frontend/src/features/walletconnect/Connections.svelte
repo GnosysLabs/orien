@@ -275,7 +275,7 @@
     display:flex; flex-direction:column; height:100%; min-width:0; overflow-wrap:anywhere;
     --wc-brand:#439cff;
     --wc-fill:color-mix(in srgb, var(--wc-brand) 80%, var(--accent));
-    --wc-card:color-mix(in srgb, var(--surface) 92%, var(--ground));
+    --wc-card:color-mix(in srgb, var(--surface) 92%, var(--panel));
     --wc-chip:color-mix(in srgb, var(--ink) 8%, var(--surface));
   }
   .wc-page * { box-sizing:border-box; }
@@ -307,7 +307,7 @@
   .wc-wallet[aria-expanded=true] :global(svg:last-child) { transform:rotate(180deg); }
   .wc-wallets {
     list-style:none; margin:8px 0 0; padding:5px; max-width:380px; max-height:min(330px,46vh); overflow-y:auto; overscroll-behavior:contain;
-    background:var(--wc-card); border:1px solid var(--line); border-radius:15px;
+    background:var(--wc-card); border:1px solid var(--stroke); border-radius:15px;
   }
   .wc-page .wc-wallets button { width:100%; min-height:44px; padding:8px 11px; background:transparent; border-radius:10px; justify-content:start; text-align:start; }
   .wc-page .wc-wallets button[aria-current] { background:var(--wc-chip); }
@@ -330,7 +330,7 @@
   }
   .wc-page button.wc-add { flex:none; white-space:nowrap; color:#051427; background:var(--wc-fill); }
   .wc-add[aria-expanded=true] :global(svg) { transform:rotate(45deg); }
-  .wc-page button.wc-remove, .wc-page .wc-alert { color:var(--bad,#f18d95); background:color-mix(in srgb, currentColor 10%, var(--ground)); }
+  .wc-page button.wc-remove, .wc-page .wc-alert { color:var(--bad,#f18d95); background:color-mix(in srgb, currentColor 10%, var(--panel)); }
   .wc-page :is(.wc-alert,.wc-note) { border-radius:12px; padding:12px; }
   .wc-page .wc-note { background:var(--surface); color:var(--ink); }
   .wc-pair { margin:0 0 27px; }
@@ -339,10 +339,10 @@
   .wc-options button { flex:1 0 auto; }
   .wc-pair form { margin-top:10px; }
   .wc-page input:not([hidden]) {
-    padding:10px 14px; font:16px system-ui; border-radius:13px; border:1px solid var(--line);
-    color:var(--ink); background:var(--field,var(--ground)); min-width:0; flex:1 1 120px; min-height:44px;
+    padding:10px 14px; font:16px system-ui; border-radius:13px; border:1px solid var(--stroke);
+    color:var(--ink); background:var(--field,var(--panel)); min-width:0; flex:1 1 120px; min-height:44px;
   }
-  article, .wc-empty { background:var(--wc-card); border-radius:17px; border:1px solid var(--line); margin-bottom:12px; }
+  article, .wc-empty { background:var(--wc-card); border-radius:17px; border:1px solid var(--stroke); margin-bottom:12px; }
   .wc-empty { text-align:center; padding:30px 18px; }
   .wc-empty :global(svg) { display:block; margin:0 auto; }
   .wc-empty strong { display:block; margin:7px 0 4px; }
@@ -358,14 +358,14 @@
   .wc-state { color:var(--good); font:500 12px system-ui; gap:6px; }
   .wc-state::before, .wc-chains span::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--dot,currentColor); }
   .wc-row[aria-expanded=true] :global(svg), details[open] summary :global(svg:last-child) { transform:rotate(180deg); }
-  .wc-meta { margin:0 19px; border-top:1px solid var(--line); padding:15px 0; gap:7px; justify-content:space-between; color:var(--dim); flex-wrap:wrap; font-size:13px; }
+  .wc-meta { margin:0 19px; border-top:1px solid var(--stroke); padding:15px 0; gap:7px; justify-content:space-between; color:var(--dim); flex-wrap:wrap; font-size:13px; }
   .wc-meta span { gap:6px; }
   .wc-info { padding:0 19px 18px; }
   .wc-info code { display:block; margin-bottom:16px; font-size:clamp(11px,3.2cqw,13px); }
   .wc-chains { gap:6px; flex-wrap:wrap; margin:0 0 16px; }
   .wc-chains span { background:var(--wc-chip); border-radius:22px; padding:6px 10px; font-size:12px; gap:6px; }
   details { margin-top:auto; padding-top:24px; }
-  summary { background:var(--wc-card); border:1px solid var(--line); border-radius:30px; color:var(--dim); font-size:13px; min-height:38px; padding:8px 13px; gap:7px; width:fit-content; scroll-margin-top:20px; }
+  summary { background:var(--wc-card); border:1px solid var(--stroke); border-radius:30px; color:var(--dim); font-size:13px; min-height:38px; padding:8px 13px; gap:7px; width:fit-content; scroll-margin-top:20px; }
   summary::-webkit-details-marker { display:none; }
   .wc-page details p { font-size:13px; user-select:text; -webkit-user-select:text; }
   details strong { color:var(--ink); }

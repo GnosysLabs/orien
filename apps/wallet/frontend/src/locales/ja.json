@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "応答を届けられませんでした。もう一度試す前にアクティビティを確認してください。",
   "Connected. Return to the app.": "接続しました。アプリに戻ってください。",
   "Approved. Return to the app.": "承認しました。アプリに戻ってください。",
-  "Merchant": "販売者",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay が必要とする追加情報",
   "WalletConnect Pay information": "WalletConnect Pay の情報",
   "Step {0} of {1}": "ステップ {0}/{1}",

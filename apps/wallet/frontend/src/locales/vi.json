@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "Không thể gửi phản hồi. Hãy kiểm tra Hoạt động trước khi thử lại.",
   "Connected. Return to the app.": "Đã kết nối. Hãy quay lại ứng dụng.",
   "Approved. Return to the app.": "Đã phê duyệt. Hãy quay lại ứng dụng.",
-  "Merchant": "Người bán",
   "Additional information required by WalletConnect Pay": "Thông tin bổ sung mà WalletConnect Pay yêu cầu",
   "WalletConnect Pay information": "Thông tin WalletConnect Pay",
   "Step {0} of {1}": "Bước {0}/{1}",
