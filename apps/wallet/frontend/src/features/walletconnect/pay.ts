@@ -1,5 +1,6 @@
 import type { IWalletKit } from '@reown/walletkit';
 import type { Network } from '../../services/portfolio.ts';
+import { pairing, solanaChain } from './protocol.ts';
 
 export type Gateway = IWalletKit['pay'];
 export type Options = Awaited<ReturnType<Gateway['getPaymentOptions']>>;
@@ -30,6 +31,17 @@ export function payLink(input: string): string | undefined {
   return payOrigin + '/?pid=' + value;
 }
 
+// Checkouts show either kind of code, so Pay and Connect app both take both.
+// Only a Pay link reaches the payment gateway; a pairing link only ever opens a connection.
+export function readCode(input: string, payOnly = false): { pay: string } | { pair: string } {
+  const pay = payLink(input);
+  if (pay) return { pay };
+  if (payOnly && !/^(wc:|orienwallet:\/\/)/.test(input.trim())) throw 'Scan or paste a WalletConnect Pay link.';
+  const pair = pairing(input);
+  if (!pair) throw 'Paste a new WalletConnect link.';
+  return { pair };
+}
+
 export function amount({ value, display }: Option['amount']) {
   const places = display.decimals;
   if (!Number.isInteger(places) || places < 0 || places > 36 || !/^\d{1,90}$/.test(value))
@@ -40,9 +52,23 @@ export function amount({ value, display }: Option['amount']) {
   return digits.slice(0, point) + (fraction ? '.' + fraction : '') + ' ' + display.assetSymbol;
 }
 
-export function paymentNetwork(option: Option, address: string, networks: Network[]) {
+export function paymentNetwork(option: Option, address: string, networks: Network[], solana = ''): Network | undefined {
+  if (solana && option.account === solanaChain + ':' + solana) return onSolana;
   return networks.find(net => net.chain > 0 &&
     option.account.toLowerCase() === 'eip155:' + net.chain + ':' + address.toLowerCase());
+}
+
+// Solana has no chain number of its own.
+export const onSolana: Network = { chain: -1, name: 'Solana', units: ['SOL', 'USDC', 'USDT'] };
+
+// Pay sends the signed payment itself, so signing is all it may ask for.
+export function solanaPaymentCall(action: Action, account: string) {
+  const { method, params, chainId } = action;
+  if (chainId !== solanaChain || method !== 'solana_signTransaction' || typeof params !== 'string' || params.length > 65536)
+    throw 'Unsupported payment request.';
+  const args = JSON.parse(params);
+  if (!Array.isArray(args) || args.length !== 1 || typeof args[0]?.transaction !== 'string') throw 'Unsupported payment request.';
+  return { method, account, params: { transaction: args[0].transaction as string }, origin: payOrigin };
 }
 
 export function paymentCall(action: Action, chain: number, account: string) {

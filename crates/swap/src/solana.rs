@@ -21,6 +21,7 @@
 //! wallet (and the iPhone app) need none of Solana's own large libraries.
 //! The format is small and fixed; a live test on devnet checks it.
 
+pub mod dapp;
 pub mod history;
 pub mod devnet_pool;
 pub mod devnet_usdc;

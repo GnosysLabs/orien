@@ -9978,26 +9978,43 @@
     else if (walletAsset === "SOL" && devnetAssets.locked) showSolUnlock();
     else refreshVisibleDevnet();
   }
-  let wcProfile = "";
+  let wcProfile = "", wcMoving = false;
+  // Another wallet, chosen on the WalletConnect screen: opened as Wallets opens one, then back to that screen.
+  async function switchConnected(address) {
+    const w = walletList.find(w => w.address === address);
+    if (!w || address === view?.address) return;
+    try {
+      covered(true);
+      await invoke("use_wallet", {path: w.path});
+      wcMoving = true;
+      try { walletOpened(); } finally { wcMoving = false; }
+      await home();
+    } catch (err) { covered(false); throw String(err); }
+    // Only if the person hasn't gone elsewhere while it loaded.
+    if (view?.address === address && lastBase === "home" && !document.body.classList.contains("pop")) OrienV1.openWalletConnect();
+  }
   function syncWalletConnect() {
     const active = phone && view && !solTest && !prefs.hide && $("lock-veil").hidden;
     $("go-wc").hidden = !phone || (solTest && !handset);
     $("go-wc").disabled = !active;
     const profile = active ? [view.address,view.biometric,view.locked].join("/") : "";
     if (profile === wcProfile) return;
-    if (lastBase === "walletconnect") goBack("walletconnect");
+    if (lastBase === "walletconnect" && !wcMoving) goBack("walletconnect");
     wcProfile = profile;
     if (!active) { OrienV1.walletConnect(); return; }
     const {address: owner, biometric, locked} = view;
     const current = () => wcProfile === profile && view?.address === owner && !prefs.hide && $("lock-veil").hidden;
     OrienV1.walletConnect({
       mobile: true, current, passwordRequired: locked && !biometric,
-      walletName: walletList.find(w => w.address === owner)?.name,
+      // Read when the screen opens: the list may load, and names change, after this.
+      get walletName() { return walletList.find(w => w.address === owner)?.name; },
+      get wallets() { return walletList.map(w => ({address: w.address, name: w.name, icon: iconOf(w.address) || undefined})); },
+      switchWallet: switchConnected,
       navigate: () => show("walletconnect"), exit: () => goBack("walletconnect"),
       scan: () => scanQr("Scan the WalletConnect QR code"),
       async request(request, password) {
         if (!current()) throw "Wallet locked or changed.";
-        if (biometric && (request.kind === "dapp_approve" || request.kind === "orien_approve" || request.kind === "orien_payment_approve" || request.kind === "orien_link_approve" || request.kind === "setup")) {
+        if (biometric && (request.kind === "dapp_approve" || request.kind === "solana_dapp_approve" || request.kind === "orien_approve" || request.kind === "orien_payment_approve" || request.kind === "orien_link_approve" || request.kind === "setup")) {
           await invoke("biometric_unlock");
         }
         if (!current()) throw "Wallet locked or changed.";

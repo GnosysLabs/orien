@@ -47,6 +47,7 @@ mod orien;
 #[cfg(feature = "native-walletconnect")]
 pub(crate) use orien::payment::OrnPayment;
 mod recovery;
+mod solana;
 use recovery::{Outcome, inspect, ready};
 
 fn client() -> &'static ureq::Agent {
@@ -318,6 +319,13 @@ pub enum Request {
         id: u64,
         binding: String,
     },
+    SolanaDappReview {
+        call: solana::Call,
+    },
+    SolanaDappApprove {
+        id: u64,
+        binding: String,
+    },
     Catalog,
     Setup,
     Prices,
@@ -433,6 +441,18 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
         #[cfg(feature = "native-walletconnect")]
         Request::OrienApprove { id, binding } => {
             orien::approve(host, owner, generation, id, &binding)
+        }
+        Request::SolanaDappReview { call } => {
+            let network = orien_swap::solana::Solana::mainnet();
+            let path = records.join("solana");
+            solana::review(&network, host, owner, generation, addresses, &path, call)
+        }
+        Request::SolanaDappApprove { id, binding } => {
+            let network = orien_swap::solana::Solana::mainnet();
+            let path = records.join("solana");
+            solana::approve(
+                &network, host, owner, generation, addresses, &path, id, &binding,
+            )
         }
         Request::DappIcon { origin, icons } => Ok(json!(dapp_icon::load(&origin, &icons))),
         Request::Prices => prices(),

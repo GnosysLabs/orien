@@ -6,7 +6,7 @@ Scan the app's WalletConnect v2 QR, open its QR image on a computer, or paste th
 
 ## Scope
 
-The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Base, Arbitrum One, Optimism, Polygon, Avalanche C-Chain and BNB Smart Chain. The wallet advertises only the supported intersection with the proposal. ORIEN is supported alongside EVM. Solana, Bitcoin, custom RPCs and testnets are excluded.
+The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Base, Arbitrum One, Optimism, Polygon, Avalanche C-Chain and BNB Smart Chain. The wallet advertises only the supported intersection with the proposal. ORIEN and [Solana mainnet](#solana) are supported alongside EVM. Bitcoin, custom RPCs and testnets are excluded.
 
 - `personal_sign` supports readable UTF-8 messages. Sign-in messages must match the origin, account and chain.
 - `eth_signTypedData_v4` supports bounded EIP-712 data with a matching chain ID. Review the entire message, especially permits and spending limits.
@@ -14,6 +14,32 @@ The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Ba
 - `wallet_switchEthereumChain` requires a connected destination. Each request is independently scoped to a network and account.
 
 WalletKit maintains sessions in the wallet webview. Local Rust code controls private keys and binds approval to a reviewed payload. Open the wallet to handle requests. There is no background push integration. Disconnect in Connected apps to end the session. Disconnecting does not revoke on-chain approvals. After a timeout check the original hash in Activity before retrying.
+
+## Solana
+
+Websites can use the wallet's Solana address on `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, for example to pay a checkout in Solana USDC or USDT. Three methods are supported and nothing else.
+
+- `solana_signTransaction` takes `{ transaction }` in base64 and returns `{ signature, transaction }`: the wallet's own signature in base58 and the full signed transaction in base64. The website sends it.
+- `solana_signAndSendTransaction` takes `{ transaction, sendOptions? }`. The wallet sends the transaction itself and decides how, so `sendOptions` changes nothing. Every other signature must already be there and valid. The native result is `{ hash, status }`. `hash` is the transaction ID, which is the fee payer's signature.
+- `solana_signMessage` takes `{ message, pubkey }` with the message in base58 and returns `{ signature }`. The message must be readable UTF-8 text of at most 8,192 bytes and never something Solana could read as a transaction. A Solana sign-in message must name the website's own host, this wallet's address and, if it has one, a URI on the same origin.
+
+The parameters may also come as a list holding that one object. Older fields beside `transaction` are ignored, because only `transaction` is signed.
+
+### What is checked
+
+The website builds the transaction, so nothing it says is trusted. `crates/swap/src/solana/dapp.rs` reads legacy, version 0 and version 1 ([SIMD-0385](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md)) transactions byte for byte. The size limits are 1,232 bytes for the first two and 4,096 for version 1. Address lookup tables are read from Solana. This wallet must be one of the signers. A sponsor may pay the fee, and other signatures are never changed.
+
+Some requests are refused outright: durable nonces, which never expire, handing over the wallet's account, token approvals and authority changes, closing a token account in someone else's favor, network fees above 0.01 SOL, and transactions that touch a nonce, stake or program account this wallet controls.
+
+Solana then runs the exact bytes as a test. The review shows what the wallet would pay and receive, and any deposit for a new token account. A request is refused if the test fails or if it would give anyone new control of the wallet or its token accounts. When every instruction is one the wallet can read, the test must also match those instructions exactly.
+
+A checkout may use a Solana program of its own. The review then lists the program and says that Orien tested it but cannot guarantee what it will do. A program can act differently later than in a test.
+
+### Approval and recovery
+
+An approval works once, for the reviewed bytes, wallet and website, for at most two minutes and never past the request's own expiry. This is checked again after unlocking. A transaction the wallet sends is saved in `chain-sends-v1/<owner>/solana` before the first network write and is never signed again. `Pending` means a Solana service took it. `Unknown` means no clear answer came, so check the transaction ID before paying again. The wallet sends no second website payment while the last one could still go through. That ends when it confirms or fails, or at most ten minutes after it was sent.
+
+To check the reader and the test run against mainnet without signing or sending, run `cargo test -p orien-swap --lib solana::dapp -- --ignored --nocapture --test-threads 1`. Set `ORIEN_SOL_RPC` to use another service.
 
 ## ORIEN connections and payments
 

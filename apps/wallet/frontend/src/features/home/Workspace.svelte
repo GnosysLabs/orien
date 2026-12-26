@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  // The wallet chosen on the WalletConnect screen: the app starts over for it, back on that screen.
+  let connecting = '';
+</script>
+
 <script lang="ts">
   import { SolanaPages } from '../activity/solanaPages.svelte.ts';
   import SolanaMore from '../activity/SolanaMore.svelte';
@@ -572,6 +577,17 @@
   let switcher = $state<HTMLButtonElement>();
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
   const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  // WalletConnect's own list of wallets switches them the way the wallet menu does.
+  const connectWallets = $derived((snapshot.wallets ?? []).map(({ address, name, icon }) => ({ address, name, icon: icon ?? undefined })));
+  function connectAs(address: string) {
+    if (address === snapshot.overview.address) return;
+    connecting = address;
+    haptic();
+    controls?.choose(address);
+  }
+  const reconnect = connecting === untrack(() => snapshot.overview.address);
+  connecting = '';
+  onMount(() => { if (reconnect) wc?.manage(); });
   // iPhone: the visible Back button of the page that's open, if any.
   function backButton() {
     return [...(shell?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
@@ -656,7 +672,7 @@
 {#if controls?.portfolio && !settings.hidden}
   {#key owner}
     {@const selected = owner}
-    <WalletConnect bind:this={wc} mobile={phone} walletName={snapshot.walletName} navigate={() => open('WalletConnect')} current={() => !settings.hidden && owner === selected}
+    <WalletConnect bind:this={wc} mobile={phone} walletName={snapshot.walletName} wallets={connectWallets} switchWallet={canSwitch && !sending ? connectAs : undefined} navigate={() => open('WalletConnect')} current={() => !settings.hidden && owner === selected}
       request={data => controls!.portfolio!.request(selected, data)}/>
   {/key}
 {/if}
