@@ -1554,7 +1554,6 @@ export const labels = [
   "Could not deliver the response. Check Activity before trying again.",
   "Connected. Return to the app.",
   "Approved. Return to the app.",
-  "Merchant",
   "Additional information required by WalletConnect Pay",
   "WalletConnect Pay information",
   "Step {0} of {1}",

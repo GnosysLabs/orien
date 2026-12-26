@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "Yanıt iletilemedi. Tekrar denemeden önce Etkinlik’i kontrol edin.",
   "Connected. Return to the app.": "Bağlandı. Uygulamaya dönün.",
   "Approved. Return to the app.": "Onaylandı. Uygulamaya dönün.",
-  "Merchant": "Satıcı",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay’in istediği ek bilgiler",
   "WalletConnect Pay information": "WalletConnect Pay bilgileri",
   "Step {0} of {1}": "Adım {0} / {1}",

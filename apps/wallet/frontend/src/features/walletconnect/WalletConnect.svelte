@@ -9,12 +9,14 @@
   import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported, requestsSolana, solanaChain, solanaResult, type SolanaAnswer } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { callDetails, say } from './copy.ts';
+  import { say } from './copy.ts';
+  import Sheet from './Sheet.svelte';
+  import Call from './Call.svelte';
   import Pay from './Pay.svelte';
   import { payLink, readCode } from './pay.ts';
   import Connections from './Connections.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import X from '@lucide/svelte/icons/x';
+  import Wallet from '@lucide/svelte/icons/wallet';
 
   let { walletName, navigate, exit, request, mobile = false, scan, current, passwordRequired = false, wallets, switchWallet }: {
     walletName?: string;
@@ -45,7 +47,7 @@
   const enabled = 'orien.walletconnect.enabled';
   const reason = { code: 5000, message: 'User rejected the request.' };
   let kit = $state.raw<IWalletKit>();
-  let dialog: HTMLDialogElement;
+  let sheet: Sheet;
   let checkout = $state('');
   let pay = $state<Pay>();
   let managing = $state(false);
@@ -84,14 +86,14 @@
   }
   function show() {
     open = true;
-    if (!dialog.open) dialog.showModal();
+    sheet.show();
   }
   export function back() {
     if (pay) return pay.back();
-    if (!open || !dialog.open) return false;
+    if (!open || !sheet.shown()) return false;
     if (!busy) {
       if (prompt) void decide(false);
-      else { dialog.close(); open = false; password = error = note = ''; }
+      else { sheet?.hide(); open = false; password = error = note = ''; }
     }
     return true;
   }
@@ -198,7 +200,7 @@
   // The desktop password sheet is rendered in the same window. A modal
   // dialog in the browser's top layer would make that sheet inert.
   async function authenticate<T>(data: DappRequest, pass: string) {
-    dialog.close();
+    sheet?.hide();
     try {
       return await request<T>(data, pass);
     } finally {
@@ -336,7 +338,7 @@
         }
         note = '';
         await tick();
-        dialog.querySelector<HTMLElement>('section')?.scrollTo(0,0);
+        sheet.reset();
       } catch (e) {
         stalled = key;
         if (proposal) checks.delete(proposal.id);
@@ -445,7 +447,7 @@
         }
       }
       prompt = undefined;
-      dialog.close();
+      sheet?.hide();
       open = false;
       uri = '';
       if (managing) {
@@ -467,7 +469,7 @@
     return () => {
       alive = false;
       stop(); unlisten?.(); clearInterval(poll); clearTimeout(timer);
-      dialog.close(); password = uri = '';
+      sheet?.hide(); password = uri = '';
     };
   });
 </script>
@@ -494,123 +496,114 @@
     {current} {request} {passwordRequired} {consumed} close={() => { checkout = ''; void tick().then(refresh); }}/>
 {/if}
 
-<dialog bind:this={dialog} class="wc-sheet" aria-label="WalletConnect" data-no-i18n
-  oncancel={event => { event.preventDefault(); back(); }}>
-  <div class="wc-titlebar">
-    <ConnectMark size={24}/>
-    <strong>WalletConnect</strong>
-    {#if !prompt}<button class="wc-close" aria-label={t('Close')} disabled={busy} onclick={back}><X size={19}/></button>{/if}
-  </div>
-  <section>
-    {#if error}<p class="wc-warning" role="alert">{say(error, words)}</p>{/if}
-    {#if note}<p role="status">{say(note, words)}</p>{/if}
-    {#if prompt}
-      <h2>{prompt.type === 'proposal' ? t('Connect to this app?') : prompt.link ? format('Link wallet to {0}?', '@' + prompt.link.challenge.name) : prompt.payment ? t('Review ORN payment') : prompt.signIn ? t('Sign in with Orien?') : prompt.target ? t('Switch network?') : prompt.review?.summary.fee ? t('Review transaction') : t('Review signature')}</h2>
-      <strong class="wc-domain">{prompt.origin}</strong>
-      {#if prompt.verified}<small>{t('Domain matched by WalletConnect Verify')}</small>
-      {:else}<p class="wc-warning">{t('Unverified website. Only continue if you recognize this exact domain.')}</p>{/if}
-      {#if prompt.type === 'proposal'}
-        {#if walletName}<small>{t('Wallet')}</small><p><bdi>{walletName}</bdi></p>{/if}
-        {#if prompt.approved.solana && (prompt.approved.orien || prompt.approved.eip155)}
-          <p class="wc-warning">{t('This website will know these addresses belong to you.')}</p>
-        {:else if prompt.approved.orien && prompt.approved.eip155}
-          <p class="wc-warning">{t('This website will know both addresses belong to you.')}</p>
-        {/if}
-        <small>{t('Requested networks')}</small><p>{sessionChains(prompt.approved).map(chainName).join(' · ')}</p>
-        {#if prompt.approved.orien}
-          <small>{t('ORIEN account')}</small><code>{orien}</code>
-          {#if prompt.approved.orien.methods.includes(linkMethod)}
-            <p>{t('You’ll review the username before publishing your receiving addresses.')}</p>
-          {/if}
-          <p>{join(t('This app can see your ORIEN address.'), prompt.approved.orien.methods.includes(signInMethod) && t('It can request sign-ins.'),
-            prompt.approved.orien.methods.includes(paymentMethod) ? t('It can request ORN payments.') : t('It cannot request ORN payments.'))}</p>
-        {/if}
-        {#if prompt.approved.solana}
-          <small>{t('Solana account')}</small><code>{solana}</code>
-          <small>{t('Solana permissions')}</small><p>{prompt.approved.solana.methods.map(m => tr(solanaPermissions[m] ?? m)).join(' · ') || t('View account')}</p>
-        {/if}
-        {#if prompt.approved.eip155}
-          <small>{t('EVM account')}</small><code>{address}</code>
-          <small>{t('EVM permissions')}</small><p>{prompt.approved.eip155.methods.map(m => tr(evmPermissions[m] ?? m)).join(' · ') || t('View account')}</p>
-        {/if}
-        <p>{t('Each sign-in, signature or payment requires your approval.')}</p>
-      {:else if prompt.payment}
-        <strong class="wc-amount">{prompt.payment.amount} ORN</strong>
-        <small>{t('To')}</small><code>{prompt.payment.to}</code>
-        <small>{t('From')}</small><code>{prompt.address}</code>
-        <div class="wc-cost"><span>{t('Network fee')}</span><span>{prompt.payment.fee} ORN</span></div>
-        <div class="wc-cost"><strong>{t('Total')}</strong><strong>{prompt.payment.total} ORN</strong></div>
-        <p class="wc-warning">{t('Check the recipient. Sending ORN cannot be undone.')}</p>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
-      {:else if prompt.link}
-        <small>{walletName || t('ORIEN wallet')}</small><code>{prompt.address}</code>
-        {@const [before, after] = t('Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under {0}. Anyone can look up their balances.').split('{0}')}
-        <p>{before}<strong>@{prompt.link.challenge.name}</strong>{after}</p>
-        <p>{t('Linking is free. No ORN will be sent.')}</p>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
-      {:else if prompt.signIn}
-        <small>{t('Account')}</small><code>{prompt.address}</code>
-        <p>{t('Prove you own this Orien address to the website above. No ORN will move.')}</p>
-        <small>{t('One-time challenge')}</small><code>{prompt.signIn.nonce}</code>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
-      {:else if prompt.target}
-        <small>{t('Account')}</small><code>{prompt.address}</code>
-        <p>{prompt.network} → {chainName('eip155:'+prompt.target)}</p>
-      {:else if prompt.review}
-        <small>{t('Account')}</small><code>{prompt.address}</code>
-        <small>{prompt.network} · {prompt.item.params.request.method}</small>
-        {#if !prompt.review.summary.fee}
-          <p class="wc-warning">{t('Signatures can grant access to assets, including future transfers. Check every field.')}</p>
-        {/if}
-        <pre>{prompt.review.summary.fee ? callDetails(prompt.review.details, words) : prompt.review.details}</pre>
-        {#if prompt.review.summary.fee}
-          <small>{prompt.review.summary.estimate ? t('Estimated fee') : t('Maximum fee')}</small>
-          <strong>{prompt.review.summary.fee}</strong>
-        {/if}
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
+{#snippet passwordField()}
+  {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
+{/snippet}
+{#snippet wallet(name = t('Wallet'))}
+  {@const icon = wallets?.find(w => w.address === orien)?.icon}
+  <div><dt>{name}</dt><dd>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}<bdi>{walletName || t('Your wallet')}</bdi></dd></div>
+{/snippet}
+{#snippet long(name: string, value: string)}
+  <div class="wc-long"><dt>{name}</dt><dd><code>{value}</code></dd></div>
+{/snippet}
+{#snippet permissions(name: string, methods: string[], known: Record<string, string>)}
+  <div class="wc-long"><dt>{name}</dt><dd>{methods.map(m => tr(known[m] ?? m)).join(' · ') || t('View account')}</dd></div>
+{/snippet}
+
+<!-- What most people never need before answering. Whatever could cost them stays on the sheet itself. -->
+{#snippet more()}
+  {#if prompt?.type === 'proposal'}
+    {@const { orien: native, solana: sol, eip155: evm } = prompt.approved}
+    <dl class="wc-rows">
+      <div class="wc-long"><dt>{t('Requested networks')}</dt><dd>{sessionChains(prompt.approved).map(chainName).join(' · ')}</dd></div>
+      {#if native}{@render long(t('ORIEN account'), orien)}{/if}
+      {#if sol}
+        {@render long(t('Solana account'), solana)}
+        {@render permissions(t('Solana permissions'), sol.methods, solanaPermissions)}
       {/if}
-    {:else if catalog && !catalog.addresses && !error && !busy}
-      <h2>{t('Addresses locked on this device')}</h2>
-      <p>{t('Unlock once to show balances, activity and receiving addresses for every network. No funds move.')}</p>
-      {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
-      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>{t('Unlock addresses')}</button>
-    {:else if !error && !note}<p>{t('Checking the request…')}</p>{/if}
-  </section>
-  {#if prompt}
-    <div class="wc-actions">
-      <button disabled={busy} onclick={() => decide(false)}>{t('Decline')}</button>
-      <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn || prompt.payment || prompt.link) && !password)}
-        onclick={() => decide(true)}>{busy ? t('Please wait…') : prompt.type==='proposal' ? t('Connect') : prompt.link ? t('Link wallet') : prompt.payment ? t('Send ORN') : prompt.signIn ? t('Sign in') : prompt.target ? t('Switch') : prompt.review?.summary.fee ? t('Confirm') : t('Sign')}</button>
-    </div>
+      {#if evm}
+        {@render long(t('EVM account'), address)}
+        {@render permissions(t('EVM permissions'), evm.methods, evmPermissions)}
+      {/if}
+    </dl>
+    {#if native}
+      {#if native.methods.includes(linkMethod)}<p>{t('You’ll review the username before publishing your receiving addresses.')}</p>{/if}
+      <p>{join(t('This app can see your ORIEN address.'), native.methods.includes(signInMethod) && t('It can request sign-ins.'),
+        native.methods.includes(paymentMethod) ? t('It can request ORN payments.') : t('It cannot request ORN payments.'))}</p>
+    {/if}
+    {#if sol && (native || evm)}<p>{t('This website will know these addresses belong to you.')}</p>
+    {:else if native && evm}<p>{t('This website will know both addresses belong to you.')}</p>{/if}
+    <p>{t('Each sign-in, signature or payment requires your approval.')}</p>
+  {:else if prompt}
+    {#if prompt.review?.summary.fee}<Call details={prompt.review.details} part="more"/>{/if}
+    <dl class="wc-rows">
+      {@render long(t('Account'), prompt.address)}
+      {#if prompt.signIn}{@render long(t('One-time challenge'), prompt.signIn.nonce)}{/if}
+      {#if prompt.review}{@render long(prompt.network, prompt.item.params.request.method)}{/if}
+    </dl>
+    {#if prompt.link}<p>{t('Linking is free. No ORN will be sent.')}</p>{/if}
   {/if}
-</dialog>
+{/snippet}
+
+{#snippet actions()}
+  {#if prompt}
+    <button disabled={busy} onclick={() => decide(false)}>{t('Decline')}</button>
+    <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn || prompt.payment || prompt.link) && !password)}
+      onclick={() => decide(true)}>{busy ? t('Please wait…') : prompt.type==='proposal' ? t('Connect') : prompt.link ? t('Link wallet') : prompt.payment ? t('Send ORN') : prompt.signIn ? t('Sign in') : prompt.target ? t('Switch') : prompt.review?.summary.fee ? t('Confirm') : t('Sign')}</button>
+  {/if}
+{/snippet}
+
+<Sheet bind:this={sheet} label="WalletConnect" {back} close={prompt || busy ? undefined : back}
+  title={!prompt ? undefined : prompt.type === 'proposal' ? t('Connect to this app?') : prompt.link ? format('Link wallet to {0}?', '@' + prompt.link.challenge.name) : prompt.payment ? t('Review ORN payment') : prompt.signIn ? t('Sign in with Orien?') : prompt.target ? t('Switch network?') : prompt.review?.summary.fee ? t('Review transaction') : t('Review signature')}
+  name={prompt && new URL(prompt.origin).host} verified={prompt?.verified} more={prompt ? more : undefined} actions={prompt ? actions : undefined}>
+  {#if error}<p class="wc-warning" role="alert">{say(error, words)}</p>{/if}
+  {#if note}<p role="status">{say(note, words)}</p>{/if}
+  {#if prompt?.type === 'proposal'}
+    <dl class="wc-rows">{@render wallet()}</dl>
+  {:else if prompt}
+    {#if prompt.payment}
+      <strong class="wc-amount">{prompt.payment.amount} ORN</strong>
+      <dl class="wc-rows">
+        {@render long(t('To'), prompt.payment.to)}
+        {@render wallet(t('From'))}
+        <div><dt>{t('Network fee')}</dt><dd>{prompt.payment.fee} ORN</dd></div>
+        <div><dt>{t('Total')}</dt><dd>{prompt.payment.total} ORN</dd></div>
+      </dl>
+      <p>{t('Check the recipient. Sending ORN cannot be undone.')}</p>
+    {:else if prompt.link}
+      {@const [before, after] = t('Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under {0}. Anyone can look up their balances.').split('{0}')}
+      <dl class="wc-rows">{@render wallet()}</dl>
+      <p>{before}<strong>@{prompt.link.challenge.name}</strong>{after}</p>
+    {:else if prompt.signIn}
+      <dl class="wc-rows">{@render wallet()}</dl>
+      <p>{t('Prove you own this Orien address to the website above. No ORN will move.')}</p>
+    {:else if prompt.target}
+      <dl class="wc-rows">{@render wallet()}
+        <div><dt>{t('Network')}</dt><dd>{prompt.network} → {chainName('eip155:'+prompt.target)}</dd></div>
+      </dl>
+    {:else if prompt.review?.summary.fee}
+      <Call details={prompt.review.details}/>
+      <dl class="wc-rows">{@render wallet(t('From'))}
+        <div><dt>{t('Network')}</dt><dd>{prompt.network}</dd></div>
+        <div><dt>{prompt.review.summary.estimate ? t('Estimated fee') : t('Maximum fee')}</dt><dd>{prompt.review.summary.fee}</dd></div>
+      </dl>
+    {:else if prompt.review}
+      <p class="wc-warning">{t('Signatures can grant access to assets, including future transfers. Check every field.')}</p>
+      <!-- Exactly what is signed, never shortened or translated. -->
+      <pre>{prompt.review.details}</pre>
+      <dl class="wc-rows">{@render wallet()}</dl>
+    {/if}
+    {#if !prompt.target}{@render passwordField()}{/if}
+  {:else if catalog && !catalog.addresses && !error && !busy}
+    <p><strong>{t('Addresses locked on this device')}</strong></p>
+    <p>{t('Unlock once to show balances, activity and receiving addresses for every network. No funds move.')}</p>
+    {@render passwordField()}
+    <button class="wc-primary wc-last" disabled={busy} onclick={() => run(() => unlock())}>{t('Unlock addresses')}</button>
+  {:else if !error && !note}<p>{t('Checking the request…')}</p>{/if}
+</Sheet>
 
 <style>
-  dialog.wc-sheet { position:fixed; inset:0; margin:auto; padding:0; width:min(440px, calc(100vw - 24px)); max-width:none; max-height:calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:hidden;
-    background:var(--ground); border:1px solid var(--line); color:var(--ink); border-radius:22px; box-shadow:0 18px 60px #0006; font: 15px/1.45 system-ui,sans-serif; text-align:left; }
-  dialog.wc-sheet[open] { display:flex; flex-direction:column; }
-  .wc-sheet::backdrop { background:#060a14a8; backdrop-filter:blur(6px); }
   #walletconnect .topline { gap:9px; }
   #walletconnect .topline :global(> svg) { color:#439cff; }
-  .wc-sheet :is(.wc-titlebar,.wc-actions) { display:flex; align-items:center; gap:10px; flex-shrink:0; }
-  .wc-sheet .wc-titlebar :global(svg:first-child) { color:#439cff; }
-  .wc-sheet .wc-titlebar { padding:16px 20px; border-bottom:1px solid var(--line); font-size:17px; }
-  .wc-sheet section { display:block; overflow:auto; padding:20px; overflow-wrap:anywhere; overscroll-behavior:contain; }
-  .wc-sheet .wc-actions { padding:14px 20px; border-top:1px solid var(--line); }
-  .wc-sheet h2 { font:bold 19px/1.25 system-ui; margin:22px 0 10px; letter-spacing:-.4px; }
-  .wc-sheet h2:first-child { margin-top:0; }
-  .wc-sheet p { color:var(--dim); font-size:14px; line-height:1.5; margin:8px 0 14px; }
-  .wc-sheet small { display:block; color:var(--dim); font-size:13px; margin:12px 0 4px; }
-  .wc-sheet :is(pre,code) { display:block; color:var(--ink); font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; direction:ltr; }
-  .wc-sheet pre,.wc-sheet .wc-warning { background:var(--ground-deep); border-radius:12px; padding:12px; margin:10px 0; }
-  .wc-sheet .wc-warning { color:var(--ink); background:#fba8291f; border-left:3px solid #e39732; }
-  .wc-sheet .wc-amount { display:block; margin:18px 0; font-size:24px; font-variant-numeric:tabular-nums; }
-  .wc-sheet .wc-cost { display:flex; justify-content:space-between; gap:12px; margin:14px 0; font-size:14px; font-variant-numeric:tabular-nums; }
-  .wc-sheet .wc-domain { font-size:17px; }
-  .wc-sheet button,.wc-sheet input:not([hidden]) { display:flex; justify-content:center; align-items:center; gap:8px; min-width:0; width:100%; box-sizing:border-box; border:0; border-radius:13px; background:var(--surface-hover); color:inherit; padding:11px 14px; min-height:44px; font:600 14px/1.3 system-ui; cursor:pointer; }
-  .wc-sheet input:not([hidden]) { background:var(--field,var(--ground-deep)); font:16px system-ui; cursor:text; }
-  .wc-sheet button:disabled { opacity:.45; cursor:default; }
-  .wc-sheet button.wc-primary { background:#439cff; color:#061427; }
-  .wc-sheet button.wc-close { margin-left:auto; border-radius:50%; padding:0; width:32px; min-height:32px; }
-  .wc-sheet input+button { margin-top:10px; }
+  .wc-last { margin-bottom:16px; }
 </style>

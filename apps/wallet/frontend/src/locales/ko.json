@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "응답을 전달하지 못했습니다. 다시 시도하기 전에 활동을 확인하세요.",
   "Connected. Return to the app.": "연결되었습니다. 앱으로 돌아가세요.",
   "Approved. Return to the app.": "승인되었습니다. 앱으로 돌아가세요.",
-  "Merchant": "판매자",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay에서 요구하는 추가 정보",
   "WalletConnect Pay information": "WalletConnect Pay 정보",
   "Step {0} of {1}": "{1}단계 중 {0}단계",

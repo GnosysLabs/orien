@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "无法送达响应。重试前请先查看“动态”。",
   "Connected. Return to the app.": "已连接。请返回应用。",
   "Approved. Return to the app.": "已批准。请返回应用。",
-  "Merchant": "商家",
   "Additional information required by WalletConnect Pay": "WalletConnect Pay 要求提供的其他信息",
   "WalletConnect Pay information": "WalletConnect Pay 信息",
   "Step {0} of {1}": "第 {0} 步，共 {1} 步",

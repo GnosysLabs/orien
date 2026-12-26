@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ProposalTypes, Verify } from '@walletconnect/types';
+import { callParts } from '../src/features/walletconnect/copy.ts';
 import { amount, formUrl, payLink, paymentCall, paymentNetwork, readCode, solanaPaymentCall } from '../src/features/walletconnect/pay.ts';
 import { authorized, namespaces, pairing, requestsEvm, requestsOrien, requestsSolana, sessionChains, sessionMatches, site, solanaChain, solanaResult, switchTarget } from '../src/features/walletconnect/protocol.ts';
 
@@ -153,4 +154,18 @@ test('WalletConnect Pay can be paid from Solana', () => {
   assert.deepEqual(solanaPaymentCall(action, sol), { method: action.method, account: sol, params: { transaction: 'AQ==' }, origin: 'https://pay.walletconnect.com' });
   for (const bad of [{ method: 'solana_signAndSendTransaction' }, { chainId: 'eip155:1' }, { params: '[]' }, { params: '[{}]' }, { params: '{"transaction":"AQ=="}' }])
     assert.throws(() => solanaPaymentCall({ ...action, ...bad }, sol));
+});
+
+test('a review leads with the money and tucks away only the contract of a plain transfer', () => {
+  const to = '0x' + 'ab'.repeat(20), tail = (value: string) => `Contract\n${to}\nNative value ${value} ETH\nSelector 0xa9059cbb\nCheck the contract address. Decoding cannot guarantee what it will do.`;
+  assert.deepEqual(callParts(`Transfer 42 USDC to\n${to}\n\n${tail('0')}`), { money: ['Transfer 42 USDC to'], main: to, more: tail('0') });
+  assert.deepEqual(callParts(`You pay 8.4 USDC\nTo ${sol}\n\nMemo order 7`), { money: ['You pay 8.4 USDC'], main: `To ${sol}\n\nMemo order 7`, more: '' });
+  // An unknown coin, coins sent along, an allowance or a program of the site's own: all of it is shown.
+  for (const text of [`Transfer 42 raw units to\n${to}\n\n${tail('0')}`, `Transfer 42 USDC to\n${to}\n\n${tail('1')}`,
+    `Approve spender\n${to}\nAllowance or NFT ID\nUNLIMITED\nThis may allow future transfers without another prompt.\n\n${tail('0')}`,
+    `You pay 5 USDC\n\nProgram ${sol}\nThis app uses its own Solana program. Orien tested it, but cannot guarantee what it will do.`]) {
+    const { money, main, more } = callParts(text);
+    assert.equal(more, '');
+    assert.equal([...money, main].join('\n').replace(/\n+/g, '\n'), text.replace(/\n+/g, '\n'));
+  }
 });

@@ -2231,7 +2231,6 @@
   "Could not deliver the response. Check Activity before trying again.": "Respons tidak dapat dikirim. Periksa Aktivitas sebelum mencoba lagi.",
   "Connected. Return to the app.": "Terhubung. Kembali ke aplikasi.",
   "Approved. Return to the app.": "Disetujui. Kembali ke aplikasi.",
-  "Merchant": "Pedagang",
   "Additional information required by WalletConnect Pay": "Informasi tambahan yang diwajibkan WalletConnect Pay",
   "WalletConnect Pay information": "Informasi WalletConnect Pay",
   "Step {0} of {1}": "Langkah {0} dari {1}",
