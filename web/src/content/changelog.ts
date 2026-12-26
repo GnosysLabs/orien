@@ -54,7 +54,7 @@ export const CHANGELOG: Entry[] = [
       'A mining computer now stays connected to 3 validators, picked at random, and no longer to all of them. Each validator has far fewer connections to carry, and every new validator takes some of the load.',
       'Miners earn the same: validators pass every share on to each other. If one of the 3 stops answering, another takes its place and gets the share too.',
       'Miners still check every validator every couple of minutes, and report the ones they can’t reach, so that operators can see it and fix what is on their side.',
-      'A validator serves all its miners and wallets with a few workers, where it used to need one for each. The same server holds many times more of them, with far less memory. The limits on connections stay as they are.',
+      'A validator serves all its miners and wallets with a few workers, where it used to need one for each. The same server can hold many times more of them, with far less memory for each. The limits on connections stay as they are.',
       'Validators that update themselves need do nothing.',
     ],
   },
