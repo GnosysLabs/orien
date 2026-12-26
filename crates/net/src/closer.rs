@@ -42,6 +42,9 @@ pub struct Pace {
 /// built from the statement of a validator it cannot reach.
 const REACH_ROUNDS: u32 = 4;
 
+/// A pinned log that took at least this long to fetch is named in the log.
+const SLOW_LOG: Duration = Duration::from_secs(1);
+
 /// What the closer needs from the validator around it.
 pub struct Env<'a> {
     /// The validators of the epoch being closed.
@@ -912,7 +915,16 @@ impl Closer {
             })
             .map(|(statement, _)| *statement)
             .collect();
-        self.complete.extend(arrived);
+        for statement in arrived {
+            self.complete.insert(statement);
+            // A close waits for every log, so one that took its time belongs
+            // in this validator's own log.
+            let took = self.asked.get(&statement).map(|asked| env.now.saturating_duration_since(*asked));
+            if let (Some(took), Some(signed)) = (took.filter(|took| *took >= SLOW_LOG), self.statements.get(&statement)) {
+                let validator = signed.body.validator + 1;
+                self.note(format!("the payments of validator {validator} are here, after {:.1}s", took.as_secs_f64()));
+            }
+        }
         self.maybe_start(env, &mut out);
         self.judge(env, &mut out);
         self.propose(env, &mut out);
