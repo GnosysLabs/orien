@@ -13,6 +13,12 @@ if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
     cd src-tauri
     if [[ "$PLATFORM" == windows ]]; then
         tauri build --ci --no-bundle --config no-updater.json --config no-frontend.json -- --locked
+        # RandomX's checks are left out only when it is built optimized. A
+        # wallet that still has them mines at down to half speed.
+        if grep -aqF 'outputSize % 64 == 0' target/release/orien-wallet.exe; then
+            echo 'RandomX was built without optimization: see third_party/randomx-rs/build.rs' >&2
+            exit 1
+        fi
         cp target/release/orien-wallet.exe "$out/"
     else
         target=target/release
