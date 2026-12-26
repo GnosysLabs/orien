@@ -1,3 +1,4 @@
+import type { ISeriesApi, PriceFormatCustom } from 'lightweight-charts';
 import type { Candle } from '../../services/market.ts';
 import { localTime } from '../../services/market.ts';
 
@@ -28,6 +29,23 @@ export const alpha = (color: string, a: number) => {
 export function candleColors(col: Palette) {
   const up = mix(col.good, col.dim, 0.18), down = mix(col.bad, col.dim, 0.35);
   return { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down };
+}
+
+/** The price scale's labels, in letters `size` high. The one the current price's tag would cover is left out. */
+export function priceFormat(text: (sol: number) => string, series: () => ISeriesApi<'Candlestick'> | undefined, size: number): PriceFormatCustom {
+  // The chart counts its labels down in steps, which can end a hair away from 0.
+  const formatter = (p: number) => Math.abs(p) < 1e-12 ? text(0) : p < 0 ? '' : text(p);
+  return {
+    type: 'custom', minMove: 1e-9, formatter,
+    tickmarksFormatter: prices => {
+      const shown = series(), last = shown?.lastValueData(false);
+      const tag = shown && last && !last.noData ? shown.priceToCoordinate(last.price) : null;
+      return prices.map(p => {
+        const at = tag === null ? null : shown!.priceToCoordinate(p);
+        return at !== null && Math.abs(at - tag!) < size * 1.2 ? '' : formatter(p);
+      });
+    },
+  };
 }
 
 /** The time scale's labels, for candles shifted by `offset` minutes from UTC. A label over

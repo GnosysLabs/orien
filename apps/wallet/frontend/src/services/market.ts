@@ -157,8 +157,14 @@ export function mergeTrades(have: readonly Trade[], more: readonly Trade[]): Tra
   const key = (x: Trade) => `${x.at}:${x.orn}:${x.sol}`;
   const seen = new Set(have.map(key));
   const added = more.filter(x => !seen.has(key(x)));
-  return added.length ? [...have, ...added].sort((a, b) => b.at - a.at) : have.slice();
+  if (!added.length) return have.slice();
+  // Of trades in the same second, those that came with a newer page are the newer ones.
+  const newer = !!have[0] && added[0]!.at >= have[0].at;
+  return (newer ? [...added, ...have] : [...have, ...added]).sort((a, b) => b.at - a.at);
 }
+
+/** Trades listed newest first, turned oldest first: also those of the same second. */
+const oldestFirst = (trades: readonly Trade[]) => [...trades].reverse().sort((a, b) => a.at - b.at);
 
 /** The trades that count, by the time the market's history names (`since`): earlier ones were tests. All of them when it names none. */
 export const tradesSince = (trades: readonly Trade[], since: unknown): Trade[] =>
@@ -203,7 +209,7 @@ export function candles(trades: readonly Trade[], frame: Frame, most = 60): Cand
   const step = frames[frame];
   const out: Candle[] = [];
   let previous: number | null = null;
-  for (const x of [...trades].sort((a, b) => a.at - b.at)) {
+  for (const x of oldestFirst(trades)) {
     const t = Math.floor(x.at / step) * step;
     let c = out[out.length - 1];
     if (!c || c.t !== t) {
@@ -370,7 +376,7 @@ export const DAY = 86_400;
  * and the price has not moved.
  */
 export function dayStats(trades: readonly Trade[], now: number): { change: number | null; high: number | null; low: number | null; orn: number; sol: number } {
-  const sorted = [...trades].sort((a, b) => a.at - b.at);
+  const sorted = oldestFirst(trades);
   const latest = sorted[sorted.length - 1];
   if (!latest) return { change: null, high: null, low: null, orn: 0, sol: 0 };
   const from = now - DAY;
