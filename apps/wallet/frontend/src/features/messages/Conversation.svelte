@@ -26,7 +26,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatEntries, mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, isOrienBot, matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, isOrienBot, matchesMessage, messageText, moderatorTag, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -797,6 +797,7 @@
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
+        {@const modTag = moderatorTag(person)}
         {@const invite = message.kind !== 'deleted' && crewCards && !!crewInviteIn(message.body)}
         {@const plain = community && (!message.kind || message.kind === 'text') && !message.envelope && !message.post && !message.gif && !message.pictures?.length && !sticker}
         {@const piece = plain ? sharedPiece(message.body) : undefined}
@@ -841,7 +842,7 @@
             <div class="content" class:media class:sticker class:privateMedia class:privateGif={privateMedia && !!message.gif} class:chart={media && isChart(message.pictures)}>
               {#if hasByline && !same}
                 <div class="byline">
-                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
+                  <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{modTag ? ' · ' + t(modTag) : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
                   {#if shout?.message.id === message.id}<span class="shout-mark" title={t('Shout')}><Megaphone size={12} strokeWidth={2.2}/>{t('Shout')}</span>{/if}
                   {@render timestamp(message)}
                   {@render tools()}

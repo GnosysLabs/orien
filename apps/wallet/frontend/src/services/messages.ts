@@ -14,6 +14,11 @@ export type Person = { id: number; name: string; picture?: string | null; banner
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
   /** Someone's Orien (the pet), drawn from its seed instead of a picture. */
   pet?: PetFace | null };
+/** Cyph3r's account number: Orien's founder. Names can change, this can't. */
+const FOUNDER = 1;
+/** The tag beside a moderator's name in the group chat. */
+export const moderatorTag = (person?: Person | null): Label | undefined =>
+  !person?.moderator ? undefined : person.id === FOUNDER ? 'Founder' : 'Moderator';
 /** Orien's own account. Its name is kept back from everyone else, and a private
  *  chat names the other side without saying it's the bot. */
 export const isOrienBot = (name?: string | null) => name?.toLowerCase() === 'orienbot';

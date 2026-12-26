@@ -23341,6 +23341,9 @@
     profile: mpSvg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
     mention: mpSvg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'),
   };
+  // The tag beside a moderator's name. Account 1 is Cyph3r, Orien's founder:
+  // names can change, account numbers can't.
+  const modTag = (p) => Number(p.id) === 1 ? "Founder" : "Moderator";
   // What the group chat already knows of someone, so their card shows at once.
   function roomPerson(id) {
     for (let i = room.msgs.length - 1; i >= 0; i--) {
@@ -23365,7 +23368,7 @@
     const inGrp = !!(chat.grp && !chat.room && !$("chat").hidden && grp.data && id && (grp.data.members || []).some((p) => p && String(p.id) === String(id)));
     const inDm = !$("chat").hidden && !chat.room && !chat.ai && chat.conv && !chat.conv.listing && id && chat.conv.with === Number(id);
     const canMessage = !me && !mp.failed && !!name && !inDm && !(ans && ans.takes_messages === false);
-    const tags = [badgeRow(badges, false, true), w.moderator && !badges.includes("moderator") ? '<span class="mp-mod">Moderator</span>' : "", s && s.follows_you && !me ? '<span class="mp-fy">Follows you</span>' : ""].filter(Boolean).join("");
+    const tags = [badgeRow(badges, false, true), w.moderator && !badges.includes("moderator") ? `<span class="mp-mod">${modTag({ id })}</span>` : "", s && s.follows_you && !me ? '<span class="mp-fy">Follows you</span>' : ""].filter(Boolean).join("");
     const counts = s
       ? `<div class="mp-counts chip-row"><button class="ui-chip" data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button class="ui-chip" data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
       : mp.failed || mp.noSocial ? "" : '<div class="mp-counts wait"></div>';
@@ -24073,7 +24076,7 @@
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body, (!room.orig.has(q.id) && roomTr(q.id)) || q.body))}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
+        ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? `<span class="rm-badge mod">${modTag(a)}</span>` : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : text && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(text, m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${text && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${piece ? pieceSlot(piece, a.name) : cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link }) + crewSlot(invite)}

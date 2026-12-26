@@ -9,7 +9,7 @@
   import Right from '@lucide/svelte/icons/chevron-right';
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
-  import type { Act, Action, Draft, Messenger, Person, Result, Thread, ThreadRow } from '../../services/messages.ts';
+  import { moderatorTag, type Act, type Action, type Draft, type Messenger, type Person, type Result, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { problem, resetEdit, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
   import Orien from '../pets/Orien.svelte';
@@ -234,7 +234,8 @@
       {/if}
     {:else if panel.kind === 'here'}
       {#each page?.here?.people ?? [] as p}
-        <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} id={p.id} file={p.picture} look={p.look} load={picture}/><span class="who"><span class="name" use:named={lookOf(p)}>{p.name}</span><Sign look={lookOf(p)} size={14}/></span>{p.moderator ? ' · ' + t('Moderator') : ''}</button>
+        {@const tag = moderatorTag(p)}
+        <button class="person" onclick={() => showPerson(p)}><Avatar name={p.name} id={p.id} file={p.picture} look={p.look} load={picture}/><span class="who"><span class="name" use:named={lookOf(p)}>{p.name}</span><Sign look={lookOf(p)} size={14}/></span>{tag ? ' · ' + t(tag) : ''}</button>
       {:else}<small>{t('Nothing here yet.')}</small>{/each}
     {:else if panel.kind === 'bans' && bans}
       {#each bans as ban}
