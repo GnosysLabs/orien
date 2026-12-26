@@ -28,19 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-26',
     products: ['wallet'],
-    title: 'Phones: the Wallets list shows today’s balances',
-    unreleased: true,
+    version: '2.9.4',
+    title: 'Jump back to where you left the group chat, and the right times in Activity',
     changes: [
-      'On phones, the Wallets list loads your balances every time you open it. Before, it kept the ones from the first time until the app was restarted, so it could disagree with the home screen. No coins were affected.',
-    ],
-  },
-  {
-    date: '2026-12-26',
-    products: ['wallet'],
-    title: 'The right time on sell orders and payments',
-    unreleased: true,
-    changes: [
+      'When five or more messages came in while you were away, the group chat offers Jump to where you left off.',
       'On computers, a sell order in Activity shows when you placed it. ORN you receive, buy, sell or get back shows when your wallet first saw it. Before, the time moved forward until the hour ended, and then showed the end of that hour.',
+      'On phones, the Wallets list loads your balances every time you open it. Before, it kept the ones from the first time until the app was restarted, so it could disagree with the home screen. No coins were affected.',
+      'When you mine, the wallet stays connected to 3 validators, picked at random, and no longer to all of them. You earn the same.',
+      'Validator cards no longer say how many miners can’t reach them. The validator’s owner still sees it on Manage.',
+      'Manage shows your stake, version and commission side by side, and the health checks in rows of four.',
+      'Your stats in Community are icons and figures. Hover over one, or tap it, to see what it is.',
+      'In Messages, the sender’s name is no longer cut off before a short message.',
+      'Cyph3r’s tag in the group chat says Founder.',
     ],
   },
   {
@@ -48,7 +47,6 @@ export const CHANGELOG: Entry[] = [
     products: ['orien', 'validators'],
     version: '1.13.4',
     title: 'Validators no longer lose pay over bad internet routes, and miners spread out',
-    unreleased: true,
     changes: [
       'A validator no longer loses an hour’s pay because miners report they can’t reach it. A bad internet route, for example from one provider in China, isn’t the validator’s fault, and it could have cut a healthy one.',
       'Going offline or missing checkpoints still costs a validator its pay, as before. So does not answering the other validators, who ask it the way a wallet does, for fifteen minutes.',
