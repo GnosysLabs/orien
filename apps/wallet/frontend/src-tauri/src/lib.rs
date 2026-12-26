@@ -109,6 +109,7 @@ mod push;
 #[cfg(target_os = "ios")]
 mod ios;
 mod rigs;
+mod seen;
 #[allow(dead_code)]
 #[path = "../../../src/send.rs"]
 mod send;

@@ -26,6 +26,15 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-26',
+    products: ['wallet'],
+    title: 'The right time on sell orders and payments',
+    unreleased: true,
+    changes: [
+      'On computers, a sell order in Activity shows when you placed it. ORN you receive, buy, sell or get back shows when your wallet first saw it. Before, the time moved forward until the hour ended, and then showed the end of that hour.',
+    ],
+  },
+  {
     date: '2026-12-25',
     products: ['orien', 'validators'],
     version: '1.13.3',
