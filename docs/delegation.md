@@ -134,7 +134,7 @@ that opens with a wallet's question is closed as a wallet's would be.
 to three of the validators it could not reach into the top bits of each
 share's nonce (`crates/net/src/reach.rs`). Up to 1.13.2 a miner handed every
 share to every validator, and those were the ones that did not take its last
-share. From 1.13.3 it hands its shares to three validators, which pass them
+share. From 1.13.4 it hands its shares to three validators, which pass them
 on to the others, and checks every validator about every two minutes
 instead, asking what a wallet asks first over a connection of its own
 (`crates/net/src/few.rs`). A slot holding a place no list has (40 and up: a
@@ -147,7 +147,7 @@ shares.
 From 1.11.4 to 1.13.2 validators left a staked validator out of the
 checkpoint, unpaid, when enough miners reported that they could not reach
 it: from 1.11.7, a quarter of the miners with a quarter of the reports. That
-is gone from 1.13.3. A report says that a miner and a validator did not get
+is gone from 1.13.4. A report says that a miner and a validator did not get
 through to each other, not whose fault it was, and no validator should lose
 its pay to a route it has no say in. In epoch 976 (25 December 2026) every
 miner that could be placed and mostly failed The UnicORNs was with one
