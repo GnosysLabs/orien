@@ -14,8 +14,8 @@ if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
     if [[ "$PLATFORM" == windows ]]; then
         tauri build --ci --no-bundle --config no-updater.json --config no-frontend.json -- --locked
         # RandomX's checks, kept as UTF-16 text by Visual Studio, are left out
-        # only when it is built optimized. A
-        # wallet that still has them mines at down to half speed.
+        # only when it is built optimized. A wallet that still has them mines
+        # at down to half speed.
         if python3 -c 'import sys; sys.exit("outputSize % 64 == 0".encode("utf-16-le") not in open("target/release/orien-wallet.exe", "rb").read())'; then
             echo 'RandomX was built without optimization: see third_party/randomx-rs/build.rs' >&2
             exit 1
