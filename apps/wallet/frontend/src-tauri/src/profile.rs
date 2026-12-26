@@ -1,5 +1,5 @@
 //! Fixed profile paths, read-only inputs and explicit projections for the webview.
-use crate::{Result, activity, money, payments, staking};
+use crate::{Result, activity, money, payments, seen, staking};
 use orien_ledger::{AccountId, Genesis, Kind};
 use orien_net::{
     client::Client,
@@ -600,6 +600,9 @@ impl Profile {
                 Some(_) => return None,
                 None => {
                     let trades = self.trades(client, account, &received, market);
+                    let owner = self.address.to_string();
+                    // After `trades`, which tells the hour under way by its missing times.
+                    seen::date(&self.root, &owner, &mut received, &crate::exchange::placed(&self.root, &owner));
                     activity::merge_history(
                         account,
                         page.epoch,

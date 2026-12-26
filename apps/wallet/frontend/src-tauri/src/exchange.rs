@@ -473,6 +473,12 @@ pub fn trades(dir: &Path, owner: &str) -> crate::activity::Trades {
     known
 }
 
+/// When `owner` placed its sell orders on this computer, by the account each
+/// locks its ORN to.
+pub fn placed(dir: &Path, owner: &str) -> std::collections::BTreeMap<String, u64> {
+    offers::placed(dir, owner)
+}
+
 fn write_journal(dir: &Path, order: &KeptOrder) -> Result<()> {
     use std::io::Write;
     let Some(one_time) = order.one_time.clone() else { return Ok(()) };

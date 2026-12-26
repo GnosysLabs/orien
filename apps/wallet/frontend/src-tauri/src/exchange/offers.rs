@@ -1497,6 +1497,20 @@ pub fn trades(dir: &Path, owner: &str) -> crate::activity::Trades {
     crate::activity::Trades { agents: sales.chain(followed).filter(|agent| !agent.is_empty()).collect(), sold: sold.map(|lock| format!("{owner}/{}", lock.seq)).collect() }
 }
 
+/// When `owner` placed the sell orders kept here, by the account each locks
+/// its ORN to. Read like `trades`, without the lock.
+pub fn placed(dir: &Path, owner: &str) -> std::collections::BTreeMap<String, u64> {
+    let Ok(lists) = Lists::load(dir) else { return Default::default() };
+    let mut placed = std::collections::BTreeMap::new();
+    for link in lists.links.links.iter().filter(|l| l.owner == owner && l.created > 0) {
+        let Some(sale) = link.sale.as_ref().filter(|sale| !sale.agent.is_empty()) else { continue };
+        // A new price, or a part nobody paid for, is a later offer of the same order.
+        let first = placed.entry(sale.agent.clone()).or_insert(link.created);
+        *first = link.created.min(*first);
+    }
+    placed
+}
+
 /// ORN of `owner`'s cancelled sell orders that are still on their way back.
 pub fn orn_coming(dir: &Path, owner: &str, network: &orien_net::client::Selling, fees: &orien_ledger::Fees) -> u64 {
     with_lists(dir, |lists| Ok(lists.links.links.iter().filter(|l| l.owner == owner && !l.finished).map(|l| sales::coming(l, network, fees)).sum())).unwrap_or(0)
