@@ -33,4 +33,12 @@ jobs:
             cmake -S tmp-bench -B b-$v -DLIB="$lib" -DRX="$(cygpath -m $PWD/third_party/randomx-rs/RandomX)" > /dev/null && cmake --build b-$v --config Release | tail -1
           done
       - run: |
-          for r in 1 2 3; do for v in old new; do echo "== $v"; ./b-$v/Release/b.exe; done; done
+          set +e
+          rustup target add x86_64-pc-windows-gnu; pip install -q ziglang cargo-zigbuild
+          CMAKE_GENERATOR=Ninja cargo-zigbuild build --locked --release -p randomx-rs --target x86_64-pc-windows-gnu --target-dir t-cli 2>&1 | tail -3
+          lib=$(cygpath -m "$(find $PWD/t-cli -name librandomx.a | head -1)"); echo "$lib"
+          mkdir -p b-cli/Release
+          python -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O3 -maes -I third_party/randomx-rs/RandomX/src tmp-bench/b.cpp "$lib" -ladvapi32 -o b-cli/Release/b.exe
+          ls -la b-*/Release/b.exe
+      - run: |
+          for r in 1 2 3; do for v in old new cli; do echo "== $v"; ./b-$v/Release/b.exe; done; done
