@@ -466,7 +466,7 @@ export default function ValidatorsPage() {
             </li>
             <li>
               <strong>Bad routes cost nothing.</strong> Miners report the validators they can’t reach. From orien
-              1.13.3 that no longer costs a validator its pay, because a bad internet route between them isn’t the
+              1.13.4 that no longer costs a validator its pay, because a bad internet route between them isn’t the
               validator’s fault. If many miners can’t reach yours, check that its port is open to every address and
               that it allows enough connections.
             </li>
