@@ -28,6 +28,15 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-26',
     products: ['wallet'],
+    title: 'Phones: the Wallets list shows today’s balances',
+    unreleased: true,
+    changes: [
+      'On phones, the Wallets list loads your balances every time you open it. Before, it kept the ones from the first time until the app was restarted, so it could disagree with the home screen. No coins were affected.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    products: ['wallet'],
     title: 'The right time on sell orders and payments',
     unreleased: true,
     changes: [
