@@ -4,10 +4,11 @@
   import { display } from '../../preferences.svelte.ts';
   import { callDetails, say } from './copy.ts';
   import type { DappRequest, Network, Review } from '../../services/portfolio.ts';
-  import { amount, paymentNetwork, paymentCall, formUrl, type Gateway, type Options, type Option } from './pay.ts';
+  import { solanaChain, solanaResult, type SolanaAnswer } from './protocol.ts';
+  import { amount, onSolana, paymentNetwork, paymentCall, solanaPaymentCall, formUrl, type Gateway, type Options, type Option } from './pay.ts';
 
-  let { gateway, link, networks, account, current, request, passwordRequired, consumed, close }: {
-    gateway: Gateway; link: string; networks: Network[]; account: string; current: () => boolean;
+  let { gateway, link, networks, account, solana, current, request, passwordRequired, consumed, close }: {
+    gateway: Gateway; link: string; networks: Network[]; account: string; solana: string; current: () => boolean;
     request: <T>(data: DappRequest, password?: string) => Promise<T>;
     passwordRequired: boolean; consumed: (binding: string, until?: number) => void; close: () => void;
   } = $props();
@@ -19,7 +20,7 @@
   let options = $state.raw<Options>();
   let option = $state.raw<Option>();
   let form = $state('');
-  let actions = $state.raw<ReturnType<typeof paymentCall>[]>([]);
+  let actions = $state.raw<(ReturnType<typeof paymentCall> | ReturnType<typeof solanaPaymentCall>)[]>([]);
   let review = $state.raw<Review & {details: string; binding: string; expires: number}>();
   let index = $state(0);
   let busy = $state(false);
@@ -33,8 +34,8 @@
   let submitted = $state(false);
   const data: string[] = [];
   const info = $derived(options?.info);
-  const choices = $derived(options?.options.filter(o => paymentNetwork(o, account, networks)) ?? []);
-  const network = $derived(option && paymentNetwork(option, account, networks));
+  const choices = $derived(options?.options.filter(o => paymentNetwork(o, account, networks, solana)) ?? []);
+  const network = $derived(option && paymentNetwork(option, account, networks, solana));
   const expiry = $derived(Math.min(info?.expiresAt ?? 0, option?.expiresAt ?? Infinity));
   const now = () => Math.floor(Date.now() / 1000);
   function check(expires = expiry) {
@@ -63,7 +64,8 @@
     void run(async () => {
       const response = await gateway.getPaymentOptions({
         paymentLink: link, includePaymentInfo: true,
-        accounts: networks.filter(n => n.chain > 0).map(n => 'eip155:' + n.chain + ':' + account),
+        accounts: [...networks.filter(n => n.chain > 0).map(n => 'eip155:' + n.chain + ':' + account),
+          ...(solana ? [solanaChain + ':' + solana] : [])],
       });
       if (!alive || !current()) return;
       if (!response.info || !response.paymentId) throw 'Missing payment details.';
@@ -100,7 +102,7 @@
     const required = await gateway.getRequiredPaymentActions(selection());
     check();
     if (!required.length || required.length > 8) throw 'Unsupported payment actions.';
-    actions = required.map(action => paymentCall(action.walletRpc, chain, account));
+    actions = required.map(action => network === onSolana ? solanaPaymentCall(action.walletRpc, solana) : paymentCall(action.walletRpc, chain, account));
     await preview();
   }
   async function preview() {
@@ -111,9 +113,10 @@
     consumed(binding);
     const expires = Math.min(expiry, now() + 120);
     check(expires);
-    const prepared = await request<Review & { details:string }>({
-      kind:'dapp_review', call: { ...actions[index]!, binding, expires },
-    });
+    const call = actions[index]!;
+    const prepared = await request<Review & { details:string }>('chain' in call
+      ? { kind:'dapp_review', call: { ...call, binding, expires } }
+      : { kind:'solana_dapp_review', call: { ...call, binding, expires } });
     check(expires);
     review = { ...prepared, binding, expires };
     await tick();
@@ -130,10 +133,13 @@
     try {
       consumed(item.binding, expiry);
       const answer = await request<string | {hash:string;status:string}>({
-        kind:'dapp_approve', id:item.id, binding:item.binding,
+        kind: 'chain' in actions[index]! ? 'dapp_approve' : 'solana_dapp_approve', id:item.id, binding:item.binding,
       }, pass);
       check();
-      if (actions[index]?.method === 'eth_sendTransaction') {
+      if (actions[index]?.method === 'solana_signTransaction') {
+        // The whole signed payment: the gateway sends it.
+        data.push(solanaResult('solana_signTransaction', answer as unknown as SolanaAnswer).transaction!);
+      } else if (actions[index]?.method === 'eth_sendTransaction') {
         if (typeof answer === 'string' || !['Pending','Confirmed'].includes(answer.status) || !/^0x[0-9a-f]{64}$/i.test(answer.hash))
           throw 'Transaction not confirmed. Check Activity before trying again.';
         data.push(answer.hash);

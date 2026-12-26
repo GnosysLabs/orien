@@ -6,17 +6,17 @@
   import { scanImage } from '../home/qr.ts';
   import { checks, connect, links, macLinks, subscribe, payId } from './client.ts';
   import type { ProfileChallenge } from '../../services/management.ts';
-  import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
+  import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported, requestsSolana, solanaChain, solanaResult, type SolanaAnswer } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { callDetails, say } from './copy.ts';
   import Pay from './Pay.svelte';
-  import { payLink } from './pay.ts';
+  import { payLink, readCode } from './pay.ts';
   import Connections from './Connections.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import X from '@lucide/svelte/icons/x';
 
-  let { walletName, navigate, exit, request, mobile = false, scan, current, passwordRequired = false }: {
+  let { walletName, navigate, exit, request, mobile = false, scan, current, passwordRequired = false, wallets, switchWallet }: {
     walletName?: string;
     navigate: () => void;
     exit?: () => void;
@@ -25,6 +25,8 @@
     mobile?: boolean;
     scan?: () => Promise<string | null>;
     passwordRequired?: boolean;
+    wallets?: { address: string; name: string; icon?: string }[];
+    switchWallet?: (address: string) => void | Promise<void>;
   } = $props();
 
   const words = display();
@@ -57,14 +59,22 @@
   let catalog = $state.raw<Catalog>();
   let address = $derived(catalog?.addresses?.evm ?? '');
   let orien = $derived(catalog?.orien ?? '');
+  let solana = $derived(catalog?.addresses?.solana ?? '');
   let prompt = $state.raw<Prompt>();
   let alive = false;
   let timer: ReturnType<typeof setTimeout>;
-  const chainName = (chain: string) => chain === orienChain ? 'ORIEN' : catalog?.networks.find(n => 'eip155:' + n.chain === chain)?.name ?? chain;
+  const chainName = (chain: string) => chain === orienChain ? 'ORIEN' : chain === solanaChain ? 'Solana' : catalog?.networks.find(n => 'eip155:' + n.chain === chain)?.name ?? chain;
   const evmPermissions: Record<string, string> = {
     personal_sign: 'Sign messages', eth_signTypedData_v4: 'Sign typed data',
     eth_sendTransaction: 'Send transactions', wallet_switchEthereumChain: 'Switch networks',
   };
+  const solanaPermissions: Record<string, string> = {
+    solana_signMessage: 'Sign messages', solana_signTransaction: 'Sign transactions', solana_signAndSendTransaction: 'Send transactions',
+  };
+  // Whose account a website's request on this network is for.
+  const accountOn = (chain: string) => chain === orienChain ? orien : chain === solanaChain ? solana : address;
+  const accountOf = (p: Prompt) => p.type === 'proposal'
+    ? p.approved.orien ? orien : p.approved.eip155 ? address : solana : accountOn(p.item.params.chainId);
   function valid() {
     if (!alive || !current()) throw 'The wallet changed or locked.';
   }
@@ -103,7 +113,7 @@
   }
   function connected(client: IWalletKit) {
     return Object.values(client.getActiveSessions()).filter(session =>
-      sessionMatches(session.namespaces, orien, address));
+      sessionMatches(session.namespaces, orien, address, solana));
   }
   async function init() {
     const data = await request<Catalog>({ kind: 'catalog' });
@@ -151,22 +161,19 @@
     return leave;
   }
   async function pair(input: string, payOnly = false) {
-    const payment = payLink(input);
-    if (payment) {
+    const code = readCode(input, payOnly);
+    if ('pay' in code) {
       if (!payId || !kit?.pay) throw 'WalletConnect Pay is not enabled in this build.';
       if (!address || !managing) throw 'Verify your account before paying.';
       uri = '';
-      checkout = payment;
+      checkout = code.pay;
       return;
     }
-    if (payOnly) throw 'Scan or paste a WalletConnect Pay link.';
-    const value = pairing(input);
-    if (!value) throw 'Paste a new WalletConnect link.';
     await init();
     uri = '';
     clearTimeout(timer);
     note = 'Waiting for the app to request a connection…';
-    await kit!.pair({ uri: value });
+    await kit!.pair({ uri: code.pair });
     timer = setTimeout(() => {
       if (!prompt && note.startsWith('Waiting')) note = 'No request received. Try a fresh link from the app.';
     }, 45000);
@@ -215,7 +222,7 @@
   }
   function validate(item: Pending, account: string) {
     const session = kit!.getActiveSessions()[item.topic];
-    if (!session || !sessionMatches(session.namespaces, orien, address)) throw expired;
+    if (!session || !sessionMatches(session.namespaces, orien, address, solana)) throw expired;
     authorized(session, account, item.params.chainId, item.params.request.method);
     return site(session!.peer.metadata.url, item.verifyContext);
   }
@@ -257,8 +264,8 @@
     note = '';
     if (!catalog) return;
     const native = proposal ? !!orien && requestsOrien(proposal) : item?.params.chainId === orienChain;
-    if ((proposal ? requestsEvm(proposal) : !native) && !address) return;
-    const account = native ? orien : address;
+    if ((proposal ? requestsEvm(proposal) || requestsSolana(proposal) : !native) && !address) return;
+    const account = accountOn(item?.params.chainId ?? '');
     const chains = catalog.networks;
     void run(async () => {
       try {
@@ -267,15 +274,16 @@
           const verified = checks.get(proposal.id);
           if (!verified) throw 'Reconnect using a fresh QR code to verify the website.';
           const peer = site(proposal.proposer.metadata.url, verified);
-          const approved = namespaces(proposal, chains, address, orien);
+          const approved = namespaces(proposal, chains, address, orien, solana);
           if (approved.orien?.methods.includes(linkMethod)) checkLinkSite(peer);
-          prompt = { ...peer, type: 'proposal', address: account, approved, proposal, expires: proposal.expiryTimestamp };
+          prompt = { ...peer, type: 'proposal', address: approved.orien ? orien : approved.eip155 ? address : solana, approved, proposal, expires: proposal.expiryTimestamp };
         } else if (item) {
           const peer = validate(item, account);
           const { chainId, request: rpc } = item.params;
           const binding = item.topic + ':' + item.id;
           const net = chains.find(n => n.chain > 0 && chainId === 'eip155:' + n.chain);
-          if (!native && !net) throw unsupported;
+          const sol = chainId === solanaChain;
+          if (!native && !sol && !net) throw unsupported;
           consumed(binding);
           const expires = Math.min(kit!.getActiveSessions()[item.topic]!.expiry,
             rpc.expiryTimestamp ?? Math.floor(Date.now()/1000) + 300, Math.floor(Date.now()/1000) + 120);
@@ -303,6 +311,13 @@
             valid();
             if (signIn.origin !== peer.origin || signIn.account !== account || signIn.nonce !== challenge.nonce) throw expired;
             prompt = { ...peer, type:'request', network:'Orien', address:account, item, binding, signIn, expires };
+          } else if (sol) {
+            note = 'Checking the request…';
+            const review = await request<Prepared>({ kind:'solana_dapp_review', call:{
+              method: rpc.method, origin: peer.origin, params: rpc.params, account, binding, expires,
+            }});
+            valid();
+            prompt = { ...peer, type:'request', network:'Solana', address:account, item, binding, review, expires };
           } else if (net) {
             let review: Prepared | undefined;
             let target: number | undefined;
@@ -337,11 +352,10 @@
     const pass = password;
     password = '';
     void run(async () => {
-      const native = p.type === 'proposal' ? !!p.approved.orien : p.item.params.chainId === orienChain;
-      if (!active(p) || p.address !== (native ? orien : address)) throw expired;
+      if (!active(p) || p.address !== accountOf(p)) throw expired;
       if (p.type === 'proposal') {
         const id = p.proposal.id;
-        if (approve && !sessionMatches(p.approved, orien, address)) throw expired;
+        if (approve && !sessionMatches(p.approved, orien, address, solana)) throw expired;
         if (approve) await kit!.approveSession({id, namespaces:p.approved});
         else await kit!.rejectSession({id,reason});
         checks.delete(id);
@@ -414,9 +428,11 @@
           consumed(p.binding,kit!.getActiveSessions()[p.item.topic]!.expiry);
           let result;
           try {
-            const answer = await authenticate<string | {hash:string;status:string}>({kind:'dapp_approve',id:p.review.id,binding:p.binding},pass);
+            const onSolana = p.item.params.chainId === solanaChain;
+            const answer = await authenticate<string | {hash:string;status:string}>({kind:onSolana ? 'solana_dapp_approve' : 'dapp_approve',id:p.review.id,binding:p.binding},pass);
             valid();
-            if (typeof answer === 'string') result = answer;
+            if (onSolana) result = solanaResult(p.item.params.request.method, answer as SolanaAnswer);
+            else if (typeof answer === 'string') result = answer;
             else if (answer.status === 'Pending') result = answer.hash;
             else throw 'Broadcast not confirmed. Check Activity before trying again. ' + answer.hash;
           } catch (e) {
@@ -458,7 +474,7 @@
 
 {#snippet management(menu?: Snippet, banner?: Snippet<[boolean?, boolean?]>)}
   <Connections {menu} {banner} {mobile} {walletName} legacy={!!exit} {visit}
-    {address} {orien} {sessions} {icon} {chainName} ready={!!catalog && !!kit} {busy}
+    {address} {orien} {solana} {wallets} {switchWallet} {sessions} {icon} {chainName} ready={!!catalog && !!kit} {busy}
     error={open ? '' : error} note={open ? '' : note} {passwordRequired}
     verify={pass => run(() => unlock(pass))} retry={() => run(init)}
     canPay={!!address && !!payId && !!kit?.pay} proposing={prompt?.type === 'proposal' || !!checkout} camera={!!scan} {scanCode} bind:uri submit={payOnly => run(() => pair(uri, payOnly))} {disconnect}/>
@@ -474,7 +490,7 @@
 {/if}
 
 {#if checkout && kit && catalog && address}
-  <Pay bind:this={pay} gateway={kit.pay} link={checkout} networks={catalog.networks} account={address}
+  <Pay bind:this={pay} gateway={kit.pay} link={checkout} networks={catalog.networks} account={address} {solana}
     {current} {request} {passwordRequired} {consumed} close={() => { checkout = ''; void tick().then(refresh); }}/>
 {/if}
 
@@ -494,7 +510,10 @@
       {#if prompt.verified}<small>{t('Domain matched by WalletConnect Verify')}</small>
       {:else}<p class="wc-warning">{t('Unverified website. Only continue if you recognize this exact domain.')}</p>{/if}
       {#if prompt.type === 'proposal'}
-        {#if prompt.approved.orien && prompt.approved.eip155}
+        {#if walletName}<small>{t('Wallet')}</small><p><bdi>{walletName}</bdi></p>{/if}
+        {#if prompt.approved.solana && (prompt.approved.orien || prompt.approved.eip155)}
+          <p class="wc-warning">{t('This website will know these addresses belong to you.')}</p>
+        {:else if prompt.approved.orien && prompt.approved.eip155}
           <p class="wc-warning">{t('This website will know both addresses belong to you.')}</p>
         {/if}
         <small>{t('Requested networks')}</small><p>{sessionChains(prompt.approved).map(chainName).join(' · ')}</p>
@@ -505,6 +524,10 @@
           {/if}
           <p>{join(t('This app can see your ORIEN address.'), prompt.approved.orien.methods.includes(signInMethod) && t('It can request sign-ins.'),
             prompt.approved.orien.methods.includes(paymentMethod) ? t('It can request ORN payments.') : t('It cannot request ORN payments.'))}</p>
+        {/if}
+        {#if prompt.approved.solana}
+          <small>{t('Solana account')}</small><code>{solana}</code>
+          <small>{t('Solana permissions')}</small><p>{prompt.approved.solana.methods.map(m => tr(solanaPermissions[m] ?? m)).join(' · ') || t('View account')}</p>
         {/if}
         {#if prompt.approved.eip155}
           <small>{t('EVM account')}</small><code>{address}</code>

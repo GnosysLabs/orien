@@ -114,7 +114,10 @@ pub async fn chain_request(
             return Err("The wallet changed.".into());
         }
         let mobile_dapp = match &request {
-            Request::DappReview { .. } | Request::DappApprove { .. } => cfg!(target_os = "ios"),
+            Request::DappReview { .. }
+            | Request::DappApprove { .. }
+            | Request::SolanaDappReview { .. }
+            | Request::SolanaDappApprove { .. } => cfg!(target_os = "ios"),
             #[cfg(feature = "native-walletconnect")]
             Request::OrienApprove { .. } | Request::OrienLinkApprove { .. } => cfg!(mobile),
             _ => false,

@@ -10,7 +10,7 @@ const other: Record<string, string> = {
   image: 'No WalletConnect QR code found in this image.',
   'password: needed': 'Could not unlock this wallet. Check your password.',
 };
-const unconfirmed = /^(Broadcast not confirmed\. Check Activity before trying again\.) (0x[0-9a-f]+)$/i;
+const unconfirmed = /^(Broadcast not confirmed\. Check Activity before trying again\.) (0x[0-9a-f]+|[1-9A-HJ-NP-Za-km-z]{64,88})$/i;
 
 /** An error or a notice, as the reader reads it. */
 export function say(text: string, { tr }: Words) {
@@ -18,7 +18,7 @@ export function say(text: string, { tr }: Words) {
   return sent ? tr(sent[1]!) + ' ' + sent[2] : tr(other[text] ?? text);
 }
 
-// What `describe` in src/chains/evm/dapp.rs writes about a decoded contract call, a line each.
+// What `describe` in src/chains/evm/dapp.rs and `details` in src/chains/solana.rs write about a decoded contract call, a line each.
 // Every value it puts in is an address, a number or a coin's symbol.
 const lines: [RegExp, Template][] = [
   [/^Send (.+) to$/, 'Send {0} to'],
@@ -37,6 +37,13 @@ const lines: [RegExp, Template][] = [
   [/^Native value (.+)$/, 'Native value {0}'],
   [/^Selector (0x\w+)$/, 'Selector {0}'],
   [/^(\d+) raw units$/, '{0} raw units'],
+  [/^You pay (.+)$/, 'You pay {0}'],
+  [/^You receive (.+)$/, 'You receive {0}'],
+  [/^To ([1-9A-HJ-NP-Za-km-z]{32,44})$/, 'To {0}'],
+  [/^Token ([1-9A-HJ-NP-Za-km-z]{32,44})$/, 'Token {0}'],
+  [/^Program ([1-9A-HJ-NP-Za-km-z]{32,44})$/, 'Program {0}'],
+  [/^Opens a token account\. Deposit (.+)$/, 'Opens a token account. Deposit {0}'],
+  [/^Memo (.+)$/, 'Memo {0}'],
 ];
 
 /** A decoded contract call. Never for a message to sign: that is shown exactly as it is signed. */

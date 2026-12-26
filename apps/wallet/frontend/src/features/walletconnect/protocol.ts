@@ -45,6 +45,10 @@ export const paymentMethod = 'orien_sendTransaction';
 export const linkMethod = 'orien_linkProfile';
 const nativeMethods = [signInMethod, paymentMethod, linkMethod];
 const orienAccount = /^[0-9a-f]{64}$/;
+// Solana mainnet, by its genesis hash. A checkout paid in Solana USDC or USDT uses this one.
+export const solanaChain = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+export const solanaMethods = ['solana_signTransaction', 'solana_signAndSendTransaction', 'solana_signMessage'];
+const solanaAccount = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 function requested(proposal: ProposalTypes.Struct) {
   return Object.keys(proposal.requiredNamespaces).length ? proposal.requiredNamespaces : proposal.optionalNamespaces ?? {};
 }
@@ -55,14 +59,23 @@ export function requestsOrien(proposal: ProposalTypes.Struct) {
       (Array.isArray(ns.methods) && ns.methods.some(method => nativeMethods.includes(method)))));
 }
 
-export function requestsEvm(proposal: ProposalTypes.Struct) {
-  return !requestsOrien(proposal) || Object.keys(requested(proposal))
-    .some(key => key === 'eip155' || key.startsWith('eip155:'));
+const names = (ns: Record<string, unknown> | undefined, name: string) =>
+  Object.keys(ns ?? {}).some(key => key === name || key.startsWith(name + ':'));
+
+// Websites often require an Ethereum network and offer Solana as an extra.
+export function requestsSolana(proposal: ProposalTypes.Struct) {
+  return names(proposal.requiredNamespaces, 'solana') || names(proposal.optionalNamespaces, 'solana');
 }
 
-export function sessionMatches(ns: SessionTypes.Namespaces, account: string, address: string) {
+export function requestsEvm(proposal: ProposalTypes.Struct) {
+  return names(requested(proposal), 'eip155') || !(requestsOrien(proposal) || requestsSolana(proposal));
+}
+
+export function sessionMatches(ns: SessionTypes.Namespaces, account: string, address: string, solana = '') {
   const keys = Object.keys(ns);
-  return keys.length > 0 && keys.every(key => key === 'orien' || key === 'eip155')
+  return keys.length > 0 && keys.every(key => key === 'orien' || key === 'eip155' || key === 'solana')
+    && (!ns.solana || (solanaAccount.test(solana) && ns.solana.accounts.length === 1
+      && ns.solana.accounts[0] === solanaChain + ':' + solana))
     && (!ns.orien || (orienAccount.test(account) && ns.orien.accounts.length === 1
       && ns.orien.accounts[0] === orienChain + ':' + account))
     && (!ns.eip155 || (!!address && ns.eip155.accounts.length > 0
@@ -70,12 +83,12 @@ export function sessionMatches(ns: SessionTypes.Namespaces, account: string, add
 }
 
 export function sessionChains(ns: SessionTypes.Namespaces) {
-  return [...new Set([...(ns.orien?.accounts ?? []), ...(ns.eip155?.accounts ?? [])]
+  return [...new Set([...(ns.orien?.accounts ?? []), ...(ns.solana?.accounts ?? []), ...(ns.eip155?.accounts ?? [])]
     .map(id => id.split(':').slice(0, 2).join(':')))];
 }
 
 export function nativeNamespace(proposal: ProposalTypes.Struct, account: string) {
-  if (!requestsOrien(proposal) || requestsEvm(proposal)) throw unsupported;
+  if (!requestsOrien(proposal) || requestsEvm(proposal) || requestsSolana(proposal)) throw unsupported;
   return namespaces(proposal, [], '', account);
 }
 
@@ -121,18 +134,22 @@ export function nativePayment(params: unknown, account: string, peer: ReturnType
   return { account, origin: peer.origin, to: data.to, amount: data.amount };
 }
 
-export function namespaces(proposal: ProposalTypes.Struct, networks: Network[], address: string, account = '') {
+export function namespaces(proposal: ProposalTypes.Struct, networks: Network[], address: string, account = '', solana = '') {
   const chains = networks.filter(n => n.chain > 0).map(n => 'eip155:' + n.chain);
   const evm = requestsEvm(proposal);
+  const sol = requestsSolana(proposal) && solanaAccount.test(solana);
   const native = requestsOrien(proposal) && (!!account || !evm || Object.keys(proposal.requiredNamespaces).length > 0);
   if ((native && !orienAccount.test(account)) || (evm && !address)) throw unsupported;
   try {
     const approved = buildApprovedNamespaces({ proposal, supportedNamespaces: {
       ...(native ? { orien: { chains: [orienChain], accounts: [orienChain + ':' + account], methods: nativeMethods, events: [] } } : {}),
+      ...(sol ? { solana: { chains: [solanaChain], accounts: [solanaChain + ':' + solana], methods: solanaMethods, events: [] } } : {}),
       ...(evm ? { eip155: { chains, accounts: chains.map(c => c + ':' + address), methods: [...methods], events: ['accountsChanged', 'chainChanged'] } } : {}),
     } });
-    const {orien, eip155} = approved;
-    if (!sessionMatches(approved, account, address) || !!orien !== native || !!eip155 !== evm ||
+    const {orien, eip155, solana: solanaNs} = approved;
+    // One of several offered networks can be missing, never all of them. The library checks what is required.
+    if (!sessionMatches(approved, account, address, solana) || !!orien !== native || (!!eip155 !== evm && !solanaNs) || (!!solanaNs && !sol) ||
+        (solanaNs && (solanaNs.chains?.some(c => c !== solanaChain) || solanaNs.events.length || solanaNs.methods.some(m => !solanaMethods.includes(m)))) ||
         (orien && (orien.chains?.some(c => c !== orienChain) || orien.events.length || orien.methods.some(m => !nativeMethods.includes(m)))) ||
         (eip155 && (!eip155.methods.every(m => methods.includes(m)) ||
           !eip155.accounts.every(a => chains.some(c => a === c + ':' + address))))) throw unsupported;
@@ -149,6 +166,13 @@ export function authorized(session: Pick<SessionTypes.Struct, 'expiry' | 'namesp
       !nativeMethods.includes(method) || !native.methods.includes(method)) throw unsupported;
     return;
   }
+  if (chain === solanaChain) {
+    const ns = session.namespaces.solana;
+    if (!solanaAccount.test(address) || ns?.accounts.length !== 1 || ns.accounts[0] !== chain + ':' + address)
+      throw 'This wallet or network is not connected to the app.';
+    if (!solanaMethods.includes(method) || !ns.methods.includes(method)) throw unsupported;
+    return;
+  }
   if (!chain.startsWith('eip155:')) throw unsupported;
   const ns = session.namespaces.eip155;
   if (!ns?.accounts.includes(chain + ':' + address)) throw 'This wallet or network is not connected to the app.';
@@ -161,4 +185,19 @@ export function switchTarget(params: unknown, networks: Network[]) {
     networks.find(n => n.chain > 0 && n.chain === Number(value));
   if (!target) throw unsupported;
   return target;
+}
+
+export type SolanaAnswer = { signature: string; transaction?: string } | { hash: string; status: string };
+// What the website gets back for an approved Solana request.
+export function solanaResult(method: string, answer: SolanaAnswer): { signature: string; transaction?: string } {
+  const base58 = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
+  if (method === 'solana_signAndSendTransaction') {
+    if (!('hash' in answer) || !base58.test(answer.hash)) throw unsupported;
+    if (answer.status !== 'Pending') throw 'Broadcast not confirmed. Check Activity before trying again. ' + answer.hash;
+    return { signature: answer.hash };
+  }
+  if (!('signature' in answer) || !base58.test(answer.signature)) throw unsupported;
+  if (method === 'solana_signMessage') return { signature: answer.signature };
+  if (method !== 'solana_signTransaction' || !answer.transaction) throw unsupported;
+  return { signature: answer.signature, transaction: answer.transaction };
 }

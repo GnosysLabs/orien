@@ -10,19 +10,22 @@
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import Clipboard from '@lucide/svelte/icons/clipboard';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import Check from '@lucide/svelte/icons/check';
   import { sessionChains } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import license from './LICENSE.md?raw';
   import { display } from '../../preferences.svelte.ts';
   import { say } from './copy.ts';
 
-  let { menu, banner, walletName, mobile, legacy, visit, sessions, icon, chainName, address, orien, busy, ready,
+  let { menu, banner, walletName, mobile, legacy, visit, sessions, icon, chainName, address, orien, solana, busy, ready,
+    wallets = [], switchWallet, switching = false,
     error, note, canPay, proposing, camera, scanCode, uri = $bindable(), submit, disconnect, passwordRequired, verify, retry }: {
     menu?: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     mobile: boolean; legacy: boolean; walletName?: string;
     visit: () => () => void;
     icon: (session: SessionTypes.Struct) => Promise<string | null>;
-    sessions: SessionTypes.Struct[]; chainName: (id: string) => string; address: string; orien: string;
+    sessions: SessionTypes.Struct[]; chainName: (id: string) => string; address: string; orien: string; solana: string;
+    wallets?: { address: string; name: string; icon?: string }[]; switchWallet?: (address: string) => void | Promise<void>; switching?: boolean;
     busy: boolean; ready: boolean; error: string; note: string;
     canPay: boolean; proposing: boolean; camera: boolean; scanCode: (payOnly: boolean, image?: File) => void; uri: string; submit: (payOnly: boolean) => void;
     disconnect: (topic: string) => void; passwordRequired: boolean;
@@ -38,6 +41,8 @@
   $effect(() => {
     if (proposing) { adding = pasting = payOnly = false; uri = ''; }
   });
+  // A pasted connect link connects, whichever button opened the box.
+  const paying = $derived(uri.trim().startsWith('https://pay.walletconnect.com/') || (payOnly && !uri.trim().startsWith('wc:')));
   let password = $state('');
   let file = $state<HTMLInputElement>();
   let input = $state<HTMLInputElement>();
@@ -46,9 +51,36 @@
   let terms: HTMLDetailsElement;
   const date = $derived(new Intl.DateTimeFormat(settings.language, { month: 'short', day: 'numeric', year: 'numeric' }));
   const dots: Record<string, string> = {
-    'orien:mainnet': '#85dacf', 'eip155:1': '#879aff', 'eip155:137': '#a071f2', 'eip155:42161': '#31a6ed', 'eip155:10': '#fd5462',
+    'orien:mainnet': '#85dacf', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': '#9945ff', 'eip155:1': '#879aff', 'eip155:137': '#a071f2', 'eip155:42161': '#31a6ed', 'eip155:10': '#fd5462',
     'eip155:8453': '#337aff', 'eip155:56': '#efbc34', 'eip155:43114': '#e94a56',
   };
+  // The account websites see on each network. A wallet's ORN address is not what most of them use.
+  const accounts = $derived(([['Solana', solana, 4], [t('Ethereum networks'), address, 6], ['Orien', orien, 6]] as const).filter(([, account]) => account));
+  const short = (account: string, start: number) => account.slice(0, start) + '…' + account.slice(-4);
+  const held = $derived(wallets.find(w => w.address === orien)
+    ?? (orien ? undefined : [wallets.filter(w => w.name === walletName)].find(same => same.length === 1)?.[0]));
+  const owner = $derived(walletName || held?.name || t('Your wallet'));
+  let choosing = $state(false);
+  let moving = $state(false);
+  let problem = $state('');
+  let chooser = $state<HTMLButtonElement>();
+  async function choose(next: string) {
+    choosing = false;
+    if (next === orien || !switchWallet) { chooser?.focus(); return; }
+    problem = '';
+    moving = true;
+    try { await switchWallet(next); }
+    catch (e) { problem = typeof e === 'string' ? e : 'The wallet changed or locked.'; }
+    finally { moving = false; }
+  }
+  function closeWallets(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !choosing) return;
+    // Only the list closes: the app's own Escape would leave this screen.
+    event.preventDefault();
+    event.stopPropagation();
+    choosing = false;
+    chooser?.focus();
+  }
   function togglePairing() {
     adding = !(adding || uri);
     payOnly = pasting = false;
@@ -72,6 +104,10 @@
   </form>
 {/snippet}
 
+{#snippet face(icon?: string)}
+  <span class="wc-face" aria-hidden="true">{#if icon}{icon}{:else}<Wallet size={16}/>{/if}</span>
+{/snippet}
+
 <div class="wc-page" class:mobile class:legacy data-no-i18n>
   {#if !legacy}
     <div class="wc-toolbar" data-tauri-drag-region>
@@ -86,9 +122,31 @@
         <div class="wc-owner">
           {#if !legacy}<h1><ConnectMark size={30}/>WalletConnect</h1>{/if}
           <div class="wc-account">
-            <Wallet size={16}/><span>{walletName || t('Your wallet')}</span>
-            {#if orien}<code>ORN {orien.slice(0,6)}…{orien.slice(-4)}</code>
-            {:else if address}<code>{address.slice(0,6)}…{address.slice(-4)}</code>{/if}
+            {#if wallets.length > 1 && switchWallet}
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div class="wc-switch" onkeydown={closeWallets}>
+                <button class="wc-wallet" bind:this={chooser} disabled={moving || switching} aria-busy={moving || switching}
+                  aria-label={t('Switch wallets') + ': ' + owner} aria-expanded={choosing} onclick={() => choosing = !choosing}>
+                  {@render face(held?.icon)}<bdi>{owner}</bdi><ChevronDown size={16}/>
+                </button>
+                {#if choosing}
+                  <ul class="wc-wallets" aria-label={t('Your wallets')}>
+                    {#each wallets as wallet (wallet.address)}
+                      <li><button aria-current={wallet.address === held?.address ? 'true' : undefined} onclick={() => choose(wallet.address)}>
+                        {@render face(wallet.icon)}<bdi>{wallet.name}</bdi>
+                        {#if wallets.some(w => w.address !== wallet.address && w.name === wallet.name)}<code>{short(wallet.address, 6)}</code>{/if}
+                        {#if wallet.address === held?.address}<Check size={16}/>{/if}
+                      </button></li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
+            {:else}
+              <div class="wc-wallet">{@render face(held?.icon)}<bdi>{owner}</bdi></div>
+            {/if}
+            {#if accounts.length}
+              <dl>{#each accounts as [network, account, start]}<div><dt>{network}</dt><dd><code>{short(account, start)}</code></dd></div>{/each}</dl>
+            {/if}
           </div>
         </div>
         {#if (address || orien) && ready}
@@ -103,6 +161,7 @@
         {/if}
       </div>
 
+      {#if problem}<p class="wc-alert" role="alert">{say(problem, words)}</p>{/if}
       {#if error}<p class="wc-alert" role="alert">{say(error, words)}</p>{/if}
       {#if note}<p class="wc-note" role="status">{say(note, words)}</p>{/if}
       {#if !ready}
@@ -130,7 +189,7 @@
               <form onsubmit={event => { event.preventDefault(); submit(payOnly); }}>
                 <input type="password" placeholder={payOnly ? t('Paste payment link') : t('Paste wc: link')} aria-label={t('WalletConnect link')} autocomplete="off"
                   autocapitalize="off" spellcheck="false" bind:this={input} bind:value={uri}/>
-                <button class="wc-add" disabled={busy || !uri.trim()}>{payOnly || uri.startsWith('https://pay.walletconnect.com/') ? t('Review') : t('Connect')}</button>
+                <button class="wc-add" disabled={busy || !uri.trim()}>{paying ? t('Review') : t('Connect')}</button>
               </form>
             {/if}
           </div>
@@ -176,6 +235,7 @@
                 </div>
                 {#if session.namespaces.orien}<small>{t('ORIEN account')}</small><code>{orien}</code>{/if}
                 {#if session.namespaces.eip155}<small>{t('EVM account')}</small><code>{address}</code>{/if}
+                {#if session.namespaces.solana}<small>{t('Solana account')}</small><code>{solana}</code>{/if}
                 {#if confirming === session.topic}
                   <p>{join(format('Disconnect from {0}?', domain), !!session.namespaces.eip155 && t('Existing token approvals will remain active.'))}</p>
                   <div class="wc-options">
@@ -193,7 +253,7 @@
         {/each}
         {#if !address}
           <details>
-            <summary><Layers size={16}/>{t('Ethereum networks and Pay')}<ChevronDown size={15}/></summary>
+            <summary><Layers size={16}/>{t('Solana, Ethereum and Pay')}<ChevronDown size={15}/></summary>
             {@render verifyEvm()}
           </details>
         {/if}
@@ -229,19 +289,34 @@
   .legacy { height:auto; flex:1 0 auto; }
   .legacy .wc-scroll { overflow:visible; }
   .legacy .wc-body { padding:0; }
-  .wc-heading, h1, h2, .wc-account, button, .wc-meta, .wc-meta span, .wc-chains, .wc-chains span,
+  .wc-heading, h1, h2, .wc-wallet, button, .wc-meta, .wc-meta span, .wc-chains, .wc-chains span,
   .wc-state, summary { display:flex; align-items:center; gap:9px; }
   .wc-heading { justify-content:space-between; align-items:start; gap:16px; margin:0 0 30px; }
-  .wc-owner { min-width:0; }
+  .wc-owner { min-width:0; flex:1; }
   .wc-page h1 { font:670 25px/1.25 system-ui; margin:0 0 12px; letter-spacing:-.8px; }
   .wc-page h2 { font:620 17px/1.3 system-ui; letter-spacing:-.3px; margin:0 0 14px; }
   .wc-page h2 span { font:550 12px/1.5 system-ui; border-radius:20px; background:var(--wc-chip); padding:2px 8px; color:var(--dim); }
-  .wc-account { gap:7px; color:var(--dim); font-size:13px; }
-  .wc-account span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .wc-account code { flex:none; }
   .wc-page :global(svg) { flex:none; }
   h1 :global(svg), .wc-empty :global(svg), summary :global(svg:first-child) { color:var(--wc-brand); }
   .wc-page code { font:13px/1.5 ui-monospace,monospace; direction:ltr; user-select:text; -webkit-user-select:text; }
+  .wc-switch { min-width:0; }
+  .wc-wallet { width:fit-content; max-width:100%; font-weight:600; font-size:15px; }
+  .wc-page button.wc-wallet { min-height:40px; padding:7px 13px; font-size:15px; }
+  .wc-account bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wc-face { flex:none; width:20px; display:grid; place-items:center; color:var(--dim); font-size:16px; line-height:1; }
+  .wc-wallet[aria-expanded=true] :global(svg:last-child) { transform:rotate(180deg); }
+  .wc-wallets {
+    list-style:none; margin:8px 0 0; padding:5px; max-width:380px; max-height:min(330px,46vh); overflow-y:auto; overscroll-behavior:contain;
+    background:var(--wc-card); border:1px solid var(--line); border-radius:15px;
+  }
+  .wc-page .wc-wallets button { width:100%; min-height:44px; padding:8px 11px; background:transparent; border-radius:10px; justify-content:start; text-align:start; }
+  .wc-page .wc-wallets button[aria-current] { background:var(--wc-chip); }
+  .wc-wallets bdi { margin-right:auto; }
+  .wc-wallets code { flex:none; font-size:12px; color:var(--dim); }
+  .wc-account dl { display:grid; gap:4px; margin:12px 0 0; width:fit-content; max-width:100%; font-size:13px; color:var(--dim); }
+  .wc-account dl div { display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:18px; }
+  .wc-account dd { margin:0; }
+  .wc-account dd code { white-space:nowrap; color:var(--ink); }
   .wc-page p { margin:0 0 14px; font-size:14px; line-height:1.5; color:var(--dim); }
   .wc-page small { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
   .wc-page button, summary {
@@ -297,7 +372,10 @@
   @container (max-width:585px) {
     .wc-heading { flex-direction:column; align-items:stretch; gap:18px; }
     .wc-page .wc-launch button { flex:1 0 auto; }
-    .wc-account, h1 { justify-content:center; }
+    h1 { justify-content:center; }
+    .wc-page .wc-wallet { margin-inline:auto; }
+    .wc-wallets { max-width:none; }
+    .wc-account dl { margin-inline:auto; }
     .wc-page h1 { font-size:21px; }
     .wc-page button { min-height:44px; }
     .wc-page button.wc-row { padding:16px 13px; gap:9px; }

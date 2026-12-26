@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  // The wallet chosen on the WalletConnect screen: the app starts over for it, back on that screen.
+  let connecting = '';
+</script>
+
 <script lang="ts">
   import type { TransferTarget } from '../../services/portfolio.ts';
   import CurrencyTabs from '../home/CurrencyTabs.svelte';
@@ -88,6 +93,17 @@
   const owner = $derived(snapshot.overview.address);
   const account = $derived(snapshot.wallets?.find(w => w.address === owner));
   const canSwitch = $derived(!!controls && !!account && !settings.hidden);
+  // WalletConnect's own list of wallets switches them the way the wallet menu does.
+  const connectWallets = $derived((snapshot.wallets ?? []).map(({ address, name, icon }) => ({ address, name, icon: icon ?? undefined })));
+  function connectAs(address: string) {
+    if (address === snapshot.overview.address) return;
+    connecting = address;
+    haptic();
+    controls?.choose(address);
+  }
+  const reconnect = connecting === untrack(() => snapshot.overview.address);
+  connecting = '';
+  onMount(() => { if (reconnect) wc?.manage(); });
   let unit = $state<Unit>('ORN');
   const choices = $derived<Asset[]>([
     { unit: 'ORN', balance: snapshot.overview.balance, entries: snapshot.entries },
@@ -371,7 +387,7 @@
 {#if controls?.portfolio && !settings.hidden}
   {#key owner}
     {@const selected = owner}
-    <WalletConnect bind:this={wc} mobile walletName={snapshot.walletName} navigate={() => chooseTab('WalletConnect')} current={() => !settings.hidden && owner === selected}
+    <WalletConnect bind:this={wc} mobile walletName={snapshot.walletName} wallets={connectWallets} switchWallet={canSwitch && !sending ? connectAs : undefined} navigate={() => chooseTab('WalletConnect')} current={() => !settings.hidden && owner === selected}
       request={data => controls!.portfolio!.request(selected, data)}/>
   {/key}
 {/if}
