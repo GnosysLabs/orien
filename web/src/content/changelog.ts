@@ -28,6 +28,21 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-26',
     products: ['wallet'],
+    version: '2.9.5',
+    title: 'Full mining speed on Windows, and website checkouts paid from Solana',
+    changes: [
+      'On Windows, the wallet mines at the same speed as the command line. The mining code in the app had been built without optimization, so Windows PCs mined slower than they should, fast processors most of all. Update, and it mines at full speed. There is nothing to set.',
+      'With WalletConnect, you can pay a website’s checkout in USDC or USDT on Solana. Before, websites only saw your Ethereum address, so a checkout could say Insufficient funds when your coins were on Solana.',
+      'Before you approve a Solana payment from a website, the wallet has Solana test it, and shows what you pay and what you receive. It refuses requests that would give someone else control of your coins.',
+      'The WalletConnect screen shows the address each network uses, and you can switch wallets there.',
+      'Pay and Connect app each take either kind of WalletConnect code.',
+      'On the Exchange, the price chart’s lowest label is no longer a long row of zeros, and the current price no longer covers the label next to it. The pictures you share have the same fixes.',
+      'The chart’s last candle and the 24h change agree with the latest trade.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    products: ['wallet'],
     version: '2.9.4',
     title: 'Jump back to where you left the group chat, and the right times in Activity',
     changes: [
