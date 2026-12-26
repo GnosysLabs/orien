@@ -2,8 +2,8 @@
 
 import { BadgeRow } from '@/components/market/Badges'
 import { WalletNetworkGlyph } from '@/components/WalletNetworkGlyph'
-import { useEffect, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Pickaxe, RotateCcw, Unlock, Landmark, KeyRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pickaxe, RotateCcw, Unlock, Landmark, KeyRound } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
 import { Avatar } from '@/components/market/Avatar'
 import { profileHref } from '@/lib/market'
@@ -36,6 +36,44 @@ const KINDS: Record<Entry['kind'], { label: string; to?: string; icon: typeof Pi
   unstaked: { label: 'Stake returned', icon: Unlock },
 }
 
+/** How much of a wallet's activity one page lists. */
+const PER_PAGE = 25
+
+/** The page in the address bar, so a reload or the back button returns to it. */
+function openedPage(): number {
+  const page = Number(new URLSearchParams(window.location.search).get('page'))
+  return Number.isInteger(page) && page > 0 ? page : 1
+}
+
+function rememberPage(page: number) {
+  const url = new URL(window.location.href)
+  if (page > 1) url.searchParams.set('page', String(page))
+  else url.searchParams.delete('page')
+  window.history.replaceState(null, '', url)
+}
+
+const TURN =
+  'flex h-10 items-center gap-1 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink transition hover:border-pearl disabled:pointer-events-none disabled:opacity-40'
+
+/** Which entries are showing, and the way to the pages either side. */
+function Pager({ page, pages, total, onTurn }: { page: number; pages: number; total: number; onTurn: (page: number) => void }) {
+  return (
+    <nav aria-label="Activity pages" className="flex items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-6">
+      <span className="num text-sm text-muted">
+        {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, total)} of {total}
+      </span>
+      <span className="flex gap-2">
+        <button type="button" disabled={page === 1} onClick={() => onTurn(page - 1)} className={`${TURN} pr-4`}>
+          <ChevronLeft className="h-4 w-4" aria-hidden /> Newer
+        </button>
+        <button type="button" disabled={page === pages} onClick={() => onTurn(page + 1)} className={`${TURN} pl-4`}>
+          Older <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+      </span>
+    </nav>
+  )
+}
+
 function Who({ address, names }: { address: string; names: Record<string, WalletProfile> }) {
   const profile = address ? officialProfile(address) ?? names[address] : undefined
   return (
@@ -52,6 +90,9 @@ export function AddressView() {
   const [info, setInfo] = useState<AddressInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [names, setNames] = useState<Record<string, WalletProfile>>({})
+  const [asked, setAsked] = useState(1)
+  useEffect(() => setAsked(openedPage()), [])
+  const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (address === null) return
@@ -64,16 +105,38 @@ export function AddressView() {
     let live = true
     explore<AddressInfo>(`/address/${address}`)
       .then((found) => {
-        if (!live) return
-        setInfo(found)
-        const others = found.activity.map((e) => e.counterparty).filter((a): a is string => !!a)
-        void namesFor([address, ...others]).then((n) => live && setNames(n))
+        if (live) setInfo(found)
       })
       .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
   }, [address])
+
+  const total = info?.activity.length ?? 0
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE))
+  const page = Math.min(asked, pages)
+  const start = (page - 1) * PER_PAGE
+
+  // Names for this page's wallets, kept as the pages turn.
+  useEffect(() => {
+    if (!info) return
+    let live = true
+    const others = info.activity
+      .slice(start, start + PER_PAGE)
+      .map((e) => e.counterparty)
+      .filter((a): a is string => !!a)
+    void namesFor([info.address, ...others]).then((n) => live && setNames((had) => ({ ...had, ...n })))
+    return () => {
+      live = false
+    }
+  }, [info, start])
+
+  const turn = (to: number) => {
+    setAsked(to)
+    rememberPage(to)
+    list.current?.scrollIntoView({ block: 'start' })
+  }
 
   const profile = address ? names[address] : undefined
   const empty = info && info.activity.length === 0 && info.balance === '0' && info.staked === '0'
@@ -135,48 +198,51 @@ export function AddressView() {
             <Stat label="Payments sent" value={info.payments_made.toLocaleString('en')} />
           </div>
 
-          <Card title="Activity" aside={info.more && <span className="text-sm text-muted">The latest 500</span>}>
-            {empty ? (
-              <p className="px-6 py-10 text-center text-muted">Nothing has happened at this address yet.</p>
-            ) : info.activity.length === 0 ? (
-              <p className="px-6 py-10 text-center text-muted">No activity is recorded for this address.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {info.activity.map((entry, index) => {
-                  const kind = KINDS[entry.kind]
-                  const Icon = kind.icon
-                  return (
-                    <li key={index} className="flex items-center gap-4 px-5 py-4 sm:px-6">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised">
-                        <Icon className={`h-4 w-4 ${kind.out ? 'text-muted' : 'text-go'}`} aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-ink">
-                          {kind.label}
-                          {kind.to && entry.counterparty && (
-                            <>
-                              {' '}
-                              <span className="text-muted">{kind.to}</span> <Who address={entry.counterparty} names={names} />
-                            </>
-                          )}
+          <div ref={list} className="scroll-mt-32">
+            <Card title="Activity" aside={info.more && <span className="text-sm text-muted">The latest 500</span>}>
+              {empty ? (
+                <p className="px-6 py-10 text-center text-muted">Nothing has happened at this address yet.</p>
+              ) : info.activity.length === 0 ? (
+                <p className="px-6 py-10 text-center text-muted">No activity is recorded for this address.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {info.activity.slice(start, start + PER_PAGE).map((entry, index) => {
+                    const kind = KINDS[entry.kind]
+                    const Icon = kind.icon
+                    return (
+                      <li key={start + index} className="flex items-center gap-4 px-5 py-4 sm:px-6">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised">
+                          <Icon className={`h-4 w-4 ${kind.out ? 'text-muted' : 'text-go'}`} aria-hidden />
                         </span>
-                        <span className="block text-sm text-muted">
-                          {entry.time ? ago(entry.time) : 'This hour'} ·{' '}
-                          <a href={checkpointHref(entry.epoch)} className="hover:text-ink">
-                            checkpoint {entry.epoch}
-                          </a>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-ink">
+                            {kind.label}
+                            {kind.to && entry.counterparty && (
+                              <>
+                                {' '}
+                                <span className="text-muted">{kind.to}</span> <Who address={entry.counterparty} names={names} />
+                              </>
+                            )}
+                          </span>
+                          <span className="block text-sm text-muted">
+                            {entry.time ? ago(entry.time) : 'This hour'} ·{' '}
+                            <a href={checkpointHref(entry.epoch)} className="hover:text-ink">
+                              checkpoint {entry.epoch}
+                            </a>
+                          </span>
                         </span>
-                      </span>
-                      <span className={`num shrink-0 text-right font-semibold ${kind.out ? 'text-ink' : 'text-go'}`}>
-                        {kind.out ? '−' : '+'}
-                        {orn(entry.amount)}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </Card>
+                        <span className={`num shrink-0 text-right font-semibold ${kind.out ? 'text-ink' : 'text-go'}`}>
+                          {kind.out ? '−' : '+'}
+                          {orn(entry.amount)}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {pages > 1 && <Pager page={page} pages={pages} total={total} onTurn={turn} />}
+            </Card>
+          </div>
 
           {info.since > 0 && (
             <p className="text-center text-sm text-muted">
