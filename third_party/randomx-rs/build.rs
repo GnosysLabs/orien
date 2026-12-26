@@ -34,6 +34,15 @@ fn main() {
     cc::Build::new().file("src/batch.c").include(source.join("src")).compile("orien_batch");
     let mut config = Config::new(source);
     config.define("DARCH", "native");
+    // With Visual Studio, the cmake crate replaces CMake's own release flags
+    // (/O2 /Ob2 /DNDEBUG) with a list that leaves optimization out, so RandomX
+    // was built unoptimized and mined at down to half speed. Ask for it here:
+    // flags given this way are passed on as they are.
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") && env::var("OPT_LEVEL").as_deref() != Ok("0") {
+        for flag in ["/O2", "/Ob2", "/DNDEBUG"] {
+            config.cflag(flag).cxxflag(flag);
+        }
+    }
     // Android: CMake builds with the NDK's own toolchain file.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
         let ndk = ["NDK_HOME", "ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK"]
