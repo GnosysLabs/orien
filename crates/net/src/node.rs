@@ -140,10 +140,10 @@ pub struct Limits {
 }
 
 /// How many connections one address of a validator may have open here, if
-/// `Limits::per_address` is not more. A validator keeps two open to each other
-/// one, and opens three more at most for a moment at a time: all 33 of them at
-/// one address would have under 200. The rest is for wallets, miners and the
-/// Market, should they share a validator's address.
+/// `Limits::per_address` is not more. A validator has five open to each other
+/// one at most, some only for a moment: all 33 of them at one address would
+/// have under 200. The rest is for wallets, miners and the Market, should they
+/// share a validator's address.
 const VALIDATOR_CONNECTIONS: usize = 1024;
 
 impl Default for Limits {
@@ -1738,6 +1738,10 @@ impl Core {
                 let _ = essential(format!("{}-sync-{address}", self.name), self.exit_on_fault, move || {
                     sync_with_peer(shared, syncing, interval)
                 });
+                let (shared, fetching) = (self.shared.clone(), address.clone());
+                let _ = essential(format!("{}-logs-{address}", self.name), self.exit_on_fault, move || {
+                    fetch_logs_from_peer(shared, fetching, interval)
+                });
                 let (shared, checking) = (self.shared.clone(), address.clone());
                 let _ = thread::Builder::new()
                     .name(format!("{}-check-{address}", self.name))
@@ -2730,8 +2734,7 @@ fn check_like_a_wallet(shared: Arc<Shared>, address: String) {
 }
 
 /// Keeps this validator caught up with one other. Every round it asks the
-/// peer for the certificates and closing messages it has not read yet, and
-/// fetches whatever pinned logs this validator still needs for the close.
+/// peer for the certificates and closing messages it has not read yet.
 /// If the peer is in a later epoch, it asks how this validator's epoch
 /// ended and for the state the next one starts from.
 /// Keeps up with one other validator, for as long as it is one of the
@@ -2740,15 +2743,12 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     // An answer can carry megabytes of closing messages, which take more
     // than a few seconds to cross an ocean on a connection starting slowly.
     const TIMEOUT: Duration = Duration::from_secs(15);
-    /// How long a log is left to the validator it belongs to before every
-    /// peer is asked for it.
-    const PATIENCE: Duration = Duration::from_millis(400);
     /// How many certificates one answer is asked for, and how many closing
     /// messages every release sends in one at most.
     const CERTS_AT_ONCE: usize = 256;
     const MESSAGES_AT_ONCE: usize = 64;
-    /// How long one round of reading may go on before the logs still needed
-    /// for a close get their turn. The next round goes on from there.
+    /// How long one round of reading may go on before this validator's own
+    /// standing is looked at again. The next round goes on from there.
     const SYNC_ROUND: Duration = Duration::from_secs(60);
     let named: String = address.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     let cursor_file = |epoch: u64| Epochs::folder_in(&shared.data_dir, epoch).join(format!("sync-{named}.cursor"));
@@ -2757,20 +2757,8 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     let stopping = || shared.stopping.load(Ordering::SeqCst) || place().is_none();
     let (mut epoch, mut certs, mut messages) = (u64::MAX, 0u64, 0u64);
     loop {
-        // While an epoch is closing, every moment of delay is a moment in
-        // which nobody can pay. So the wait is cut short as soon as a close
-        // begins, and stays short until it is over.
-        let quick = interval.min(Duration::from_millis(40));
-        let slept = Instant::now();
-        loop {
-            if stopping() {
-                return;
-            }
-            let pause = if shared.closing.load(Ordering::Relaxed) { quick } else { interval };
-            if slept.elapsed() >= pause {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10).min(pause));
+        if !rest_between_rounds(&shared, interval, stopping) {
+            return;
         }
         let Some(standing) = shared.finish(shared.ask(|reply| Command::Standing { reply })) else { return };
         if standing.epoch != epoch {
@@ -2867,15 +2855,57 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 break;
             }
         }
+    }
+}
 
-        // The logs other validators pinned. Each is asked of its own
-        // validator first, and of everyone once that has taken too long.
+/// Waits between two rounds of asking a peer. While an epoch is closing,
+/// every moment of delay is a moment in which nobody can pay. So the wait is
+/// cut short as soon as a close begins, and stays short until it is over.
+/// Returns false once `stopping` says to stop.
+fn rest_between_rounds(shared: &Shared, interval: Duration, stopping: impl Fn() -> bool) -> bool {
+    let quick = interval.min(Duration::from_millis(40));
+    let slept = Instant::now();
+    loop {
+        if stopping() {
+            return false;
+        }
+        let pause = if shared.closing.load(Ordering::Relaxed) { quick } else { interval };
+        if slept.elapsed() >= pause {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(10).min(pause));
+    }
+}
+
+/// Fetches from one other validator the pinned logs this one still needs for
+/// a close, for as long as the other is one of the current epoch's
+/// validators. On a thread and a connection of its own: a log is small, and
+/// must not wait behind the megabytes of closing messages `sync_with_peer`
+/// reads from the same peer.
+fn fetch_logs_from_peer(shared: Arc<Shared>, address: String, interval: Duration) {
+    /// How long the peer may be silent before it is asked again, over a new
+    /// connection.
+    const TIMEOUT: Duration = Duration::from_secs(15);
+    /// How long a log is left to the validator it belongs to before every
+    /// peer is asked for it.
+    const PATIENCE: Duration = Duration::from_millis(400);
+    let place = || shared.committee().members().iter().position(|m| m.address == address).map(|p| p as u16);
+    let stopping = || shared.stopping.load(Ordering::SeqCst) || place().is_none();
+    let mut line = None;
+    while rest_between_rounds(&shared, interval, stopping) {
+        let Some(standing) = shared.finish(shared.ask(|reply| Command::Standing { reply })) else { return };
+        if standing.wanted.is_empty() {
+            // Not kept open from one close to the next.
+            line = None;
+        }
         for wanted in standing.wanted {
             if stopping() {
                 return;
             }
+            // Each is asked of its own validator first, and of everyone once
+            // that has taken too long.
             if Some(wanted.validator) == place() || wanted.age > PATIENCE {
-                fetch_log(&shared, &address, epoch, &wanted, TIMEOUT);
+                fetch_log(&shared, &address, &mut line, standing.epoch, &wanted, TIMEOUT);
             }
         }
     }
@@ -3038,9 +3068,26 @@ fn gather_state(largest: u64, mut fetch: impl FnMut(u64) -> Option<(Vec<u8>, u64
 }
 
 /// Fetches a pinned log from a peer, and then the payments in it that this
-/// validator lacks, in the order the log lists them.
-fn fetch_log(shared: &Arc<Shared>, address: &str, epoch: u64, wanted: &Wanted, timeout: Duration) {
+/// validator lacks, in the order the log lists them. Asks over `line`, which
+/// is opened if need be and closed when it fails.
+fn fetch_log(
+    shared: &Arc<Shared>,
+    address: &str,
+    line: &mut Option<TcpStream>,
+    epoch: u64,
+    wanted: &Wanted,
+    timeout: Duration,
+) {
     const AT_ONCE: usize = 50_000;
+    let mut ask = |request: &Request| -> io::Result<Response> {
+        let mut open = match line.take() {
+            Some(open) => open,
+            None => connect(address, timeout)?,
+        };
+        let answer = exchange(&mut open, request)?;
+        *line = Some(open);
+        Ok(answer)
+    };
     // The length is the word of the validator whose log it is. An honest one
     // stops work once the epoch is full, far below this.
     if wanted.pin.length > shared.longest_log {
@@ -3049,7 +3096,7 @@ fn fetch_log(shared: &Arc<Shared>, address: &str, epoch: u64, wanted: &Wanted, t
     let mut orders: Vec<Hash32> = Vec::new();
     while (orders.len() as u64) < wanted.pin.length {
         let request = Request::Log { epoch, statement: wanted.statement, from: orders.len() as u64, max: AT_ONCE as u32 };
-        match rpc(address, &request, timeout) {
+        match ask(&request) {
             Ok(Response::Log(Some(page))) if !page.is_empty() && page.len() <= AT_ONCE => orders.extend(page),
             _ => return,
         }
@@ -3058,7 +3105,7 @@ fn fetch_log(shared: &Arc<Shared>, address: &str, epoch: u64, wanted: &Wanted, t
     let Some(missing) = shared.finish(shared.ask(|reply| Command::Log { statement, orders, reply })) else { return };
     for wanted in missing.chunks(128) {
         let request = Request::Payments { epoch, orders: wanted.to_vec() };
-        let Ok(Response::Payments(certificates)) = rpc(address, &request, timeout) else { return };
+        let Ok(Response::Payments(certificates)) = ask(&request) else { return };
         if certificates.len() > wanted.len() {
             return;
         }

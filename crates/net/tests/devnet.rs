@@ -1696,6 +1696,56 @@ fn impostor(address: &str, answer: impl Fn(Request) -> Response + Send + Sync + 
     });
 }
 
+/// A door to the validator at `to` that lets every request through at once
+/// but one for its closing messages, which it holds for `held`.
+fn slow_to_read(to: String, held: Duration) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    thread::spawn(move || {
+        for mut asker in listener.incoming().flatten() {
+            let Ok(mut validator) = std::net::TcpStream::connect(&to) else { continue };
+            thread::spawn(move || {
+                while let Ok(Some(request)) = read_frame(&mut asker) {
+                    if matches!(borsh::from_slice(&request), Ok(Request::Sync { .. })) {
+                        thread::sleep(held);
+                    }
+                    let answered = write_frame(&mut validator, &request).and_then(|()| read_frame(&mut validator));
+                    let Ok(Some(answer)) = answered else { break };
+                    if write_frame(&mut asker, &answer).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    address
+}
+
+/// Reading all that a validator has heard in a close takes long when its
+/// line is slow. The log it pinned is asked for beside that, not after it, so
+/// whoever's turn it is still puts a checkpoint forward in time.
+#[test]
+fn a_validator_slow_to_read_from_does_not_hold_up_a_close() {
+    // A proposer has twelve times the pace: three seconds.
+    let options = Options {
+        epoch: 4,
+        pace: Duration::from_millis(250),
+        delegation_from: Some(0),
+        ..Options::default()
+    };
+    let (mut net, listeners) = TestNet::prepare("slow-to-read", options);
+    net.genesis.validators[3].address = slow_to_read(net.direct[3].clone(), Duration::from_secs(6));
+    net.genesis.start_time = now();
+    net.network = net.genesis.id();
+    start_seats(&mut net, listeners, |_, _| {});
+    net.pay("alice", net.address("carol"), 5);
+    wait_until("the first checkpoint", || net.info(0).epoch > 0);
+    let first = checkpoints_at(&net.direct[0]).swap_remove(0);
+    assert_eq!(first.checkpoint.payments, 1);
+    assert_eq!(first.checkpoint.merged.len(), 4, "a statement was left out");
+    assert_eq!(first.round, 0, "the close needed more than one round");
+}
+
 /// Someone far behind takes the old checkpoints from one validator, not a
 /// copy from each, and gets there whatever the others do.
 #[test]
