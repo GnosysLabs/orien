@@ -183,7 +183,7 @@ impl Store {
                  reason TEXT NOT NULL DEFAULT '',
                  at INTEGER NOT NULL
              );
-             -- Chat sanctions must never suspend uploads, cancel paid
+             -- Chat bans block new uploads but never cancel paid
              -- Shouts or take away eligibility for rewards elsewhere.
              CREATE TABLE IF NOT EXISTS room_chat_bans (
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,

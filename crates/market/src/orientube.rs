@@ -297,10 +297,10 @@ struct OwnVideo {
 }
 
 impl Store {
-    /// Every member may, unless the Founder or dashboard issued a ban
+    /// Every member may, unless they are banned from group chat
     /// or their posting is paused.
     fn may_upload(&self, account: i64) -> Result<()> {
-        ensure!(!self.broadly_banned(account)?, "You can’t upload videos right now.");
+        ensure!(!self.room_banned(account)?, "You can’t upload videos right now.");
         self.posting_open(account, now())
     }
 
@@ -1881,6 +1881,13 @@ mod tests {
         let owner = app.store().session(&a).unwrap().unwrap();
         let other = app.store().session(&b).unwrap().unwrap();
         app.tube = Some(Arc::new(library()));
+        let chat = sign_in_for_tests(&app, "ChatHelper");
+        let chat_id = app.store().session(&chat).unwrap().unwrap();
+        app.store().room_set_moderator(chat_id, true).unwrap();
+        app.store().room_ban(Some(chat_id), other, "spam").unwrap();
+        assert!(app.store().may_upload(other).is_err());
+        app.store().room_unban(Some(chat_id), other).unwrap();
+        assert!(app.store().may_upload(other).is_ok());
         app.store().room_ban(None, other, "spam").unwrap();
         let row = app
             .store()
