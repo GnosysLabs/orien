@@ -30,6 +30,8 @@
   "Click to see their profile": "प्रोफ़ाइल देखने के लिए क्लिक करें",
   "Edit profile": "प्रोफ़ाइल संपादित करें",
   "Mention": "ज़िक्र करें",
+  "Remove offline rigs": "ऑफ़लाइन रिग हटाएं",
+  "To show one again, pair it again.": "किसी रिग को फिर से दिखाने के लिए, उसे दोबारा पेयर करें।",
   "_meta": {
     "code": "hi",
     "native": "हिन्दी",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "ऐलान के लिए आपको {0} और Rays चाहिए"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "एक घंटे से ज़्यादा समय से ऑफ़लाइन रिग: {0}। इन्हें सूची से हटाएं?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "हटाया जा रहा है… {1} में से {0}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "आप अभी खरीदारी नहीं कर सकते: OrienBot इसमें हिस्सा नहीं लेता।",
   "Shout": "ऐलान",
   "Shout · Free": "ऐलान · मुफ़्त",
-  "Free": "मुफ़्त",
   "End this shout?": "यह ऐलान बंद करें?",
   "End": "बंद करें",
   "Keep": "रहने दें",

@@ -29,6 +29,13 @@ export function sampleMiner(owner: () => string, empty: boolean, waiting: boolea
     { id: 'other', name: 'Laptop', kind: 'app', system: 'windows-x86_64', online: false, mining: false, threads: 0, tries_per_second: 0, last_seen: initial / 1000 - 3400 },
   ];
 
+  // ?rentals=30 adds rented rigs that stopped hours ago.
+  const rentals = typeof location === 'undefined' || empty ? 0 : Number(new URLSearchParams(location.search).get('rentals')) || 0;
+  for (let i = 1; i <= rentals; i++) {
+    rigs.push({ id: 'rental-' + i, name: (i % 3 ? 'Golem 9950X ' : 'Clore ') + i, kind: 'rig', system: 'linux-x86_64', version: '1.13.4',
+      online: false, mining: false, threads: 32, tries_per_second: 0, last_seen: initial / 1000 - 7200 - i * 900 });
+  }
+
   return {
     history,
     async command(action) {

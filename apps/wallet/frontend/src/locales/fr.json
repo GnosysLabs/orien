@@ -2671,5 +2671,9 @@
   "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} n'est plus un validateur. Vos ORN placés derrière lui ne gagnent plus rien. Retirez-les pour staker ailleurs.",
   "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} est hors ligne depuis un jour. Vos ORN placés derrière lui ne gagnent plus rien. Retirez-les pour staker ailleurs.",
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Un validateur derrière lequel vous avez staké est parti. Vos ORN placés là ne gagnent plus rien. Retirez-les pour staker ailleurs.",
-  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Un validateur derrière lequel vous avez staké est hors ligne depuis un jour. Vos ORN placés là ne gagnent plus rien. Retirez-les pour staker ailleurs."
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Un validateur derrière lequel vous avez staké est hors ligne depuis un jour. Vos ORN placés là ne gagnent plus rien. Retirez-les pour staker ailleurs.",
+  "Remove offline rigs": "Retirer les rigs hors ligne",
+  "Rigs offline for over an hour: {0}. Remove them from the list?": "Rigs hors ligne depuis plus d’une heure : {0}. Les retirer de la liste ?",
+  "To show one again, pair it again.": "Pour en afficher un à nouveau, associez-le de nouveau.",
+  "Removing… {0} of {1}": "Retrait… {0} sur {1}"
 }

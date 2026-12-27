@@ -2671,5 +2671,9 @@
   "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} больше не валидатор. Ваши ORN за ним перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте.",
   "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} не работает уже сутки. Ваши ORN за ним перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте.",
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Валидатор, за которого вы поставили ORN, ушёл. Ваши ORN там перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте.",
-  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Валидатор, за которого вы поставили ORN, не работает уже сутки. Ваши ORN там перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте."
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Валидатор, за которого вы поставили ORN, не работает уже сутки. Ваши ORN там перестали приносить доход. Выведите их из стейкинга, чтобы поставить в другом месте.",
+  "Remove offline rigs": "Удалить риги не в сети",
+  "Rigs offline for over an hour: {0}. Remove them from the list?": "Риги не в сети больше часа: {0}. Удалить их из списка?",
+  "To show one again, pair it again.": "Чтобы риг снова появился, подключите его заново.",
+  "Removing… {0} of {1}": "Удаление… {0} из {1}"
 }

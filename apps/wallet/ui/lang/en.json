@@ -30,6 +30,8 @@
   "Click to see their profile": "Click to see their profile",
   "Edit profile": "Edit profile",
   "Mention": "Mention",
+  "Remove offline rigs": "Remove offline rigs",
+  "To show one again, pair it again.": "To show one again, pair it again.",
   "_meta": {
     "code": "en",
     "native": "English",
@@ -2652,7 +2654,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "You can't shop right now: OrienBot doesn't take part.",
   "Shout": "Shout",
   "Shout · Free": "Shout · Free",
-  "Free": "Free",
   "End this shout?": "End this shout?",
   "End": "End",
   "Keep": "Keep",

@@ -30,6 +30,8 @@
   "Click to see their profile": "Klicke, um das Profil zu sehen",
   "Edit profile": "Profil bearbeiten",
   "Mention": "Erwähnen",
+  "Remove offline rigs": "Offline-Rigs entfernen",
+  "To show one again, pair it again.": "Um eines wieder anzuzeigen, kopple es erneut.",
   "_meta": {
     "code": "de",
     "native": "Deutsch",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Dir fehlen noch {0} Rays für eine Durchsage"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Rigs, die seit über einer Stunde offline sind: {0}. Aus der Liste entfernen?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Wird entfernt… {0} von {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Du kannst gerade nicht einkaufen: OrienBot macht nicht mit.",
   "Shout": "Durchsage",
   "Shout · Free": "Durchsage · Gratis",
-  "Free": "Gratis",
   "End this shout?": "Diese Durchsage beenden?",
   "End": "Beenden",
   "Keep": "Behalten",

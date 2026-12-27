@@ -30,6 +30,8 @@
   "Click to see their profile": "点击查看资料",
   "Edit profile": "编辑个人资料",
   "Mention": "提及",
+  "Remove offline rigs": "移除离线矿机",
+  "To show one again, pair it again.": "要重新显示某台矿机，请重新配对。",
   "_meta": {
     "code": "zh",
     "native": "中文",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "还差 {0} Rays 才能喊话"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "离线超过一小时的矿机：{0} 台。要从列表中移除吗？"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "正在移除… {0} / {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "你现在无法购物：OrienBot 不参与。",
   "Shout": "喊话",
   "Shout · Free": "喊话 · 免费",
-  "Free": "免费",
   "End this shout?": "结束这条喊话？",
   "End": "结束",
   "Keep": "保留",

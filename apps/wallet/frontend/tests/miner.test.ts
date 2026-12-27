@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleMiner } from '../src/preview/miner.ts';
-import { checkFleet, checkView, estimate, lostRigs, machines, record, speed, validCode, validThreads } from '../src/services/miner.ts';
+import { checkFleet, checkView, estimate, lostRigs, machines, record, speed, unusedRigs, validCode, validThreads } from '../src/services/miner.ts';
 
 test('start is explicit, tuning stays put and a wallet switch cannot redirect a job', async () => {
   let now = 0;
@@ -127,4 +127,19 @@ test('separately paired miners on cloned hosts keep both speeds and go offline i
   const later = machines({ ...fleet, rigs: [second, { ...first, online: false }, app] }, undefined, now);
   assert.deepEqual(later.map(r => r.tries_per_second), [0, 80680]);
   assert.equal(machines({ ...fleet, rigs: [first, { ...second, name: first.name }] }, undefined, now).length, 2);
+});
+
+test('only rented rigs offline for over an hour count as unused, never a computer with Orien Wallet', () => {
+  const now = 1_800_000_000_000;
+  const rig = { id: 'old', name: 'Golem 9950X 1', kind: 'rig' as const, system: 'linux-x86_64', machine: 'a'.repeat(32),
+    mining: false, online: false, threads: 0, last_seen: now / 1000 - 7200, tries_per_second: 0 };
+  const mac = { ...rig, id: 'mac', name: 'MacBook Pro', kind: 'app' as const, system: 'macos-aarch64', machine: 'b'.repeat(32) };
+  const rigs = [rig, mac,
+    { ...rig, id: 'cloned', name: 'Golem 9950X 2' },
+    { ...rig, id: 'mining', name: 'Clore 1', online: true, mining: true, last_seen: now / 1000 },
+    { ...rig, id: 'quiet', name: 'Clore 2', last_seen: now / 1000 - 1200 },
+    { ...rig, id: 'new', name: 'Clore 3', last_seen: 0 },
+    { ...mac, id: 'mac-cli', name: 'macbook', kind: 'rig' as const },
+    { ...mac, id: 'mac-untagged', kind: 'rig' as const, machine: null }];
+  assert.deepEqual(unusedRigs({ viewer: 1, this: null, wanted: 100, online_for: 20, rigs }, now).map(r => r.id), ['old', 'cloned']);
 });

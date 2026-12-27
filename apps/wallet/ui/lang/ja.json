@@ -30,6 +30,8 @@
   "Click to see their profile": "クリックしてプロフィールを表示",
   "Edit profile": "プロフィールを編集",
   "Mention": "メンション",
+  "Remove offline rigs": "オフラインのリグを削除",
+  "To show one again, pair it again.": "もう一度表示するには、再度ペアリングしてください。",
   "_meta": {
     "code": "ja",
     "native": "日本語",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "シャウトにはあと {0} Rays 必要です"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "1時間以上オフラインのリグ：{0}台。リストから削除しますか？"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "削除中… {0} / {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "今はショップを利用できません：OrienBot は参加しません。",
   "Shout": "シャウト",
   "Shout · Free": "シャウト · 無料",
-  "Free": "無料",
   "End this shout?": "このシャウトを終了しますか？",
   "End": "終了",
   "Keep": "続ける",

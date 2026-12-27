@@ -7,12 +7,12 @@
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { dateTime, hashrate } from '../../services/explorer.ts';
-  import { validCode, type Rig, type RigEdit } from '../../services/miner.ts';
+  import { unusedRigs, validCode, type Rig, type RigEdit } from '../../services/miner.ts';
   import type { MiningSession } from './session.svelte.ts';
   import { phone } from '../../platform.ts';
 
   let { miner, address, net, editProfile }: { editProfile: () => void; miner: MiningSession; address: string; net: number } = $props();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   const fleet = $derived(miner.fleet);
   const mining = $derived(miner.rows.filter(r => r.mining).length + Number(miner.missingLocal));
   const code = $derived(fleet?.code);
@@ -25,6 +25,9 @@
   let failed = $state(false);
   const systems: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone' };
   const editable = $derived(!!miner.client.edit && !miner.rigError && !miner.editing);
+  const unused = $derived(fleet ? unusedRigs(fleet, miner.now) : []);
+  /** The unused rigs being asked about: what was shown is what goes. */
+  let clearing = $state.raw<Rig[]>();
   const rate = (rig: Rig) => net && rig.mining && fleet ? rig.tries_per_second / net * fleet.wanted : 0;
 
   onMount(() => {
@@ -35,6 +38,7 @@
 
   function clear() {
     confirm = undefined;
+    clearing = undefined;
     editId = '';
     name = '';
     failed = false;
@@ -50,7 +54,7 @@
 
   export function back() {
     if (miner.editing) return true;
-    if (confirm || editId) { clear(); return true; }
+    if (confirm || editId || clearing) { clear(); return true; }
     if (adding) { toggleSetup(); return true; }
     return false;
   }
@@ -69,6 +73,14 @@
     failed = false;
     if (await miner.edit(change)) clear();
     else { failed = true; confirm = undefined; }
+  }
+
+  async function removeUnused() {
+    if (!editable || !clearing) return;
+    failed = false;
+    const done = await miner.clear(clearing.map(r => r.id));
+    clear();
+    failed = !done;
   }
 </script>
 
@@ -131,6 +143,23 @@
           <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
         {/if}
       </section>
+    {/if}
+    {#if miner.clearing}
+      <div class="unused" role="status"><strong class="progress">{format('Removing… {0} of {1}', miner.clearing.done + 1, miner.clearing.of)}</strong></div>
+    {:else if clearing}
+      <div class="unused" role="alert">
+        <div>
+          <strong>{format('Rigs offline for over an hour: {0}. Remove them from the list?', clearing.length)}</strong>
+          <p class="names">{clearing.map(r => r.name).join(', ')}</p>
+          <p>{t('To show one again, pair it again.')}</p>
+        </div>
+        <div class="answer">
+          <button class="action" disabled={!editable} onclick={removeUnused}>{t('Remove')}</button>
+          <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
+        </div>
+      </div>
+    {:else if unused.length}
+      <div class="tidy"><button class="action" disabled={!editable} onclick={() => { clear(); clearing = unused; }}><Trash size={14}/>{t('Remove offline rigs')} · {unused.length}</button></div>
     {/if}
     <div class="fleet"><div class="machines">
     {#each miner.rows as rig (rig.id)}
@@ -203,6 +232,13 @@
   .pair b { color: var(--ink); font: 550 20px ui-monospace, Menlo, monospace; letter-spacing: .1em; margin-right: auto; }
   .command { justify-content: space-between; margin: 10px 0 12px; background: var(--background); padding: 10px 10px 10px 14px; border-radius: 8px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
+  .tidy { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  .unused { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--rail); border: 1px solid var(--stroke); }
+  .unused > div:first-child { flex: 1 1 340px; min-width: 0; }
+  .unused strong { font-size: 14px; }
+  .names { margin-block: 4px; color: var(--quiet); overflow-wrap: anywhere; }
+  .answer { display: flex; gap: 8px; }
+  .progress { font-variant-numeric: tabular-nums; }
   .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); padding-inline: var(--gutter, 0px); }
   /* Two machines side by side in a wide window, one under the other where
      they would be squeezed. Lines still run edge to edge, one down the middle. */

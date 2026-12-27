@@ -30,6 +30,8 @@
   "Click to see their profile": "클릭해 프로필 보기",
   "Edit profile": "프로필 편집",
   "Mention": "멘션",
+  "Remove offline rigs": "오프라인 리그 제거",
+  "To show one again, pair it again.": "다시 표시하려면 다시 페어링하세요.",
   "_meta": {
     "code": "ko",
     "native": "한국어",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "확성기를 쓰려면 Rays가 {0} 더 필요합니다"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "한 시간 넘게 오프라인인 리그: {0}대. 목록에서 제거할까요?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "제거 중… {1}대 중 {0}대"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "지금은 쇼핑할 수 없어요: OrienBot은 참여하지 않아요.",
   "Shout": "확성기",
   "Shout · Free": "확성기 · 무료",
-  "Free": "무료",
   "End this shout?": "이 확성기를 끌까요?",
   "End": "끝내기",
   "Keep": "유지",

@@ -1,6 +1,9 @@
 import { phone } from '../../platform.ts';
-import { checkFleet, checkView, lostRigs, machines, record, speed, validThreads,
+import { checkFleet, checkView, lostRigs, machines, record, speed, unusedRigs, validThreads,
   type Fleet, type Miner, type MinerAction, type MinerView, type Point, type RigEdit } from '../../services/miner.ts';
+
+/** Between two removals, in milliseconds. */
+const CLEAR_GAP = 250;
 
 // Owned by the unlocked workspace, not by a tab. Navigating away keeps
 // sampling, but lock/switch retires all outstanding responses and timers.
@@ -15,6 +18,8 @@ export class MiningSession {
   fleet = $state.raw<Fleet | null>();
   rigError = $state('');
   editing = $state(false);
+  /** How far the removal of unused rigs is. */
+  clearing = $state.raw<{ done: number; of: number }>();
   listing = $state(false);
   pairing = $state(false);
   /** Since when reads of the rigs have failed. */
@@ -159,6 +164,42 @@ export class MiningSession {
       if (error === 'account-changed' || error === 'signed-out') this.fleet = null;
       return false;
     } finally {
+      this.editing = false;
+      void this.loadRigs();
+    }
+  }
+
+  /** Removes those of `ids` that are still unused, one by one. */
+  async clear(ids: string[]) {
+    const { edit, list } = this.client;
+    if (this.disposed || this.editing || !edit || !list || !this.fleet) return false;
+    const viewer = this.fleet.viewer;
+    this.editing = true;
+    ++this.rigSerial;
+    this.listing = false;
+    try {
+      // One may have started again while the question was open.
+      const fresh = checkFleet(await list.call(this.client, false));
+      if (fresh.viewer !== viewer) throw 'account-changed';
+      const going = unusedRigs(fresh, Date.now()).filter(r => ids.includes(r.id));
+      for (const [done, rig] of going.entries()) {
+        if (this.disposed) return false;
+        this.clearing = { done, of: going.length };
+        // Each removal is three requests, and orien.network takes ten a second.
+        if (done) await new Promise(resolve => setTimeout(resolve, CLEAR_GAP));
+        try {
+          await edit.call(this.client, viewer, { kind: 'remove', id: rig.id });
+        } catch (error) {
+          if (error !== 'not-found') throw error;
+        }
+        if (this.fleet) this.fleet = { ...this.fleet, rigs: this.fleet.rigs.filter(r => r.id !== rig.id) };
+      }
+      return true;
+    } catch (error) {
+      if (error === 'account-changed' || error === 'signed-out') this.fleet = null;
+      return false;
+    } finally {
+      this.clearing = undefined;
       this.editing = false;
       void this.loadRigs();
     }

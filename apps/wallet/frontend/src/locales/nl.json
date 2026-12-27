@@ -2671,5 +2671,9 @@
   "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} is geen validator meer. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken.",
   "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} is al een dag offline. Je ORN erachter verdienen niets meer. Unstake ze om ergens anders te staken.",
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is gestopt. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
-  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is al een dag offline. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken."
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Een validator waar je achter hebt gestaket, is al een dag offline. Je ORN daar verdienen niets meer. Unstake ze om ergens anders te staken.",
+  "Remove offline rigs": "Offline rigs verwijderen",
+  "Rigs offline for over an hour: {0}. Remove them from the list?": "Rigs die langer dan een uur offline zijn: {0}. Uit de lijst verwijderen?",
+  "To show one again, pair it again.": "Koppel een rig opnieuw om hem weer te tonen.",
+  "Removing… {0} of {1}": "Verwijderen… {0} van {1}"
 }

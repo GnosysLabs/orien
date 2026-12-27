@@ -30,6 +30,8 @@
   "Click to see their profile": "Profilini görmek için tıkla",
   "Edit profile": "Profili düzenle",
   "Mention": "Bahset",
+  "Remove offline rigs": "Çevrimdışı rig’leri kaldır",
+  "To show one again, pair it again.": "Birini yeniden göstermek için tekrar eşleştirin.",
   "_meta": {
     "code": "tr",
     "native": "Türkçe",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Megafon için {0} Rays daha gerekiyor"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Bir saatten uzun süredir çevrimdışı olan rig sayısı: {0}. Listeden kaldırılsın mı?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Kaldırılıyor… {0} / {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Şu anda alışveriş yapamazsınız: OrienBot katılmıyor.",
   "Shout": "Megafon",
   "Shout · Free": "Megafon · Ücretsiz",
-  "Free": "Ücretsiz",
   "End this shout?": "Bu megafon kapatılsın mı?",
   "End": "Kapat",
   "Keep": "Kalsın",
