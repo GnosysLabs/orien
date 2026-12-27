@@ -89,6 +89,14 @@ impl KeyTree {
         }
         TreeSignature { leaf, ots: leaf_key(&self.seed, leaf).sign(message), path }
     }
+
+    /// A tag that only the holder of this tree's seed can make, for the note
+    /// that `count` of its one-time keys are used on this network. It is not
+    /// a signature and uses up no key: whoever is handed it cannot check it.
+    /// The holder can, by making it again, when the note comes back.
+    pub fn mark(&self, network: &Hash32, count: u32) -> Hash32 {
+        hash(Tag::KeyMark, &[network.as_bytes(), &prf(&self.seed, Kdf::KeyMark, count as u64)])
+    }
 }
 
 /// The root of the tree of this height that `signature` on `message` is
@@ -116,6 +124,17 @@ pub fn verify(root: &Hash32, height: u8, signature: &TreeSignature, message: &[u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mark_is_good_for_one_tree_one_network_and_one_count() {
+        let (tree, other) = (KeyTree::generate([1; 32], 3), KeyTree::generate([2; 32], 3));
+        let (here, there) = (Hash32([8; 32]), Hash32([9; 32]));
+        let mark = tree.mark(&here, 5);
+        assert_eq!(mark, KeyTree::generate([1; 32], 3).mark(&here, 5));
+        for wrong in [tree.mark(&here, 6), tree.mark(&there, 5), other.mark(&here, 5)] {
+            assert_ne!(mark, wrong);
+        }
+    }
 
     #[test]
     fn every_leaf_signs_and_verifies() {

@@ -413,7 +413,19 @@ export default function ValidatorsPage() {
           </li>
           <li>
             <strong>The key file and the data folder belong together.</strong> The data folder records which one-time
-            keys are used. Never go back to an older copy of it: the validator would use those keys again.
+            keys are used. Never go back to an older copy of it: keys could be used again.
+          </li>
+          <li>
+            <strong>If your server is put back from a backup</strong>, the validator notices when it starts. Before it
+            signs anything, it asks the other validators what they have seen from it. If its records are too old, it
+            stops voting, makes a new key and votes again, normally within two hours. You don’t have to do anything.
+            It costs the pay of about one checkpoint. Your stake and the coins behind you stay where they are. The
+            other validators must be able to reach it at its usual address, so keep port 7100 open.
+          </li>
+          <li>
+            <strong>Don’t count on that.</strong> A backup brings back the old orien program too, and older releases
+            don’t check. Turn off automatic restores at your hosting company, ask them never to restore your server
+            without asking you, and delete backups you no longer need.
           </li>
           <li>
             <strong>Moving to a new server:</strong> stop the old one for good first, then move the key file and the
@@ -428,6 +440,42 @@ export default function ValidatorsPage() {
             in its data folder and announces it at a checkpoint.
           </li>
         </ul>
+        <div className="space-y-2 rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
+          <p className="font-semibold text-ink">If it says it can’t recover by itself</p>
+          <p>
+            This happens when the backup is from before your validator renewed its key. It then signs nothing, and says
+            so in its log and in <Code>orien validator health</Code>. Your stake stays where it is. Give your
+            validator a new key:
+          </p>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>
+              Stop the validator: <Code>sudo systemctl stop orien-validator</Code>
+            </li>
+            <li>
+              Sign in as the user that runs it, and put the old data folder aside: <Code>mv data old-data</Code> Never
+              start a validator with it again.
+            </li>
+            <li>
+              Make a new key: <Code>orien keygen new.key</Code>
+            </li>
+            <li>
+              In the service file, change <Code>validator.key</Code> to <Code>new.key</Code>. Then run{' '}
+              <Code>sudo systemctl daemon-reload</Code> and <Code>sudo systemctl start orien-validator</Code>. The
+              validator makes a new, empty data folder.
+            </li>
+            <li>
+              Copy <Code>new.key</Code> to the computer with your wallet. From the wallet that staked, stake 1 ORN more
+              with the new key and the same address, then delete that copy:
+              <div className="my-2">
+                <CopyText text="orien stake --amount 1 --validator-key new.key --address HOST:7100" />
+              </div>
+            </li>
+          </ol>
+          <p>
+            That moves your whole stake to the new key, so you don’t have to unstake. Your validator votes again after
+            the next checkpoint. Your commission and the coins behind you stay.
+          </p>
+        </div>
         <p>Once people can stake behind validators, the penalty changes. See “People staking behind you” below.</p>
         <p>
           Your stake belongs to the wallet that staked it, not to the key. If the validator is gone, release the stake

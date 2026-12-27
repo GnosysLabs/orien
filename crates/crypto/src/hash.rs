@@ -127,6 +127,9 @@ pub enum Tag {
     /// Every sale's locked coins, and its parts in progress, in the state
     /// root.
     Sales = 0x54,
+    /// A validator's note of how many of its one-time keys it has used, for
+    /// the other validators to keep for it.
+    KeyMark = 0x55,
 }
 
 /// Hashes `parts` under `tag`. Parts are concatenated without separators, so
@@ -151,6 +154,7 @@ pub enum Kdf {
     WalletSpare = 0x05,
     WalletSignIn = 0x06,
     SignInTree = 0x07,
+    KeyMark = 0x08,
 }
 
 /// Derives a secret from `key`. Keyed BLAKE3 is a pseudorandom function:

@@ -116,6 +116,85 @@ same scenario with the released program from before this change: it builds
 that program and the new one, starts six real validators on this machine,
 and kills them one by one.
 
+## A validator put back from a backup
+
+A validator signs with one-time keys that it takes in order. Which ones it
+has used, and what it has voted for, is written down in its data folder and
+nowhere else. Three things bring back an older record, or none: a server
+put back from a backup, a data folder copied before its validator had
+stopped, and a key file started with an empty folder. A validator that
+trusted such a record would use the same keys again and forget its votes,
+and reusing a key costs the stake.
+
+So from the release after 1.13.4, a validator does not go by its own record
+alone:
+
+1. **It asks before it signs.** Each time it starts, it asks the other
+   validators what they have seen from it, and signs nothing until it
+   knows. That takes a second or two, and ten seconds or more while one of
+   them is down.
+2. **If its record is complete, it carries on.** A restart, an update or a
+   few days away change nothing.
+3. **If the others have seen signatures that its record lacks, it signs
+   nothing for the rest of that epoch.** In the next epoch it announces a
+   brand-new key, and once a checkpoint takes that key it votes again. This
+   normally takes less than two hours, and nobody has to do anything. Its
+   stake, its commission and the coins behind it stay as they are, and a
+   launch seat keeps its seat. It misses the pay of about one checkpoint.
+   The others must be able to reach it at its usual address for this, as for
+   any checkpoint.
+
+### When it cannot recover by itself
+
+A new key counts only if it is announced with a key the network still
+lists. A backup from before the validator last renewed its key does not
+hold that one. The validator then signs nothing at all, however long it
+runs, and says so in its log and in `orien validator health`.
+
+The same goes for one that the others cannot reach at the address the
+network lists. They leave its announcement out of the checkpoint, and it
+says so and tries again every epoch, for about five days. Open its port or
+bring it back to that address, and it recovers. After five days it stops
+trying, as the keys kept for this must not be used twice, and needs a new
+key as well.
+
+A staked validator gets a new key from its operator, without unstaking:
+
+1. Stop the validator, and put its data folder aside: `mv data old-data`.
+   The new key must not be started on the old folder: a `current.key` in it
+   is used in place of the key file given.
+2. Make a new key: `orien keygen new.key`
+3. Start the validator with that key. It makes a new, empty data folder:
+   `orien node -k new.key -d data --listen 0.0.0.0:7100`
+4. From the wallet that staked, stake a little more and name the new key:
+   `orien stake --amount 1 --validator-key new.key --address HOST:7100`
+
+A stake order names the validator for all of the account's stake, not only
+for the coins it adds. So any amount will do, and the address can stay the
+same. At the next checkpoint the new key takes the old one's place, with
+the whole stake, the commission and the coins others have behind it.
+
+A launch seat is named in the genesis file and not by a stake, so it has no
+such way back: see "A seat that cannot come back" below.
+
+### What this does not cover
+
+- **An older release.** Only a copy that already runs this release asks
+  first. A backup of a whole server holds the program too, so one made
+  before the update brings the old program back, and starts it.
+- **Too few answers.** The validators that answer must hold, together with
+  the one asking, more than two thirds of the vote. Until they do, it signs
+  nothing. No checkpoint can be made without them anyway.
+- **More than a third of the vote put back at once.** The network then
+  stops, as if those validators were gone: see "When the network stops
+  anyway" below.
+- **Two copies running at the same time.** That is still forbidden, and
+  still puts the stake at risk.
+- **A machine resumed from a memory snapshot.** Its validator does not
+  start, it carries on in the middle of its work. It notices only once it
+  hears from the others, and may have signed something by then. Never
+  resume a validator from one.
+
 ## When the network stops anyway
 
 The network stops when validators holding more than a third of the vote
@@ -132,6 +211,16 @@ The network starts again **by itself** as soon as validators holding more
 than two thirds are back. Each validator writes its closing statement and
 votes to disk before sending them (`docs/epochs.md`), so a restarted
 validator carries on with the close it left.
+
+That holds for a validator started on its own data folder, as it left it.
+**One put back from a backup is not back yet.** It signs nothing before the
+next epoch, and an epoch cannot end while more than a third of the vote is
+silent. So when that much of the vote was put back at once, waiting does not
+help. Stop the restored copies, put the original data folders in place of
+the restored ones, and start again. The copies have signed nothing if they
+ran a release that asks first, so the originals are still complete. This is
+why the old disks must be kept until the network runs again. If the
+originals are gone, this is case 3.
 
 For each launch seat that is down:
 
@@ -150,13 +239,31 @@ with one key, which gets the key banned for good.
 
 ### 2. A seat that cannot come back (lost server, lost disk)
 
-If its key file is safe (backed up off the server), set up a new server,
-copy the key and the genesis file, and point the seat's name
-(`vN.orien.network`) at the new server. The seats have been reached by
-name since epoch 117, so no release is needed. The validator catches up
-from the others.
+Set up a new server with the newest release and the genesis file, and
+point the seat's name (`vN.orien.network`) at it. The seats have been
+reached by name since epoch 117, so no release is needed. The validator
+catches up from the others. What else to copy depends on what is left:
 
-If the key is lost too, the seat is gone for good, but this is not an
+- **The old disk can still be read.** Make sure the old validator has
+  stopped for good, then move its key file **and** its data folder,
+  together. The seat carries on where it stopped.
+- **Only its keys are left**, in a backup off the server. Start it with an
+  empty data folder. It finds out from the others that its keys have been
+  used, and gets a new one by itself (see "A validator put back from a
+  backup" above). Never do this on an older release: it would use its keys
+  again from the first one.
+
+**Which key counts.** A seat makes a new key once half of its key is used.
+The new one is in its data folder: `next.key` until a checkpoint takes it,
+and `current.key` from then on. The network then lists only that one, and
+`validator.key`, the file the seat was first started with, can no longer
+sign for it. So put the backed-up `current.key` and `next.key`, if there
+are any, into the empty data folder, and start the seat with
+`-k validator.key` as always: it uses the one the network lists.
+
+If the key that counts is lost too, the seat is gone for good. The same
+goes when only `validator.key` was backed up and the seat has renewed its
+key since: `validator.key` alone brings nothing back then. This is not an
 emergency: once the network runs again, rule 1 takes it out of the vote
 after 6 checkpoints. It is an emergency only when the lost keys, together
 with the validators that are still down, hold more than a third of the
@@ -165,9 +272,11 @@ vote.
 ### 3. Restart from the last checkpoint (last resort)
 
 Only when keys holding more than a third of the vote are lost for good,
-so the network can never reach two thirds again. There is no master key
-to fall back on. The way back is a public release that everyone can check
-and every operator chooses to run:
+so the network can never reach two thirds again. Keys that came back from a
+backup count as lost here if the original data folders are gone: they can
+only be replaced at a checkpoint, and there will be none. There is no
+master key to fall back on. The way back is a public release that everyone
+can check and every operator chooses to run:
 
 1. **Agree on the last checkpoint.** Every validator that is still up holds
    the last decided checkpoint: the one more than two thirds signed.
@@ -205,5 +314,17 @@ lost to whoever holds its receipt.
 
 - Seats on different providers and in different places (done).
 - `#network-alerts` on Discord reports a stalled epoch.
-- Keep each seat's key backed up off its server, so that a lost server is
-  case 2, not case 3.
+- Keep each seat's keys backed up off its server, so that a lost server is
+  case 2, not case 3. That means `validator.key`, and `next.key` and
+  `current.key` from the data folder, copied in that order so that a renewal
+  in between is not missed. Copy them again every day: a seat that renews
+  its key, or gets a new one after a restore, leaves the older copy
+  worthless. They are secret, like the seat itself.
+- A copy of the whole data folder is no better than those files. An old one
+  is safe to start only on a release that asks first, and never while the
+  seat still runs elsewhere.
+- Turn off automatic restores at the hosting company, and ask it never to
+  put a server back without asking. Delete server backups made before the
+  update to that release: they would start the old program.
+- Never put two validators back at the same time. Wait until the first one
+  votes again before starting on the next.

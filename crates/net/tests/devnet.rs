@@ -10,7 +10,7 @@ use orien_ledger::versions::{Notice, ReleaseKey, Version};
 use orien_net::client::{Client, Done, Final, Head, NotReady, TransferError, rpc};
 use orien_net::keys::{ValidatorKey, Wallet};
 use orien_net::node::{Admission, Limits, Node, NodeConfig};
-use orien_net::wire::{AccountView, NodeInfo, Request, Response, read_frame, write_frame};
+use orien_net::wire::{AccountView, KeyMark, NodeInfo, Request, Response, read_frame, write_frame};
 use std::fs;
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -267,7 +267,14 @@ impl TestNet {
             let node = Node::start(net.config(i), Some(listener)).unwrap();
             net.nodes.push(Some(node));
         }
+        net.wait_ready();
         net
+    }
+
+    /// Waits until every running validator has found that its records are
+    /// current, and signs what it is asked to.
+    fn wait_ready(&self) {
+        wait_until("every validator may sign", || self.nodes.iter().flatten().all(started));
     }
 
     fn config(&self, i: usize) -> NodeConfig {
@@ -281,6 +288,7 @@ impl TestNet {
         config.limits = self.options.limits;
         config.reach_patience = self.options.patience;
         config.check_every = self.options.check;
+        config.vouch_patience = Duration::from_secs(2);
         config
     }
 
@@ -288,7 +296,19 @@ impl TestNet {
         self.nodes[i].take().unwrap().stop();
     }
 
+    /// Starts validator `i` again and waits until it may sign, unless that
+    /// takes long: with too many of the others down it can't until they are
+    /// back.
     fn restart(&mut self, i: usize) {
+        self.start_again(i);
+        let began = Instant::now();
+        while !self.nodes[i].as_ref().is_some_and(started) && began.elapsed() < Duration::from_secs(3) {
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Starts validator `i` again, and waits for nothing.
+    fn start_again(&mut self, i: usize) {
         let listener = TcpListener::bind(&self.direct[i]).unwrap();
         self.nodes[i] = Some(Node::start(self.config(i), Some(listener)).unwrap());
     }
@@ -511,6 +531,13 @@ impl Drop for TestNet {
         }
         let _ = fs::remove_dir_all(&self.dir);
     }
+}
+
+/// Whether a validator that was just started has got as far as it will: it
+/// signs, or it is not one of the epoch's validators and has nothing to.
+fn started(node: &Node) -> bool {
+    let outside = || node.local_status(Duration::from_secs(1)).is_some_and(|(info, _)| info.validator.is_none());
+    node.ready() || outside()
 }
 
 fn wait_until(what: &str, done: impl FnMut() -> bool) {
@@ -1507,10 +1534,12 @@ fn a_close_waits_for_two_thirds_and_resumes_when_they_return() {
     // With a third validator back, the close goes through.
     net.restart(2);
     wait_until("three validators close the epoch", || (0..3).all(|v| net.info(v).epoch >= 1));
-    // The certificate reached the two validators after they had paused, so
-    // the checkpoint could not take the payment in. It is not lost: the
-    // same signed order goes through in the new epoch.
-    assert!(matches!(net.client().pay(&paid, Duration::from_secs(20)), Ok(Done::Receipt(_))));
+    // The certificate reached the two validators after they had paused. The
+    // third reads it from them before it stops work itself, as it signs
+    // nothing until it has read all they hold. So its log brings the payment
+    // into the checkpoint.
+    let again = net.client().pay(&paid, Duration::from_secs(20)).err().expect("it is final already");
+    assert!(again.to_string().contains("already final"), "{again}");
     wait_until("the payment is recorded everywhere", || (0..3).all(|v| net.view(v, &bob).balance == 1100));
 }
 
@@ -3876,13 +3905,15 @@ fn a_validator_on_the_old_rules_cannot_stall_or_split_the_network() {
     stale.stop();
 }
 
-/// Starts `net`'s launch seats, each with the settings `set` gives it.
+/// Starts `net`'s launch seats, each with the settings `set` gives it, and
+/// waits until they may sign.
 fn start_seats(net: &mut TestNet, listeners: Vec<TcpListener>, set: impl Fn(usize, &mut NodeConfig)) {
     for (i, listener) in listeners.into_iter().enumerate() {
         let mut config = net.config(i);
         set(i, &mut config);
         net.nodes.push(Some(Node::start(config, Some(listener)).unwrap()));
     }
+    net.wait_ready();
 }
 
 /// The checkpoints validator `at` holds, from the first.
@@ -4004,6 +4035,9 @@ mod sales;
 
 #[path = "devnet/few.rs"]
 mod few;
+
+#[path = "devnet/restored.rs"]
+mod restored;
 
 /// What the account `id` has at stake, and behind which validator, by the
 /// last checkpoint.

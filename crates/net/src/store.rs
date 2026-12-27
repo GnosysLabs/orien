@@ -451,12 +451,49 @@ impl OrderLog {
 /// Numbers are reserved on disk in blocks before any of them is used. After
 /// a crash the validator resumes from the end of the reserved block, wasting
 /// a few keys instead of risking a repeat.
+///
+/// The last keys of a tree are never handed out here: they are kept for the
+/// one signature with which a validator whose records are old names a new key
+/// tree (see `kept_for_recovery`).
 pub struct LeafCounter {
     path: PathBuf,
     next: u32,
     reserved: u32,
     capacity: u32,
+    /// The first number that is not handed out.
+    limit: u32,
     durable: bool,
+}
+
+/// How many keys at the end of a tree with this many are kept for recovery:
+/// an eighth of them. A tree too small to spare any keeps none.
+pub fn kept_for_recovery(capacity: u32) -> u32 {
+    if capacity >= 256 { capacity / 8 } else { 0 }
+}
+
+/// How many of the kept keys each epoch has.
+fn kept_for_each_epoch(capacity: u32) -> u32 {
+    1 << (kept_for_recovery(capacity).max(1).ilog2() / 2)
+}
+
+/// For how many epochs in a row a validator has recovery keys, before a
+/// number could come round again: 128 with a height 16 tree.
+pub fn recovery_epochs(capacity: u32) -> u64 {
+    (kept_for_recovery(capacity) / kept_for_each_epoch(capacity)) as u64
+}
+
+/// The key a validator that lost count signs its one recovering statement of
+/// `epoch` with, out of those kept for it.
+///
+/// The kept keys are shared out over `recovery_epochs`, so the number follows
+/// from the epoch and needs no counter, which is the very thing such a
+/// validator has lost. A recovery takes one epoch when all goes well.
+/// `chance` picks among the epoch's own keys: should two copies ever recover
+/// in the same epoch, they are unlikely to pick the same one.
+pub fn recovery_leaf(capacity: u32, epoch: u64, chance: u32) -> Option<u32> {
+    let (kept, each) = (kept_for_recovery(capacity), kept_for_each_epoch(capacity));
+    let turn = epoch.checked_rem(recovery_epochs(capacity))? as u32;
+    Some(capacity - kept + turn * each + chance % each)
 }
 
 impl LeafCounter {
@@ -478,7 +515,22 @@ impl LeafCounter {
             Err(error) if error.kind() == io::ErrorKind::NotFound => STAKE_PROOF_LEAF + 1,
             Err(error) => return Err(error),
         };
-        Ok(LeafCounter { path, next: reserved, reserved, capacity, durable })
+        // A counter already past the limit was kept by a release that had
+        // none. It carries on to the end, and those keys are not free.
+        let limit = capacity - kept_for_recovery(capacity);
+        let limit = if reserved > limit { capacity } else { limit };
+        Ok(LeafCounter { path, next: reserved, reserved, capacity, limit, durable })
+    }
+
+    /// Every number handed out so far is below this one, on disk too.
+    pub fn reserved(&self) -> u32 {
+        self.reserved
+    }
+
+    /// The first of the keys kept for recovery, if this counter never went
+    /// into them.
+    pub fn first_kept(&self) -> Option<u32> {
+        (self.limit < self.capacity).then_some(self.limit)
     }
 
     /// The next unused key number, or `None` when the key tree is used up.
@@ -490,11 +542,11 @@ impl LeafCounter {
     /// `reserve` keys. Ordinary work stops short of the end of the tree so
     /// that the keys a validator needs to close an epoch are always there.
     pub fn take_leaving(&mut self, reserve: u32) -> io::Result<Option<u32>> {
-        if self.next.saturating_add(reserve) >= self.capacity {
+        if self.next.saturating_add(reserve) >= self.limit {
             return Ok(None);
         }
         if self.next >= self.reserved {
-            let reserved = self.next.saturating_add(self.block()).min(self.capacity);
+            let reserved = self.next.saturating_add(self.block()).min(self.limit);
             write_replacing(&self.path, &reserved.to_le_bytes(), self.durable)?;
             self.reserved = reserved;
         }
@@ -631,6 +683,44 @@ mod tests {
         let mut reopened = LeafCounter::open(dir.join("leaf"), 3, false).unwrap();
         assert_eq!(reopened.take().unwrap(), None);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_keys_kept_for_recovery_are_never_handed_out() {
+        let dir = scratch("leaf-kept");
+        let mut counter = LeafCounter::open(dir.join("leaf"), 512, false).unwrap();
+        assert_eq!(counter.first_kept(), Some(448));
+        let mut last = 0;
+        while let Some(leaf) = counter.take().unwrap() {
+            last = leaf;
+        }
+        assert_eq!((last, counter.reserved()), (447, 448));
+        assert_eq!(LeafCounter::open(dir.join("leaf"), 512, false).unwrap().take().unwrap(), None);
+        // A counter that an older release took further goes on to the end,
+        // and says that none are kept.
+        fs::write(dir.join("old"), 449u32.to_le_bytes()).unwrap();
+        let mut old = LeafCounter::open(dir.join("old"), 512, false).unwrap();
+        assert_eq!((old.take().unwrap(), old.first_kept()), (Some(449), None));
+        // A tree too small to spare any keeps none.
+        assert_eq!(LeafCounter::open(dir.join("small"), 16, false).unwrap().first_kept(), None);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn each_epoch_has_recovery_keys_of_its_own() {
+        assert_eq!(recovery_leaf(128, 7, 0), None);
+        for (capacity, epochs) in [(256, 8), (512, 8), (1 << 16, 128), (1 << 20, 512)] {
+            assert_eq!(recovery_epochs(capacity), epochs);
+            let first = capacity - kept_for_recovery(capacity);
+            let mut seen = std::collections::HashMap::new();
+            for epoch in 1_000..1_000 + epochs {
+                for chance in 0..2_000 {
+                    let leaf = recovery_leaf(capacity, epoch, chance).unwrap();
+                    assert!((first..capacity).contains(&leaf));
+                    assert_eq!(*seen.entry(leaf).or_insert(epoch), epoch, "key {leaf} belongs to two epochs");
+                }
+            }
+        }
     }
 
     /// An order signed with an ordinary key when `n` is odd, and with a
