@@ -2671,5 +2671,9 @@
   "{0} is no longer a validator. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} はバリデータではなくなりました。後ろにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。",
   "{0} has been down for a day. Your ORN behind it has stopped earning. Unstake it to stake elsewhere.": "{0} は1日停止しています。後ろにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。",
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "あなたがステークしたバリデータがなくなりました。そこにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。",
-  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "あなたがステークしたバリデータが1日停止しています。そこにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。"
+  "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "あなたがステークしたバリデータが1日停止しています。そこにあるあなたの ORN は収益を得なくなりました。ほかでステークするには、アンステークしてください。",
+  "Remove offline rigs": "オフラインのリグを削除",
+  "Rigs offline for over an hour: {0}. Remove them from the list?": "1時間以上オフラインのリグ：{0}台。リストから削除しますか？",
+  "To show one again, pair it again.": "もう一度表示するには、再度ペアリングしてください。",
+  "Removing… {0} of {1}": "削除中… {0} / {1}"
 }

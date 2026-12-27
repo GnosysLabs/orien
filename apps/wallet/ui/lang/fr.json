@@ -30,6 +30,8 @@
   "Click to see their profile": "Cliquez pour voir son profil",
   "Edit profile": "Modifier le profil",
   "Mention": "Mentionner",
+  "Remove offline rigs": "Retirer les rigs hors ligne",
+  "To show one again, pair it again.": "Pour en afficher un à nouveau, associez-le de nouveau.",
   "_meta": {
     "code": "fr",
     "native": "Français",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Il vous manque {0} Rays pour le mégaphone"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Rigs hors ligne depuis plus d’une heure : {0}. Les retirer de la liste ?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Retrait… {0} sur {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Vous ne pouvez pas faire d'achats pour l'instant : OrienBot ne participe pas.",
   "Shout": "Mégaphone",
   "Shout · Free": "Mégaphone · Gratuit",
-  "Free": "Gratuit",
   "End this shout?": "Couper ce mégaphone ?",
   "End": "Couper",
   "Keep": "Garder",

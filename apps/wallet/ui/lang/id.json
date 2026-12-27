@@ -30,6 +30,8 @@
   "Click to see their profile": "Klik untuk melihat profilnya",
   "Edit profile": "Edit profil",
   "Mention": "Sebut",
+  "Remove offline rigs": "Hapus rig offline",
+  "To show one again, pair it again.": "Untuk menampilkannya lagi, pasangkan ulang.",
   "_meta": {
     "code": "id",
     "native": "Bahasa Indonesia",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Anda butuh {0} Rays lagi untuk megafon"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Rig yang offline lebih dari satu jam: {0}. Hapus dari daftar?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Menghapus… {0} dari {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Anda tidak bisa berbelanja saat ini: OrienBot tidak ikut serta.",
   "Shout": "Megafon",
   "Shout · Free": "Megafon · Gratis",
-  "Free": "Gratis",
   "End this shout?": "Matikan megafon ini?",
   "End": "Matikan",
   "Keep": "Biarkan",

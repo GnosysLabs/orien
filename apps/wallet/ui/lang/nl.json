@@ -30,6 +30,8 @@
   "Click to see their profile": "Klik om het profiel te zien",
   "Edit profile": "Profiel bewerken",
   "Mention": "Vermelden",
+  "Remove offline rigs": "Offline rigs verwijderen",
+  "To show one again, pair it again.": "Koppel een rig opnieuw om hem weer te tonen.",
   "_meta": {
     "code": "nl",
     "native": "Nederlands",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Je hebt nog {0} Rays nodig voor de megafoon"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Rigs die langer dan een uur offline zijn: {0}. Uit de lijst verwijderen?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Verwijderen… {0} van {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Je kunt nu niet winkelen: OrienBot doet niet mee.",
   "Shout": "Megafoon",
   "Shout · Free": "Megafoon · Gratis",
-  "Free": "Gratis",
   "End this shout?": "Deze megafoon uitzetten?",
   "End": "Uitzetten",
   "Keep": "Aanlaten",

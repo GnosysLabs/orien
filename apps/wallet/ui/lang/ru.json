@@ -30,6 +30,8 @@
   "Click to see their profile": "Нажмите, чтобы открыть профиль",
   "Edit profile": "Изменить профиль",
   "Mention": "Упомянуть",
+  "Remove offline rigs": "Удалить риги не в сети",
+  "To show one again, pair it again.": "Чтобы риг снова появился, подключите его заново.",
   "_meta": {
     "code": "ru",
     "native": "Русский",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Для рупора не хватает {0} Rays"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Риги не в сети больше часа: {0}. Удалить их из списка?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Удаление… {0} из {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Сейчас вы не можете делать покупки: OrienBot не участвует.",
   "Shout": "Рупор",
   "Shout · Free": "Рупор · Бесплатно",
-  "Free": "Бесплатно",
   "End this shout?": "Выключить этот рупор?",
   "End": "Выключить",
   "Keep": "Оставить",

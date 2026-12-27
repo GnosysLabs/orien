@@ -30,6 +30,8 @@
   "Click to see their profile": "點擊查看個人檔案",
   "Edit profile": "編輯個人檔案",
   "Mention": "提及",
+  "Remove offline rigs": "移除離線礦機",
+  "To show one again, pair it again.": "要重新顯示某台礦機，請重新配對。",
   "_meta": {
     "code": "zh-TW",
     "native": "繁體中文",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "還差 {0} Rays 才能喊話"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "離線超過一小時的礦機：{0} 台。要從清單中移除嗎？"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "正在移除… {0} / {1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "你現在無法購物：OrienBot 不參與。",
   "Shout": "喊話",
   "Shout · Free": "喊話 · 免費",
-  "Free": "免費",
   "End this shout?": "結束這則喊話？",
   "End": "結束",
   "Keep": "保留",

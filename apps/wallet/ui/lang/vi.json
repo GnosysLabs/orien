@@ -30,6 +30,8 @@
   "Click to see their profile": "Bấm để xem hồ sơ",
   "Edit profile": "Sửa hồ sơ",
   "Mention": "Nhắc đến",
+  "Remove offline rigs": "Xóa máy đào ngoại tuyến",
+  "To show one again, pair it again.": "Để hiện lại một máy, hãy ghép nối lại máy đó.",
   "_meta": {
     "code": "vi",
     "native": "Tiếng Việt",
@@ -3072,6 +3074,14 @@
     [
       "^You need ([\\d.]+) more Rays? to shout$",
       "Bạn cần thêm {0} Rays để dùng loa"
+    ],
+    [
+      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
+      "Máy đào ngoại tuyến hơn một giờ: {0}. Xóa khỏi danh sách?"
+    ],
+    [
+      "^Removing… (.+) of (.+)$",
+      "Đang xóa… {0}/{1}"
     ]
   ],
   "_guides": {
@@ -4205,7 +4215,6 @@
   "You can't shop right now: OrienBot doesn't take part.": "Bạn hiện không thể mua sắm: OrienBot không tham gia.",
   "Shout": "Loa",
   "Shout · Free": "Loa · Miễn phí",
-  "Free": "Miễn phí",
   "End this shout?": "Tắt loa này?",
   "End": "Tắt",
   "Keep": "Giữ",

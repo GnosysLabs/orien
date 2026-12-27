@@ -128,6 +128,23 @@ export function lostRigs(failing: number | undefined, now: number) {
   return failing !== undefined && now - failing > 25_000;
 }
 
+const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
+
+/** How long a rig is quiet before it counts as unused, in seconds. A dropped
+ *  connection can silence a mining rig for minutes, and once removed it stays
+ *  off the list until it is paired again. */
+const UNUSED_AFTER = 3600;
+
+/** Rigs paired with a code that have been offline for over an hour. Never a
+ *  computer with Orien Wallet on it, even where it was paired as a rig too. */
+export function unusedRigs(fleet: Fleet, now: number) {
+  const apps = fleet.rigs.filter(r => r.kind === 'app');
+  return fleet.rigs.filter(r => r.kind === 'rig' && !r.online && r.last_seen > 0
+    && now / 1000 - r.last_seen > UNUSED_AFTER
+    && !apps.some(a => (!!r.machine && a.machine === r.machine) || named(a) === named(r)))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+}
+
 // Wallet and CLI can report the same machine. Prefer the mining, online,
 // then most recent entry. Two untagged rigs with identical names can be distinct.
 // The Market says which rigs are online, by its own clock. That stands until its
@@ -135,7 +152,6 @@ export function lostRigs(failing: number | undefined, now: number) {
 // while the window is in the background and climb back in afterwards. `lost` is
 // for when the Market has not answered for a while.
 export function machines(fleet: Fleet, local: Status | undefined, now: number, lost = false) {
-  const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
   const score = (r: Rig) => (r.mining ? 2 : 0) + Number(r.online);
   const tags = new Map(fleet.rigs.filter(r => r.machine).map(r => [named(r), r.machine]));
   // Cloned Linux images can give independently paired CLI rigs the same
