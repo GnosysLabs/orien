@@ -136,6 +136,20 @@ pub enum Request {
     /// Whether the validator installs new releases by itself. Validators
     /// answer this from release 1.13.2 on.
     UpdatesItself,
+    /// How many of its one-time keys the validator with this key tree has
+    /// used: of the validator itself, its own note, for the others to keep,
+    /// and of any other, the latest it was given. So a validator put back
+    /// from a backup learns that its own records are old (see
+    /// `node::restored`).
+    KeyMark(Hash32),
+}
+
+/// A validator's note of how many of its one-time keys it has used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct KeyMark {
+    pub count: u32,
+    /// See `KeyTree::mark`.
+    pub tag: Hash32,
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -241,6 +255,9 @@ pub enum Response {
     /// `None` when that stake is not behind the validator answering.
     StakeProof(Option<(Validator, TreeSignature)>),
     UpdatesItself(bool),
+    /// The count, and the tag that only that validator can make or check.
+    /// `None` when there is none.
+    KeyMark(Option<KeyMark>),
 }
 
 /// `response` as the bytes of a frame, its length included.

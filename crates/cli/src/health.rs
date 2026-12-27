@@ -144,6 +144,12 @@ impl Publisher {
                 "Check checkpoint participation, node version and public access.".into(),
             ));
         }
+        // The node words it: whether it recovers by itself or needs a new key.
+        if let Some(trouble) = node.trouble() {
+            resources
+                .warnings
+                .push(("RESTORED FROM AN OLDER COPY".into(), trouble));
+        }
         let report = Snapshot {
             observed: now(),
             version: env!("CARGO_PKG_VERSION").into(),

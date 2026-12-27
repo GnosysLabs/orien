@@ -21,8 +21,8 @@ use crate::client::{connect, exchange, rpc};
 use crate::closer::{Closer, Env, Pace, Wanted};
 use crate::history::{History, Received};
 use crate::keys::ValidatorKey;
-use crate::store::{CertLog, Epochs, Journal, LeafCounter, OrderLog, sync_dir, write_replacing};
-use crate::wire::{AccountView, CHECKPOINTS_PAGE, FrameBudget, NodeInfo, Request, Response, read_frame, sender_of, write_frame};
+use crate::store::{CertLog, Epochs, Journal, LeafCounter, OrderLog, recovery_epochs, recovery_leaf, sync_dir, write_replacing};
+use crate::wire::{AccountView, CHECKPOINTS_PAGE, FrameBudget, KeyMark, NodeInfo, Request, Response, read_frame, sender_of, write_frame};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, merkle};
@@ -47,6 +47,9 @@ use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender as Reply};
 
 mod front;
+mod restored;
+
+use restored::{Check, Marks, Outdated, Signing, Told};
 
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
@@ -85,6 +88,10 @@ pub struct NodeConfig {
     /// How often this validator checks, as a wallet would, that each other
     /// validator answers at its address.
     pub check_every: Duration,
+    /// How long a validator that starts waits for the last of the others to
+    /// say what they have seen from it, once those that have are enough (see
+    /// `restored`). It signs nothing until then.
+    pub vouch_patience: Duration,
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
@@ -368,6 +375,7 @@ impl NodeConfig {
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
             check_every: Duration::from_secs(30),
+            vouch_patience: Duration::from_secs(10),
             log: false,
             limits: Limits::default(),
             resilience_from: None,
@@ -433,6 +441,20 @@ enum Command {
     Jump { chain: Vec<Decided>, bytes: Vec<u8> },
     /// A replacement key tree is ready.
     NextKey(ValidatorKey, Box<KeyTree>),
+    /// The new key tree of a validator that recovers is ready.
+    FreshKey(ValidatorKey, Box<KeyTree>),
+    /// A new key tree could not be written down.
+    NoKey,
+    /// The validator at this address has been read to the end: every
+    /// certificate and closing message it holds for `epoch`. With it, the
+    /// notes it keeps for this validator, by key tree.
+    Read { epoch: u64, address: String, marks: Vec<(Hash32, KeyMark)> },
+    /// A genuine vote of `epoch` made with key number `leaf` of `root`, which
+    /// is this validator's own key tree.
+    OwnVote { epoch: u64, root: Hash32, leaf: u32 },
+    /// Whether nothing but this validator answers at the address the network
+    /// lists it with, asked in `epoch`.
+    Alone { epoch: u64, alone: bool },
     /// Votes seen in a certificate someone handed over, whether or not it
     /// holds up, to look for validators that cheated. Every one of them has
     /// been checked against the validator it names. `reused` is proof found
@@ -449,6 +471,9 @@ struct Standing {
     /// The root of the state it needs next, when it knows the checkpoint
     /// that closes its epoch but not yet the state that checkpoint leads to.
     needs_state: Option<Hash32>,
+    /// While it asks the others what they have seen from it: the key trees it
+    /// holds, to ask about.
+    asks_about: Option<Vec<Hash32>>,
 }
 
 /// The first message each validator's one-time key was seen signing in an
@@ -548,6 +573,14 @@ struct Shared {
     failing: Mutex<HashMap<String, Instant>>,
     reach_patience: Duration,
     check_every: Duration,
+    /// This validator's key tree, and the first number of a one-time key
+    /// that, in a vote seen, the core is to hear of.
+    own_votes: Mutex<(Hash32, u32)>,
+    /// The other validators' notes of the keys they have used.
+    marks: Mutex<Marks>,
+    /// Whether this validator may sign, and what its operator should know.
+    ready: AtomicBool,
+    trouble: Mutex<Option<String>>,
 }
 
 /// Fetches the current epoch's work shares from the other validators and
@@ -1271,6 +1304,14 @@ impl Shared {
                 (certificate, votes, reused)
             })
             .await;
+        // A vote with a key of its own that this validator has no record of
+        // using says that its records are old.
+        let (own, unknown_from) = *self.own_votes.lock().unwrap();
+        let place = place_of(&self.committee(), &own);
+        let unknown = votes.iter().filter(|vote| Some(vote.validator) == place && vote.signature.leaf >= unknown_from);
+        if let Some(leaf) = unknown.map(|vote| vote.signature.leaf).max() {
+            let _ = self.commands.send(Command::OwnVote { epoch: certificate.epoch, root: own, leaf });
+        }
         let needed = self.ask(|reply| Command::Needs { from, seq, reply }).await?;
         // While nothing is applied under that number, there is no other
         // order for the votes to be at odds with. This waits for the core,
@@ -1385,11 +1426,16 @@ fn sign_batch(
     items: &[Hash32],
 ) -> Option<Vec<Vote>> {
     let leaf = leaves.take().ok()??;
+    Some(sign_items(tree, leaf, committee, index, items))
+}
+
+/// Signs `items` as one batch with key number `leaf`.
+fn sign_items(tree: &KeyTree, leaf: u32, committee: &Committee, index: u16, items: &[Hash32]) -> Vec<Vote> {
     let batch = merkle::Tree::build(items);
     let signature = tree.sign_with_leaf(leaf, committee.batch_message(&batch.root()).as_bytes());
     let votes = (0..items.len())
         .map(|place| Vote { validator: index, batch_path: batch.path(place), signature: signature.clone() });
-    Some(votes.collect())
+    votes.collect()
 }
 
 /// What a validator outside this epoch's list says when asked to vote.
@@ -1427,6 +1473,25 @@ struct Core {
     next_key: Option<(ValidatorKey, KeyTree)>,
     /// True while a replacement tree is being built.
     building_key: bool,
+    /// Whether it may sign, and what it knows of its records being old (see
+    /// `restored`).
+    signing: Signing,
+    outdated: Option<Outdated>,
+    outdated_said: Option<Instant>,
+    /// The new tree a validator with old records names in its statement, and
+    /// whether it was made since this validator started. One from before may
+    /// be in another copy's hands too, and is not named again.
+    fresh_key: Option<(ValidatorKey, KeyTree)>,
+    fresh_made: bool,
+    /// The epoch in which it makes that statement next, and when.
+    speaks: Option<(u64, u64)>,
+    /// The key for that statement, while it is being signed.
+    recovery_key: Option<u32>,
+    /// The epoch in which it last asked whether it is alone at its address,
+    /// and the answer once it is here.
+    alone: Option<(u64, Option<bool>)>,
+    told: Told,
+    vouch_patience: Duration,
     data_dir: PathBuf,
     epochs: Epochs,
     epoch_seconds: u64,
@@ -1588,15 +1653,18 @@ impl Core {
                     if epoch == self.committee.epoch() {
                         let said = self.close_step(|closer, env| closer.on_message(message, env));
                         self.say(said);
+                        self.look_for_own_messages();
                         self.tended = Instant::now() - Duration::from_secs(1);
                     }
                     let _ = reply.send(());
                 }
                 Command::Standing { reply } => {
+                    let checking = matches!(self.signing, Signing::Checking(_));
                     let _ = reply.send(Standing {
                         epoch: self.committee.epoch(),
                         wanted: self.closer.wanted(Instant::now()),
                         needs_state: self.closer.decided().map(|decided| decided.checkpoint.state),
+                        asks_about: checking.then(|| self.own_roots()),
                     });
                 }
                 Command::Log { statement, orders, reply } => {
@@ -1608,6 +1676,19 @@ impl Core {
                 Command::NextKey(key, tree) => {
                     self.building_key = false;
                     self.next_key = Some((key, *tree));
+                }
+                Command::FreshKey(key, tree) => {
+                    self.building_key = false;
+                    self.fresh_key = Some((key, *tree));
+                    self.fresh_made = true;
+                }
+                Command::NoKey => self.building_key = false,
+                Command::Read { epoch, address, marks } => self.on_read(epoch, address, marks),
+                Command::OwnVote { epoch, root, leaf } => self.on_own_vote(epoch, root, leaf),
+                Command::Alone { epoch, alone } => {
+                    if self.alone == Some((epoch, None)) {
+                        self.alone = Some((epoch, Some(alone)));
+                    }
                 }
                 Command::Seen { epoch, order, votes, reused, reply } => {
                     self.on_seen(epoch, order, votes, reused);
@@ -1667,6 +1748,9 @@ impl Core {
 
     /// Runs one step of the closer, lending it what it needs from here.
     fn close_step<R>(&mut self, step: impl FnOnce(&mut Closer, &mut Env) -> R) -> R {
+        let hold = matches!(self.signing, Signing::Checking(_));
+        let clear = matches!(self.signing, Signing::Clear);
+        let mut recovery_key = self.recovery_key.take();
         let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, shared, .. } =
             self;
         let (committee, tree, held, applied): (&Committee, &KeyTree, &HashMap<Hash32, u32>, &Vec<Order>) =
@@ -1675,8 +1759,16 @@ impl Core {
         // part in this: a route that fails between them says nothing about
         // the validator, and must not cost it the hour's pay.
         let unreached = shared.unreached(committee);
-        // A validator outside the list is never asked to sign.
-        let mut sign = |items: &[Hash32]| sign_batch(tree, leaves, committee, index.unwrap_or(u16::MAX), items);
+        // A validator outside the list is never asked to sign. One whose
+        // records are old signs once, with the key set apart for it.
+        let mut sign = |items: &[Hash32]| {
+            let index = index.unwrap_or(u16::MAX);
+            match recovery_key.take() {
+                Some(leaf) => Some(sign_items(tree, leaf, committee, index, items)),
+                None if clear => sign_batch(tree, leaves, committee, index, items),
+                None => None,
+            }
+        };
         let order = |digest: &Hash32| held.get(digest).map(|place| &applied[*place as usize]);
         let mut env = Env {
             committee,
@@ -1688,6 +1780,7 @@ impl Core {
             sign: &mut sign,
             order: &order,
             unreached: &unreached,
+            hold,
         };
         let done = step(closer, &mut env);
         // What the close has been through since the last step, in the log:
@@ -1697,6 +1790,7 @@ impl Core {
                 println!("[{}] closing  epoch {}: {note}", self.name, committee.epoch());
             }
         }
+        self.watch_own_votes();
         done
     }
 
@@ -1768,6 +1862,8 @@ impl Core {
             return;
         }
         self.tended = now;
+        self.finish_check(now);
+        let mut ending = true;
         if self.index.is_some() && !self.closer.frozen() && self.closer.decided().is_none() {
             // An epoch ends when its time is up or it is full. A validator
             // also stops when others holding more than a third of the stake
@@ -1775,14 +1871,21 @@ impl Core {
             let due = unix_now() >= self.previous_time.saturating_add(self.epoch_seconds)
                 || self.applied.len() as u64 >= self.epoch_payments
                 || 3 * self.closer.statement_stake() as u128 > self.closer.total_stake() as u128;
-            if due {
-                self.freeze();
+            match self.signing {
+                Signing::Clear if due => self.freeze(),
+                Signing::Silent { since } if self.committee.epoch() > since => self.recover(due),
+                _ => {}
             }
+        } else if matches!(self.signing, Signing::Silent { .. }) {
+            // A validator that recovers makes its statement ahead of time.
+            // The close begins with the others'.
+            ending = unix_now() >= self.previous_time.saturating_add(self.epoch_seconds);
         }
         let said = self.close_step(|closer, env| closer.tick(env));
         self.say(said);
-        self.closing.store(self.closer.frozen() || self.closer.decided().is_some(), Ordering::Relaxed);
+        self.closing.store((self.closer.frozen() && ending) || self.closer.decided().is_some(), Ordering::Relaxed);
         if let Some(decided) = self.closer.decided().cloned() {
+            self.look_for_own_part(&decided);
             self.save_checkpoint(&decided);
             if let Some(end) = self.closer.take_end() {
                 self.switch(decided, end);
@@ -1792,20 +1895,318 @@ impl Core {
             }
         }
         self.warn_if_behind(now);
+        self.warn_if_outdated(now);
         // Start building a new key tree in good time: a validator with no
         // keys left cannot even announce a replacement.
-        if self.next_key.is_none() && !self.building_key && self.leaves.used() >= self.tree.capacity() / 2 {
-            self.building_key = true;
-            let (commands, height, path) = (self.commands.clone(), self.tree.height(), self.data_dir.join("next.key"));
-            let _ = thread::Builder::new().name(format!("{}-key", self.name)).spawn(move || {
-                let key = ValidatorKey::generate(height);
-                let tree = KeyTree::generate(key.seed, key.height);
-                // The secret is on disk before its root is ever announced.
-                if key.save(&path).is_ok() {
-                    let _ = commands.send(Command::NextKey(key, Box::new(tree)));
-                }
-            });
+        let running_low = self.next_key.is_none() && self.leaves.used() >= self.tree.capacity() / 2;
+        match self.signing {
+            Signing::Clear if running_low => self.build_key("next.key", Command::NextKey),
+            // Only once the epoch is over in which a tree made earlier, whose
+            // file this one replaces, may have been named.
+            Signing::Silent { since } if self.committee.epoch() > since && !self.fresh_made && self.index.is_some() => {
+                self.build_key("fresh.key", Command::FreshKey)
+            }
+            _ => {}
         }
+    }
+
+    /// Builds a new key tree on a thread of its own, unless one is being
+    /// built already.
+    fn build_key(&mut self, file: &str, ready: fn(ValidatorKey, Box<KeyTree>) -> Command) {
+        if self.building_key {
+            return;
+        }
+        let (commands, height, path) = (self.commands.clone(), self.tree.height(), self.data_dir.join(file));
+        let building = thread::Builder::new().name(format!("{}-key", self.name)).spawn(move || {
+            let key = ValidatorKey::generate(height);
+            let tree = KeyTree::generate(key.seed, key.height);
+            // The secret is on disk before its root is ever announced.
+            let Err(error) = key.save(&path) else {
+                let _ = commands.send(ready(key, Box::new(tree)));
+                return;
+            };
+            eprintln!("cannot write the new signing key {}, trying again in a minute: {error:#}", path.display());
+            thread::sleep(Duration::from_secs(60));
+            let _ = commands.send(Command::NoKey);
+        });
+        self.building_key = building.is_ok();
+    }
+
+    /// The key trees this validator holds: the one it signs with, and those
+    /// that may take over from it.
+    fn own_roots(&self) -> Vec<Hash32> {
+        let others = [&self.next_key, &self.fresh_key];
+        std::iter::once(self.tree.root()).chain(others.into_iter().flatten().map(|(_, tree)| tree.root())).collect()
+    }
+
+    /// Has the connections pass on the votes with this validator's own key
+    /// that the core wants to see: while it may sign, those with a key it has
+    /// not reserved, of which there should be none, and otherwise all.
+    fn watch_own_votes(&self) {
+        let unknown_from = if matches!(self.signing, Signing::Clear) { self.leaves.reserved() } else { 0 };
+        *self.shared.own_votes.lock().unwrap() = (self.tree.root(), unknown_from);
+    }
+
+    /// Changes whether this validator may sign, and tells the threads.
+    fn set_signing(&mut self, signing: Signing) {
+        self.signing = signing;
+        self.shared.ready.store(matches!(self.signing, Signing::Clear), Ordering::SeqCst);
+        self.watch_own_votes();
+        self.tell_operator();
+    }
+
+    /// Why this validator does not sign at the moment, for whoever asks it to.
+    fn unready(&self) -> Option<Response> {
+        let why = match self.signing {
+            Signing::Clear => return None,
+            Signing::Checking(_) => "this validator has just started and is checking its records with the others",
+            Signing::Silent { .. } => "this validator's records are old, and it votes again once it has a new key",
+        };
+        Some(Response::Unavailable(why.into()))
+    }
+
+    /// Another validator has been read to the end, and these are the notes it
+    /// keeps for this one.
+    fn on_read(&mut self, epoch: u64, address: String, marks: Vec<(Hash32, KeyMark)>) {
+        for (root, mark) in marks {
+            let trees = [Some(&self.tree), self.next_key.as_ref().map(|(_, tree)| tree), self.fresh_key.as_ref().map(|(_, tree)| tree)];
+            let Some(tree) = trees.into_iter().flatten().find(|tree| tree.root() == root) else { continue };
+            // Only this validator can have made it, and it writes down the
+            // count before it gives out such a note.
+            let own = mark.tag == tree.mark(self.committee.network(), mark.count);
+            let known = if root == self.tree.root() { self.told.count } else { 0 };
+            if own && mark.count > known {
+                self.found_outdated(epoch, mark.count - 1, "it has used more one-time keys than its records say");
+            }
+        }
+        if epoch == self.committee.epoch()
+            && let Signing::Checking(check) = &mut self.signing
+        {
+            check.read.insert(address);
+        }
+    }
+
+    /// A vote made with this validator's own key was seen.
+    fn on_own_vote(&mut self, epoch: u64, root: Hash32, leaf: u32) {
+        if root != self.tree.root() || epoch != self.committee.epoch() {
+            return;
+        }
+        // While it is silent it gives no votes: one from an epoch after its
+        // last means that another copy does.
+        let elsewhere = matches!(self.signing, Signing::Silent { since } if epoch > since);
+        if leaf >= self.leaves.reserved() || elsewhere {
+            self.found_outdated(epoch, leaf, "a payment holds a vote of its own that it has no record of");
+        }
+    }
+
+    /// Looks for closing messages of this epoch made with its own key that
+    /// this validator does not know of.
+    fn look_for_own_messages(&mut self) {
+        let epoch = self.committee.epoch();
+        let noted = matches!(self.signing, Signing::Silent { since } if since >= epoch)
+            || (self.outdated.is_some() && matches!(self.signing, Signing::Checking(_)));
+        if !noted && self.closer.said_elsewhere() {
+            self.found_outdated(epoch, 0, "the others hold closing messages of its own that it has no record of");
+        }
+    }
+
+    /// Looks for this validator's part in the checkpoint of its own epoch,
+    /// the first time it sees it.
+    fn look_for_own_part(&mut self, decided: &Decided) {
+        if self.checkpoint_saved {
+            return;
+        }
+        let voted = self.closer.precommitted(decided.round, &decided.checkpoint);
+        let (own, statement) = (self.own_roots(), self.closer.own_statement());
+        if let Some(highest) = restored::unknown_to(&self.committee, decided, &own, statement, voted) {
+            let epoch = self.committee.epoch();
+            self.found_outdated(epoch, highest, "it took part in a checkpoint that it has no record of");
+        }
+    }
+
+    /// This validator's records are older than something it did in `epoch`:
+    /// from here on it signs nothing until it has a new key. `highest` is the
+    /// number of the one-time key that showed it, if one did.
+    fn found_outdated(&mut self, epoch: u64, highest: u32, why: &str) {
+        let known = self.outdated.is_some();
+        let could = self.can_recover();
+        let outdated = self.outdated.get_or_insert_with(|| Outdated::new(why, epoch, highest));
+        outdated.highest = highest.max(outdated.highest);
+        // On disk at once, or a restart would forget it. After that only when
+        // it makes a difference: a busy epoch can hold thousands of its votes.
+        if !known || could != self.can_recover() {
+            self.save_outdated();
+        }
+        match &mut self.signing {
+            Signing::Silent { since } => *since = epoch.max(*since),
+            // Nor may it have caught up with the others yet. Until it has, it
+            // cannot tell which epoch was its last.
+            Signing::Clear => self.set_signing(Check::begin()),
+            Signing::Checking(_) => {}
+        }
+        if !known {
+            self.outdated_said = None;
+            self.warn_if_outdated(Instant::now());
+        }
+        self.tell_operator();
+    }
+
+    fn save_outdated(&self) {
+        if let Some(outdated) = &self.outdated {
+            outdated.save(&self.data_dir).expect("cannot record that this validator's records are old; stopping");
+        }
+    }
+
+    /// Ends the check once enough of the others have been read.
+    fn finish_check(&mut self, now: Instant) {
+        let Signing::Checking(check) = &self.signing else { return };
+        // With no syncing there is nobody to ask.
+        let done = self.sync_interval.is_zero()
+            || check.done(&self.committee, &self.tree.root(), self.vouch_patience, now);
+        let waited = now.saturating_duration_since(check.since);
+        if !done {
+            let long = waited >= Duration::from_secs(60);
+            if self.log && long && self.outdated_said.is_none_or(|said| now.duration_since(said) >= restored::SAY_AGAIN) {
+                self.outdated_said = Some(now);
+                println!(
+                    "[{}] signs nothing yet: waiting for validators with more than two thirds of the vote to say what \
+                     they have seen from it ({} of {} have)",
+                    self.name,
+                    check.read.len(),
+                    self.committee.members().len().saturating_sub(self.index.is_some() as usize)
+                );
+            }
+            return;
+        }
+        let read = check.read.len();
+        self.outdated_said = None;
+        match self.outdated {
+            Some(_) => self.set_signing(Signing::Silent { since: self.committee.epoch() }),
+            None => {
+                if self.log && read > 0 {
+                    println!(
+                        "[{}] checked   its records with {read} other validator(s) in {:.1}s: they are up to date",
+                        self.name,
+                        waited.as_secs_f64()
+                    );
+                }
+                self.set_signing(Signing::Clear);
+            }
+        }
+    }
+
+    /// Whether the keys kept for recovery are there to use: none of them can
+    /// have signed anything else, and it has not been trying for so long that
+    /// their turns would come round again.
+    fn can_recover(&self) -> bool {
+        let Some(outdated) = &self.outdated else { return true };
+        let tried = outdated.tried_since.map_or(0, |first| self.committee.epoch().saturating_sub(first));
+        self.leaves.first_kept().is_some_and(|first| outdated.highest < first)
+            && tried < recovery_epochs(self.tree.capacity())
+    }
+
+    /// Makes the one statement with which a validator whose records are old
+    /// names its new key tree. This epoch began after the last in which it
+    /// may have signed something it does not know of.
+    ///
+    /// It does so only if no other copy of it answers at its address. As that
+    /// cannot always be told, it speaks up a little before the epoch is `due`
+    /// to end, at a moment picked at random: another copy that is recovering
+    /// as well has then most likely heard it before its own turn comes.
+    fn recover(&mut self, due: bool) {
+        let epoch = self.committee.epoch();
+        let (Some((_, fresh)), true, true) = (&self.fresh_key, self.fresh_made, self.can_recover()) else { return };
+        let chance = || getrandom::u32().unwrap_or(0);
+        let at = match self.speaks {
+            Some((planned, at)) if planned == epoch => at,
+            _ => {
+                let early = (self.epoch_seconds / 12).max(1);
+                let end = self.previous_time.saturating_add(self.epoch_seconds);
+                let at = end.saturating_sub(early / 10 + 1 + chance() as u64 % early);
+                self.speaks = Some((epoch, at));
+                at
+            }
+        };
+        if !due && unix_now() < at {
+            return;
+        }
+        let Some(member) = self.index.and_then(|index| self.committee.members().get(index as usize)) else { return };
+        match self.alone {
+            Some((asked, answer)) if asked == epoch => match answer {
+                Some(true) => {}
+                // Asked again in the next epoch.
+                Some(false) | None => return,
+            },
+            _ => {
+                self.alone = Some((epoch, None));
+                // Nobody else knows the tree it has just made. So whoever
+                // answers at its address and does not either is another copy
+                // of it. No answer at all is none: many a server cannot reach
+                // itself by its public address.
+                let (root, own) = (fresh.root(), self.fresh_mark(fresh));
+                let (commands, address) = (self.commands.clone(), member.address.clone());
+                let _ = thread::Builder::new().name(format!("{}-alone", self.name)).spawn(move || {
+                    let answer = rpc(&address, &Request::KeyMark(root), Duration::from_secs(5));
+                    let alone = match answer {
+                        Ok(Response::KeyMark(mark)) => mark == Some(own),
+                        Ok(_) => false,
+                        Err(_) => true,
+                    };
+                    let _ = commands.send(Command::Alone { epoch, alone });
+                });
+                return;
+            }
+        }
+        let Some(leaf) = recovery_leaf(self.tree.capacity(), epoch, chance()) else { return };
+        if let Some(outdated) = self.outdated.as_mut().filter(|outdated| outdated.tried_since.is_none()) {
+            outdated.tried_since = Some(epoch);
+            self.save_outdated();
+        }
+        if self.log {
+            println!("[{}] recovering: names its new key in epoch {epoch}", self.name);
+        }
+        self.recovery_key = Some(leaf);
+        self.freeze();
+        self.recovery_key = None;
+    }
+
+    /// Tells the operator what is wrong, where `orien validator health` looks.
+    fn tell_operator(&self) {
+        let trouble = self.outdated.as_ref().map(|outdated| {
+            format!("This validator's records are old: {}. It votes on nothing for now. {}", outdated.why, self.prospect())
+        });
+        *self.shared.trouble.lock().unwrap() = trouble;
+    }
+
+    /// What comes next for this validator, whose records are old.
+    fn prospect(&self) -> String {
+        let epoch = self.committee.epoch();
+        if matches!(self.signing, Signing::Checking(_)) {
+            restored::recovers()
+        } else if self.index.is_none() {
+            restored::unlisted()
+        } else if !self.can_recover() {
+            restored::spent()
+        } else if self.alone == Some((epoch, Some(false))) || self.alone == Some((epoch.saturating_sub(1), Some(false))) {
+            restored::doubled()
+        } else if self.outdated.as_ref().and_then(|outdated| outdated.tried_since).is_some_and(|first| epoch > first + 1) {
+            let place = self.index.and_then(|index| self.committee.members().get(index as usize));
+            restored::left_out(place.map_or("", |member| &member.address))
+        } else {
+            restored::recovers()
+        }
+    }
+
+    fn warn_if_outdated(&mut self, now: Instant) {
+        let Some(outdated) = &self.outdated else { return };
+        let quiet = self.outdated_said.is_some_and(|said| now.saturating_duration_since(said) < restored::SAY_AGAIN);
+        if !self.log || quiet {
+            return;
+        }
+        for line in restored::warning(&outdated.why, &self.prospect()) {
+            eprintln!("[{}] {line}", self.name);
+        }
+        self.outdated_said = Some(now);
     }
 
     /// Stops work on the epoch. From here until the checkpoint, this
@@ -1829,7 +2230,11 @@ impl Core {
             validator: self.index.expect("only a validator in the list stops work"),
             log: self.pin,
             evidence,
-            next_key: self.next_key.as_ref().map(|(_, tree)| NextKey { root: tree.root(), height: tree.height() }),
+            next_key: match self.signing {
+                Signing::Silent { .. } => self.fresh_key.as_ref(),
+                _ => self.next_key.as_ref(),
+            }
+            .map(|(_, tree)| NextKey { root: tree.root(), height: tree.height() }),
             cheats: self.cheats.clone(),
             shares: self.shares.iter().copied().collect(),
             release: self.committee.versioned().then(|| self.statement_release()),
@@ -1894,6 +2299,18 @@ impl Core {
                 last.checkpoint.epoch + 1
             );
         }
+        // None of them can hold anything of its own past what its records
+        // say: it was not there. If one does, the records are old.
+        let mut committee = self.committee.clone();
+        for decided in &chain {
+            let current = committee.epoch() == self.committee.epoch();
+            let statement = self.closer.own_statement().filter(|_| current);
+            let voted = current && self.closer.precommitted(decided.round, &decided.checkpoint);
+            if let Some(highest) = restored::unknown_to(&committee, decided, &self.own_roots(), statement, voted) {
+                self.found_outdated(committee.epoch(), highest, "it took part in checkpoints that it has no record of");
+            }
+            committee = committee.following(decided.checkpoint.validators.clone()).with_target(decided.checkpoint.target);
+        }
         // Every checkpoint but the last is only recorded; the last one is a
         // switch like any other, straight to the state it led to.
         let (last, passed) = chain.split_last().expect("checked above");
@@ -1921,6 +2338,7 @@ impl Core {
         // on. A state that hashes to it is that state, whoever sent it.
         match State::from_snapshot(bytes, self.state.fees()) {
             Ok(end) if end.root() == decided.checkpoint.state => {
+                self.look_for_own_part(&decided);
                 self.save_checkpoint(&decided);
                 self.switch(decided, end);
             }
@@ -1937,6 +2355,10 @@ impl Core {
             self.close_batch();
         }
         let checkpoint = &decided.checkpoint;
+        // Whether this checkpoint was built from the statement this validator
+        // made, rather than one that another copy of it did.
+        let own_statement = self.closer.own_statement().filter(|_| self.closer.epoch() == checkpoint.epoch);
+        let heard = checkpoint.merged.iter().any(|(_, digest)| Some(*digest) == own_statement);
         // A state fetched from another validator says what the epoch
         // credited only in sum: its history stays unknown here.
         let credits = end.take_credits();
@@ -2020,20 +2442,52 @@ impl Core {
 
         // A replacement key tree named in this validator's statement takes
         // over once the checkpoint lists it.
-        if let Some((_, tree)) = &self.next_key
-            && self.committee.members().iter().any(|member| member.root == tree.root())
-        {
-            let (_, tree) = self.next_key.take().expect("checked above");
+        let adopted = |key: &Option<(ValidatorKey, KeyTree)>| {
+            key.as_ref().is_some_and(|(_, tree)| place_of(&self.committee, &tree.root()).is_some())
+        };
+        let taken = match (adopted(&self.fresh_key), adopted(&self.next_key)) {
+            (true, _) => self.fresh_key.take().map(|(_, tree)| ("fresh.key", tree)),
+            (_, true) => self.next_key.take().map(|(_, tree)| ("next.key", tree)),
+            _ => None,
+        };
+        if let Some((file, tree)) = taken {
             let counter = self.data_dir.join(format!("leaf-{}", tree.root().short()));
             self.leaves = LeafCounter::open(counter, tree.capacity(), self.durable)
                 .expect("cannot open the key counter; stopping");
+            self.told = Told::open(&self.data_dir, &tree.root()).expect("cannot open the key counter; stopping");
             self.tree = tree;
             // The key file follows. Until it does, a restart finds the new
             // key under its old name and still recognises it.
-            let _ = fs::rename(self.data_dir.join("next.key"), self.data_dir.join("current.key"));
+            let _ = fs::rename(self.data_dir.join(file), self.data_dir.join("current.key"));
             if self.log {
                 println!("[{}] now signing with a fresh key tree ({})", self.name, self.tree.root().short());
             }
+            match self.signing {
+                // The tree it made itself since it started, and named itself:
+                // nobody else holds it, and no key of it has been used. Its
+                // records are whole again from here on.
+                Signing::Silent { .. } if file == "fresh.key" && self.fresh_made && heard => {
+                    self.next_key = None;
+                    self.fresh_made = false;
+                    let _ = fs::remove_file(self.data_dir.join("next.key"));
+                    if self.durable {
+                        sync_dir(&self.data_dir).expect("cannot sync the data folder; stopping");
+                    }
+                    Outdated::remove(&self.data_dir);
+                    self.outdated = None;
+                    self.set_signing(Signing::Clear);
+                }
+                // One that another copy of it may hold and be using, so this
+                // one needs a tree of its own.
+                Signing::Silent { .. } => {
+                    self.fresh_made = false;
+                    self.set_signing(Signing::Silent { since: self.committee.epoch() });
+                }
+                _ => self.watch_own_votes(),
+            }
+        }
+        if let Signing::Checking(check) = &mut self.signing {
+            check.read.clear();
         }
 
         // Its place in the list, which stakes can change from one epoch to
@@ -2046,6 +2500,7 @@ impl Core {
             }
         }
         self.index = place;
+        self.tell_operator();
         self.connect_peers();
         self.closer = Closer::open(
             &self.epochs.journal(),
@@ -2088,6 +2543,10 @@ impl Core {
     fn on_order(&mut self, signed: SignedOrder, digest: Hash32, signed_by: SignedBy, reply: Reply<Response>) {
         if self.index.is_none() {
             let _ = reply.send(Response::Unavailable(NOT_IN_THE_LIST.into()));
+            return;
+        }
+        if let Some(refusal) = self.unready() {
+            let _ = reply.send(refusal);
             return;
         }
         let payment = (signed.order.from, signed.order.seq);
@@ -2160,6 +2619,10 @@ impl Core {
             let _ = reply.send(Response::Unavailable(NOT_IN_THE_LIST.into()));
             return;
         }
+        if let Some(refusal) = self.unready() {
+            let _ = reply.send(refusal);
+            return;
+        }
         // Two requests for the same confirmation share one place in the batch.
         if let Some(position) = self.confirming.get(&payment) {
             self.batch[*position].replies.push(reply);
@@ -2187,6 +2650,18 @@ impl Core {
     fn close_batch(&mut self) {
         let batch = std::mem::take(&mut self.batch);
         self.confirming.clear();
+        // It may have found its records old since these came in.
+        if let Some(refusal) = self.unready() {
+            for waiting in batch {
+                if !waiting.confirmation {
+                    self.issued.remove(&waiting.payment);
+                }
+                for reply in waiting.replies {
+                    let _ = reply.send(refusal.clone());
+                }
+            }
+            return;
+        }
         let records: Vec<&SignedOrder> = batch.iter().filter_map(|w| w.record.as_ref()).collect();
         // Certificates are written as they are applied and need to be on
         // disk only before a confirmation of them leaves. A certificate
@@ -2223,6 +2698,8 @@ impl Core {
                 return;
             }
         };
+
+        self.watch_own_votes();
 
         let digests: Vec<Hash32> = batch.iter().map(|w| w.digest).collect();
         let tree = merkle::Tree::build(&digests);
@@ -2642,6 +3119,12 @@ impl Core {
             Request::Release => Response::Release(env!("CARGO_PKG_VERSION").to_string()),
             Request::StakeProof(id) => self.stake_proof(&id),
             Request::UpdatesItself => Response::UpdatesItself(self.updates_itself),
+            Request::KeyMark(root) if root == self.tree.root() => Response::KeyMark(self.own_mark()),
+            Request::KeyMark(root) => {
+                let fresh = self.fresh_key.as_ref().filter(|(_, tree)| self.fresh_made && tree.root() == root);
+                let own = fresh.map(|(_, tree)| self.fresh_mark(tree));
+                Response::KeyMark(own.or_else(|| self.shared.marks.lock().unwrap().get(&root)))
+            }
             Request::Pending(id) => Response::Pending(self.unfinished.get(&id).cloned()),
             Request::Root => Response::Root(*self.root.get_or_insert_with(|| self.state.root())),
             Request::Evidence(id) => Response::Evidence(
@@ -2653,6 +3136,23 @@ impl Core {
             | Request::SubmitShare(_)
             | Request::Close { .. } => Response::Invalid("not a query".into()),
         }
+    }
+
+    /// The note of a tree that this validator has made and not used yet.
+    fn fresh_mark(&self, tree: &KeyTree) -> KeyMark {
+        KeyMark { count: 0, tag: tree.mark(self.committee.network(), 0) }
+    }
+
+    /// This validator's note of how many one-time keys it has used, for the
+    /// others to keep. None from one that may not sign: its count is not to
+    /// be relied on.
+    fn own_mark(&mut self) -> Option<KeyMark> {
+        if !matches!(self.signing, Signing::Clear) {
+            return None;
+        }
+        self.told.bring_up_to(self.leaves.used(), self.durable);
+        let count = self.told.count;
+        (count > 0).then(|| KeyMark { count, tag: self.tree.mark(self.committee.network(), count) })
     }
 
     /// The proof that this validator backs `account`'s stake, for the
@@ -2672,7 +3172,7 @@ impl Core {
         // A stake order names the key tree, and would put this one back if it
         // became final after a checkpoint had replaced it: the validator
         // would then lose its place, signing with a key nobody lists.
-        if self.next_key.is_some() || self.building_key {
+        if self.next_key.is_some() || self.building_key || self.outdated.is_some() {
             return Response::Unavailable("this validator is about to change its signing keys".into());
         }
         let known = self.stake_proof.as_ref().is_some_and(|(id, validator, _)| id == account && validator == named);
@@ -2705,6 +3205,7 @@ fn between_validators(request: &Request) -> bool {
             | Request::Checkpoints { .. }
             | Request::Shares { .. }
             | Request::SubmitShare(_)
+            | Request::KeyMark(_)
     )
 }
 
@@ -2756,6 +3257,8 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     let place = || shared.committee().members().iter().position(|m| m.address == address).map(|p| p as u16);
     let stopping = || shared.stopping.load(Ordering::SeqCst) || place().is_none();
     let (mut epoch, mut certs, mut messages) = (u64::MAX, 0u64, 0u64);
+    let mark_every = restored::MARK_EVERY.min(shared.check_every);
+    let mut marked: Option<Instant> = None;
     loop {
         if !rest_between_rounds(&shared, interval, stopping) {
             return;
@@ -2768,6 +3271,8 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
         }
 
         let reading = Instant::now();
+        // Whether it has nothing more to give for this epoch.
+        let mut read = false;
         loop {
             if stopping() {
                 return;
@@ -2818,6 +3323,7 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 continue;
             }
             if got.is_empty() && heard.is_empty() {
+                read = certs == certs_total && messages == messages_total;
                 break;
             }
             if got.len() > CERTS_AT_ONCE || heard.len() > MESSAGES_AT_ONCE {
@@ -2851,11 +3357,45 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 }
             }
             let _ = fs::write(cursor_file(epoch), certs.to_string());
+            read = sound && certs >= certs_total && messages >= messages_total;
             if !sound || reading.elapsed() > SYNC_ROUND || (certs >= certs_total && messages >= messages_total) {
                 break;
             }
         }
+        if !read {
+            continue;
+        }
+        // While this validator checks its records, the peer counts as heard
+        // once it has nothing more to give, notes included.
+        if let Some(roots) = standing.asks_about {
+            let notes = roots.iter().map(|root| Ok(ask_mark(&address, *root, TIMEOUT)?.map(|mark| (*root, mark))));
+            let Ok(notes) = notes.collect::<Result<Vec<_>>>() else { continue };
+            let marks = notes.into_iter().flatten().collect();
+            let _ = shared.commands.send(Command::Read { epoch, address: address.clone(), marks });
+        }
+        // And the peer's own note, to keep for it.
+        if marked.is_none_or(|at| at.elapsed() >= mark_every) {
+            marked = Some(Instant::now());
+            let committee = shared.committee();
+            // Anyone can stake with the address of another, so there may be
+            // more than one.
+            for member in committee.members().iter().filter(|member| member.address == address) {
+                if let Ok(Some(mark)) = ask_mark(&address, member.root, TIMEOUT) {
+                    shared.marks.lock().unwrap().keep(member.root, mark, &committee);
+                }
+            }
+        }
     }
+}
+
+/// Asks the validator at `address` for the note it keeps of the key tree
+/// `root`, or its own if that is its own. An error if it gave no answer.
+fn ask_mark(address: &str, root: Hash32, timeout: Duration) -> Result<Option<KeyMark>> {
+    Ok(match rpc(address, &Request::KeyMark(root), timeout)? {
+        Response::KeyMark(mark) => mark,
+        // Validators on an older release do not know the question.
+        _ => None,
+    })
 }
 
 /// Waits between two rounds of asking a peer. While an epoch is closing,
@@ -3291,6 +3831,31 @@ fn claim_data_dir(dir: &Path, network: &Hash32) -> Result<()> {
     }
 }
 
+/// The highest number among the one-time keys of `root` that final votes in
+/// this validator's latest stored checkpoints were made with.
+fn highest_final_vote(epochs: &Epochs, genesis: &Genesis, root: &Hash32) -> Result<Option<u32>> {
+    let read = |epoch: u64| -> Result<Option<Decided>> {
+        Ok(epochs.checkpoint(epoch)?.and_then(|bytes| borsh::from_slice(&bytes).ok()))
+    };
+    let first = epochs.current().saturating_sub(restored::LOOK_BACK);
+    // Which place this validator had in each epoch's list.
+    let mut place = match first {
+        0 => genesis.validators.iter().position(|validator| validator.root == *root),
+        _ => read(first - 1)?.and_then(|before| before.checkpoint.validators.iter().position(|m| m.root == *root)),
+    };
+    let mut highest = None;
+    for epoch in first..epochs.current() {
+        let Some(decided) = read(epoch)? else {
+            place = None;
+            continue;
+        };
+        let own = decided.precommits.iter().filter(|vote| Some(vote.validator as usize) == place);
+        highest = own.map(|vote| vote.signature.leaf).max().max(highest);
+        place = decided.checkpoint.validators.iter().position(|member| member.root == *root);
+    }
+    Ok(highest)
+}
+
 /// A running validator. Stops when dropped.
 pub struct Node {
     pub addr: SocketAddr,
@@ -3416,9 +3981,13 @@ impl Node {
             Ok(Some((key, tree)))
         };
         let mut next_key = stored("next.key")?;
+        let mut fresh_key = stored("fresh.key")?;
         let listed = |tree: &KeyTree| place_of(&committee, &tree.root()).is_some();
         let current = stored("current.key")?;
-        let tree = if next_key.as_ref().is_some_and(|(_, tree)| listed(tree)) {
+        let tree = if fresh_key.as_ref().is_some_and(|(_, tree)| listed(tree)) {
+            fs::rename(data_dir.join("fresh.key"), data_dir.join("current.key"))?;
+            fresh_key.take().expect("checked above").1
+        } else if next_key.as_ref().is_some_and(|(_, tree)| listed(tree)) {
             // It took over just before a restart; the file was not renamed.
             fs::rename(data_dir.join("next.key"), data_dir.join("current.key"))?;
             next_key.take().expect("checked above").1
@@ -3476,6 +4045,7 @@ impl Node {
         let tree_capacity = tree.capacity();
         let counter = data_dir.join(format!("leaf-{}", tree.root().short()));
         let leaves = LeafCounter::open(counter, tree_capacity, config.durable)?;
+        let told = Told::open(&data_dir, &tree.root())?;
 
         let mut shares = BTreeSet::new();
         let share_log = open_share_log(&epochs, &previous, config.durable, &mut shares)?;
@@ -3494,6 +4064,17 @@ impl Node {
             }
         }
         let checkpoint_saved = epochs.checkpoint(epoch)?.is_some();
+        // Whether its records are known to be old, or the count of its keys
+        // is behind its other records, as when that one file was lost.
+        let mut outdated = Outdated::load(&data_dir)?;
+        let first_kept = leaves.first_kept().unwrap_or(tree_capacity);
+        let recorded = closer.highest_key().filter(|key| *key < first_kept).map_or(0, |key| key + 1);
+        let recorded = recorded.max(highest_final_vote(&epochs, &config.genesis, &tree.root())?.map_or(0, |key| key + 1));
+        let recorded = recorded.max(told.count);
+        if outdated.is_none() && recorded > leaves.used() {
+            let why = "its count of used one-time keys is behind its other records";
+            outdated = Some(Outdated::new(why, epoch, recorded - 1));
+        }
         if config.durable {
             // Make sure the log files themselves exist on disk before any
             // vote relies on them.
@@ -3508,6 +4089,11 @@ impl Node {
                 TcpListener::bind(&address).with_context(|| format!("cannot listen on {address}"))?
             }
         };
+        // Only now: a second one started by mistake on the folder of one that
+        // runs reads files that change under it, and gets no further than this.
+        if let Some(outdated) = &outdated {
+            outdated.save(&data_dir)?;
+        }
         let addr = listener.local_addr()?;
         let workers = front::Workers::start(&name)?;
         let listener = front::listen(listener, &workers)?;
@@ -3541,6 +4127,10 @@ impl Node {
             failing: Mutex::new(HashMap::new()),
             reach_patience: config.reach_patience,
             check_every: config.check_every,
+            own_votes: Mutex::new((tree.root(), 0)),
+            marks: Mutex::new(Marks::open(&data_dir)),
+            ready: AtomicBool::new(false),
+            trouble: Mutex::new(None),
         });
         let mut core = Core {
             name: name.clone(),
@@ -3555,6 +4145,16 @@ impl Node {
             updates_itself: config.updates_itself,
             next_key,
             building_key: false,
+            signing: Check::begin(),
+            outdated,
+            outdated_said: None,
+            fresh_key,
+            fresh_made: false,
+            speaks: None,
+            recovery_key: None,
+            alone: None,
+            told,
+            vouch_patience: config.vouch_patience,
             data_dir,
             epochs,
             epoch_seconds: config.genesis.epoch_seconds,
@@ -3605,6 +4205,10 @@ impl Node {
             exit_on_fault: config.exit_on_fault,
         };
         core.connect_peers();
+        core.tell_operator();
+        core.look_for_own_messages();
+        // At once where there is nobody to ask.
+        core.finish_check(Instant::now());
         let exit_on_fault = config.exit_on_fault;
         let core = essential(format!("{name}-core"), exit_on_fault, move || core.run(receiver))?;
         let catching = shared.clone();
@@ -3630,6 +4234,18 @@ impl Node {
             listener: Some(listener),
             workers: Some(workers),
         })
+    }
+
+    /// Whether this validator may sign: it has checked with the others that
+    /// its records hold everything it has signed.
+    pub fn ready(&self) -> bool {
+        self.shared.ready.load(Ordering::SeqCst)
+    }
+
+    /// What whoever runs this validator should know, when its records turned
+    /// out to be old.
+    pub fn trouble(&self) -> Option<String> {
+        self.shared.trouble.lock().unwrap().clone()
     }
 
     pub fn stop(mut self) {

@@ -66,6 +66,9 @@ pub struct Env<'a> {
     /// Staked validators this one has not been able to reach for a while at
     /// the address their stake names, by their place in the list.
     pub unreached: &'a BTreeSet<u16>,
+    /// True while this validator still asks the others what they have seen
+    /// from it. What it owes is kept until it may sign.
+    pub hold: bool,
 }
 
 /// A pinned log this validator still has to fetch.
@@ -170,6 +173,9 @@ pub struct Closer {
     outcome: Option<(u32, Checkpoint, Vec<u16>)>,
     decided: Option<Decided>,
     announced: bool,
+    /// A closing message made with this validator's own key was heard that
+    /// this validator has no record of making.
+    elsewhere: bool,
     /// A decided checkpoint failed this validator's own check. That takes
     /// more than a third of the stake acting dishonestly.
     unsound: bool,
@@ -178,7 +184,8 @@ pub struct Closer {
     outbox: Vec<Message>,
     /// Left over from playing back the journal: things this validator had
     /// decided to say whose signed form never reached the journal, and
-    /// waits that had not run out.
+    /// waits that had not run out. What comes up while it is on hold
+    /// (`Env::hold`) waits here too.
     owed: Vec<Owed>,
     armed: Vec<Timeout>,
 }
@@ -232,6 +239,7 @@ impl Closer {
             outcome: None,
             decided: None,
             announced: false,
+            elsewhere: false,
             unsound: false,
             outbox: Vec::new(),
             owed: Vec::new(),
@@ -257,6 +265,34 @@ impl Closer {
     /// The log this validator pinned when it froze.
     pub fn own_pin(&self) -> Option<Pin> {
         self.mine.and_then(|digest| self.statements.get(&digest)).map(|signed| signed.body.log)
+    }
+
+    /// The statement this validator made when it froze.
+    pub fn own_statement(&self) -> Option<Hash32> {
+        self.mine
+    }
+
+    /// Whether this validator's records hold its final vote for `checkpoint`
+    /// in `round`.
+    pub fn precommitted(&self, round: u32, checkpoint: &Checkpoint) -> bool {
+        let own = self.ballots.get(&(true, round, self.me));
+        own.is_some_and(|own| own.body.id == Some(checkpoint.digest()))
+    }
+
+    /// Whether something was heard in this close that was signed with this
+    /// validator's key, and that it has no record of saying. Every message
+    /// is on disk before it is sent, so either the records are older than
+    /// the message, or another copy of the validator made it.
+    pub fn said_elsewhere(&self) -> bool {
+        self.elsewhere || self.first.get(&self.me).is_some_and(|heard| Some(*heard) != self.mine)
+    }
+
+    /// The highest number among the one-time keys this validator's own
+    /// recorded messages were signed with.
+    pub fn highest_key(&self) -> Option<u32> {
+        let statement = self.mine.and_then(|digest| self.statements.get(&digest)).map(|signed| &signed.proof);
+        let ballots = self.ballots.iter().filter(|((_, _, from), _)| *from == self.me).map(|(_, signed)| &signed.proof);
+        statement.into_iter().chain(ballots).map(|proof| proof.signature.leaf).max()
     }
 
     /// The stake of the validators a closing statement has been seen from.
@@ -423,6 +459,8 @@ impl Closer {
                 {
                     return out;
                 }
+                // Its own would have been known already.
+                self.elsewhere |= signed.body.validator == self.me;
                 self.record(&Event::Heard(Message::Statement(signed.clone())));
                 self.take_statement(digest, signed);
                 self.maybe_start(env, &mut out);
@@ -431,7 +469,13 @@ impl Closer {
                 let ballot = signed.body;
                 let from = signed.proof.validator;
                 let key = (ballot.precommit, ballot.round, from);
-                if self.ballots.contains_key(&key) || !close::verify_ballot(env.committee, &signed) {
+                let known = self.ballots.get(&key).map(|known| known.body == ballot);
+                let of_note = known.is_none() || (from == self.me && known == Some(false));
+                if !of_note || !close::verify_ballot(env.committee, &signed) {
+                    return out;
+                }
+                self.elsewhere |= from == self.me;
+                if known.is_some() {
                     return out;
                 }
                 self.record(&Event::Heard(Message::Ballot(signed.clone())));
@@ -516,6 +560,8 @@ impl Closer {
                 self.take_statement(digest, statement);
             }
         }
+        // Its own proposal for a round is among those seen.
+        self.elsewhere |= signed.proof.validator == self.me;
         self.seen.insert(round);
         self.outbox.push(Message::Proposal(signed.clone()));
         self.waiting.push((signed, backers));
@@ -581,6 +627,10 @@ impl Closer {
     /// sending. One one-time key covers everything signed in one go.
     fn send(&mut self, owed: Vec<Owed>, env: &mut Env, out: &mut Vec<Message>) {
         if owed.is_empty() {
+            return;
+        }
+        if env.hold {
+            self.owed.extend(owed);
             return;
         }
         enum Body {
@@ -883,8 +933,10 @@ impl Closer {
         let mut out = Vec::new();
         // Left over from playing back the journal after a restart.
         if !self.owed.is_empty() || !self.armed.is_empty() {
-            let owed = std::mem::take(&mut self.owed);
-            self.send(owed, env, &mut out);
+            if !env.hold {
+                let owed = std::mem::take(&mut self.owed);
+                self.send(owed, env, &mut out);
+            }
             for timeout in std::mem::take(&mut self.armed) {
                 self.timers.push((env.now + self.wait(timeout), timeout));
             }
@@ -1253,6 +1305,7 @@ mod tests {
                 sign: &mut sign,
                 order: &order,
                 unreached: &self.unreached[v],
+                hold: false,
             };
             let out = step(closer.as_mut().unwrap(), &mut env);
             self.steps += 1;

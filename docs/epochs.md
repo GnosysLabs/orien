@@ -245,7 +245,9 @@ A validator keeps a journal of everything it hears and says while closing
 an epoch. The journal is forced to disk before anything the validator
 signs leaves it. After a restart the journal is played back, which puts the
 validator exactly where it was, so it cannot say something different from
-what it said before.
+what it said before. That holds only for its folder as it left it. What a
+validator does when the folder was put back from a backup is in
+`docs/resilience.md`, "A validator put back from a backup".
 
 State is kept as one snapshot and one log per epoch, so that a restart
 after a checkpoint cannot replay payments the checkpoint left out.
