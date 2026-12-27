@@ -10,14 +10,6 @@ export type Device = Record<Exclude<DeviceKey, 'login'>, boolean> & {
 };
 export type Pairing = { token: string; emoji: string; wallets: { name: string; address: string }[] };
 export type Sent = { count: number };
-export type ReferralClaim = {
-  status: 'pending' | 'qualified' | 'paid' | 'closed'; hours: number; verified: boolean; mining_wallet?: string | null;
-};
-export type Referrals = {
-  viewer: number; reward?: number; active: boolean; open: boolean; code?: string | null; link?: string | null; can_invite?: boolean; can_claim?: boolean;
-  invited?: number; completed?: number; invite_limit?: number; paid?: number | string; hours_required?: number;
-  claim?: ReferralClaim | null;
-};
 export type ReportBody = {
   where: string; what: string; place?: string; email?: string;
   app: { version: string; system: string; window: string };
@@ -32,8 +24,6 @@ export type SettingsRequest =
   | { kind: 'pair'; code: string }
   | { kind: 'pair_send'; token: string }
   | { kind: 'pair_cancel' }
-  | { kind: 'referrals' }
-  | { kind: 'apply_referral'; viewer: number; code: string }
   | { kind: 'report'; report: ReportBody }
   | { kind: 'me' }
   | { kind: 'save_profile'; viewer: number; profile: ProfileFields }
@@ -50,7 +40,7 @@ export type Me = {
 
 type Results = {
   device: Device; extension: null; set: Device; update: Update; pair: Pairing; pair_send: Sent; pair_cancel: null;
-  email: unknown; sign_in: { needsName: boolean }; referrals: Referrals; apply_referral: Referrals;
+  email: unknown; sign_in: { needsName: boolean };
   me: Me; save_profile: Me; picture: Me; remove_banner: Me; report: unknown;
 };
 export interface SettingsService {

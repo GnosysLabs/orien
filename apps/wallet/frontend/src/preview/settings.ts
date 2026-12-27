@@ -19,10 +19,6 @@ export function sampleSettings(): SettingsService {
     me: () => me,
     save_profile: (r: Extract<SettingsRequest, { kind: 'save_profile' }>) => (me = { ...me, ...r.profile, contact: {
       telegram: r.profile.telegram, x: r.profile.x, discord: r.profile.discord } }),
-    referrals: () => ({
-      viewer: 7, reward: 7, active: true, open: true, code: 'A1B2C3D4E5F6', link: 'https://orien.network/r/sample',
-      can_invite: true, can_claim: false, invited: 4, completed: 2, invite_limit: 20, paid: 14, hours_required: 10, claim: null,
-    }),
     pair: () => ({ token: 'sample', emoji: '🌙 🚀 🪐', wallets: [{ name: 'Main wallet', address: 'sample-main-only' }] }),
     pair_send: () => ({ count: 1 }),
     pair_cancel: () => null,

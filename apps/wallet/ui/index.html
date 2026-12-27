@@ -5782,8 +5782,8 @@
   @media (max-width: 364px) {
     body.phone.at-home:not(.handset-grid):has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
   }
-  /* iPhones and iPads: Referrals lives in Settings, not on Home. */
-  body:is(.phone, .ipad) :is(#go-referrals, #hd-referrals) { display: none !important; }
+  /* The referral program has ended (2026-12-27), so nothing leads to it. */
+  :is(#go-referrals, #hd-referrals, #st-cat-referrals) { display: none !important; }
   body.phone .home-left :is(#go-settings, #go-notices, #go-articles) { display: none; }
   body.phone #swaps, body.phone #swap-sell, body.phone #swap-buy, body.phone #swap-detail, body.phone #mine,
   body.phone #board-signin, body.phone #board-post, body.phone #board-take { margin: -8px -8px 0; padding: 8px 8px 16px; }

@@ -13,7 +13,6 @@
   import Globe from '@lucide/svelte/icons/globe';
   import Lock from '@lucide/svelte/icons/lock';
   import Bell from '@lucide/svelte/icons/bell';
-  import HandHeart from '@lucide/svelte/icons/hand-heart';
   import Monitor from '@lucide/svelte/icons/monitor';
   import Puzzle from '@lucide/svelte/icons/puzzle';
   import Bot from '@lucide/svelte/icons/bot';
@@ -32,7 +31,6 @@
   import type { CommunityClient } from '../../services/community.ts';
   import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
   import ConnectAi from './ConnectAi.svelte';
-  import Referrals from './Referrals.svelte';
   import Report from './Report.svelte';
   import Guide from './Guide.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
@@ -53,7 +51,7 @@
   const view = display();
   const { settings, t, format } = view;
 
-  type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'referrals' | 'computer'
+  type Page = 'profile' | 'wallets' | 'link' | 'appearance' | 'language' | 'privacy' | 'notify' | 'computer'
     | 'extensions' | 'ai' | 'developers' | 'guide' | 'report' | 'about';
   // iPhone: nothing about this computer, browser extensions, AI apps or mini apps.
   const desktopOnly: Page[] = ['computer', 'extensions', 'ai', 'developers'];
@@ -67,7 +65,6 @@
     { id: 'language', title: 'Language', icon: Globe },
     { id: 'privacy', title: 'Privacy and security', icon: Lock },
     { id: 'notify', title: 'Notifications', icon: Bell },
-    { id: 'referrals', title: 'Referrals', icon: HandHeart },
     { id: 'computer', title: 'This computer', icon: Monitor },
     { id: 'extensions', title: 'Browser Extensions', icon: Puzzle },
     { id: 'ai', title: 'Connect your AI', icon: Bot },
@@ -206,7 +203,7 @@
   export function refresh() {
     problem = '';
     if (page === 'wallets') { void walletPanel?.refresh(); void refreshWallet(); }
-    if (page === 'profile' || page === 'referrals') reload++;
+    if (page === 'profile') reload++;
     if (page === 'language') void loadTranslation();
     if (page === 'ai') aiPanel?.refresh();
     void loadDevice();
@@ -334,7 +331,7 @@
         </div>
 
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-        {#if !service && ['profile', 'link', 'privacy', 'notify', 'referrals', 'computer', 'developers', 'report'].includes(page)}
+        {#if !service && ['profile', 'link', 'privacy', 'notify', 'computer', 'developers', 'report'].includes(page)}
           <p class="lede">{t('Open the desktop app to use this setting.')}</p>
         {:else if service && ['privacy', 'notify', 'computer', 'developers', 'about'].includes(page)}
           {#if deviceError}
@@ -435,9 +432,6 @@
             {@render preference('messages', 'Messages', t('Unread direct and group messages on Orien Network'))}
             {@render preference('community', 'Community', t('New replies, reactions and other Network activity'))}
           </div>
-
-        {:else if page === 'referrals'}
-          {#if service}{#key reload}<Referrals {service} onSignedIn={onProfileSaved}/>{/key}{/if}
 
         {:else if page === 'computer' && device}
           <div class="group">
