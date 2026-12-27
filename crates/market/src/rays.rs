@@ -268,7 +268,7 @@ impl Store {
         if self.room_bot_id()? == Some(account) {
             return Ok(Some("OrienBot doesn't take part".into()));
         }
-        if self.is_suspended(account)? || self.room_banned(account)? {
+        if self.is_suspended(account)? || self.broadly_banned(account)? {
             return Ok(Some("this account can't earn Rays right now".into()));
         }
         let handle = self.earn_handle(account)?;
@@ -499,7 +499,7 @@ impl Store {
         let yes = |sql: &str, args: &[&dyn rusqlite::ToSql]| -> Result<bool> { Ok(self.db.query_row(sql, args, |r| r.get(0))?) };
         let post_up = |post: i64| yes("SELECT EXISTS(SELECT 1 FROM posts WHERE id = ?1 AND removed = 0)", &[&post]);
         let message_up = |m: i64| yes("SELECT EXISTS(SELECT 1 FROM room_messages WHERE id = ?1 AND removed = 0)", &[&m]);
-        if self.is_suspended(account)? || self.room_banned(account)? {
+        if self.is_suspended(account)? || self.broadly_banned(account)? {
             return Ok(Some("account suspended"));
         }
         Ok(match kind {

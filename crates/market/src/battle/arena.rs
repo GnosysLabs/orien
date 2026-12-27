@@ -224,7 +224,7 @@ impl Store {
     }
 
     fn arena_blocked(&self, account: i64) -> Result<bool> {
-        Ok(self.is_suspended(account)? || self.room_banned(account)?)
+        Ok(self.is_suspended(account)? || self.broadly_banned(account)?)
     }
 
     fn ensure_season_not_future(&self, account: i64, season: i64) -> Result<()> {

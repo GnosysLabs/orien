@@ -6,8 +6,8 @@
 //! A shout is either a new message sent as one (`shout: true` on the send)
 //! or one of your own messages already in the chat. It takes settled Rays
 //! only, like the shop, and the free accounts (shop.rs `FREE`) shout for
-//! nothing. Rays are never paid back: a shout cut short (its author or a
-//! moderator ended it, the message was deleted, the author was banned or
+//! nothing. Rays are never paid back: a shout cut short (its author or the
+//! Founder ended it, the message was deleted, the author was banned or
 //! suspended) is simply over.
 //!
 //! Every look at the chat carries the live shout, so apps learn of it with
@@ -78,7 +78,7 @@ impl Store {
                  rays INTEGER NOT NULL,
                  started INTEGER NOT NULL,
                  ends INTEGER NOT NULL,
-                 -- Ended early: when, and by whom (its author or a moderator).
+                 -- Ended early: when, and by whom (its author or the Founder).
                  ended INTEGER,
                  ended_by INTEGER REFERENCES accounts(id) ON DELETE SET NULL
              );
@@ -118,7 +118,7 @@ impl Store {
     pub fn shout_view(&self, viewer: Option<i64>, at: u64) -> Result<Value> {
         let Some(live) = self.shout_live(at)? else { return Ok(Value::Null) };
         let moderator = match viewer {
-            Some(viewer) => self.room_moderator(viewer)?,
+            Some(viewer) => self.room_founder(viewer)?,
             None => false,
         };
         let Some(message) = self.room_rows(viewer, moderator, "m.id = ?1", "ASC", live.message, 1)?.pop() else {
@@ -241,11 +241,11 @@ impl Store {
         Ok(self.db.query_row("SELECT EXISTS (SELECT 1 FROM room_shouts WHERE message = ?1)", [message], |row| row.get(0))?)
     }
 
-    /// Ends the live shout early: by its author, or by a moderator (written
+    /// Ends the live shout early: by its author, or by the Founder (written
     /// in the moderators' log). Gives whether one was ended.
     pub fn shout_end(&self, account: i64, at: u64) -> Result<bool> {
         let Some(live) = self.shout_live(at)? else { return Ok(false) };
-        let moderator = self.room_moderator(account)?;
+        let moderator = self.room_founder(account)?;
         if live.author != account && !moderator {
             return Ok(false);
         }
@@ -275,7 +275,7 @@ impl Store {
                 "at": r.get::<_, i64>(1)?,
                 "rays": r.get::<_, i64>(2)?,
                 "message": r.get::<_, i64>(3)?,
-                // Ended early, by its author or a moderator.
+                // Ended early, by its author or the Founder.
                 "ended": r.get::<_, bool>(4)?,
                 "body": r.get::<_, Option<String>>(5)?.unwrap_or_default(),
             }))
@@ -300,7 +300,7 @@ pub(crate) async fn shout(State(app): State<Arc<App>>, headers: HeaderMap, Path(
     Ok(Json(json!({ "shout": store.shout_view(Some(account), at)? })).into_response())
 }
 
-/// Ends the live shout: its author, or a moderator.
+/// Ends the live shout: its author, or the Founder.
 pub(crate) async fn end(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
     if !app.store().shout_end(account, now())? {
@@ -421,18 +421,24 @@ mod tests {
     }
 
     #[test]
-    fn moderators_and_the_author_end_it_and_nobody_else() {
+    fn only_the_founder_and_the_author_can_end_a_shout() {
         let store = Store::in_memory().unwrap();
+        let mod_ = talker(&store, "moddy");
         let maya = talker(&store, "maya");
         let sam = talker(&store, "sam");
-        let mod_ = talker(&store, "moddy");
+        store.room_set_moderator(sam, true).unwrap();
         store.room_set_moderator(mod_, true).unwrap();
         give(&store, maya, 200);
         let at = now();
         let hello = store.room_send(maya, "hello", &[], None, None).unwrap();
         store.shout_start(maya, hello, at).unwrap();
         assert!(!store.shout_end(sam, at + 10).unwrap(), "not sam's");
+        assert!(store.room_remove(Some(sam), hello).is_err());
+        store.room_ban(Some(sam), maya, "chat only").unwrap();
+        assert!(store.room_banned(maya).unwrap());
+        assert!(!store.broadly_banned(maya).unwrap());
         assert!(store.shout_view(None, at + 10).unwrap().is_object());
+        assert!(store.room_unban(Some(sam), maya).unwrap());
         assert!(store.shout_end(mod_, at + 10).unwrap());
         assert_eq!(store.shout_view(None, at + 10).unwrap(), Value::Null);
         assert!(store.room_log(10).unwrap().iter().any(|l| l["action"] == "end shout"), "logged for the dashboard");
@@ -447,8 +453,8 @@ mod tests {
     #[test]
     fn deleting_the_message_or_banning_the_author_ends_it() {
         let store = Store::in_memory().unwrap();
-        let maya = talker(&store, "maya");
         let mod_ = talker(&store, "moddy");
+        let maya = talker(&store, "maya");
         store.room_set_moderator(mod_, true).unwrap();
         give(&store, maya, 200);
         let at = now();

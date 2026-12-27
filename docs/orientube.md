@@ -76,8 +76,9 @@ and the moderators, never deleted by itself. If the model or the frames can't be
 the worker tries again, and after half an hour the video waits for a moderator.
 Videos finished before this was added stay up unchecked.
 
-Members report a video or a comment with **Report**. Moderators are the group chat's
-(`room_moderators`). They get a **Review** tab with a count: held videos, reported videos
+Members report a video or a comment with **Report**. Only the Founder
+(account 1 with an active grant) has the **Review** tab. Group chat moderators
+cannot review OrienTube or end another member’s Shout. The tab counts held videos, reported videos
 and comments, and what was taken down. They can watch a held video, **Allow** it,
 **Take down** (it can be allowed again, and its owner sees the reason) or **Delete** it
 for good. Take down is on the watch page too. Every decision is in the group chat's log.
