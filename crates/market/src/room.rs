@@ -161,6 +161,20 @@ impl Store {
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
                  added INTEGER NOT NULL
              );
+             -- Only the Founder (account 1, matching both wallet clients)
+             -- keeps the original cross-surface grant. Store chat grants
+             -- separately so even an older binary cannot elevate them.
+             CREATE TABLE IF NOT EXISTS room_chat_moderators (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 added INTEGER NOT NULL
+             );
+             INSERT OR IGNORE INTO room_chat_moderators(account, added)
+                 SELECT account, added FROM room_moderators WHERE account <> 1;
+             DELETE FROM room_moderators WHERE account <> 1;
+             CREATE VIEW IF NOT EXISTS room_founder AS
+                 SELECT account FROM room_moderators WHERE account = 1;
+             CREATE VIEW IF NOT EXISTS room_staff AS
+                 SELECT account FROM room_founder UNION ALL SELECT account FROM room_chat_moderators;
              -- People who can't send, reply or react until it's lifted.
              CREATE TABLE IF NOT EXISTS room_bans (
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -169,6 +183,17 @@ impl Store {
                  reason TEXT NOT NULL DEFAULT '',
                  at INTEGER NOT NULL
              );
+             -- Chat bans block new uploads but never cancel paid
+             -- Shouts or take away eligibility for rewards elsewhere.
+             CREATE TABLE IF NOT EXISTS room_chat_bans (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 by INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+                 reason TEXT NOT NULL DEFAULT '',
+                 at INTEGER NOT NULL
+             );
+             CREATE VIEW IF NOT EXISTS room_all_bans AS
+                 SELECT account, by, reason, at FROM room_bans
+                 UNION ALL SELECT account, by, reason, at FROM room_chat_bans;
              -- What moderators did, for the dashboard: remove, ban, lift.
              -- How far each person has read, on any of their devices: the
              -- newest message id they've seen.
@@ -310,22 +335,33 @@ impl Store {
     }
 
     pub fn room_moderator(&self, account: i64) -> Result<bool> {
-        Ok(self.db.query_row("SELECT 1 FROM room_moderators WHERE account = ?1", [account], |_| Ok(())).optional()?.is_some())
+        Ok(self.db.query_row("SELECT 1 FROM room_staff WHERE account = ?1", [account], |_| Ok(())).optional()?.is_some())
+    }
+
+    pub(crate) fn room_founder(&self, account: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM room_founder WHERE account = ?1)", [account], |r| r.get(0))?)
     }
 
     /// Makes `account` a moderator, or stops it being one. A new moderator's
     /// ban, if any, is lifted.
     pub fn room_set_moderator(&self, account: i64, on: bool) -> Result<()> {
+        let table = if account == 1 { "room_moderators" } else { "room_chat_moderators" };
         if on {
-            self.db.execute("INSERT OR IGNORE INTO room_moderators (account, added) VALUES (?1, ?2)", params![account, now() as i64])?;
+            self.db.execute(&format!("INSERT OR IGNORE INTO {table} (account, added) VALUES (?1, ?2)"), params![account, now() as i64])?;
             self.db.execute("DELETE FROM room_bans WHERE account = ?1", [account])?;
+            self.db.execute("DELETE FROM room_chat_bans WHERE account = ?1", [account])?;
         } else {
-            self.db.execute("DELETE FROM room_moderators WHERE account = ?1", [account])?;
+            self.db.execute(&format!("DELETE FROM {table} WHERE account = ?1"), [account])?;
         }
         self.bump_room_author(account)
     }
 
     pub fn room_banned(&self, account: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM room_all_bans WHERE account = ?1)", [account], |r| r.get(0))?)
+    }
+
+    // Only the Founder or dashboard can impose a restriction beyond chat.
+    pub(crate) fn broadly_banned(&self, account: i64) -> Result<bool> {
         Ok(self.db.query_row("SELECT 1 FROM room_bans WHERE account = ?1", [account], |_| Ok(())).optional()?.is_some())
     }
 
@@ -354,13 +390,27 @@ impl Store {
         if self.room_moderator(account)? {
             bail!("a moderator can't be banned");
         }
+        let chat_only = self.chat_ban_only(moderator, account)?;
+        let table = if chat_only { "room_chat_bans" } else { "room_bans" };
         let reason: String = reason.trim().chars().take(300).collect();
         self.db.execute(
-            "INSERT OR REPLACE INTO room_bans (account, by, reason, at) VALUES (?1, ?2, ?3, ?4)",
+            &format!("INSERT OR REPLACE INTO {table} (account, by, reason, at) VALUES (?1, ?2, ?3, ?4)"),
             params![account, moderator, reason, now() as i64],
         )?;
+        if !chat_only {
+            self.db.execute("DELETE FROM room_chat_bans WHERE account = ?1", [account])?;
+        }
         self.bump_room_author(account)?;
         self.room_note(moderator, "ban", Some(account), None, &reason)
+    }
+
+    fn chat_ban_only(&self, moderator: Option<i64>, account: i64) -> Result<bool> {
+        let Some(id) = moderator else { return Ok(false) };
+        if self.room_founder(id)? { return Ok(false); }
+        if self.broadly_banned(account)? {
+            bail!("only the Founder can change this ban");
+        }
+        Ok(true)
     }
 
     /// Lifts a ban. Gives whether there was one.
@@ -370,7 +420,11 @@ impl Store {
         {
             bail!("only moderators can lift bans");
         }
-        let lifted = self.db.execute("DELETE FROM room_bans WHERE account = ?1", [account])? == 1;
+        let chat_only = self.chat_ban_only(moderator, account)?;
+        let mut lifted = self.db.execute("DELETE FROM room_chat_bans WHERE account = ?1", [account])? == 1;
+        if !chat_only {
+            lifted |= self.db.execute("DELETE FROM room_bans WHERE account = ?1", [account])? == 1;
+        }
         if lifted {
             self.bump_room_author(account)?;
             self.room_note(moderator, "lift", Some(account), None, "")?;
@@ -382,7 +436,7 @@ impl Store {
     pub fn room_bans(&self) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare(
             "SELECT b.account, a.name, a.picture, b.at, m.name, b.reason
-             FROM room_bans b JOIN accounts a ON a.id = b.account LEFT JOIN accounts m ON m.id = b.by
+             FROM room_all_bans b JOIN accounts a ON a.id = b.account LEFT JOIN accounts m ON m.id = b.by
              ORDER BY b.at DESC, b.account",
         )?;
         let rows = statement.query_map([], |row| {
@@ -767,7 +821,7 @@ impl Store {
         let mut statement = self.db.prepare(&format!(
             "SELECT a.id, a.name, a.picture,
                     EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = a.id AND v.proven IS NOT NULL),
-                    EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = a.id)
+                    EXISTS (SELECT 1 FROM room_staff d WHERE d.account = a.id)
              FROM room_presence p JOIN accounts a ON a.id = p.account
              WHERE p.seen >= ?1 AND NOT {}
              ORDER BY a.id = ?2, lower(a.name), a.id",
@@ -903,7 +957,10 @@ impl Store {
         {
             return Ok(false);
         }
-        if moderator.is_some() {
+        if let Some(actor) = moderator {
+            if !self.room_founder(actor)? && self.shout_live(now())?.is_some_and(|live| live.message == id) {
+                bail!("only the Founder can remove an active shout");
+            }
             self.not_an_envelope(id)?;
         }
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND removed = 0", [id])?;
@@ -1023,8 +1080,8 @@ impl Store {
         let mut statement = self.db.prepare(&format!(
             "SELECT m.id, m.author, a.name, a.picture, m.body, m.reply_to, m.created,
                     EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = m.author AND v.proven IS NOT NULL),
-                    EXISTS (SELECT 1 FROM room_bans b WHERE b.account = m.author),
-                    EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = m.author),
+                    EXISTS (SELECT 1 FROM room_all_bans b WHERE b.account = m.author),
+                    EXISTS (SELECT 1 FROM room_staff d WHERE d.account = m.author),
                     m.edited, m.effect
              FROM room_messages m JOIN accounts a ON a.id = m.author
              WHERE {filter} AND NOT {}
@@ -1870,6 +1927,29 @@ mod tests {
         assert_eq!(names(None), ["Maya", "Sam"]);
         assert!(store.room_notices(maya, 0, 0, false).unwrap().is_empty(), "nothing from someone blocked");
         assert!(store.room_react(sam, mine, "❤️").is_err());
+    }
+
+    #[test]
+    fn former_moderators_keep_only_chat_and_cannot_override_a_founder_ban() {
+        let (store, founder, chat, member) = people();
+        for id in [founder, chat] {
+            store.db.execute("INSERT INTO room_moderators(account, added) VALUES (?1, 123)", [id]).unwrap();
+        }
+        store.create_room_tables().unwrap();
+        assert!(store.room_founder(founder).unwrap());
+        assert!(!store.room_founder(chat).unwrap());
+        assert!(store.room_moderator(chat).unwrap());
+        assert_eq!(store.db.query_row("SELECT count(*) FROM room_moderators", [], |r| r.get::<_,i64>(0)).unwrap(), 1);
+        store.room_ban(Some(chat), member, "chat").unwrap();
+        assert!(!store.broadly_banned(member).unwrap());
+        store.room_ban(Some(founder), member, "all").unwrap();
+        assert!(store.room_unban(Some(chat), member).is_err());
+        assert!(store.room_ban(Some(chat), member, "replace").is_err());
+        assert!(store.broadly_banned(member).unwrap());
+        assert!(store.room_unban(Some(founder), member).unwrap());
+        assert!(!store.room_banned(member).unwrap());
+        store.room_set_moderator(chat, false).unwrap();
+        assert!(!store.room_moderator(chat).unwrap());
     }
 
     #[test]

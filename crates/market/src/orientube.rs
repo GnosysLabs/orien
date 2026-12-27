@@ -297,7 +297,7 @@ struct OwnVideo {
 }
 
 impl Store {
-    /// Every member may, unless a moderator banned them from the group chat
+    /// Every member may, unless they are banned from group chat
     /// or their posting is paused.
     fn may_upload(&self, account: i64) -> Result<()> {
         ensure!(!self.room_banned(account)?, "You can’t upload videos right now.");
@@ -797,7 +797,7 @@ async fn list(
     let mut reviews = None;
     if let Some(library) = &app.tube {
         let store = app.store();
-        if store.room_moderator(viewer)? {
+        if store.room_founder(viewer)? {
             reviews = Some(store.waiting_reviews(library.library_id)?);
         }
         let owner = match &input.creator {
@@ -895,7 +895,7 @@ impl Store {
             "SELECT v.id,v.owner,v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND ((state='ready'
            AND owner NOT IN (SELECT account FROM suspended)
            AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner)))
-           OR (state IN ('ready','held') AND EXISTS(SELECT 1 FROM room_moderators WHERE account=?3)))",
+           OR (state IN ('ready','held') AND EXISTS(SELECT 1 FROM room_founder WHERE account=?3)))",
             params![id, library, viewer],
             |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)),
         )
@@ -1881,6 +1881,13 @@ mod tests {
         let owner = app.store().session(&a).unwrap().unwrap();
         let other = app.store().session(&b).unwrap().unwrap();
         app.tube = Some(Arc::new(library()));
+        let chat = sign_in_for_tests(&app, "ChatHelper");
+        let chat_id = app.store().session(&chat).unwrap().unwrap();
+        app.store().room_set_moderator(chat_id, true).unwrap();
+        app.store().room_ban(Some(chat_id), other, "spam").unwrap();
+        assert!(app.store().may_upload(other).is_err());
+        app.store().room_unban(Some(chat_id), other).unwrap();
+        assert!(app.store().may_upload(other).is_ok());
         app.store().room_ban(None, other, "spam").unwrap();
         let row = app
             .store()

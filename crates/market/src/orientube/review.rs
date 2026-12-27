@@ -324,9 +324,9 @@ pub(super) fn report(app: &App, viewer: i64, input: Reported) -> Answer {
     answer(json!({"reported":true}))
 }
 
-/// Only for the group chat's moderators. To anyone else there is no such thing.
+/// Only for the Founder. To anyone else there is no such thing.
 fn moderator(app: &App, viewer: i64) -> Result<(), Failure> {
-    app.store().room_moderator(viewer)?.then_some(()).ok_or(Failure::NotFound)
+    app.store().room_founder(viewer)?.then_some(()).ok_or(Failure::NotFound)
 }
 
 pub(super) fn list(app: &App, viewer: i64) -> Answer {
@@ -430,18 +430,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn members_report_and_only_moderators_decide() {
+    async fn members_report_and_only_the_founder_decides() {
         let folder = Folder::open(&std::env::temp_dir().join("orientube-review-tests")).unwrap();
         let mut app = App::new(
             Store::in_memory().unwrap(), folder, "https://orien.network", true, Mailer::log_only(), Screener::off(),
             Arc::new(Fake::default()), &format!("{:064x}", 1),
         ).unwrap();
-        let people: Vec<(String, i64)> = ["Creator", "Member", "Boss"].iter().map(|name| {
+        let people: Vec<(String, i64)> = ["Boss", "Member", "Creator"].iter().map(|name| {
             let token = sign_in_for_tests(&app, name);
             let id = app.store().session(&token).unwrap().unwrap();
             (token, id)
         }).collect();
-        let (creator, member, boss) = (&people[0], &people[1], &people[2]);
+        let (creator, member, boss) = (&people[2], &people[1], &people[0]);
         app.tube = Some(Arc::new(Library {
             library_id: 12, api_key: "test-only-secret".into(), token_key: "test-playback-key".into(), cdn_token_key: None,
             cdn_hostname: "vz-test.b-cdn.net".into(), _creator_codes: vec![], unlimited: vec![],
@@ -451,6 +451,9 @@ mod tests {
             store.db.execute("INSERT INTO tube_video(owner,library,guid,title,created,state,published) VALUES(?1,12,?2,'Clip',1,'ready',5)", params![creator.1, ID]).unwrap();
             store.db.execute("INSERT INTO tube_comment(id,video,author,body,created) VALUES(7,1,?1,'Rude',1),(8,1,?1,'Fine',1)", [creator.1]).unwrap();
             store.room_set_moderator(boss.1, true).unwrap();
+            store.room_set_moderator(member.1, true).unwrap();
+            assert!(store.room_moderator(member.1).unwrap());
+            assert!(!store.room_founder(member.1).unwrap());
             // Being blocked doesn't keep a moderator from doing their work.
             store.block_account(creator.1, boss.1, true).unwrap();
         }
@@ -480,6 +483,9 @@ mod tests {
         assert_eq!(send(member, "feed", report(json!(99), "Nothing")).await.0, 404);
         assert_eq!(send(boss, "feed", json!({})).await.1["reviews"], 2);
 
+        // A chat moderator has the same video permissions as any other member.
+        assert!(send(member, "feed", json!({})).await.1["reviews"].is_null());
+        assert_eq!(send(member, "comments", json!({"id":ID,"action":"delete","comment":8})).await.0, 404);
         // To anyone else there is no review.
         let decide = |comment: Value, decision: &str| json!({"decide":{"id":ID,"comment":comment,"decision":decision,"reason":"Not ours"}});
         for who in [member, creator] {

@@ -29,7 +29,7 @@ END;";
 const VISIBLE: &str = "
 WITH hidden(account) AS (
   SELECT account FROM suspended UNION SELECT blocker FROM blocks WHERE blocked=?2
-    AND ?2 NOT IN (SELECT account FROM room_moderators)
+    AND ?2 NOT IN (SELECT account FROM room_founder)
   UNION SELECT blocked FROM blocks WHERE blocker=?2
 ), visible AS (
   SELECT c.* FROM tube_comment c LEFT JOIN tube_comment p ON c.parent=p.id
@@ -101,7 +101,7 @@ impl Discussion<'_> {
             self.target(id, true)?;
         }
         let viewer = self.viewer;
-        let moderator = self.store.room_moderator(viewer)?;
+        let moderator = self.store.room_founder(viewer)?;
         let db = &self.store.db;
         let (total, count): (i64, usize) = db
             .query_row(
@@ -198,7 +198,7 @@ impl Discussion<'_> {
                 let author = self.target(comment, false)?;
                 if self.viewer == author || self.viewer == self.owner {
                     self.store.erase_comment(comment)?;
-                } else if self.store.room_moderator(self.viewer)? {
+                } else if self.store.room_founder(self.viewer)? {
                     self.store.remove_video_comment(Some(self.viewer), comment)?;
                 } else {
                     return Err(Failure::NotFound);
