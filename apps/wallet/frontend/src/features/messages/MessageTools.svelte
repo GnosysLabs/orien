@@ -12,9 +12,9 @@
   import type { Message } from '../../services/messages.ts';
   import ReactionPicker from './ReactionPicker.svelte';
 
-  let { message, own, room, group, moderator, admin, allowed, sending, busy, quick,
+  let { message, own, room, group, moderator, protectedShout = false, admin, allowed, sending, busy, quick,
     edit, reply, react, remove, report, ban, shout, shoutLabel = '' }: {
-    message: Message; own: boolean; room: boolean; group: boolean; moderator: boolean; admin: boolean;
+    message: Message; own: boolean; room: boolean; group: boolean; moderator: boolean; protectedShout?: boolean; admin: boolean;
     allowed: boolean; sending: boolean; busy: boolean; quick?: string[];
     edit: () => void; reply: () => void; react: (emoji: string, boost: boolean) => void; remove: () => void;
     report: () => void; ban: (id: number, on: boolean) => void;
@@ -26,7 +26,7 @@
   // A sticker's words are only for apps that can't draw it, so it isn't edited.
   const editable = $derived(own && message.body && !message.envelope && !message.wheel && !message.wheel_rays && !message.post &&
     !message.rays && !message.sticker && (room || message.kind === 'text'));
-  const deletable = $derived(!message.envelope && !message.wheel && !message.wheel_rays && (room ? own || moderator : group ? own || admin :
+  const deletable = $derived(!message.envelope && !message.wheel && !message.wheel_rays && (room ? own || (moderator && !protectedShout) : group ? own || admin :
     own && ['text', 'gif', 'photo', 'sticker'].includes(message.kind ?? '')));
   let toolbar: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();

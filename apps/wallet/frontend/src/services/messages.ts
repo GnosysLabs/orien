@@ -16,9 +16,10 @@ export type Person = { id: number; name: string; picture?: string | null; banner
   pet?: PetFace | null };
 /** Cyph3r's account number: Orien's founder. Names can change, this can't. */
 const FOUNDER = 1;
+export const isFounder = (person?: Person | null) => person?.id === FOUNDER && !!person.moderator;
 /** The tag beside a moderator's name in the group chat. */
 export const moderatorTag = (person?: Person | null): Label | undefined =>
-  !person?.moderator ? undefined : person.id === FOUNDER ? 'Founder' : 'Moderator';
+  !person?.moderator ? undefined : isFounder(person) ? 'Founder' : 'Moderator';
 /** Orien's own account. Its name is kept back from everyone else, and a private
  *  chat names the other side without saying it's the bot. */
 export const isOrienBot = (name?: string | null) => name?.toLowerCase() === 'orienbot';
@@ -246,7 +247,7 @@ export type Action =
   | { kind: 'admin'; id: number; member: number; on: boolean }
   | { kind: 'ban'; id: number; on: boolean }
   | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' }
-  /** Whether you can shout now and its price; end the live shout (moderators and the shouter). */
+  /** Whether you can shout now and its price; end the live shout (the Founder and the shouter). */
   | { kind: 'shout' | 'shoutend' }
   /** Shout one of your own group chat messages. */
   | { kind: 'shoutmessage'; id: number }

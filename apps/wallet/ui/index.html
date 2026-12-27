@@ -23457,6 +23457,7 @@
   };
   // The tag beside a moderator's name. Account 1 is Cyph3r, Orien's founder:
   // names can change, account numbers can't.
+  const isRoomFounder = (p) => !!(p && p.moderator && Number(p.id) === 1);
   const modTag = (p) => Number(p.id) === 1 ? "Founder" : "Moderator";
   // What the group chat already knows of someone, so their card shows at once.
   function roomPerson(id) {
@@ -24203,7 +24204,7 @@
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
         ${mine && m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.post && !m.sticker ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
         ${shoutable ? `<button class="shout" data-rm-shout="${m.id}" title="${room.shoutArmed === m.id ? "Tap again to shout" : esc(shoutPrice())}" aria-label="${esc(shoutPrice())}">${room.shoutArmed === m.id ? "✓" : MEGAPHONE_ICON}</button>` : ""}
-        ${(mine || mod) && !m.envelope && !m.wheel && !m.wheel_rays ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
+        ${(mine || (mod && (!shouted || isRoomFounder(room.you)))) && !m.envelope && !m.wheel && !m.wheel_rays ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator && !a.bot ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
           : `<button class="bad" data-rm-ban="${a.id}" title="${room.banArmed === a.id ? `Tap again to ban ${esc(a.name || "them")} from the chat` : `Ban ${esc(a.name || "them")} from the chat`}" aria-label="Ban">${room.banArmed === a.id ? "✓" : BAN_ICON}</button>`) : ""}
@@ -25629,7 +25630,7 @@
       return;
     }
     const m = s.message, a = m.author || {}, look = a.pet ? null : lookFor(a), you = room.you;
-    const may = !!(you && (you.moderator || (a.id != null && a.id === you.id)));
+    const may = !!(you && (isRoomFounder(you) || (a.id != null && a.id === you.id)));
     const words = m.body ? roomBody(m) : "", pic = roomPics(m)[0], gif = m.gif && (m.gif.preview || m.gif.url);
     const key = JSON.stringify([s.id, m.id, words, a.name, a.picture, look, pic && pic.name, gif, may, room.shoutAsk]);
     if (bar.dataset.key !== key) {

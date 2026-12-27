@@ -11,7 +11,7 @@ import { sampleWorld } from './world.ts';
 import { sampleAdventure } from './battle.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
-import { chatKey, newestTalk, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { chatKey, isFounder, newestTalk, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 /** Shouts made in the preview, newest first, for the Rays sheet's activity. */
 export const sampleShouts: { id: number; at: number; rays: number; message: string; ended: boolean }[] = [];
@@ -624,7 +624,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       }
       case 'shoutend': {
         const live = liveShout();
-        if (!live || !(me.moderator || live.message.author?.id === me.id)) throw 'not-found';
+        if (!live || !(isFounder(me) || live.message.author?.id === me.id)) throw 'not-found';
         const logged = sampleShouts.find(entry => entry.id === live.id);
         if (logged) logged.ended = true;
         shout = null;

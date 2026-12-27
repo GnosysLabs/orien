@@ -199,7 +199,7 @@ pub enum Action {
     ShoutMessage {
         id: u64,
     },
-    /// End the live shout (moderators and whoever shouted it).
+    /// End the live shout (the Founder and whoever shouted it).
     ShoutEnd {},
     /// The adventure "Back Through the Checkpoints": its chapters, the
     /// Oriens you can field and today's battle Rays.

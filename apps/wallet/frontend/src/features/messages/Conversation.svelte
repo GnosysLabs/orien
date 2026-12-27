@@ -26,7 +26,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatEntries, mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, isOrienBot, matchesMessage, messageText, moderatorTag, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, isFounder, isOrienBot, matchesMessage, messageText, moderatorTag, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -734,7 +734,7 @@
         </button>
         <span class="shout-mark"><Megaphone size={14} strokeWidth={2.2}/>{t('Shout')}</span>
         <span class="shout-left" role="timer">{shoutClock(shoutLeft)}</span>
-        {#if page.you?.moderator || own}
+        {#if isFounder(page.you) || own}
           <button class="icon shout-end" title={t('End shout')} aria-label={t('End shout')}
             onclick={() => { confirmIssue = ''; confirm = { kind: 'end', shout }; }}><X size={15}/></button>
         {/if}
@@ -831,7 +831,8 @@
                 <MessageTools {message} {own} {room} {group} {allowed} {quick}
                   shout={shoutable ? () => { tapped = undefined; confirmIssue = ''; confirm = { kind: 'shout', message }; } : undefined}
                   shoutLabel={t('Shout') + ' · ' + shoutPrice(shoutCost, t, format)}
-                  moderator={!!page.you?.moderator} admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
+                  moderator={!!page.you?.moderator} protectedShout={shout?.message.id === message.id && !isFounder(page.you)}
+                  admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
                   reply={() => reply(message)} edit={() => { tapped = undefined; void composer?.edit(message); }}
                   react={(emoji, boost) => react(message, emoji, boost)}
                   remove={() => change({ kind: 'remove', chat: active.chat, id: message.id })}
