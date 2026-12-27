@@ -2673,7 +2673,7 @@
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你質押的一個驗證節點已退出。你在那裡的 ORN 已停止產生收益。請取消質押，再質押到別處。",
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "你質押的一個驗證節點已停止運作一天。你在那裡的 ORN 已停止產生收益。請取消質押，再質押到別處。",
   "Remove offline rigs": "移除離線礦機",
-  "Rigs offline for over an hour: {0}. Remove them from the list?": "離線超過一小時的礦機：{0} 台。要從清單中移除嗎？",
+  "Remove {0} offline rigs from the list?": "從清單中移除 {0} 台離線礦機？",
   "To show one again, pair it again.": "要重新顯示某台礦機，請重新配對。",
   "Removing… {0} of {1}": "正在移除… {0} / {1}"
 }

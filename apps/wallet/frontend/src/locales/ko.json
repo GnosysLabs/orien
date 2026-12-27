@@ -2673,7 +2673,7 @@
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "내가 스테이킹한 검증인이 떠났습니다. 그곳에 있는 내 ORN은 더 이상 수익을 내지 않습니다. 다른 곳에 스테이킹하려면 스테이킹을 해제하세요.",
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "내가 스테이킹한 검증인이 하루째 멈춰 있습니다. 그곳에 있는 내 ORN은 더 이상 수익을 내지 않습니다. 다른 곳에 스테이킹하려면 스테이킹을 해제하세요.",
   "Remove offline rigs": "오프라인 리그 제거",
-  "Rigs offline for over an hour: {0}. Remove them from the list?": "한 시간 넘게 오프라인인 리그: {0}대. 목록에서 제거할까요?",
+  "Remove {0} offline rigs from the list?": "오프라인 리그 {0}대를 목록에서 제거할까요?",
   "To show one again, pair it again.": "다시 표시하려면 다시 페어링하세요.",
   "Removing… {0} of {1}": "제거 중… {1}대 중 {0}대"
 }

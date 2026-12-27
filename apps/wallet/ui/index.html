@@ -7431,7 +7431,7 @@
             </details>
           </div>
           <div class="rg-old" id="rg-old" hidden>
-            <button class="pill" id="rg-old-open">Remove offline rigs</button>
+            <button class="pill" id="rg-old-open"><span>Remove offline rigs</span> · <span id="rg-old-total"></span></button>
             <div class="rg-old-ask" id="rg-old-ask" role="alert" hidden>
               <b id="rg-old-count"></b>
               <p id="rg-old-names" data-no-i18n></p>
@@ -11910,14 +11910,12 @@
     const fresh = r.last_seen && Date.now() / 1000 - r.last_seen <= ((rigsData && rigsData.online_for) || 20) + 3;
     return fresh ? r : { ...r, online: false, mining: false, tries_per_second: 0 };
   };
-  // Rented rigs that are gone: paired with the code and quiet for over an
-  // hour, so a short drop never takes a working one off the list. An entry
-  // of a computer that also runs Orien Wallet stays.
+  // Match the offline rows, except this device and machines also running Wallet.
   const rigsGone = (list) => {
     const named = (r) => `${(r.name || "").toLowerCase()}|${r.system || ""}`;
     const apps = list.filter((r) => r.kind === "app");
     const tags = new Set(apps.map((r) => r.machine).filter(Boolean)), names = new Set(apps.map(named));
-    return list.filter((r) => r.kind === "rig" && !rigFresh(r).online && r.last_seen > 0 && Date.now() / 1000 - r.last_seen > 3600
+    return list.filter((r) => r.kind === "rig" && r.id !== myRigId && !rigFresh(r).online && r.last_seen > 0
       && !tags.has(r.machine) && !names.has(named(r)));
   };
   // The rigs asked about, kept as they were when the question opened; and
@@ -11926,12 +11924,13 @@
   const setText = (id, text) => { if ($(id).dataset.said !== text) { $(id).dataset.said = text; $(id).textContent = text; } };
   function paintOldRigs() {
     const gone = rigsData ? rigsGone(rigsData.rigs || []) : [];
+    setText("rg-old-total", String(gone.length));
     $("rg-old").hidden = !gone.length && !rigsAsked && !rigsBusy;
     $("rg-old-open").hidden = !!(rigsAsked || rigsBusy);
     $("rg-old-ask").hidden = !rigsAsked || !!rigsBusy;
     $("rg-old-busy").hidden = !rigsBusy;
     if (rigsAsked) {
-      setText("rg-old-count", `Rigs offline for over an hour: ${rigsAsked.length}. Remove them from the list?`);
+      setText("rg-old-count", `Remove ${rigsAsked.length} offline rigs from the list?`);
       setText("rg-old-names", rigsAsked.map((r) => r.name).join(", "));
     }
     if (rigsBusy) setText("rg-old-busy", `Removing… ${rigsBusy.done} of ${rigsBusy.of}`);
@@ -11951,16 +11950,23 @@
     try {
       // One may have come back since the question opened.
       const answer = await invoke("rigs_list");
-      const ids = rigsGone((answer && answer.rigs) || []).map((r) => r.id).filter((id) => asked.has(id));
+      const ids = rigsGone((answer && answer.rigs) || []).filter((r) => !r.online).map((r) => r.id).filter((id) => asked.has(id));
       rigsBusy.of = ids.length;
       for (const id of ids) {
-        const wait = new Promise((resolve) => setTimeout(resolve, 150));
+        if (rigsBusy.done) {
+          await new Promise((resolve) => setTimeout(resolve, 450));
+          const latest = await invoke("rigs_list");
+          if (!latest || latest.viewer !== answer.viewer) break;
+          if (!rigsGone(latest.rigs || []).some((r) => r.id === id && !r.online)) {
+            rigsBusy.done++;
+            continue;
+          }
+        }
         // Already gone, taken off on another device: nothing left to do.
         try { await invoke("rig_remove", { id }); } catch (e) { if (!/isn.t one of yours/.test(String(e))) throw e; }
         if (rigsData) rigsData.rigs = rigsData.rigs.filter((r) => r.id !== id);
         rigsBusy.done++;
         paintOldRigs();
-        await wait;
       }
     } catch (e) { failed = e; }
     rigsAsked = rigsBusy = null;

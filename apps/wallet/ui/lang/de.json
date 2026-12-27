@@ -3076,8 +3076,8 @@
       "Dir fehlen noch {0} Rays für eine Durchsage"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Rigs, die seit über einer Stunde offline sind: {0}. Aus der Liste entfernen?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "{0} Offline-Rigs aus der Liste entfernen?"
     ],
     [
       "^Removing… (.+) of (.+)$",

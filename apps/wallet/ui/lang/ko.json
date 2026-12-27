@@ -3076,8 +3076,8 @@
       "확성기를 쓰려면 Rays가 {0} 더 필요합니다"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "한 시간 넘게 오프라인인 리그: {0}대. 목록에서 제거할까요?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "오프라인 리그 {0}대를 목록에서 제거할까요?"
     ],
     [
       "^Removing… (.+) of (.+)$",

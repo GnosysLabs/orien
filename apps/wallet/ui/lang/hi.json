@@ -3076,8 +3076,8 @@
       "ऐलान के लिए आपको {0} और Rays चाहिए"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "एक घंटे से ज़्यादा समय से ऑफ़लाइन रिग: {0}। इन्हें सूची से हटाएं?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "सूची से {0} ऑफ़लाइन रिग हटाएँ?"
     ],
     [
       "^Removing… (.+) of (.+)$",

@@ -2673,7 +2673,7 @@
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Arkasına stake ettiğiniz bir doğrulayıcı ayrıldı. Oradaki ORN'leriniz artık kazanmıyor. Başka yerde stake etmek için stake'i çözün.",
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Arkasına stake ettiğiniz bir doğrulayıcı bir gündür çalışmıyor. Oradaki ORN'leriniz artık kazanmıyor. Başka yerde stake etmek için stake'i çözün.",
   "Remove offline rigs": "Çevrimdışı rig’leri kaldır",
-  "Rigs offline for over an hour: {0}. Remove them from the list?": "Bir saatten uzun süredir çevrimdışı olan rig sayısı: {0}. Listeden kaldırılsın mı?",
+  "Remove {0} offline rigs from the list?": "Çevrimdışı {0} rig listeden kaldırılsın mı?",
   "To show one again, pair it again.": "Birini yeniden göstermek için tekrar eşleştirin.",
   "Removing… {0} of {1}": "Kaldırılıyor… {0} / {1}"
 }

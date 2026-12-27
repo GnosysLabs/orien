@@ -3076,8 +3076,8 @@
       "Je hebt nog {0} Rays nodig voor de megafoon"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Rigs die langer dan een uur offline zijn: {0}. Uit de lijst verwijderen?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "{0} offline rigs uit de lijst verwijderen?"
     ],
     [
       "^Removing… (.+) of (.+)$",

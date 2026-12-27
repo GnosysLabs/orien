@@ -130,17 +130,11 @@ export function lostRigs(failing: number | undefined, now: number) {
 
 const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
 
-/** How long a rig is quiet before it counts as unused, in seconds. A dropped
- *  connection can silence a mining rig for minutes, and once removed it stays
- *  off the list until it is paired again. */
-const UNUSED_AFTER = 3600;
-
-/** Rigs paired with a code that have been offline for over an hour. Never a
- *  computer with Orien Wallet on it, even where it was paired as a rig too. */
-export function unusedRigs(fleet: Fleet, now: number) {
+/** Use the same offline status as the list. Exclude rigs waiting for their
+ *  first report, this device and any machine also running Orien Wallet. */
+export function unusedRigs(fleet: Fleet) {
   const apps = fleet.rigs.filter(r => r.kind === 'app');
-  return fleet.rigs.filter(r => r.kind === 'rig' && !r.online && r.last_seen > 0
-    && now / 1000 - r.last_seen > UNUSED_AFTER
+  return fleet.rigs.filter(r => r.kind === 'rig' && r.id !== fleet.this && !r.online && r.last_seen > 0
     && !apps.some(a => (!!r.machine && a.machine === r.machine) || named(a) === named(r)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
 }

@@ -205,7 +205,7 @@ export const labels = [
   'Command line or HiveOS',
   'Run this command once on the new computer to mine for the selected wallet. Keep the code private.',
   'Machines', 'Machines mining', 'Not mining', 'Waiting for its first report', 'Add a rig', 'Name', 'Rename',
-  'Remove offline rigs', 'Rigs offline for over an hour: {0}. Remove them from the list?',
+  'Remove offline rigs', 'Remove {0} offline rigs from the list?',
   'To show one again, pair it again.', 'Removing… {0} of {1}',
   'Remove', 'Save', 'Done', 'Pairing code', 'Change code', 'No machines yet. Mine in Orien Wallet while signed in, or add a rig.',
   'Each machine’s rewards go to the address it mines for, at every checkpoint.',

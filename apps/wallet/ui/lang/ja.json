@@ -3076,8 +3076,8 @@
       "シャウトにはあと {0} Rays 必要です"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "1時間以上オフラインのリグ：{0}台。リストから削除しますか？"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "オフラインのリグ{0}台をリストから削除しますか？"
     ],
     [
       "^Removing… (.+) of (.+)$",

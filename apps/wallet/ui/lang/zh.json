@@ -3076,8 +3076,8 @@
       "还差 {0} Rays 才能喊话"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "离线超过一小时的矿机：{0} 台。要从列表中移除吗？"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "从列表中移除 {0} 台离线矿机？"
     ],
     [
       "^Removing… (.+) of (.+)$",

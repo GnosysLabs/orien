@@ -129,7 +129,7 @@ test('separately paired miners on cloned hosts keep both speeds and go offline i
   assert.equal(machines({ ...fleet, rigs: [first, { ...second, name: first.name }] }, undefined, now).length, 2);
 });
 
-test('only rented rigs offline for over an hour count as unused, never a computer with Orien Wallet', () => {
+test('cleanup includes recently offline paired rigs and protects wallet devices and new pairings', () => {
   const now = 1_800_000_000_000;
   const rig = { id: 'old', name: 'Golem 9950X 1', kind: 'rig' as const, system: 'linux-x86_64', machine: 'a'.repeat(32),
     mining: false, online: false, threads: 0, last_seen: now / 1000 - 7200, tries_per_second: 0 };
@@ -137,9 +137,12 @@ test('only rented rigs offline for over an hour count as unused, never a compute
   const rigs = [rig, mac,
     { ...rig, id: 'cloned', name: 'Golem 9950X 2' },
     { ...rig, id: 'mining', name: 'Clore 1', online: true, mining: true, last_seen: now / 1000 },
-    { ...rig, id: 'quiet', name: 'Clore 2', last_seen: now / 1000 - 1200 },
+    { ...rig, id: 'quiet', name: 'Clore 2', last_seen: now / 1000 - 420 },
     { ...rig, id: 'new', name: 'Clore 3', last_seen: 0 },
     { ...mac, id: 'mac-cli', name: 'macbook', kind: 'rig' as const },
     { ...mac, id: 'mac-untagged', kind: 'rig' as const, machine: null }];
-  assert.deepEqual(unusedRigs({ viewer: 1, this: null, wanted: 100, online_for: 20, rigs }, now).map(r => r.id), ['old', 'cloned']);
+  const fleet = { viewer: 1, this: null, wanted: 100, online_for: 20, rigs };
+  assert.deepEqual(unusedRigs(fleet).map(r => r.id), ['quiet', 'old', 'cloned']);
+  const back = rigs.map(r => r.id === 'quiet' ? { ...r, online: true } : r);
+  assert.deepEqual(unusedRigs({ ...fleet, this: 'cloned', rigs: back }).map(r => r.id), ['old']);
 });

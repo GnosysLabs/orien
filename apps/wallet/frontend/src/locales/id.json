@@ -2673,7 +2673,7 @@
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Validator tempat Anda stake sudah keluar. ORN Anda di sana sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain.",
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Validator tempat Anda stake sudah sehari tidak aktif. ORN Anda di sana sudah berhenti menghasilkan. Cabut stake untuk stake di tempat lain.",
   "Remove offline rigs": "Hapus rig offline",
-  "Rigs offline for over an hour: {0}. Remove them from the list?": "Rig yang offline lebih dari satu jam: {0}. Hapus dari daftar?",
+  "Remove {0} offline rigs from the list?": "Hapus {0} rig offline dari daftar?",
   "To show one again, pair it again.": "Untuk menampilkannya lagi, pasangkan ulang.",
   "Removing… {0} of {1}": "Menghapus… {0} dari {1}"
 }

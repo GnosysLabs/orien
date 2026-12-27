@@ -3076,8 +3076,8 @@
       "Anda butuh {0} Rays lagi untuk megafon"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Rig yang offline lebih dari satu jam: {0}. Hapus dari daftar?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "Hapus {0} rig offline dari daftar?"
     ],
     [
       "^Removing… (.+) of (.+)$",

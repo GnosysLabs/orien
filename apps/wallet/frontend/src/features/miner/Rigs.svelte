@@ -25,7 +25,7 @@
   let failed = $state(false);
   const systems: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone' };
   const editable = $derived(!!miner.client.edit && !miner.rigError && !miner.editing);
-  const unused = $derived(fleet ? unusedRigs(fleet, miner.now) : []);
+  const unused = $derived(fleet ? unusedRigs(fleet) : []);
   /** The unused rigs being asked about: what was shown is what goes. */
   let clearing = $state.raw<Rig[]>();
   const rate = (rig: Rig) => net && rig.mining && fleet ? rig.tries_per_second / net * fleet.wanted : 0;
@@ -149,7 +149,7 @@
     {:else if clearing}
       <div class="unused" role="alert">
         <div>
-          <strong>{format('Rigs offline for over an hour: {0}. Remove them from the list?', clearing.length)}</strong>
+          <strong>{format('Remove {0} offline rigs from the list?', clearing.length)}</strong>
           <p class="names">{clearing.map(r => r.name).join(', ')}</p>
           <p>{t('To show one again, pair it again.')}</p>
         </div>

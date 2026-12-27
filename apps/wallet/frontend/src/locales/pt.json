@@ -2673,7 +2673,7 @@
   "A validator you staked behind has left. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Um validador atrás do qual você fez stake saiu. Seus ORN lá pararam de render. Retire-os do stake para fazer stake em outro lugar.",
   "A validator you staked behind has been down for a day. Your ORN there has stopped earning. Unstake it to stake elsewhere.": "Um validador atrás do qual você fez stake está fora do ar há um dia. Seus ORN lá pararam de render. Retire-os do stake para fazer stake em outro lugar.",
   "Remove offline rigs": "Remover rigs offline",
-  "Rigs offline for over an hour: {0}. Remove them from the list?": "Rigs offline há mais de uma hora: {0}. Remover da lista?",
+  "Remove {0} offline rigs from the list?": "Remover {0} rigs offline da lista?",
   "To show one again, pair it again.": "Para mostrar um deles de novo, pareie-o novamente.",
   "Removing… {0} of {1}": "Removendo… {0} de {1}"
 }

@@ -3076,8 +3076,8 @@
       "Для рупора не хватает {0} Rays"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Риги не в сети больше часа: {0}. Удалить их из списка?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "Удалить из списка риги не в сети ({0})?"
     ],
     [
       "^Removing… (.+) of (.+)$",

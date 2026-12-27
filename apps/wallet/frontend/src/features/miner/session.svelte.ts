@@ -3,7 +3,7 @@ import { checkFleet, checkView, lostRigs, machines, record, speed, unusedRigs, v
   type Fleet, type Miner, type MinerAction, type MinerView, type Point, type RigEdit } from '../../services/miner.ts';
 
 /** Between two removals, in milliseconds. */
-const CLEAR_GAP = 250;
+const CLEAR_GAP = 450;
 
 // Owned by the unlocked workspace, not by a tab. Navigating away keeps
 // sampling, but lock/switch retires all outstanding responses and timers.
@@ -181,12 +181,18 @@ export class MiningSession {
       // One may have started again while the question was open.
       const fresh = checkFleet(await list.call(this.client, false));
       if (fresh.viewer !== viewer) throw 'account-changed';
-      const going = unusedRigs(fresh, Date.now()).filter(r => ids.includes(r.id));
+      const going = unusedRigs(fresh).filter(r => ids.includes(r.id));
       for (const [done, rig] of going.entries()) {
         if (this.disposed) return false;
         this.clearing = { done, of: going.length };
-        // Each removal is three requests, and orien.network takes ten a second.
-        if (done) await new Promise(resolve => setTimeout(resolve, CLEAR_GAP));
+        // A long batch can span multiple reports. Recheck before each removal.
+        if (done) {
+          await new Promise(resolve => setTimeout(resolve, CLEAR_GAP));
+          const latest = checkFleet(await list.call(this.client, false));
+          if (latest.viewer !== viewer) throw 'account-changed';
+          if (!unusedRigs(latest).some(r => r.id === rig.id)) continue;
+        }
+        if (this.disposed) return false;
         try {
           await edit.call(this.client, viewer, { kind: 'remove', id: rig.id });
         } catch (error) {

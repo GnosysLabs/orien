@@ -3076,8 +3076,8 @@
       "Bạn cần thêm {0} Rays để dùng loa"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Máy đào ngoại tuyến hơn một giờ: {0}. Xóa khỏi danh sách?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "Xóa {0} máy đào ngoại tuyến khỏi danh sách?"
     ],
     [
       "^Removing… (.+) of (.+)$",

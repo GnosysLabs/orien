@@ -3076,8 +3076,8 @@
       "Megafon için {0} Rays daha gerekiyor"
     ],
     [
-      "^Rigs offline for over an hour: (.+)\\. Remove them from the list\\?$",
-      "Bir saatten uzun süredir çevrimdışı olan rig sayısı: {0}. Listeden kaldırılsın mı?"
+      "^Remove (.+) offline rigs from the list\\?$",
+      "Çevrimdışı {0} rig listeden kaldırılsın mı?"
     ],
     [
       "^Removing… (.+) of (.+)$",
