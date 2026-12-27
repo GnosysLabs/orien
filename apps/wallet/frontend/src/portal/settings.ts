@@ -41,19 +41,6 @@ async function request(r: SettingsRequest): Promise<any> {
       return account(await ask(r.banner ? 'me/banner' : 'me/picture', { method: 'POST', bytes, write: true }));
     }
     case 'remove_banner': await same(r.viewer); return account(await remove('me/banner'));
-    case 'referrals': {
-      const viewer = (await get('me')).account?.id;
-      const data = await get('me/referrals').catch(error => {
-        if (error === 'not-found') return { active: false, open: false };
-        throw error;
-      });
-      return { ...data, viewer };
-    }
-    case 'apply_referral': {
-      if (!/^[0-9a-f]{12}$/i.test(r.code)) throw 'invalid';
-      await same(r.viewer);
-      return { ...await post('me/referrals', { code: r.code }), viewer: r.viewer };
-    }
     case 'report': {
       const { where, what, place, email, app } = r.report;
       return post('app-reports', { where, what: what.trim(), trail: [], errors: [],
