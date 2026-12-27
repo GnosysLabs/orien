@@ -16,6 +16,8 @@ mod ai;
 mod alerts;
 #[path = "../../../src/draft_media.rs"]
 mod draft_media;
+#[path = "../../../src/image_export.rs"]
+mod image_export;
 #[allow(dead_code)]
 #[path = "../../../src/approval.rs"]
 mod approval;
@@ -681,6 +683,7 @@ pub fn run() {
             messages::media::chat_picture,
             #[cfg(any(desktop, target_os = "ios"))]
             messages::media::save_postcard,
+            messages::media::save_image,
             messages::actions::message_action,
             messages::send_text,
             #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]

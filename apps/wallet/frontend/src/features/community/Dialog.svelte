@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveImage from '../../components/SaveImage.svelte';
   import UserLabel from '../messages/UserLabel.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
@@ -121,7 +122,10 @@
     {#await f.picture(dialog.file)}
       <p class="notice">{t('Loading…')}</p>
     {:then src}
-      <button class="photo" onclick={close}><img {src} alt={t('Photos')}/></button>
+      <div style="position: relative">
+        <button class="photo" onclick={close}><img {src} alt={t('Photos')}/></button>
+        <SaveImage {src}/>
+      </div>
     {:catch}<div class="notice">{t('Not available')}</div>{/await}
   {:else if dialog.kind === 'emoji'}
     <Emoji post={dialog.post}/>

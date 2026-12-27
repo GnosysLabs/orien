@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveImage from '../../components/SaveImage.svelte';
   import UserLabel from './UserLabel.svelte';
   import { photoGestures } from '../../components/photoGestures.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
@@ -150,15 +151,16 @@
 {#if panel.kind === 'photo'}
   <div class="overlay viewer" role="dialog" aria-modal="true" aria-label={t('Photos')} bind:this={dialog} tabindex="-1">
     {#key panel.files[index]}
-      <button class="zoom" use:photoGestures={close} aria-label={t('Close')} onclick={close}>
-        {#await picture?.(panel.files[index]!)}
-          {t('Loading…')}
-        {:then src}
+      {#await picture?.(panel.files[index]!)}
+        <button class="zoom" onclick={close}>{t('Loading…')}</button>
+      {:then src}
+        <button class="zoom" use:photoGestures={close} aria-label={t('Close')} onclick={close}>
           {#if src}<img {src} alt={t('Photos') + ' ' + (index + 1)}/>{:else}{t('Not available')}{/if}
-        {:catch}
-          {t('Not available')}
-        {/await}
-      </button>
+        </button>
+        {#if src}<SaveImage {src}/>{/if}
+      {:catch}
+        <button class="zoom" onclick={close}>{t('Not available')}</button>
+      {/await}
     {/key}
     {#if panel.files.length > 1}
       <button class="previous" aria-label="Previous photo" onclick={() => step(-1)}><Left size={20}/></button>

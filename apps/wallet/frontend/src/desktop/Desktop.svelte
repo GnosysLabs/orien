@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import ImageDownloads from '../components/ImageDownloads.svelte';
+  import { onMount, setContext, type Snippet } from 'svelte';
   import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type Prompt, type PromptHost } from './PasswordPrompt.svelte';
@@ -86,6 +87,8 @@
   }
   const view = setDisplay(new Display(preferences()));
   const { settings, t } = view;
+  let downloads = $state<ImageDownloads>();
+  if (bridge) setContext('save-image', (src: string) => downloads?.request(src));
   let generation = $state(0);
   let starting = $state(true);
   let unlocking = $state(false);
@@ -218,7 +221,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_sellable' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_positions' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_sellable' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_image' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_positions' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request' | 'ai_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -660,6 +663,10 @@
     <AiProgress bind:this={aiProgress} host={asks}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
+    {#if bridge}
+      <ImageDownloads bind:this={downloads} save={data => network<boolean>('save_image', { data })}
+        legacy={png => network<boolean>('save_postcard', { png })}/>
+    {/if}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
       {#snippet banner(pageBusy?: boolean, _wide?: boolean, beside?: Snippet)}

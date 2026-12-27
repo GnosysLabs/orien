@@ -5,48 +5,58 @@ use serde_json::{Value, json};
 use std::{io::Read, time::Duration};
 use tauri::AppHandle;
 
-#[cfg(target_os = "ios")]
 #[tauri::command]
 pub async fn save_postcard(app: AppHandle, generation: u64, png: String) -> Result<bool> {
-    check_session(app.clone(), generation)?;
-    let image = crate::community::image_bytes(&png)?;
-    if !image.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
-        return Err("invalid");
-    }
-    app.run_on_main_thread(move || crate::ios::share("Orienverse", Some(&image)))
-        .map_err(|_| "unavailable")?;
-    Ok(true)
+    export(app, generation, png, true).await
 }
 
-// Only the native picker chooses a path. The webview supplies the rendered card.
-#[cfg(desktop)]
 #[tauri::command]
-pub async fn save_postcard(app: AppHandle, generation: u64, png: String) -> Result<bool> {
-    use tauri_plugin_dialog::DialogExt;
+pub async fn save_image(app: AppHandle, generation: u64, data: String) -> Result<bool> {
+    export(app, generation, data, false).await
+}
+
+async fn export(app: AppHandle, generation: u64, data: String, postcard: bool) -> Result<bool> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
-        let bytes = crate::community::image_bytes(&png)?;
-        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+        let (ext, bytes) = crate::image_export::decode(&data)?;
+        if postcard && !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
             return Err("invalid");
         }
-        let Some(file) = app
-            .dialog()
-            .file()
-            .set_file_name("Orienverse.png")
-            .add_filter("PNG", &["png"])
-            .blocking_save_file()
-        else {
-            return Ok(false);
-        };
-        let path = file.into_path().map_err(|_| "invalid")?;
-        if !path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+        let title = if postcard { "Orienverse" } else { "Orien" };
+        let name = format!("{title}.{ext}");
+        #[cfg(target_os = "ios")]
         {
-            return Err("invalid");
+            let caption = if postcard { title } else { "" };
+            app.run_on_main_thread(move || crate::ios::share_file(caption, Some(&bytes), &name))
+                .map_err(|_| "unavailable")?;
         }
-        check_session(app, generation)?;
-        std::fs::write(path, bytes).map_err(|_| "unavailable")?;
+        #[cfg(desktop)]
+        {
+            use tauri_plugin_dialog::DialogExt;
+            let extensions: &[&str] = if ext == "jpg" {
+                &["jpg", "jpeg"]
+            } else {
+                &[ext]
+            };
+            let Some(file) = app
+                .dialog()
+                .file()
+                .set_file_name(name)
+                .add_filter(ext.to_ascii_uppercase(), extensions)
+                .blocking_save_file()
+            else {
+                return Ok(false);
+            };
+            let path = file.into_path().map_err(|_| "invalid")?;
+            if !path
+                .extension()
+                .is_some_and(|suffix| extensions.iter().any(|e| suffix.eq_ignore_ascii_case(e)))
+            {
+                return Err("invalid");
+            }
+            check_session(app, generation)?;
+            std::fs::write(path, bytes).map_err(|_| "unavailable")?;
+        }
         Ok(true)
     })
     .await
@@ -66,7 +76,11 @@ pub(crate) fn photo_name(name: &str) -> bool {
 pub(super) fn upload(network: &Network, data: &str) -> Result<Value> {
     let (gif, encoded) = match data.strip_prefix("data:image/gif;base64,") {
         Some(encoded) => (true, encoded),
-        None => (false, data.strip_prefix("data:image/jpeg;base64,").ok_or("invalid")?),
+        None => (
+            false,
+            data.strip_prefix("data:image/jpeg;base64,")
+                .ok_or("invalid")?,
+        ),
     };
     if encoded.len() > 12 * 1024 * 1024 {
         return Err("invalid");

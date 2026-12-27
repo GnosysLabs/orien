@@ -4,7 +4,6 @@ use crate::{
     Result, check_session,
     messages::{Network, decode, name_part, still_current, validate_text},
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{num::NonZeroU64 as Id, time::Duration};
@@ -462,23 +461,7 @@ pub(crate) fn open_link(url: &str) -> Result<Value> {
 }
 
 pub(crate) fn image_bytes(data: &str) -> Result<Vec<u8>> {
-    const MAX: usize = 8 << 20;
-    let (kind, payload) = data.split_once(',').ok_or("invalid")?;
-    if payload.len() > MAX.div_ceil(3) * 4 {
-        return Err("invalid");
-    }
-    let bytes = STANDARD.decode(payload).map_err(|_| "invalid")?;
-    let image = match kind {
-        "data:image/jpeg;base64" => bytes.starts_with(&[255, 216, 255]),
-        "data:image/png;base64" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
-        "data:image/gif;base64" => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
-        "data:image/webp;base64" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),
-        _ => false,
-    };
-    if !image || bytes.len() > MAX {
-        return Err("invalid");
-    }
-    Ok(bytes)
+    crate::image_export::decode(data).map(|(_, bytes)| bytes)
 }
 
 // KLIPY requires device-side search. Never send it the Orien session or

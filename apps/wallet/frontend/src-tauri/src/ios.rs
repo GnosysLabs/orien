@@ -248,6 +248,10 @@ fn pin_page() {
 /// and cut off by the screen's edge; iPhones get the usual sheet from
 /// the bottom this way.
 pub fn share(text: &str, png: Option<&[u8]>) {
+    share_file(text, png, "Orien address.png");
+}
+
+pub fn share_file(text: &str, image: Option<&[u8]>, name: &str) {
     use objc2::{class, msg_send};
     use objc2_foundation::NSString;
     let web = WEB.load(std::sync::atomic::Ordering::Relaxed) as *mut AnyObject;
@@ -273,11 +277,9 @@ pub fn share(text: &str, png: Option<&[u8]>) {
             top = next;
         }
         let items: *mut AnyObject = msg_send![class!(NSMutableArray), array];
-        // The picture goes as a file, "Orien address.png", as the
-        // computers share it.
-        if let Some(png) = png {
-            let path = std::env::temp_dir().join("Orien address.png");
-            if std::fs::write(&path, png).is_ok() {
+        if let Some(bytes) = image {
+            let path = std::env::temp_dir().join(name);
+            if std::fs::write(&path, bytes).is_ok() {
                 let path = NSString::from_str(&path.to_string_lossy());
                 let url: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: &*path];
                 if !url.is_null() {
@@ -285,8 +287,13 @@ pub fn share(text: &str, png: Option<&[u8]>) {
                 }
             }
         }
-        let text = NSString::from_str(text);
-        let _: () = msg_send![items, addObject: &*text];
+        if !text.is_empty() {
+            let text = NSString::from_str(text);
+            let _: () = msg_send![items, addObject: &*text];
+        } else {
+            let count: usize = msg_send![items, count];
+            if count == 0 { return; }
+        }
         let sheet: *mut AnyObject = msg_send![class!(UIActivityViewController), alloc];
         let sheet: *mut AnyObject = msg_send![sheet, initWithActivityItems: items, applicationActivities: std::ptr::null_mut::<AnyObject>()];
         if sheet.is_null() {

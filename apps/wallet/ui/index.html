@@ -4947,6 +4947,8 @@
   #pic-veil { touch-action: none; overflow: hidden; position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
   #pic-veil.on { opacity: 1; }
+  #pic-save { position: absolute; top: calc(12px + var(--safe-top, 0px)); right: 14px; z-index: 1;
+    width: auto; min-width: 60px; min-height: 44px; padding: 8px 16px; background: #000a; color: white; border-radius: 22px; }
   /* Sized to the window itself: a grid cell grows with a tall picture, so
      a share of the cell would let it run off the bottom. */
   #pic-big { -webkit-touch-callout: default; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
@@ -8110,7 +8112,7 @@
   <div id="gif-grid"></div>
   <div class="gif-by" id="gif-by">Powered by KLIPY</div>
 </div></div>
-<div id="pic-veil" hidden><img id="pic-big" alt=""></div>
+<div id="pic-veil" hidden><img id="pic-big" alt=""><button id="pic-save" type="button" hidden>Save</button></div>
 <div id="emo-card" role="dialog" aria-label="Choose a reaction" hidden>
   <div id="emo-tabs"></div>
   <div class="box plain gif-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="emo-q" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Find an emoji"></div>
@@ -8334,7 +8336,7 @@
   // The app's own system sheets (pickers, Face ID, saving a file) aren't
   // leaving the app: the lock doesn't close in while one is up.
   let systemSheet = 0;
-  const SHEETS = new Set(["save_postcard", "board_picture_pick", "market_pick_pictures", "save_phrase", "plugin:barcode-scanner|scan",
+  const SHEETS = new Set(["save_image", "save_postcard", "board_picture_pick", "market_pick_pictures", "save_phrase", "plugin:barcode-scanner|scan",
     "plugin:barcode-scanner|request_permissions", "biometric_unlock", "biometric_enable", "app_unlock", "notifications_ask", "validator_picture_pick"]);
   const invoke = (cmd, args) => {
     const call = window.__TAURI__.core.invoke(cmd, args);
@@ -19805,6 +19807,8 @@
     picHide = undefined;
     picGestures?.destroy();
     $("pic-big").src = src;
+    $("pic-save").hidden = !phone || !/^data:image\/(jpeg|png|gif|webp);base64,/.test(src);
+    $("pic-save").textContent = "Save";
     veil.hidden = false;
     picGestures = window.OrienV1?.photoGestures?.(veil, picClose);
     requestAnimationFrame(() => { if (!picHide) veil.classList.add("on"); });
@@ -19821,6 +19825,18 @@
     }, 200);
   }
   $("pic-veil").onclick = picClose;
+  $("pic-save").addEventListener("touchstart", e => e.stopPropagation(), { passive: true });
+  $("pic-save").onclick = async e => {
+    e.stopPropagation();
+    const button = $("pic-save"), data = $("pic-big").src;
+    button.disabled = true;
+    try {
+      const saved = await invoke("save_image", { data });
+      if (saved && android && $("pic-big").src === data) button.textContent = "Saved";
+    } catch {
+      if ($("pic-big").src === data) button.textContent = "Try again";
+    } finally { button.disabled = false; }
+  };
   // Every emoji, for reactions (as Koven's picker): a small card beside
   // the React button with the categories along the top, a search, then
   // the ones you use most (the quick ones until you've picked some) and
