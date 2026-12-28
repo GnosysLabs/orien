@@ -674,7 +674,8 @@
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0} allowed={() => aiProgress?.look()}/>
     <AiProgress bind:this={aiProgress} host={asks}/>{/if}
-  {#if payAsks}<AppPay host={payAsks} wait={typing.length > 0} picture={name => network('chat_picture', { name })}/>{/if}
+  {#if payAsks}<AppPay host={payAsks} wait={typing.length > 0} picture={name => network('chat_picture', { name })}
+    settled={() => { void refresh(true); }}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     {#if bridge}

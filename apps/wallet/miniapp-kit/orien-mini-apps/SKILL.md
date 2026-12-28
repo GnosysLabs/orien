@@ -149,7 +149,7 @@ The wallet shows the app's name, the amount, the recipient and the memo, and sen
 
 - `currency` is `"ORN"` when left out.
 - If the person doesn't have enough ORN, the wallet tells them how much more they need and `pay` rejects. Your app is never told how much someone has.
-- If the payment was sent but the network didn't confirm it in time, `pay` rejects with a sentence telling them to look at Activity in Orien Wallet before paying again. It may still go through: show the sentence, and don't ask for the payment again by yourself. The wallet records its receipt when it can, so support can look it up by the payer's address and the payment's number.
+- If the payment was sent but the network didn't confirm it in time, `pay` rejects with a sentence telling them to finish it from Send in Orien Wallet. It may still go through: show the sentence, and don't ask for the payment again by yourself. Until it's finished, another ORN payment is refused before anything is shown. The wallet records its receipt when it can, so support can look it up by the payer's address and the payment's number.
 
 **Every ORN payment has its own name: `from` and `seq`** (the payer's address and the payment's number in their account). No other payment has both. In Orien Wallet 1.12 and later, the wallet also records a **receipt** on Orien Network as it pays, signed by the paying wallet: this payment was for this app, for this `order`. `receipt` is `true` once it's recorded (rarely `false`, if Orien Network couldn't be reached; the payment still went through). See [Confirm a payment on your server](#confirm-an-orn-payment-on-your-server).
 

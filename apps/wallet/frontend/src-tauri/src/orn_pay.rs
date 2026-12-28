@@ -25,8 +25,8 @@ const LONGEST: usize = 120;
 const RECEIPT: &str = "orien-pay/1 ";
 
 const NO_WALLET: &str = "Open a wallet in Orien Wallet to pay with ORN.";
-const EARLIER: &str = "An earlier ORN payment hasn't finished yet. Look at Activity in Orien Wallet, then try again.";
-const UNSURE: &str = "The payment was sent, but Orien hasn't confirmed it yet. Look at Activity in Orien Wallet before you pay again.";
+const EARLIER: &str = "An earlier ORN payment hasn't finished yet. Open Send in Orien Wallet to finish it, then try again.";
+const UNSURE: &str = "The payment was sent, but Orien hasn't confirmed it yet. Open Send in Orien Wallet to finish it, and don't pay again.";
 
 /// What this wallet pays apps in.
 pub fn currencies() -> &'static [&'static str] {
@@ -107,7 +107,8 @@ fn for_app(problem: &str) -> String {
     let private = problem.is_empty() || problem.len() > 200 || problem.contains(['/', '\\']) || problem.chars().any(|c| c.is_ascii_digit() || c.is_control());
     match problem {
         "Payment approval cancelled." => SAID_NO,
-        _ if private || crate::send::short_of_funds(problem) => NOT_DONE,
+        // Its words are for the Send screen.
+        _ if private || problem.starts_with("The payment or balance changed") || crate::send::short_of_funds(problem) => NOT_DONE,
         _ => problem,
     }
     .into()
@@ -128,6 +129,9 @@ pub fn pay(app: &AppHandle, id: &str, window: &str, shown: AppShown, asked: Aske
         return Err("This address cannot receive this payment.".into());
     }
     let seen = payments::now(&profile, asked.to, asked.units)?;
+    if seen.waiting {
+        return Err(EARLIER.into());
+    }
     let total = i128::from(asked.units) + i128::from(seen.fee);
     let missing = (total > seen.balance).then(|| money::show(total - seen.balance));
     let to = asked.to.to_string();

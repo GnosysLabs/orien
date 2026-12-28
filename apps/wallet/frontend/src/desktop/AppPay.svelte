@@ -16,12 +16,14 @@
    * click does nothing. One whose app closed goes away by itself. After a yes to
    * ORN the card stays, saying so, until the payment is final or has failed.
    */
-  let { host, wait = false, picture }: {
+  let { host, wait = false, picture, settled }: {
     host: PayAskHost;
     /** A password is being typed: the question holds until that is over. */
     wait?: boolean;
     /** Loads the developer's picture. */
     picture?: (name: string) => Promise<string>;
+    /** ORN said yes to was paid, or wasn't: the balance and what's pending may have changed. */
+    settled?: () => void;
   } = $props();
   const { t, format, settings } = display();
   // The developer's robot, when they have no picture: this stands outside the wallet's frame, which draws its own.
@@ -71,7 +73,10 @@
       const seen = queue;
       const open = await host.open().catch(() => null);
       // Only those that were there before the look: a newer one isn't in its answer.
-      if (open && alive) drop(item => seen.includes(item) && !open.includes(item.id));
+      if (!open || !alive) return;
+      const over = seen.some(item => item.id === paying) && !open.includes(paying!);
+      drop(item => seen.includes(item) && !open.includes(item.id));
+      if (over) settled?.();
     }, 500);
     return () => { alive = false; clearInterval(watch); };
   });

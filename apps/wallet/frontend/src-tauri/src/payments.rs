@@ -736,16 +736,23 @@ pub(crate) struct Now {
     pub fee: u64,
     pub balance: i128,
     pub review: Review,
+    /// An earlier order isn't finished, so this one can't be sent yet.
+    pub waiting: bool,
 }
 
 #[cfg(desktop)]
 pub(crate) fn now(profile: &Profile, to: AccountId, units: u64) -> Result<Now> {
-    let status = profile.client().account(&profile.address, profile.next());
+    let client = profile.client();
+    let status = client.account(&profile.address, profile.next());
     let fee = profile.genesis.fee.on(&Kind::Payment, units);
+    let mut state = State::local(profile, profile.next());
+    state.reconcile(profile, &client, &status);
+    let waiting = state.pending.is_some() || state.blocked.is_some();
     let balance = status.spendable.ok_or("Could not read this wallet's balance. Try again.")?;
     Ok(Now {
         fee,
         balance,
+        waiting,
         review: Review {
             to: to.to_string(),
             amount: money::show(units.into()),
