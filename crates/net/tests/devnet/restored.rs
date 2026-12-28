@@ -468,20 +468,49 @@ impl TestNet {
         client.committee().members().iter().find(|member| member.root == *root).cloned()
     }
 
-    /// Starts a validator that is not in the genesis file, behind a door,
-    /// and has wallet `from` stake behind it. Returns its number in `net`,
-    /// which looks after it like the others from then on.
-    fn join(&mut self, witness: &Witness, from: &str, amount: u64) -> usize {
+    /// Starts a validator that is not in the genesis file and that no stake
+    /// names yet. Returns its number in `net`, which looks after it like the
+    /// others from then on.
+    fn unstaked(&mut self) -> usize {
         let v = self.nodes.len();
         let key = ValidatorKey { seed: [90 + v as u8; 32], height: self.options.height };
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         self.direct.push(listener.local_addr().unwrap().to_string());
         self.keys.push(key.clone());
         self.nodes.push(Some(Node::start(self.config(v), Some(listener)).unwrap()));
-        let address = witness.door(self.direct[v].clone());
-        self.stake_for(from, &key, address, amount);
-        wait_until("the newcomer is chosen and may sign", || self.info(v).validator.is_some() && self.node(v).ready());
         v
+    }
+
+    /// Starts a validator that is not in the genesis file, behind a door,
+    /// and has wallet `from` stake behind it.
+    fn join(&mut self, witness: &Witness, from: &str, amount: u64) -> usize {
+        let v = self.unstaked();
+        let address = witness.door(self.direct[v].clone());
+        self.join_at(v, address, from, amount);
+        v
+    }
+
+    /// Has wallet `from` stake behind newcomer `v` at `address`, and waits
+    /// until a checkpoint has chosen it.
+    fn join_at(&self, v: usize, address: String, from: &str, amount: u64) {
+        self.stake_for(from, &self.keys[v], address, amount);
+        wait_until("the newcomer is chosen and may sign", || self.info(v).validator.is_some() && self.node(v).ready());
+    }
+
+    /// Waits for the next epoch to begin.
+    fn wait_next_epoch(&self) -> u64 {
+        let another = self.running()[0];
+        let next = self.info(another).epoch + 1;
+        wait_up_to(20 + 2 * self.options.epoch, "the next epoch begins", || self.info(another).epoch >= next);
+        next
+    }
+
+    /// Starts one more server with validator `v`'s key, on `folder`.
+    fn elsewhere(&self, witness: &Witness, v: usize, folder: &Path) -> Node {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        witness.door(listener.local_addr().unwrap().to_string());
+        let config = NodeConfig { data_dir: folder.to_path_buf(), ..self.config(v) };
+        Node::start(config, Some(listener)).unwrap()
     }
 
     /// Copies the folder of validator `v` while it runs, as a host's
@@ -1034,6 +1063,165 @@ fn a_restored_validator_that_is_restarted_recovers_all_the_same() {
     changed.recovers(&net, &witness);
 }
 
+/// A host that restarts its server again and again puts a recovering
+/// validator off only for as long as it is down: it goes on from where it was.
+#[test]
+fn a_restored_validator_that_is_restarted_every_epoch_recovers_on_time() {
+    let (mut net, witness) = watched("restored-hourly", short(5));
+    let v = net.join(&witness, "w0", 200);
+    let carol = net.address("carol");
+    net.pay_through("bob", carol, 1);
+    let copy = net.snapshot(v);
+    net.wait_epochs(2);
+    net.pay_through("bob", carol, 1);
+    net.wait_next_epoch();
+    let changed = net.put_back(&witness, v, &copy);
+    changed.finds_out(&net);
+    // It is held up while the epoch lasts in which it was put back, and
+    // restarted when each of the next ones begins.
+    let mut begun = 0;
+    while !net.node(v).ready() {
+        begun = net.wait_next_epoch();
+        if net.node(v).ready() {
+            break;
+        }
+        assert!(begun < changed.epoch + 4, "put back in epoch {}, it still has no new key", changed.epoch);
+        net.stop(v);
+        net.start_again(v);
+        thread::sleep(Duration::from_millis(500));
+    }
+    println!("put back in epoch {}, it signs again in epoch {begun}", changed.epoch);
+    changed.recovers(&net, &witness);
+}
+
+/// The stake moves to a new key on a new server in the very epoch in which
+/// the old server, back from a backup, would have named a new key of its own.
+#[test]
+fn a_stake_moved_to_another_key_stays_there_when_the_old_server_comes_back() {
+    let (mut net, witness) = watched("restored-moved", short(6));
+    let v = net.join(&witness, "w0", 200);
+    let (carol, old) = (net.address("carol"), net.root(v));
+    net.pay_through("bob", carol, 1);
+    let copy = net.snapshot(v);
+    net.wait_epochs(1);
+    net.pay_through("bob", carol, 1);
+    let new = net.unstaked();
+    let address = witness.door(net.direct[new].clone());
+    let changed = net.put_back(&witness, v, &copy);
+    changed.finds_out(&net);
+    // The epoch in which it recovers if nothing else happens.
+    net.wait_next_epoch();
+    net.join_at(new, address.clone(), "w0", 1);
+    let (client, root) = (net.client(), net.root(new));
+    let listed = net.listed(&client, &root).expect("the new key is listed");
+    assert_eq!((listed.address, listed.stake), (address, 201));
+    assert!(net.listed(&client, &old).is_none());
+    changed.stays_silent(&net, &witness, &[old]);
+    assert!(net.node(v).trouble().unwrap().contains("stop this one for good"));
+    as_before(&net, new, root);
+    assert!(net.listed(&client, &root).is_some());
+    net.assert_no_stake_taken();
+}
+
+/// The same with a validator that is well, and about to renew its key tree
+/// when its stake moves to another one.
+#[test]
+fn a_stake_moved_to_another_key_stays_there_when_the_old_one_is_due_for_renewal() {
+    let (mut net, witness) = watched("restored-moved-renewal", short(6));
+    let v = net.join(&witness, "w0", 200);
+    let new = net.unstaked();
+    let address = witness.door(net.direct[new].clone());
+    let next = net.data(v).join("next.key");
+    // It makes one when half of its keys are used: early in an epoch here, so
+    // that the stake moves in the same one.
+    let half = (1 << net.options.height) / 2;
+    pay_until(&net, "it has used nearly half of its keys", || net.info(v).keys_used + 40 >= half);
+    let epoch = net.wait_next_epoch();
+    let mut renewed = None;
+    pay_until(&net, "it has its next key tree ready", || {
+        renewed = ValidatorKey::load(&next).ok().map(|key| root_of(&key));
+        renewed.is_some()
+    });
+    let (old, renewed) = (net.root(v), renewed.unwrap());
+    net.stake_for("w0", &net.keys[new], address.clone(), 1);
+    assert_eq!((net.info(0).epoch, net.info(v).keys_used < 2 * half), (epoch, true), "the epoch was too short");
+    wait_until("the newcomer is chosen and may sign", || net.info(new).validator.is_some() && net.node(new).ready());
+    assert_eq!(net.root(v), old, "it was renewed");
+    let (client, root) = (net.client(), net.root(new));
+    let listed = net.listed(&client, &root).expect("the new key is listed");
+    assert_eq!((listed.address, listed.stake), (address, 201));
+    net.wait_epochs(2);
+    assert!(net.listed(&client, &old).is_none() && net.listed(&client, &renewed).is_none());
+    assert!(net.listed(&client, &root).is_some());
+    as_before(&net, new, root);
+    witness.assert_all_well();
+}
+
+/// A validator goes on asking for the notes the others keep for it once it
+/// may sign. Nothing is paid here, so nothing else could tell.
+#[test]
+fn a_validator_goes_on_reading_its_notes_while_it_runs() {
+    let (mut net, witness) = watched("restored-goes-on", short(5));
+    let v = net.join(&witness, "w0", 200);
+    let root = net.root(v);
+    net.pay_through("bob", net.address("carol"), 1);
+    net.wait_next_epoch();
+    net.stop(v);
+    let folder = net.dir.join("elsewhere");
+    copy_folder(&net.data(v), &folder).unwrap();
+    net.start_again(v);
+    let second = net.elsewhere(&witness, v, &folder);
+    wait_up_to(4, "it stops signing within the epoch", || second.trouble().is_some());
+    net.wait_epochs(4);
+    println!("for good: {}", second.trouble().expect("still"));
+    assert!(!second.ready());
+    second.stop();
+    as_before(&net, v, root);
+    net.assert_no_stake_taken();
+    witness.assert_all_well();
+}
+
+/// An address that leads to the validator at `direct`, and hangs up on
+/// whoever asks there about a key tree that is not one of `known`.
+fn hangs_up(direct: String, known: Vec<Hash32>) -> String {
+    in_front_of(direct, move |request| match request {
+        Request::KeyMark(asked) if !known.contains(asked) => Answer::HangUp,
+        _ => Answer::PassOn,
+    })
+}
+
+/// While its own notes keep growing, a restored validator names no key, even
+/// if it gets no answer at its address. Once they stop, it does.
+#[test]
+fn a_restored_validator_waits_for_as_long_as_its_notes_grow() {
+    let (mut net, witness) = watched("restored-grows", short(4));
+    let v = net.unstaked();
+    let root = net.root(v);
+    let known = (0..=v).map(|v| net.root(v)).collect();
+    let address = hangs_up(witness.door(net.direct[v].clone()), known);
+    net.join_at(v, address, "w0", 200);
+    net.pay_through("bob", net.address("carol"), 1);
+    let copy = net.snapshot(v);
+    net.wait_epochs(2);
+    net.wait_for_marks();
+    let uses = witness.so_far();
+    let second = net.elsewhere(&witness, v, &copy);
+    wait_until("it finds out that its records are old", || second.trouble().is_some());
+    // Nothing is paid, so the first one signs only when an epoch closes.
+    let kept = (1 << net.options.height) / 8 * 7;
+    let recovers = |used: &Use| used.leaf >= kept;
+    for _ in 0..6 {
+        net.wait_epochs(1);
+        assert!(!second.ready() && !witness.since(uses, &root).iter().any(recovers), "it named a key");
+        as_before(&net, v, root);
+    }
+    println!("meanwhile: {}", second.trouble().expect("still"));
+    net.stop(v);
+    wait_up_to(40, "it names a key", || witness.since(uses, &root).iter().any(recovers));
+    second.stop();
+    witness.assert_all_well();
+}
+
 /// All that is left is the key file of a renewed key tree, put into an
 /// empty folder: the one the network lists.
 #[test]
@@ -1110,10 +1298,7 @@ fn of_two_copies_put_back_only_the_one_at_its_address_recovers() {
     copy_folder(&copy, &elsewhere).unwrap();
     net.wait_epochs(2);
     let changed = net.put_back(&witness, v, &copy);
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    witness.door(listener.local_addr().unwrap().to_string());
-    let config = NodeConfig { data_dir: elsewhere.clone(), ..net.config(v) };
-    let second = Node::start(config, Some(listener)).unwrap();
+    let second = net.elsewhere(&witness, v, &elsewhere);
 
     let new = changed.recovers(&net, &witness);
     assert_ne!(new, first);
@@ -1157,22 +1342,29 @@ fn a_restored_validator_the_others_cannot_reach_stops_before_its_keys_run_out() 
     witness.assert_all_well();
 }
 
-/// The address of a validator that tells the truth in everything but the
-/// notes it keeps for the others: of each it says that it has used nearly
-/// all of its keys, with a tag it cannot know.
-fn liar(direct: String) -> String {
+/// What happens to a request on its way to a validator.
+enum Answer {
+    PassOn,
+    HangUp,
+    Say(Response),
+}
+
+/// An address that leads to the validator at `direct`, where `rule` decides
+/// about every request.
+fn in_front_of(direct: String, rule: impl Fn(&Request) -> Answer + Send + Sync + 'static) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap().to_string();
+    let rule = Arc::new(rule);
     thread::spawn(move || {
         for mut asker in listener.incoming().flatten() {
-            let direct = direct.clone();
+            let (direct, rule) = (direct.clone(), rule.clone());
             thread::spawn(move || {
                 while let Ok(Some(frame)) = read_frame(&mut asker) {
-                    let answer = match borsh::from_slice(&frame).unwrap() {
-                        Request::KeyMark(root) => {
-                            Response::KeyMark(Some(KeyMark { count: u32::MAX - root.0[0] as u32, tag: root }))
-                        }
-                        request => match rpc(&direct, &request, Duration::from_secs(10)) {
+                    let request = borsh::from_slice(&frame).unwrap();
+                    let answer = match rule(&request) {
+                        Answer::Say(answer) => answer,
+                        Answer::HangUp => return,
+                        Answer::PassOn => match rpc(&direct, &request, Duration::from_secs(10)) {
                             Ok(answer) => answer,
                             Err(_) => return,
                         },
@@ -1185,6 +1377,18 @@ fn liar(direct: String) -> String {
         }
     });
     address
+}
+
+/// The address of a validator that tells the truth in everything but the
+/// notes it keeps for the others: of each it says that it has used nearly
+/// all of its keys, with a tag it cannot know.
+fn liar(direct: String) -> String {
+    in_front_of(direct, |request| match request {
+        Request::KeyMark(root) => {
+            Answer::Say(Response::KeyMark(Some(KeyMark { count: u32::MAX - root.0[0] as u32, tag: *root })))
+        }
+        _ => Answer::PassOn,
+    })
 }
 
 /// Nobody can make a validator believe that its records are old, or the
@@ -1210,6 +1414,47 @@ fn a_validator_that_makes_up_notes_stops_nobody() {
     for (v, root) in roots.into_iter().enumerate() {
         as_before(&net, v, root);
     }
+}
+
+/// Nor can one of the others hold a restored validator up by showing it
+/// older notes of its own, one after another, as if they were still growing.
+#[test]
+fn old_notes_shown_again_do_not_hold_up_a_restored_validator() {
+    let (mut net, listeners) = TestNet::prepare("restored-replay", short(4));
+    // What to answer about which key tree, once that is settled.
+    type Shows = Box<dyn Fn() -> KeyMark + Send>;
+    let shows: Arc<Mutex<Option<(Hash32, Shows)>>> = Arc::default();
+    let shown = shows.clone();
+    let direct = net.direct[3].clone();
+    net.direct[3] = in_front_of(direct.clone(), move |request| match (request, &*shown.lock().unwrap()) {
+        (Request::KeyMark(asked), Some((root, show))) if asked == root => {
+            Answer::Say(Response::KeyMark(Some(show())))
+        }
+        _ => Answer::PassOn,
+    });
+    let witness = Witness::over(&mut net);
+    net.direct[3] = direct;
+    start_seats(&mut net, listeners, |_, _| {});
+
+    let v = net.join(&witness, "w0", 200);
+    let (bob, copy, from) = (net.address("bob"), net.snapshot(v), net.info(v).keys_used);
+    pay_until(&net, "it has used many more keys", || net.info(v).keys_used > from + 60);
+    net.wait_epochs(1);
+    net.wait_for_marks();
+    let (tree, network, began) = (KeyTree::generate(net.keys[v].seed, net.keys[v].height), net.network, Instant::now());
+    let root = tree.root();
+    let show = move || {
+        let count = from + 2 + began.elapsed().as_secs() as u32;
+        KeyMark { count, tag: tree.mark(&network, count) }
+    };
+    *shows.lock().unwrap() = Some((root, Box::new(show)));
+    let changed = net.put_back(&witness, v, &copy);
+    changed.finds_out(&net);
+    wait_until("it signs again", || net.node(v).ready());
+    let epoch = net.info(0).epoch;
+    assert!(epoch <= changed.epoch + 3, "put back in epoch {}, it signs again in epoch {epoch}", changed.epoch);
+    changed.recovers(&net, &witness);
+    net.pay_through("alice", bob, 1);
 }
 
 /// Numbers that look random and are the same in every run.

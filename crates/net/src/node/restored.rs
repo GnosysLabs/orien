@@ -12,7 +12,8 @@
 //! do not have, a checkpoint that more than two thirds of the vote decided,
 //! or a note it once made itself (`KeyMark`). An honest restart can show none
 //! of these, because everything a validator signs, and every note it gives
-//! out, is on its disk first. The check goes on while it runs.
+//! out, is on its disk first. All of this goes on while it runs: it asks for
+//! its notes every few seconds for as long as it lives.
 //!
 //! It asks until the validators that have answered hold more than two thirds
 //! of the vote together with its own. With fewer there could be no
@@ -26,7 +27,8 @@
 //! 1. It signs nothing for the rest of the epoch the others are in
 //!    (`Signing::Silent`). A vote, a confirmation or a closing message counts
 //!    only in its own epoch, so nothing it has forgotten can be at odds with
-//!    what it signs in a later one.
+//!    what it signs in a later one. It writes down which epoch that is
+//!    (`Silence`), so that a restart in between does not start the wait again.
 //! 2. In a later epoch it signs one thing: its closing statement, which names
 //!    a key tree it has just made. The key for that is one of the last in the
 //!    old tree, which are kept for this alone and go by the epoch's number,
@@ -36,7 +38,8 @@
 //!    puts the new key there, so nothing changes for whoever staked.
 //!
 //! If the network no longer lists a key it holds, because it renewed its key
-//! after the copy was made, it cannot do this, and stays silent.
+//! after the copy was made, it cannot do this, and stays silent. So does one
+//! whose stake was moved to another key: that key is the one to take over.
 
 use super::place_of;
 use crate::store::write_replacing;
@@ -71,9 +74,8 @@ pub(super) enum Signing {
     Checking(Check),
     /// Yes: its records hold everything it has ever signed.
     Clear,
-    /// No: its records are old, and `since` is the latest epoch in which it
-    /// may have signed something it does not know of.
-    Silent { since: u64 },
+    /// No: its records are old (see `Silence`).
+    Silent,
 }
 
 /// Which validators have been read to the end in the current epoch.
@@ -116,6 +118,30 @@ pub(super) struct Outdated {
     /// did. The keys for that have turns, which must not come round again.
     #[serde(default)]
     pub tried_since: Option<u64>,
+    /// How long it has to keep silent, from the end of its first check on.
+    #[serde(default)]
+    pub silence: Option<Silence>,
+}
+
+/// What decides when a validator with old records may name its new key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Silence {
+    /// The key tree it signed with when this was written. For any other it
+    /// has to be settled anew.
+    pub root: Hash32,
+    /// The latest epoch in which it may have signed something that it does
+    /// not know of.
+    pub since: u64,
+    /// The latest epoch in which another copy of it was seen at work.
+    pub another: Option<u64>,
+}
+
+impl Silence {
+    /// Whether it is over in `epoch`. Another copy that was at work gets an
+    /// epoch more, to be seen again.
+    pub fn over(&self, epoch: u64) -> bool {
+        epoch > self.since && self.another.is_none_or(|seen| epoch > seen.saturating_add(1))
+    }
 }
 
 impl Outdated {
@@ -128,6 +154,7 @@ impl Outdated {
             epoch,
             highest,
             tried_since: None,
+            silence: None,
         }
     }
 
@@ -268,9 +295,15 @@ pub(super) fn recovers() -> String {
 /// And for one that holds no key the network lists.
 pub(super) fn unlisted() -> String {
     format!(
-        "It cannot recover by itself while the network does not list a key it holds. If it renewed its key after \
-         the copy was made, give its stake a new key: {GUIDE}"
+        "It cannot recover by itself while the network does not list a key it holds. If its stake was moved to \
+         another key, stop this one for good. If it renewed its key after the copy was made, give its stake a new \
+         key: {GUIDE}"
     )
+}
+
+/// And for one whose stake names another key from the next checkpoint on.
+pub(super) fn moved() -> String {
+    "Its stake was moved to another key, which takes over at the next checkpoint. Stop this one for good.".into()
 }
 
 /// And for one whose old tree has no key left to announce a new one with.
@@ -322,12 +355,27 @@ mod tests {
     }
 
     #[test]
+    fn a_silence_lasts_an_epoch_longer_than_the_last_sign_of_another_copy() {
+        let mut silence = Silence { root: Hash32([7; 32]), since: 5, another: None };
+        assert_eq!([4, 5, 6].map(|epoch| silence.over(epoch)), [false, false, true]);
+        silence.another = Some(6);
+        assert_eq!([6, 7, 8].map(|epoch| silence.over(epoch)), [false, false, true]);
+    }
+
+    #[test]
     fn that_the_records_are_old_outlives_a_restart_and_a_damaged_file() {
         let dir = scratch("outdated");
         assert!(Outdated::load(&dir).unwrap().is_none());
         Outdated::new("a test", 9, 41).save(&dir).unwrap();
         let read = Outdated::load(&dir).unwrap().unwrap();
         assert_eq!((read.why.as_str(), read.epoch, read.highest), ("a test", 9, 41));
+        assert_eq!(read.silence, None);
+        let silence = Silence { root: Hash32([7; 32]), since: 9, another: Some(11) };
+        Outdated { silence: Some(silence.clone()), ..read }.save(&dir).unwrap();
+        assert_eq!(Outdated::load(&dir).unwrap().unwrap().silence, Some(silence));
+        // As an earlier release wrote it.
+        std::fs::write(dir.join("restored"), r#"{"note":"","why":"a test","epoch":9,"highest":41}"#).unwrap();
+        assert_eq!(Outdated::load(&dir).unwrap().unwrap().silence, None);
         std::fs::write(dir.join("restored"), "junk").unwrap();
         assert_eq!(Outdated::load(&dir).unwrap().unwrap().highest, u32::MAX);
         Outdated::remove(&dir);
