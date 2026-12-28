@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { ArrowUpRight } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
-import { DISCORD, SOURCE_CODE } from '@/lib/brand'
+import { SOURCE_CODE, X_ACCOUNT } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata: Metadata = pageMeta({
@@ -160,7 +160,6 @@ export default function DevelopersPage() {
             ['Explorer', 'https://explorer.orien.network/'],
             ['Source code', SOURCE_CODE],
             ['Changelog', '/changelog/'],
-            ['Discord', DISCORD],
           ].map(([label, href]) => (
             <a
               key={label}
@@ -409,7 +408,7 @@ orien stake --amount 10000 --validator-key validator.key --address HOST:7100`}</
         </ul>
         <p>
           Found a security problem? Please write to <Link href="mailto:hello@orien.network">hello@orien.network</Link>{' '}
-          before publishing it. Questions are welcome on <Link href={DISCORD}>Discord</Link>.
+          before publishing it. Questions are welcome on <Link href={X_ACCOUNT}>X</Link>.
         </p>
       </Section>
     </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { ContactForm } from '@/components/ContactForm'
-import { DISCORD, X_ACCOUNT } from '@/lib/brand'
+import { X_ACCOUNT } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata: Metadata = pageMeta({
@@ -22,10 +22,6 @@ export default function ContactPage() {
       <ContactForm />
       <p className="mt-8 text-sm leading-relaxed text-muted">
         For quick questions, the community is on{' '}
-        <a href={DISCORD} target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-4">
-          Discord
-        </a>{' '}
-        and{' '}
         <a href={X_ACCOUNT} target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-4">
           X
         </a>

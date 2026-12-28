@@ -251,7 +251,8 @@
     { name: 'Brave', note: 'Opens the Chrome Web Store: click Add to Brave', url: STORE, icon: brave },
   ] as const;
   const socials = [
-    { name: 'Discord', url: 'https://discord.gg/5FFRZAw3u9', color: '#5865f2' },
+    // The website doesn't link to Discord, so its portal doesn't either.
+    ...(portal ? [] : [{ name: 'Discord', url: 'https://discord.gg/5FFRZAw3u9', color: '#5865f2' }]),
     { name: 'X', url: 'https://x.com/OrienNetwork', color: '#000' },
     { name: 'YouTube', url: 'https://www.youtube.com/@OrienNetwork', color: '#ff0000' },
   ];
