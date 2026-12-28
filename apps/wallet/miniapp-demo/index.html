@@ -31,16 +31,27 @@
 <main>
   <h1>Orien Demo</h1>
   <p class="lead" id="where">Checking where this runs…</p>
+  <p id="language" hidden></p>
 
-  <div class="card">
+  <div class="card" id="rays-card" hidden>
+    <h2>Pay with Rays</h2>
+    <p>The app asks; Orien Wallet shows what it's for and who gets the Rays. This app isn't published, so paying is a test and nothing moves.</p>
+    <div class="row">
+      <button id="rays">Pay 5 Rays</button>
+      <button class="ghost" id="rays-paid">What I paid here</button>
+    </div>
+    <pre id="rays-out"></pre>
+  </div>
+
+  <div class="card" id="signin-card">
     <h2>Sign in with Orien</h2>
     <p>The app asks; Orien Wallet asks you. The app only learns your address.</p>
     <div class="row"><button id="signin">Sign in</button></div>
     <pre id="signin-out"></pre>
   </div>
 
-  <div class="card">
-    <h2>Ask for a payment</h2>
+  <div class="card" id="coins-card">
+    <h2>Pay with coins</h2>
     <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay. SOL and USDC go from the wallet's Solana account.</p>
     <div class="row">
       <select id="currency"><option>ORN</option><option>SOL</option><option>USDC</option></select>
@@ -76,6 +87,16 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const say = (id, text) => { $(id).textContent = typeof text === "string" ? text : JSON.stringify(text, null, 2); };
+  // The language the person picked in the wallet; it can change while the app is open.
+  const speak = () => {
+    const code = window.orien && window.orien.language;
+    $("language").hidden = !code;
+    if (!code) return;
+    document.documentElement.lang = code;
+    $("language").textContent = `The wallet is shown in ${new Intl.DisplayNames(["en"], { type: "language" }).of(code)} (${code}). Pick another in Settings and this line follows.`;
+  };
+  speak();
+  window.addEventListener("orien#languagechange", speak);
   $("where").textContent = window.orien && window.orien.inWallet
     ? `Running inside Orien Wallet as “${window.orien.app.name}”.`
     : "Not inside Orien Wallet.";
@@ -89,8 +110,23 @@
     try { say("pay-out", await window.orien.pay({ currency: $("currency").value, to: $("to").value.trim(), amount: $("amount").value.trim(), memo: "Orien Demo test" })); }
     catch (e) { say("pay-out", "No: " + e.message); }
   };
-  // Wallets before 1.11 pay only in ORN.
-  if (!(window.orien && window.orien.currencies)) $("currency").hidden = true;
+  // What pay can take in this wallet. Wallets before 1.11 have no list, and pay only in ORN.
+  const currencies = window.orien && window.orien.currencies;
+  const coins = currencies ? ["ORN", "SOL", "USDC"].filter((c) => currencies.includes(c)) : ["ORN"];
+  $("currency").hidden = !currencies;
+  // Wallets that don't take coins from apps don't sign people in for them either.
+  $("coins-card").hidden = $("signin-card").hidden = !coins.length;
+  $("rays-card").hidden = !(currencies && currencies.includes("RAYS"));
+  $("rays").onclick = async () => {
+    say("rays-out", "Waiting for you in Orien Wallet…");
+    // A real app sends paid.id to its server, which looks the payment up before giving anything.
+    try { say("rays-out", await window.orien.pay({ currency: "RAYS", amount: "5", memo: "Orien Demo test", order: "demo-" + Date.now() })); }
+    catch (e) { say("rays-out", "No: " + e.message); }
+  };
+  $("rays-paid").onclick = async () => {
+    try { say("rays-out", await window.orien.raysPayments()); }
+    catch (e) { say("rays-out", "No: " + e.message); }
+  };
   $("currency").onchange = () => {
     $("to").placeholder = $("currency").value === "ORN" ? "Orien address to pay (64 letters and digits)" : "Solana wallet address to pay";
     $("amount").value = { ORN: "0.01", SOL: "0.001", USDC: "0.01" }[$("currency").value];

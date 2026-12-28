@@ -272,6 +272,8 @@ export function sampleCommunity(
       case 'rays': return {
         active:mode==='verified',eligible:mode==='verified',balance:ready,pending:0,today:earned,daily_cap:30,
         settles:null,hold_days:0,spendable:ready,shop:bought,supers,super_price:5,free:false,spotlights,
+        // Paid in an app, and by someone in an app of one's own.
+        apps:[{id:'8f1c',app:'dust-and-doom',name:'Dust & Doom',item:'50 gems',rays:25,got:false,at:now-1000},{id:'41ab',app:'tiny-tower',name:'Tiny Tower',item:'Night theme',rays:40,got:true,at:now-3000}],
         pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
         // Shouts made here in Messages, and one from yesterday.
         shouts:[...sampleShouts,{id:1,at:now-26*3600,rays:50,message:'Who’s mining tonight? Come say hi 👋',ended:true}],

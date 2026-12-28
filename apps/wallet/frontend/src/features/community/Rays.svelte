@@ -1,6 +1,7 @@
 <script lang="ts">
   import { grantNames } from '../crew/crew.ts';
   import type { Snippet } from 'svelte';
+  import AppWindow from '@lucide/svelte/icons/app-window';
   import Info from '@lucide/svelte/icons/info';
   import Store from '@lucide/svelte/icons/store';
   import Sun from '@lucide/svelte/icons/sun';
@@ -47,7 +48,8 @@
     | { type: 'pet'; row: NonNullable<Rays['pets']>[number] }
     | { type: 'super'; row: NonNullable<Rays['supers']>[number] }
     | { type: 'shout'; row: NonNullable<Rays['shouts']>[number] }
-    | { type: 'spotlight'; row: NonNullable<Rays['spotlights']>[number] };
+    | { type: 'spotlight'; row: NonNullable<Rays['spotlights']>[number] }
+    | { type: 'app'; row: NonNullable<Rays['apps']>[number] };
   const rows = $derived(([
     ...rays.events.map(row => ({ type: 'event', row }) as Row),
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
@@ -56,6 +58,7 @@
     ...(rays.supers ?? []).map(row => ({ type: 'super', row }) as Row),
     ...(rays.shouts ?? []).map(row => ({ type: 'shout', row }) as Row),
     ...(rays.spotlights ?? []).map(row => ({ type: 'spotlight', row }) as Row),
+    ...(rays.apps ?? []).map(row => ({ type: 'app', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
 
   function day(date: Date) {
@@ -106,9 +109,10 @@
       <p>{t('You can spend Rays as soon as you earn them.')}</p>
       <p>{format('A super reaction uses {0} Rays and plays a burst everyone sees.', rays.super_price ?? SUPER_PRICE)}</p>
       <p>{t('In the shop, click items to try them on together, then buy them with Rays. You can also send them to someone as a gift.')}</p>
+      <p>{t('Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.')}</p>
     </section>
   {/if}
-  {#each rows as entry, i (entry.type + entry.row.id)}
+  {#each rows as entry, i (entry.type + entry.row.id + (entry.type === 'app' && entry.row.got ? '+' : ''))}
     {@const date = entry.date}
     {#if date.toDateString() !== rows[i - 1]?.date.toDateString()}
       <h3 class="day" data-sticky-header="rail">{day(date)}</h3>
@@ -200,6 +204,17 @@
         </div>
         <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : t('Free')}</span>
       </div>
+    {:else if entry.type === 'app'}
+      {@const row = entry.row}
+      <div class="event">
+        <span class="symbol"><AppWindow size={17}/></span>
+        <div class="description">
+          <Phrase text={row.got ? t('Someone paid in {0}') : t('Paid in {0}')} values={[row.name]} bold={[0]}/>
+          {#if row.item}<p class="said selectable" dir="auto">{row.item}</p>{/if}
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount" class:earned={row.got}>{(row.got ? '+' : '−') + numbers.format(row.rays)}</span>
+      </div>
     {:else}
       {@const row = entry.row}
       {@const item = byId.get(row.item)}
@@ -263,7 +278,7 @@
     color: #864d06;
   }
   .dropped .amount { color: var(--dim); font-size: 12px; font-weight: 450; }
-  /* A shout: its words in full, under what it was. */
+  /* A shout's words, or what an app was paid for, in full under what it was. */
   .symbol.shout { color: #edc07a; }
   :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) .symbol.shout {
     color: #864d06;

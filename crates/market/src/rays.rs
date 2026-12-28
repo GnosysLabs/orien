@@ -27,11 +27,13 @@
 //! how the week went.
 //!
 //! Settled Rays are spent in the shop (shop.rs), on adopting and feeding
-//! an Orien (pets.rs) and on super reactions (supers.rs). They are never
-//! paid out in ORN: cashing out ended in December 2026. The Rays wallet
-//! (--rays-wallet) still settles shop orders paid in ORN before the shop
-//! took Rays only, pays back what they couldn't give, and finishes any
-//! payment owed from before (old cash outs and the X campaign's claims).
+//! an Orien (pets.rs), on super reactions (supers.rs) and in mini apps,
+//! where they go to the app's developer (app_rays.rs): the one way Rays move
+//! from one person to another. They are never paid out in ORN: cashing out
+//! ended in December 2026. The Rays wallet (--rays-wallet) still settles
+//! shop orders paid in ORN before the shop took Rays only, pays back what
+//! they couldn't give, and finishes any payment owed from before (old cash
+//! outs and the X campaign's claims).
 //!
 //! Amounts here are in hundredths of a Ray, so 0.25 and 0.5 stay whole.
 
@@ -767,6 +769,8 @@ impl Store {
             "shouts": self.shout_activity(account)?,
             // Posts put in the spotlight with Rays (spotlight.rs).
             "spotlights": spotlights,
+            // Rays paid in mini apps, and got from the person's own (app_rays.rs).
+            "apps": self.app_rays_activity(account)?,
             "gave": gave,
             // Super reactions sent lately, newest first, and what one costs
             // in whole Rays (supers.rs). The free accounts pay nothing.
@@ -898,6 +902,7 @@ pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
     board["shop"] = app.store().shop_board()?;
     board["pets"] = app.store().pets_board()?;
     board["supers"] = app.store().supers_board()?;
+    board["apps"] = app.store().app_rays_board(now())?;
     board["balance"] = json!(balance.map(orn));
     Ok(board)
 }

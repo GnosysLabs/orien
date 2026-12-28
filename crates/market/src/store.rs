@@ -426,6 +426,7 @@ impl Store {
         store.create_app_signing_columns()?;
         store.create_exchange_tables()?;
         store.create_app_payment_tables()?;
+        store.create_app_rays_tables()?;
         store.create_collectable_tables()?;
         store.create_badge_table()?;
         store.allow_direct_conversations()?;

@@ -52,6 +52,30 @@ pub enum Request {
     Folder,
 }
 
+/// The language the wallet's window is shown in, which apps may follow.
+static LANGUAGE: Mutex<Option<String>> = Mutex::new(None);
+
+fn language_code(code: &str) -> Option<&str> {
+    ((2..=12).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')).then_some(code)
+}
+
+fn display_language(_: &AppHandle) -> String {
+    LANGUAGE.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| "en".into())
+}
+
+/// The window says which language it is shown in, as it starts and when the
+/// person picks another. Apps already open are told.
+#[tauri::command]
+pub fn app_language(app: AppHandle, code: String) {
+    let Some(code) = language_code(&code) else { return };
+    *LANGUAGE.lock().unwrap_or_else(|e| e.into_inner()) = Some(code.into());
+    for (name, window) in app.webview_windows() {
+        if app_of(&name).is_some() {
+            let _ = window.eval(format!("window.__orienLanguage?.({})", json!(code)));
+        }
+    }
+}
+
 // Never replace a package while its window is being created or reading its assets.
 static LIBRARY: Mutex<()> = Mutex::new(());
 struct Instance {
@@ -369,8 +393,16 @@ enum Question {
     Folder(FolderAsk),
     /// How the person's own Oriens look.
     Pet(bool),
-    Pay(serde::de::IgnoredAny),
+    /// Which language the wallet is shown in.
+    Language(serde::de::IgnoredAny),
+    Pay(Value),
+    RaysPayments(serde::de::IgnoredAny),
     SignIn(serde::de::IgnoredAny),
+}
+
+/// The app's icon as My Apps draws it.
+fn icon(app: &AppHandle, key: &str) -> Option<String> {
+    installed(app.clone()).ok()?.into_iter().find(|kept| kept.manifest.id == key)?.icon_data
 }
 
 /// The person's Oriens as an app gets them: how each looks and its name,
@@ -393,6 +425,19 @@ impl Instance {
         self.manifest.permissions.iter().any(|p| p == what)
     }
 
+    fn pays(&self) -> Result<(), String> {
+        if self.permits("pay") { Ok(()) } else { Err("This app didn't request payments.".into()) }
+    }
+
+    /// The account that pays: the one the app was opened with. An app opened
+    /// signed out takes whoever has signed in since.
+    fn payer(&self, app: &AppHandle) -> Result<Network, String> {
+        if self.account.as_ref().is_some_and(Network::signed_in) {
+            self.network(app)?;
+        }
+        Network::new(app).map_err(|_| "Orien Network is unavailable.".into())
+    }
+
     fn network(&self, app: &AppHandle) -> Result<&Network, String> {
         let n = self
             .account
@@ -411,6 +456,20 @@ impl Instance {
             serde_json::from_slice(body).map_err(|_| "Invalid app request.")?;
         let id = app_id(key);
         match question {
+            Question::Language(_) => Ok(json!({"language":display_language(app)})),
+            Question::Pay(asked) if asked["currency"] == "RAYS" => {
+                self.pays()?;
+                let asked = crate::rays_pay::Asked::read(&asked)?;
+                let app_shown = crate::rays_pay::AppShown {
+                    name: self.manifest.name.clone(),
+                    icon: icon(app, key),
+                };
+                crate::rays_pay::pay(app, &self.payer(app)?, id, &label(key), app_shown, asked)
+            }
+            Question::RaysPayments(_) => {
+                self.pays()?;
+                crate::rays_pay::payments(&self.payer(app)?, id)
+            }
             Question::Pay(_) | Question::SignIn(_) => {
                 Err("Wallet payments and signing are unavailable in this preview.".into())
             }

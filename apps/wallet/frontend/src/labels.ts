@@ -1058,6 +1058,13 @@ export const labels = [
   'super reacted {0} to the network’s post about you', 'super reacted {0} to your message in the Orien group chat',
   // Trades on the person's own orders, in the bell: a name comes first.
   'took your offer: {0} ORN for {1}', 'bought your {0} ORN for {1}', 'sold {0} ORN to your buy order for {1}',
+  // Paying in an app with Rays: the wallet's question, the app's page, the Rays sheet, and the Market's
+  // refusals (app_rays.rs).
+  'Pay {0} Rays in {1}?', 'Pay 1 Ray in {0}?', 'You need 1 more Ray.', 'What for', 'Goes to', 'Rays left after', 'You need {0} more Rays.', 'This is a test. No Rays move.',
+  'That’s more than you can pay in apps today.', 'Don’t pay', 'Ask you to pay with Rays',
+  'Paid in {0}', 'Someone paid in {0}',
+  'Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.',
+  "This app can't take Rays yet.", "This app isn't in Discover right now.", "This app can't take Rays right now.",
   // Shouts in the group chat, and the Market's own words for one that can't start.
   'Shout',
   'End shout',
