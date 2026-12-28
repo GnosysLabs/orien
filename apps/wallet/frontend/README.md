@@ -121,7 +121,7 @@ Run `pnpm build:mac` with Rust, Cargo Tauri 2 and the macOS developer tools inst
 - Discover lists published apps, details, permissions and updates. The native host checks the package hash and approval signature. Close an app before updating or removing it. Removing an app can delete its local data.
 - If account sync is enabled, opening Apps, refreshing, adding, rearranging or removing reconciles the library with Orien Network. Apps use local storage when offline. A successful pull enables save sync for that window. Development copies stay local.
 - With Developer Mode enabled, use In development → Load a folder. Select the directory containing `orien-app.json` and `index.html`. Removing a development copy leaves its source folder intact.
-- Mini apps can use declared leaderboards and read a folder the user selects. They can ask to be paid in Rays, which go to the app's developer; the wallet asks the person each time. They cannot invoke wallet commands, request payments in coins or sign wallet proofs in this build.
+- Mini apps can use declared leaderboards, read a folder the user selects and show the user's own Oriens (`window.orien.pet`, drawn by `src/miniapps/pet.ts`: run `pnpm build:app-pet` after changing how an Orien looks). They can ask to be paid in Rays, which go to the app's developer; the wallet asks the person each time. They can read which language the wallet is shown in. They cannot invoke wallet commands, request payments in coins or sign wallet proofs in this build.
 
 ### Community
 

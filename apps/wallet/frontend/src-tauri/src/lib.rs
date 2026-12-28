@@ -610,6 +610,8 @@ pub fn run() {
         .invoke_handler(apps::wallet_only(tauri::generate_handler![
             apps::apps_request,
             #[cfg(desktop)]
+            apps::app_language,
+            #[cfg(desktop)]
             device::prepare_update,
             #[cfg(desktop)]
             device::install_ready_update,

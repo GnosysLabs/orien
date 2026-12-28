@@ -21,12 +21,17 @@
   button { padding: 11px 18px; border: 0; border-radius: 999px; font: 600 14px inherit; font-family: inherit; color: #0d1a05; background: linear-gradient(135deg, #d6f57c, #7fd14e); cursor: pointer; }
   button.ghost { color: inherit; background: rgba(255,255,255,0.1); }
   pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.35); color: #cfe7b8; font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; min-height: 20px; }
+  .oriens { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 14px; }
+  .oriens figure { margin: 0; text-align: center; }
+  .oriens figcaption { color: #a9b4a0; font-size: 13px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Orien Demo</h1>
   <p class="lead" id="where">Checking where this runs…</p>
+  <p id="language" hidden></p>
 
   <div class="card" id="rays-card" hidden>
     <h2>Pay with Rays</h2>
@@ -57,6 +62,17 @@
     <pre id="pay-out"></pre>
   </div>
 
+  <div class="card" id="pet-card">
+    <h2>Your Orien</h2>
+    <p id="pet-about">The app can show your own Orien, as it looks in the wallet. It never sees your chats with it.</p>
+    <div class="oriens" id="oriens"></div>
+    <div class="row">
+      <button class="ghost" id="hop">Hop</button>
+      <button class="ghost" id="eat">Eat</button>
+      <button class="ghost" id="nap">Nap</button>
+    </div>
+  </div>
+
   <div class="card">
     <h2>The walls around an app</h2>
     <p>An app can only reach the servers it lists (this one lists orien.network) and can't call the wallet directly.</p>
@@ -71,6 +87,16 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const say = (id, text) => { $(id).textContent = typeof text === "string" ? text : JSON.stringify(text, null, 2); };
+  // The language the person picked in the wallet; it can change while the app is open.
+  const speak = () => {
+    const code = window.orien && window.orien.language;
+    $("language").hidden = !code;
+    if (!code) return;
+    document.documentElement.lang = code;
+    $("language").textContent = `The wallet is shown in ${new Intl.DisplayNames(["en"], { type: "language" }).of(code)} (${code}). Pick another in Settings and this line follows.`;
+  };
+  speak();
+  window.addEventListener("orien#languagechange", speak);
   $("where").textContent = window.orien && window.orien.inWallet
     ? `Running inside Orien Wallet as “${window.orien.app.name}”.`
     : "Not inside Orien Wallet.";
@@ -105,6 +131,31 @@
     $("to").placeholder = $("currency").value === "ORN" ? "Orien address to pay (64 letters and digits)" : "Solana wallet address to pay";
     $("amount").value = { ORN: "0.01", SOL: "0.001", USDC: "0.01" }[$("currency").value];
   };
+  // The person's own Oriens. Wallets before 2.9.7 have no orien.pet.
+  (async () => {
+    const oriens = window.orien && window.orien.pet;
+    if (!oriens) return ($("pet-card").hidden = true);
+    const shown = [];
+    const add = (pet) => {
+      const figure = document.createElement("figure"), caption = document.createElement("figcaption");
+      shown.push(oriens.show(figure, pet, { size: 150 }));
+      caption.textContent = pet.name;
+      figure.append(caption);
+      $("oriens").append(figure);
+    };
+    try {
+      const { signedIn, pets } = await oriens.get();
+      pets.forEach(add);
+      if (!pets.length) {
+        $("pet-about").textContent = signedIn ? "You have no Orien yet, so here is a made-up one. Adopt yours in Messages." : "Sign in to Orien Network in Orien Wallet to see your own. Here is a made-up one.";
+        add({ name: "Sample", seed: 13, stage: "Regular", outfit: { hat: "hat-crown" } });
+      }
+    } catch (e) { $("pet-about").textContent = e.message; }
+    let asleep = false;
+    $("hop").onclick = () => shown.forEach((orien) => orien.hop());
+    $("eat").onclick = () => shown.forEach((orien) => orien.eat());
+    $("nap").onclick = () => { asleep = !asleep; shown.forEach((orien) => orien.update({ mood: asleep ? "asleep" : "happy" })); };
+  })();
   $("allowed").onclick = async () => {
     try { const r = await fetch("https://orien.network/api/market/articles"); const a = await r.json(); say("walls-out", "orien.network answered: " + (a.articles || a).length + " articles"); }
     catch (e) { say("walls-out", "orien.network: blocked (" + e.message + ")"); }

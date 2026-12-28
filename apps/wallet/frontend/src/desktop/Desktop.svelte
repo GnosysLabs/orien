@@ -128,6 +128,11 @@
     const texts = engineTranslations(view);
     void bridge?.core.invoke('exchange_alert_language', { texts }).catch(() => {});
   });
+  // So do the mini apps, which read it as window.orien.language.
+  $effect(() => {
+    const code = settings.language;
+    if (!phone) void bridge?.core.invoke('app_language', { code }).catch(() => {});
+  });
 
   const otherAssets = $derived.by((): Asset[] => {
     const mine = profile?.overview.address;

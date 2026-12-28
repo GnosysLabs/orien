@@ -174,7 +174,7 @@ export const labels = [
   '{0} of {1} left', 'You got {0} ORN', '{0} red envelopes to open', 'A red envelope to open',
   'Something went wrong.',
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
-  'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
+  'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'See your Oriens and their names', 'Search apps',
   'Remember wallet password',
   'Use Touch ID',
   // payments/mac.rs: a wallet Wallet 1.x locked with Touch ID on a Mac.
@@ -1060,7 +1060,7 @@ export const labels = [
   'took your offer: {0} ORN for {1}', 'bought your {0} ORN for {1}', 'sold {0} ORN to your buy order for {1}',
   // Paying in an app with Rays: the wallet's question, the app's page, the Rays sheet, and the Market's
   // refusals (app_rays.rs).
-  'Pay {0} Rays in {1}?', 'What for', 'Goes to', 'Rays left after', 'You need {0} more Rays.', 'This is a test. No Rays move.',
+  'Pay {0} Rays in {1}?', 'Pay 1 Ray in {0}?', 'You need 1 more Ray.', 'What for', 'Goes to', 'Rays left after', 'You need {0} more Rays.', 'This is a test. No Rays move.',
   'That’s more than you can pay in apps today.', 'Don’t pay', 'Ask you to pay with Rays',
   'Paid in {0}', 'Someone paid in {0}',
   'Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.',

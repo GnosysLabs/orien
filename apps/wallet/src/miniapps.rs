@@ -65,6 +65,11 @@ fn folder_parent(app: &AppHandle, id: &str) -> Option<tauri::Window> {
     app.get_window(&popped_label(id)).or_else(|| app.get_window("main"))
 }
 
+/// The language picked in Settings, which apps may follow.
+fn display_language(app: &AppHandle) -> String {
+    crate::folder(app).ok().and_then(|dir| crate::contacts::prefs(&dir).get("lang").map(|p| p.value.clone())).unwrap_or_else(|| "en".into())
+}
+
 /// The window an app is popped out into.
 fn popped_label(id: &str) -> String {
     format!("popped-{id}")

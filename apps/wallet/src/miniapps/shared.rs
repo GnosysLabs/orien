@@ -18,7 +18,7 @@ pub struct Manifest {
     #[serde(default)]
     pub servers: Vec<String>,
     /// What it may ask the wallet for: `signIn`, `pay`, `leaderboard`,
-    /// `folder`.
+    /// `folder`, `pet`.
     #[serde(default)]
     pub permissions: Vec<String>,
     /// Best played with a game controller: asked for as the app opens.
@@ -246,12 +246,16 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let saved = if cfg!(target_os = "macos") { saved } else { format!("{saved}\n{FULL_SCREEN_OFF}") };
-    bridge_script(m, payments, &saved)
+    bridge_script(m, payments, &display_language(app), &saved)
 }
 
 /// `payments`: this wallet pays in coins. Otherwise apps are paid in Rays.
-fn bridge_script(m: &Manifest, payments: bool, saved: &str) -> String {
+/// `language`: the one the wallet is shown in, such as "de" or "zh-TW".
+fn bridge_script(m: &Manifest, payments: bool, language: &str, saved: &str) -> String {
     let currencies = if payments { r#"["ORN", "SOL", "USDC"]"# } else { r#"["RAYS"]"# };
+    // Drawing Oriens goes along only with an app that says it shows them.
+    let (draw_pet, pet) = if m.permissions.iter().any(|p| p == "pet") { (DRAW_PET, PET) } else { ("", "") };
+    let language = serde_json::to_string(language).unwrap_or_else(|_| "\"en\"".into());
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -275,11 +279,26 @@ fn bridge_script(m: &Manifest, payments: bool, saved: &str) -> String {
     if (order !== undefined && !line(order)) return Promise.reject(new Error("An order is up to 120 characters, on one line."));
     return ask({{ pay: {{ currency: "RAYS", amount: rays, memo: memo.trim(), order: order || "" }} }});
   }};
+  // The language the wallet is shown in. The wallet says when it changes; the
+  // page asks once too, as one that reloads starts from what it opened with.
+  let language = {language};
+  const speak = (now) => {{
+    if (typeof now !== "string" || !now || now === language) return;
+    language = now;
+    window.dispatchEvent(new Event("orien#languagechange"));
+  }};
+  Object.defineProperty(window, "__orienLanguage", {{ value: speak }});
+  ask({{ language: true }}).then((a) => speak(a.language)).catch(() => {{}});
+{draw_pet}
   const orien = Object.freeze({{
     isOrien: true,
     inWallet: true,
     version: 3,
     app: Object.freeze({{ id: {id}, name: {name} }}),
+    /** The language Orien Wallet is shown in, as a code for lang and Intl:
+     *  "en", "de", "zh-TW". When it changes, "orien#languagechange" fires on
+     *  window. */
+    get language() {{ return language; }},
     /** Asks the person to sign in to this app: {{ address, proof }}. */
     signIn({{ nonce }} = {{}}) {{
       if (typeof nonce !== "string" || !nonce || nonce.length > 200) return Promise.reject(new Error("signIn needs a nonce from your server (up to 200 characters)."));
@@ -357,6 +376,7 @@ fn bridge_script(m: &Manifest, payments: bool, saved: &str) -> String {
       /** Forgets the folder. */
       forget() {{ return ask({{ folder: {{ do: "forget" }} }}).then(() => null); }},
     }}),
+{pet}
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
@@ -377,6 +397,26 @@ fn bridge_script(m: &Manifest, payments: bool, saved: &str) -> String {
 }})();"#
     )
 }
+
+/// What draws an Orien in an app's page, as `OrienPet`: the wallet's own
+/// drawing, built from frontend/src/miniapps/pet.ts (`pnpm build:app-pet`).
+const DRAW_PET: &str = include_str!("orien-pet.js");
+
+/// `window.orien.pet`, for apps with the "pet" permission.
+const PET: &str = r#"    /** The person's own Oriens, as they look. What an Orien remembers and
+     *  what they say to each other never reach an app. */
+    pet: Object.freeze({
+      /** { signedIn, pet, pets }: `pet` is the one in Messages, or null, and
+       *  `pets` all of them, that one first. Each is { id, name, seed, stage,
+       *  evo, outfit }. */
+      get() { return ask({ pet: true }); },
+      /** Puts one in an element, moving: { update, hop, eat, remove }.
+       *  Options: size (160), mood ("happy", "hungry", "asleep"), view
+       *  ("whole", "face"), label. */
+      show(element, pet, options) { return OrienPet.show(element, pet, options); },
+      /** A still picture of one, as a canvas, for a game: the same options. */
+      canvas(pet, options) { return OrienPet.canvas(pet, options); },
+    }),"#;
 
 /// Windows and Linux: when the app's page leaves full screen, or Esc is
 /// pressed while nothing in it is full screen, the window leaves it too (see

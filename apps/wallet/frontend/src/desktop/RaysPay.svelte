@@ -97,7 +97,7 @@
 <svelte:window onkeydowncapture={keys} onpointerdowncapture={() => { pressedAt = performance.now(); }} onfocus={() => { shownAt = performance.now(); }}/>
 
 {#if ask && !wait}
-  {@const title = format('Pay {0} Rays in {1}?', numbers.format(ask.rays), ask.app.name)}
+  {@const title = ask.rays === 1 ? format('Pay 1 Ray in {0}?', ask.app.name) : format('Pay {0} Rays in {1}?', numbers.format(ask.rays), ask.app.name)}
   <Modal {title} close={() => {}} busy={sending} bare firm z={59} size="sm" {leaving} bind:frame>
     <div class="top">
       <span class="art" aria-hidden="true">
@@ -117,7 +117,7 @@
       {/if}
     </dl>
     {#if ask.test}<p class="note">{t('This is a test. No Rays move.')}</p>
-    {:else if ask.short === 'rays'}<p class="note short">{format('You need {0} more Rays.', numbers.format(raysMissing(ask)))}</p>
+    {:else if ask.short === 'rays'}<p class="note short">{raysMissing(ask) === 1 ? t('You need 1 more Ray.') : format('You need {0} more Rays.', numbers.format(raysMissing(ask)))}</p>
     {:else if ask.short}<p class="note short">{t('That’s more than you can pay in apps today.')}</p>{/if}
     <footer class:one={ask.short}>
       {#if ask.short}

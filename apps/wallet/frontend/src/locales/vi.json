@@ -2679,6 +2679,8 @@
   "To show one again, pair it again.": "Để hiện lại một máy, hãy ghép nối lại máy đó.",
   "Removing… {0} of {1}": "Đang xóa… {0}/{1}",
   "Pay {0} Rays in {1}?": "Trả {0} Rays trong {1}?",
+  "Pay 1 Ray in {0}?": "Trả 1 Ray trong {0}?",
+  "You need 1 more Ray.": "Bạn cần thêm 1 Ray.",
   "What for": "Để làm gì",
   "Goes to": "Người nhận",
   "Rays left after": "Rays còn lại sau đó",
@@ -2692,5 +2694,6 @@
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Ứng dụng có thể yêu cầu bạn trả bằng Rays. Rays được chuyển cho nhà phát triển ứng dụng và bạn phải đồng ý mỗi lần.",
   "This app can't take Rays yet.": "Ứng dụng này chưa thể nhận Rays.",
   "This app isn't in Discover right now.": "Ứng dụng này hiện không có trong Khám phá.",
-  "This app can't take Rays right now.": "Ứng dụng này hiện không thể nhận Rays."
+  "This app can't take Rays right now.": "Ứng dụng này hiện không thể nhận Rays.",
+  "See your Oriens and their names": "Xem các Orien của bạn và tên của chúng"
 }

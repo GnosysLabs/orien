@@ -2679,6 +2679,8 @@
   "To show one again, pair it again.": "もう一度表示するには、再度ペアリングしてください。",
   "Removing… {0} of {1}": "削除中… {0} / {1}",
   "Pay {0} Rays in {1}?": "{1} で {0} Rays を支払いますか？",
+  "Pay 1 Ray in {0}?": "{0} で 1 Ray を支払いますか？",
+  "You need 1 more Ray.": "Ray があと 1 必要です。",
   "What for": "内容",
   "Goes to": "支払い先",
   "Rays left after": "支払い後の Rays",
@@ -2692,5 +2694,6 @@
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "アプリは Rays での支払いを求めることがあります。Rays はアプリの開発者に届き、毎回あなたの承認が必要です。",
   "This app can't take Rays yet.": "このアプリはまだ Rays を受け取れません。",
   "This app isn't in Discover right now.": "このアプリは現在「見つける」にありません。",
-  "This app can't take Rays right now.": "このアプリは現在 Rays を受け取れません。"
+  "This app can't take Rays right now.": "このアプリは現在 Rays を受け取れません。",
+  "See your Oriens and their names": "あなたのOrienとその名前を見る"
 }

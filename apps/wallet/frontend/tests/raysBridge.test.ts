@@ -7,21 +7,23 @@ import vm from 'node:vm';
 const rust = readFileSync(new URL('../../src/miniapps/shared.rs', import.meta.url), 'utf8');
 const template = rust.match(/r#"(\(\(\) => \{\{\n  if \(window\.orien\) return;[\s\S]*?\}\}\)\(\);)"#/)![1]!;
 
-function open(currencies: string, answer: (question: any) => unknown = () => ({})) {
-  const filled: Record<string, string> = { currencies, id: '"game"', name: '"Game"', saved: '' };
+function open(currencies: string, answer: (question: any) => unknown = () => ({}), now = 'de') {
+  const filled: Record<string, string> = { currencies, id: '"game"', name: '"Game"', saved: '', language: '"de"', draw_pet: '', pet: '' };
   const script = template.replace(/\{\{|\}\}|\{(\w+)\}/g, (all, name) => name ? filled[name]! : all[0]!);
   const asked: any[] = [];
-  const window: any = { addEventListener() {}, dispatchEvent() {} };
+  const window: any = { addEventListener() {}, dispatchEvent(event: { type: string }) { heard.push(event.type); } };
+  const heard: string[] = [];
   const head = { append() {} };
   vm.runInNewContext(script, {
-    window, document: { createElement: () => ({}), documentElement: head, head }, Event: class {}, Error, setTimeout, Promise,
+    window, document: { createElement: () => ({}), documentElement: head, head }, Event: class { type: string; constructor(type: string) { this.type = type; } }, Error, setTimeout, Promise,
     fetch: async (_: string, init: { body: string }) => {
       const question = JSON.parse(init.body);
+      if (question.language) return { ok: true, json: async () => ({ language: now }) };
       asked.push(question);
       return { ok: true, json: async () => answer(question) };
     },
   });
-  return { orien: window.orien, asked };
+  return { orien: window.orien, asked, window, heard };
 }
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
@@ -60,4 +62,21 @@ test('past payments come as a plain list', async () => {
   const { orien, asked } = open('["RAYS"]', () => ({ payments: [{ id: 'x', amount: '25' }] }));
   assert.deepEqual(plain(await orien.raysPayments()), [{ id: 'x', amount: '25' }]);
   assert.deepEqual(asked, [{ raysPayments: true }]);
+});
+
+test('an app reads the language of the wallet and hears when it changes', async () => {
+  const { orien, window, heard } = open('["RAYS"]');
+  assert.equal(orien.language, 'de');
+  await new Promise(done => setTimeout(done));
+  assert.ok(!heard.includes('orien#languagechange'));
+  window.__orienLanguage('zh-TW');
+  window.__orienLanguage('zh-TW');
+  window.__orienLanguage(undefined);
+  assert.equal(orien.language, 'zh-TW');
+  assert.equal(heard.filter(type => type === 'orien#languagechange').length, 1);
+  assert.throws(() => { 'use strict'; orien.language = 'fr'; });
+  // A page that reloads starts from what it opened with, then asks.
+  const later = open('["RAYS"]', undefined, 'fr');
+  await new Promise(done => setTimeout(done));
+  assert.equal(later.orien.language, 'fr');
 });

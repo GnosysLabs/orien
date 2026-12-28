@@ -2679,6 +2679,8 @@
   "To show one again, pair it again.": "Um eines wieder anzuzeigen, kopple es erneut.",
   "Removing… {0} of {1}": "Wird entfernt… {0} von {1}",
   "Pay {0} Rays in {1}?": "{0} Rays in {1} zahlen?",
+  "Pay 1 Ray in {0}?": "1 Ray in {0} zahlen?",
+  "You need 1 more Ray.": "Dir fehlt noch 1 Ray.",
   "What for": "Wofür",
   "Goes to": "Geht an",
   "Rays left after": "Rays danach übrig",
@@ -2692,5 +2694,6 @@
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Apps können dich bitten, mit Rays zu zahlen. Sie gehen an den Entwickler der App, und du stimmst jedes Mal zu.",
   "This app can't take Rays yet.": "Diese App kann noch keine Rays annehmen.",
   "This app isn't in Discover right now.": "Diese App ist gerade nicht in Discover.",
-  "This app can't take Rays right now.": "Diese App kann gerade keine Rays annehmen."
+  "This app can't take Rays right now.": "Diese App kann gerade keine Rays annehmen.",
+  "See your Oriens and their names": "Deine Oriens und ihre Namen sehen"
 }

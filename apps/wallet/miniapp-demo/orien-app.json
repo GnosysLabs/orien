@@ -10,9 +10,10 @@
   ],
   "permissions": [
     "signIn",
-    "pay"
+    "pay",
+    "pet"
   ],
-  "about": "A small app that shows what mini apps can do in Orien Wallet: ask for a payment in Rays, sign in with Orien where the wallet has it, and the walls that keep apps apart from your wallet.",
+  "about": "A small app that shows what mini apps can do in Orien Wallet: ask for a payment in Rays, show your own Orien, sign in with Orien where the wallet has it, and the walls that keep apps apart from your wallet.",
   "screenshots": [
     "screenshot-1.jpg"
   ]

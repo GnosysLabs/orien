@@ -2679,6 +2679,8 @@
   "To show one again, pair it again.": "要重新显示某台矿机，请重新配对。",
   "Removing… {0} of {1}": "正在移除… {0} / {1}",
   "Pay {0} Rays in {1}?": "在 {1} 支付 {0} Rays？",
+  "Pay 1 Ray in {0}?": "在 {0} 支付 1 Ray？",
+  "You need 1 more Ray.": "你还差 1 Ray。",
   "What for": "用途",
   "Goes to": "收款人",
   "Rays left after": "支付后剩余 Rays",
@@ -2692,5 +2694,6 @@
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "应用可以请你用 Rays 支付。Rays 会交给应用的开发者，每次都需要你同意。",
   "This app can't take Rays yet.": "此应用还不能收取 Rays。",
   "This app isn't in Discover right now.": "此应用目前不在“发现”中。",
-  "This app can't take Rays right now.": "此应用目前无法收取 Rays。"
+  "This app can't take Rays right now.": "此应用目前无法收取 Rays。",
+  "See your Oriens and their names": "查看你的 Orien 和它们的名字"
 }
