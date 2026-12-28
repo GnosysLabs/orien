@@ -1346,7 +1346,7 @@ fn a_restored_validator_the_others_cannot_reach_stops_before_its_keys_run_out() 
 enum Answer {
     PassOn,
     HangUp,
-    Say(Response),
+    Say(Box<Response>),
 }
 
 /// An address that leads to the validator at `direct`, where `rule` decides
@@ -1362,7 +1362,7 @@ fn in_front_of(direct: String, rule: impl Fn(&Request) -> Answer + Send + Sync +
                 while let Ok(Some(frame)) = read_frame(&mut asker) {
                     let request = borsh::from_slice(&frame).unwrap();
                     let answer = match rule(&request) {
-                        Answer::Say(answer) => answer,
+                        Answer::Say(answer) => *answer,
                         Answer::HangUp => return,
                         Answer::PassOn => match rpc(&direct, &request, Duration::from_secs(10)) {
                             Ok(answer) => answer,
@@ -1385,7 +1385,8 @@ fn in_front_of(direct: String, rule: impl Fn(&Request) -> Answer + Send + Sync +
 fn liar(direct: String) -> String {
     in_front_of(direct, |request| match request {
         Request::KeyMark(root) => {
-            Answer::Say(Response::KeyMark(Some(KeyMark { count: u32::MAX - root.0[0] as u32, tag: *root })))
+            let mark = KeyMark { count: u32::MAX - root.0[0] as u32, tag: *root };
+            Answer::Say(Box::new(Response::KeyMark(Some(mark))))
         }
         _ => Answer::PassOn,
     })
@@ -1428,7 +1429,7 @@ fn old_notes_shown_again_do_not_hold_up_a_restored_validator() {
     let direct = net.direct[3].clone();
     net.direct[3] = in_front_of(direct.clone(), move |request| match (request, &*shown.lock().unwrap()) {
         (Request::KeyMark(asked), Some((root, show))) if asked == root => {
-            Answer::Say(Response::KeyMark(Some(show())))
+            Answer::Say(Box::new(Response::KeyMark(Some(show()))))
         }
         _ => Answer::PassOn,
     });
