@@ -431,15 +431,23 @@
 /* Holo foil: pastel foil, a turning rainbow edge, and a sheen. The sheen
    and the colours glide one way and back, like tilting a card. */
 .look-holo { --skin:
-  linear-gradient(110deg, transparent 35%, #ffffff30 50%, transparent 65%) 0 0 / 260% 100%,
+  linear-gradient(110deg, transparent 35%, #ffffff14 50%, transparent 65%) 0 0 / 260% 100%,
   linear-gradient(115deg, #ff9ad540, #7fd3ff40, #c6fa6138, #ffd27a40, #a36bff40, #ff9ad540) 0 0 / 300% 100%, var(--surface);
   --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 3.6s ease-in-out infinite alternate; }
 @keyframes look-foil { from { background-position: 90% 0, 0 0, 0 0; } to { background-position: 10% 0, 100% 0, 0 0; } }
 /* Gold leaf: dark gold with a glint that glides across and back. */
 .look-goldleaf { --skin:
-  linear-gradient(110deg, transparent 40%, #fff3c455 50%, transparent 60%) 0 0 / 260% 100%,
+  linear-gradient(110deg, transparent 40%, #fff3c424 50%, transparent 60%) 0 0 / 260% 100%,
   linear-gradient(160deg, #6e4c12, #3d2a08 55%, #5c3f0f);
   --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite alternate; }
+
+/* Messages drawn together would all blink together. Each message in a chat
+   (look-beat) starts its looks at its own point instead: --look-beat, from
+   beatOf in looks.ts. Pieces that take turns keep their distance. */
+.look-beat :is(.look-bubble, .look-frame, .look-shimmer, [class*="look-fx-"]),
+.look-beat :is(.look-bubble, .look-frame)::before, .look-beat :is(.look-bubble, .look-frame)::after { animation-delay: var(--look-beat, 0s); }
+.look-beat .look-frame.look-pulsar::after { animation-delay: calc(var(--look-beat, 0s) - 1.2s); }
+.look-beat .look-bubble:is(.look-twinkle, .look-deepsky)::before { animation-delay: calc(var(--look-beat, 0s) - .8s); }
 
 @media (prefers-reduced-motion: reduce) {
   .look-shimmer, [class*="look-fx-"], .look-bubble, .look-bubble::after, .look-bubble::before,

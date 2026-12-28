@@ -30,7 +30,7 @@
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
-  import { bubbleOf, frameOf, named, sendOf } from '../looks/looks.ts';
+  import { beatOf, bubbleOf, frameOf, named, sendOf } from '../looks/looks.ts';
   import { firstPlay, playSendEffect, SendWatch } from '../looks/sendEffects.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
@@ -815,7 +815,7 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
+          <article class="look-beat" style:--look-beat={beatOf(message.id)} data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
             class:shouted={shout?.message.id === message.id} class:outgoing={!!out} class:unsent={!!out?.failed}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
