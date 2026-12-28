@@ -40,7 +40,6 @@ export const CHANGELOG: Entry[] = [
       'Only the person who sent a Shout, or the Founder, can end it early.',
       'The referral program has ended, so Referrals is gone from Settings.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-26',
