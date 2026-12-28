@@ -2095,6 +2095,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/pets/me", get(me))
         .route("/api/market/pets/summary", get(summary))
+        .route("/api/market/pets/looks", get(house::looks))
         .route("/api/market/pets/world", get(world::read))
         .route("/api/market/pets/world/help", post(world::projects::help))
         .route("/api/market/pets/messages", get(messages).post(talk))
@@ -2445,7 +2446,7 @@ async fn forget_all(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<R
 mod tests {
     use super::*;
 
-    fn signed_up(store: &Store, name: &str) -> i64 {
+    pub(super) fn signed_up(store: &Store, name: &str) -> i64 {
         let id = store.create_account(name, name).unwrap().id;
         store.verified_wallet_for_tests(id, &wallet_of(name)).unwrap();
         id
@@ -3026,7 +3027,7 @@ mod tests {
     }
 
     /// The marketplace as the server runs it, with `brain` for the Oriens.
-    fn app_with(store: Store, brain: Brain) -> Arc<App> {
+    pub(super) fn app_with(store: Store, brain: Brain) -> Arc<App> {
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
         let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-pets-test-{}", hex::encode(random)))).unwrap();

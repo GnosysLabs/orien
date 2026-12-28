@@ -367,8 +367,25 @@ enum Question {
     Score(ScoreAsk),
     Account(bool),
     Folder(FolderAsk),
+    /// How the person's own Oriens look.
+    Pet(bool),
     Pay(serde::de::IgnoredAny),
     SignIn(serde::de::IgnoredAny),
+}
+
+/// The person's Oriens as an app gets them: how each looks and its name,
+/// whatever else the answer may hold.
+fn app_pets(answer: &Value) -> Value {
+    let pets: Vec<Value> = answer["pets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            json!({"id":p["id"], "name":p["name"], "seed":p["seed"], "stage":p["stage"],
+                "evo":p["evo"], "outfit":p["outfit"]})
+        })
+        .collect();
+    json!({"signedIn":true, "pet":pets.first(), "pets":pets})
 }
 
 impl Instance {
@@ -401,6 +418,19 @@ impl Instance {
                 folder(app, key, &self.manifest.name, ask)
             }
             Question::Folder(_) => Err("This app didn't request folder access.".into()),
+            Question::Pet(true) if self.permits("pet") => {
+                let guest = json!({"signedIn":false, "pet":null, "pets":[]});
+                let n = self.network(app)?;
+                if !n.signed_in() {
+                    return Ok(guest);
+                }
+                match n.get("pets/looks") {
+                    Ok(answer) => Ok(app_pets(&answer)),
+                    Err("signed-out") => Ok(guest),
+                    Err(_) => Err("Couldn’t reach Orien Network. Try again.".into()),
+                }
+            }
+            Question::Pet(_) => Err("This app didn't request access to Oriens.".into()),
             _ if !self.permits("leaderboard") => {
                 Err("This app didn't request leaderboard access.".into())
             }
@@ -576,4 +606,27 @@ fn sync_library(app: &AppHandle, generation: u64, root: &Path) -> Result<bool, S
     }
     save_lines(root, &history);
     Ok(changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_gets_how_your_oriens_look_and_nothing_private() {
+        let seen = app_pets(&json!({"pets":[
+            {"id":7,"name":"Nova","seed":5,"stage":"Local","evo":1,"outfit":{"hat":"hat-crown"},"memory":"secret","last":{"body":"hi"}},
+            {"id":8,"name":"Moss","seed":6,"stage":"Visitor","evo":0,"outfit":null},
+        ]}));
+        let nova = json!({"id":7,"name":"Nova","seed":5,"stage":"Local","evo":1,"outfit":{"hat":"hat-crown"}});
+        assert_eq!(seen["pet"], nova);
+        assert_eq!(seen["pets"][0], nova);
+        assert_eq!(seen["pets"].as_array().unwrap().len(), 2);
+        assert_eq!(app_pets(&json!({"pets":[]})), json!({"signedIn":true,"pet":null,"pets":[]}));
+    }
+
+    #[test]
+    fn the_question_an_app_asks_is_understood() {
+        assert!(matches!(serde_json::from_str::<Question>(r#"{"pet":true}"#), Ok(Question::Pet(true))));
+    }
 }

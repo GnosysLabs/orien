@@ -34,7 +34,7 @@ pub const ICON_SIDE: u32 = 512;
 const MOST_ICON: u64 = 1 << 20;
 const MOST_SCREENSHOTS: usize = 8;
 /// What an app may ask the wallet for.
-const PERMISSIONS: [&str; 4] = ["signIn", "pay", "leaderboard", "folder"];
+const PERMISSIONS: [&str; 5] = ["signIn", "pay", "leaderboard", "folder", "pet"];
 /// The categories Discover groups apps by: the id an app's manifest names,
 /// and the name people see. An app without one shows under All only.
 pub const CATEGORIES: [(&str, &str); 6] =
@@ -202,7 +202,7 @@ pub fn check(zipped: &[u8]) -> Result<(Manifest, Vec<(String, Vec<u8>)>)> {
     );
     ensure!(manifest.about.chars().count() <= 4000, "about is up to 4,000 characters");
     ensure!(manifest.servers.len() <= 20 && manifest.servers.iter().all(|s| valid_server(s)), "each server must be an https:// or wss:// address with nothing after the name, such as https://api.example.com");
-    ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay, leaderboard and folder");
+    ensure!(manifest.permissions.iter().all(|p| PERMISSIONS.contains(&p.as_str())), "permissions can be signIn, pay, leaderboard, folder and pet");
     if let Some(leaderboard) = &manifest.leaderboard {
         leaderboard.check()?;
     }
@@ -534,6 +534,18 @@ mod tests {
         assert_eq!(store.apps_live().unwrap()[0].category, "games");
         assert!(store.app_set_category("demo", "casino").is_err());
         let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn an_app_can_ask_for_the_persons_orien_but_not_for_what_isnt_there() {
+        let with = |permission: &str| {
+            let mut m: serde_json::Value = serde_json::from_slice(&manifest("icon.png")).unwrap();
+            m["permissions"] = json!(["signIn", permission]);
+            package(&[("orien-app.json", m.to_string().into_bytes()), ("index.html", b"x".to_vec()), ("icon.png", icon(512, 512)), ("shot.png", icon(800, 500))])
+        };
+        assert!(check(&with("pet")).is_ok());
+        let unknown = check(&with("messages")).unwrap_err().to_string();
+        assert!(unknown.contains("permissions can be signIn, pay, leaderboard, folder and pet"), "{unknown}");
     }
 
     #[test]

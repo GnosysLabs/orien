@@ -2678,5 +2678,6 @@
   "Remove offline rigs": "Quitar rigs sin conexión",
   "Remove {0} offline rigs from the list?": "¿Quitar de la lista los {0} rigs sin conexión?",
   "To show one again, pair it again.": "Para volver a ver uno, vincúlalo de nuevo.",
-  "Removing… {0} of {1}": "Quitando… {0} de {1}"
+  "Removing… {0} of {1}": "Quitando… {0} de {1}",
+  "See your Oriens and their names": "Ver tus Oriens y sus nombres"
 }

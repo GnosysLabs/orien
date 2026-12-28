@@ -2677,5 +2677,6 @@
   "Remove offline rigs": "오프라인 리그 제거",
   "Remove {0} offline rigs from the list?": "오프라인 리그 {0}대를 목록에서 제거할까요?",
   "To show one again, pair it again.": "다시 표시하려면 다시 페어링하세요.",
-  "Removing… {0} of {1}": "제거 중… {1}대 중 {0}대"
+  "Removing… {0} of {1}": "제거 중… {1}대 중 {0}대",
+  "See your Oriens and their names": "내 Orien들과 이름 보기"
 }

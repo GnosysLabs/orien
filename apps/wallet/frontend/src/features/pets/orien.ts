@@ -327,6 +327,13 @@ function evoTail(T: Looks, G: Geometry, evo: Evo, part: 'back' | 'front') {
   return '';
 }
 
+/** How far from the middle an evolved Orien's tail reaches: a comet's or a
+ *  leaf's goes past its portrait, so a cut-off picture has to make room. */
+export function evoReach(seed: number, evo: Evo) {
+  const T = looks(seed), from = DIM[T.shape]![0] * .82;
+  return evo === 0 ? 0 : T.tail === 'comet' ? from + 74 + evo * 8 : T.tail === 'leaf' ? from + 50 + evo * 6 : 0;
+}
+
 /** Clipped body accent marks that appear at Evolved (1) and Final (2) forms. */
 function evoMark(T: Looks, G: Geometry, evo: Evo) {
   if (evo === 0) return '';
