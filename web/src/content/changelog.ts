@@ -26,6 +26,22 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-28',
+    products: ['wallet'],
+    version: '2.9.6',
+    title: 'A cleaner WalletConnect screen, and offline rigs removed in one click',
+    changes: [
+      'The WalletConnect screen shows the website, your wallet and the buttons. Networks, addresses and permissions are behind Show details. Amounts, recipients, fees and warnings always show.',
+      'On themes where the WalletConnect screen was see-through, it has its background back.',
+      'Remove offline rigs takes the rigs you no longer use off Your rigs in one click, after asking you once. Computers with Orien Wallet always stay.',
+      'You can save pictures from chats and Community to your device. Computers ask where to put them, and iPhones open the share sheet.',
+      'Chat effects on different messages no longer all blink at the same moment.',
+      'The shine on Gold leaf and Holo foil bubbles is softer.',
+      'Only the person who sent a Shout, or the Founder, can end it early.',
+      'The referral program has ended, so Referrals is gone from Settings.',
+    ],
+  },
+  {
     date: '2026-12-26',
     products: ['wallet'],
     version: '2.9.5',
