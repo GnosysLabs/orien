@@ -2677,5 +2677,6 @@
   "Remove offline rigs": "Çevrimdışı rig’leri kaldır",
   "Remove {0} offline rigs from the list?": "Çevrimdışı {0} rig listeden kaldırılsın mı?",
   "To show one again, pair it again.": "Birini yeniden göstermek için tekrar eşleştirin.",
-  "Removing… {0} of {1}": "Kaldırılıyor… {0} / {1}"
+  "Removing… {0} of {1}": "Kaldırılıyor… {0} / {1}",
+  "See your Oriens and their names": "Orien'lerinizi ve adlarını görmek"
 }

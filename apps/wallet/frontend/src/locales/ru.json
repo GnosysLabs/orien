@@ -2677,5 +2677,6 @@
   "Remove offline rigs": "Удалить риги не в сети",
   "Remove {0} offline rigs from the list?": "Удалить из списка риги не в сети ({0})?",
   "To show one again, pair it again.": "Чтобы риг снова появился, подключите его заново.",
-  "Removing… {0} of {1}": "Удаление… {0} из {1}"
+  "Removing… {0} of {1}": "Удаление… {0} из {1}",
+  "See your Oriens and their names": "Видеть ваших Orien и их имена"
 }

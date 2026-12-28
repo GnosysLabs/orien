@@ -254,6 +254,26 @@ impl Store {
         }
     }
 
+    /// How `owner`'s named Oriens look, the one in Messages first: all a
+    /// mini app may see of them. Never add what one knows, says or feels,
+    /// or whose it is. Only reads.
+    pub fn orien_looks(&self, owner: i64) -> Result<Vec<Value>> {
+        let mut looks = Vec::new();
+        for orien in self.oriens(owner)? {
+            // One just hatched has no account or name yet.
+            let (Some(account), Some(name)) = (orien.account, &orien.name) else { continue };
+            looks.push(json!({
+                "id": account,
+                "name": name,
+                "seed": orien.seed,
+                "stage": stage(orien.fed_days).0,
+                "evo": self.pet_evo(account)?,
+                "outfit": self.orien_outfit(owner, &orien)?,
+            }));
+        }
+        Ok(looks)
+    }
+
     /// Brings the Orien at home whose own account is `id` into Messages,
     /// with its chat and memories, from wherever it was in the `pets` row.
     fn pet_move_in(&self, owner: i64, id: i64) -> Result<()> {
@@ -397,6 +417,12 @@ pub(super) async fn add_house(State(app): State<Arc<App>>, headers: HeaderMap) -
     Ok(fresh(json!({ "count": count, "state": view(&store, owner, now())? })))
 }
 
+/// How the signed-in person's Oriens look, for the mini apps they let see them.
+pub(super) async fn looks(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    Ok(fresh(json!({ "pets": app.reading()?.orien_looks(owner)? })))
+}
+
 /// The Orien at home `id` comes to Messages; the one there goes home.
 pub(super) async fn switch(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Switch>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
@@ -408,7 +434,7 @@ pub(super) async fn switch(State(app): State<Arc<App>>, headers: HeaderMap, Json
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pets::tests::{give_rays, hatched};
+    use crate::pets::tests::{app_with, give_rays, hatched, signed_up};
 
     fn active(store: &Store, owner: i64) -> Option<i64> {
         store.pet(owner).unwrap().and_then(|p| p.account)
@@ -513,6 +539,79 @@ mod tests {
         store.pet_reset(maya).unwrap();
         assert_eq!(store.outfit(maya).unwrap(), Value::Null, "nobody left wearing anything");
         assert!(store.shop_owns(maya, "hat-crown").unwrap(), "the pieces stay bought");
+    }
+
+    /// Asks for the signed-in person's Oriens as the wallet does for a mini app.
+    async fn ask_looks(app: &Arc<App>, session: Option<&str>) -> (axum::http::StatusCode, Value) {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        let mut request = axum::http::Request::get("/api/market/pets/looks");
+        if let Some(session) = session {
+            request = request.header(header::COOKIE, format!("{}={session}", crate::api::COOKIE));
+        }
+        let response = crate::api::router(app.clone()).oneshot(request.body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    async fn a_mini_app_sees_only_how_your_named_oriens_look() {
+        use axum::http::StatusCode;
+        let store = Store::in_memory().unwrap();
+        let sam = signed_up(&store, "sam");
+        let maya = hatched(&store, "maya");
+        let t = hatch_time(&store, maya);
+        let first = active(&store, maya).unwrap();
+        give_rays(&store, maya, 2_000);
+        store.shop_buy(maya, "hat-crown", None, t + 10).unwrap();
+        store.pet_say(maya, true, "hello first", "text", t + 100).unwrap();
+        store.pet_memory_set(maya, "- likes tea", t + 100).unwrap();
+        // The first one goes home in its crown, and the new egg has no name yet.
+        store.pet_rays(maya, "adopt", 0, 0, t + 1_000).unwrap();
+        let (hers, his) = (store.start_session(maya).unwrap(), store.start_session(sam).unwrap());
+        let app = app_with(store, Brain::Off);
+
+        assert_eq!(ask_looks(&app, None).await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(ask_looks(&app, Some(&his)).await, (StatusCode::OK, json!({ "pets": [] })), "no Orien, and never someone else's");
+        let (status, body) = ask_looks(&app, Some(&hers)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let pets = body["pets"].as_array().unwrap();
+        assert_eq!(pets.len(), 1, "the unnamed one is left out: {body}");
+        assert_eq!((&pets[0]["id"], &pets[0]["outfit"]), (&json!(first), &json!({ "hat": "hat-crown" })));
+
+        // Once named, the one in Messages comes first, in what its owner has on it.
+        let second = {
+            let store = app.store();
+            store.pet_name(maya, "sprout", t + 1_100).unwrap();
+            store.shop_buy(maya, "back-cape", None, t + 1_200).unwrap();
+            store.db.execute("UPDATE pet_home SET fed_days = 30 WHERE account = ?1", [first]).unwrap();
+            active(&store, maya).unwrap()
+        };
+        let seeds: Vec<i64> = app.store().oriens(maya).unwrap().iter().map(|o| o.seed).collect();
+        let changes = || app.store().db.query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).unwrap();
+        let before = changes();
+        let (status, body) = ask_looks(&app, Some(&hers)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(changes(), before, "it only reads");
+        // The whole answer, so nothing else is ever in it.
+        assert_eq!(
+            body,
+            json!({ "pets": [
+                { "id": second, "name": "sprout", "seed": seeds[0], "stage": "Visitor", "evo": 0, "outfit": { "back": "back-cape" } },
+                { "id": first, "name": "maya_pet", "seed": seeds[1], "stage": "Regular", "evo": 0, "outfit": { "hat": "hat-crown" } },
+            ] })
+        );
+
+        // With nothing on, the outfit is null and still there.
+        app.store().shop_wear(maya, "back", None).unwrap();
+        let (_, body) = ask_looks(&app, Some(&hers)).await;
+        assert_eq!(body["pets"][0].as_object().unwrap().get("outfit"), Some(&Value::Null));
+        for pet in body["pets"].as_array().unwrap() {
+            let mut keys: Vec<&str> = pet.as_object().unwrap().keys().map(String::as_str).collect();
+            keys.sort();
+            assert_eq!(keys, ["evo", "id", "name", "outfit", "seed", "stage"]);
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 ---
 name: orien-mini-apps
-description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in ORN, SOL or USDC through the wallet's own prompt, and keep leaderboards on Orien Network. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, leaderboard), check an ORN, SOL or USDC payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
+description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in ORN, SOL or USDC through the wallet's own prompt, keep leaderboards on Orien Network, and show the person's own Orien pet. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, leaderboard, pet), check an ORN, SOL or USDC payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
 ---
 
 # Orien mini apps
@@ -164,6 +164,51 @@ await folder.forget()                            // the app no longer keeps it
 - `list` gives up to 100,000 files. Keep what you work out (tags, covers) in IndexedDB keyed by `path`, `size` and `modified`, so the next open is quick.
 - Removing the app forgets the folder. Nothing in it is uploaded or synced; only the app's `localStorage` follows the account.
 
+### The person's own Orien: `orien.pet`
+
+An **Orien** is the pet people adopt in Orien Wallet: a small creature drawn from its own number, so no two look alike, that grows and wears outfits. Add `"pet"` to `permissions` and your app can show the person's own Orien just as it looks in the wallet: a sidekick in a game, a mascot on a page, a player's piece on a board. In Orien Wallet 2.9.7 and later.
+
+```js
+const orienPet = window.orien?.pet               // undefined in older wallets, outside the wallet, or without "pet" in permissions
+const { signedIn, pet, pets } = await orienPet.get()
+// pet  → the Orien they keep in Messages, or null when they have none
+// pets → every Orien they have (up to 12), that one first: let them pick a sidekick
+// Each → { id: 412, name: "Nova", seed: 90210, stage: "Local", evo: 0, outfit: { hat: "hat-crown" } }
+```
+
+- `id` stays the same for good: keep what an Orien earns in your app under it. `name` can be shown as it is, with `textContent`.
+- `stage` is its level by days fed: `"Visitor"`, `"Local"` (7), `"Regular"` (30) or `"Legend"` (100). `evo` is how far it has evolved by battling: 0, 1 or 2. `outfit` has any of `hat`, `face`, `neck`, `back` and `aura`, or is null.
+- There's no prompt. The app's page in Discover says **See your Oriens and their names**, so say in `about` what you do with it.
+- Signed out, `signedIn` is `false` and `pet` is null: ask them to sign in to Orien Network in Orien Wallet. With no Orien, use a character of your own, and keep the app playable without one.
+- Ask again when your app opens, not every frame: names, outfits and levels change, though rarely while someone plays.
+
+**On a page**, `show` puts it in an element, alive: it bobs, blinks and breathes, and what it wears moves with it.
+
+```js
+const shown = orienPet.show(document.getElementById("sidekick"), pet, { size: 160 })
+shown.hop()                                      // one hop: a point scored, a tap
+shown.eat()                                      // eats for two seconds
+shown.update({ mood: "asleep" })                 // any option, or { pet: another }
+shown.remove()
+```
+
+**In a game engine or on a canvas**, `canvas` gives a still picture: a square, see-through `<canvas>` with the Orien standing on its bottom edge. Move it with your engine.
+
+```js
+const sprite = await orienPet.canvas(pet, { size: 256 })
+const asleep = await orienPet.canvas(pet, { size: 256, mood: "asleep" })
+ctx.drawImage(sprite, x, y, 96, 96)              // 2D canvas
+this.textures.addCanvas("sidekick", sprite)      // Phaser
+new THREE.CanvasTexture(sprite)                  // three.js
+```
+
+Options for both: `size`, its width and height in pixels (160 for `show`, 256 for `canvas`; make a canvas at least twice the size it's seen at); `mood`, `"happy"` (the usual), `"hungry"` or `"asleep"`; `view`, `"whole"` (the usual) or `"face"`, a close-up for small round pictures. `show` also takes `label`, the words a screen reader says (its name otherwise).
+
+- **Other players' Oriens**: to draw someone else's in a multiplayer game, send the object from `get` through your server and draw it there. Only `seed` is needed; anything unknown in the rest is ignored, so it's safe to draw what another app sent.
+- **For looks only**: it comes from the person's computer, so nothing proves it to your server. Don't give anything of value for a level or an outfit.
+- **Never the private side**: what an Orien remembers and what its owner says to it are not in there and can't be asked for. An app can't talk as the Orien, feed it, dress it or change it.
+- Drawing works without `get`, so you can build with a made-up one: `orienPet.show(element, { seed: 13, stage: "Legend", outfit: { hat: "hat-crown", back: "back-cape" } })`.
+
 ### Confirm an ORN payment on your server
 
 **Never trust the app's word that a payment happened.** Send `paid.from` and `paid.seq` to your server and look up that exact payment there. Its receipt says which app and order it was for:
@@ -219,8 +264,8 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. **The first one is your card in Discover**, shown 16:9 across the top: pick your best-looking screen, with the action near the middle. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
-| `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`. List only what the app uses. |
-| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (SOL and USDC payments need 1.11.0; ORN payment receipts, 1.12.0). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
+| `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`, `pet`. List only what the app uses. |
+| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (SOL and USDC payments need 1.11.0; ORN payment receipts, 1.12.0; `orien.pet`, 2.9.7). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
 | `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.

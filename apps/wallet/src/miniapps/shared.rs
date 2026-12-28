@@ -18,7 +18,7 @@ pub struct Manifest {
     #[serde(default)]
     pub servers: Vec<String>,
     /// What it may ask the wallet for: `signIn`, `pay`, `leaderboard`,
-    /// `folder`.
+    /// `folder`, `pet`.
     #[serde(default)]
     pub permissions: Vec<String>,
     /// Best played with a game controller: asked for as the app opens.
@@ -247,6 +247,8 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let saved = if cfg!(target_os = "macos") { saved } else { format!("{saved}\n{FULL_SCREEN_OFF}") };
+    // Drawing Oriens goes along only with an app that says it shows them.
+    let (draw_pet, pet) = if m.permissions.iter().any(|p| p == "pet") { (DRAW_PET, PET) } else { ("", "") };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -258,6 +260,7 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     if (!answer.ok) throw new Error(body.error || "Orien Wallet said no.");
     return body;
   }};
+{draw_pet}
   const orien = Object.freeze({{
     isOrien: true,
     inWallet: true,
@@ -332,6 +335,7 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
       /** Forgets the folder. */
       forget() {{ return ask({{ folder: {{ do: "forget" }} }}).then(() => null); }},
     }}),
+{pet}
   }});
   Object.defineProperty(window, "orien", {{ value: orien, writable: false, configurable: false }});
   window.dispatchEvent(new Event("orien#initialized"));
@@ -352,6 +356,26 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
 }})();"#
     )
 }
+
+/// What draws an Orien in an app's page, as `OrienPet`: the wallet's own
+/// drawing, built from frontend/src/miniapps/pet.ts (`pnpm build:app-pet`).
+const DRAW_PET: &str = include_str!("orien-pet.js");
+
+/// `window.orien.pet`, for apps with the "pet" permission.
+const PET: &str = r#"    /** The person's own Oriens, as they look. What an Orien remembers and
+     *  what they say to each other never reach an app. */
+    pet: Object.freeze({
+      /** { signedIn, pet, pets }: `pet` is the one in Messages, or null, and
+       *  `pets` all of them, that one first. Each is { id, name, seed, stage,
+       *  evo, outfit }. */
+      get() { return ask({ pet: true }); },
+      /** Puts one in an element, moving: { update, hop, eat, remove }.
+       *  Options: size (160), mood ("happy", "hungry", "asleep"), view
+       *  ("whole", "face"), label. */
+      show(element, pet, options) { return OrienPet.show(element, pet, options); },
+      /** A still picture of one, as a canvas, for a game: the same options. */
+      canvas(pet, options) { return OrienPet.canvas(pet, options); },
+    }),"#;
 
 /// Windows and Linux: when the app's page leaves full screen, or Esc is
 /// pressed while nothing in it is full screen, the window leaves it too (see

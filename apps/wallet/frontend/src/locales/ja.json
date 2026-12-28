@@ -2677,5 +2677,6 @@
   "Remove offline rigs": "オフラインのリグを削除",
   "Remove {0} offline rigs from the list?": "オフラインのリグ{0}台をリストから削除しますか？",
   "To show one again, pair it again.": "もう一度表示するには、再度ペアリングしてください。",
-  "Removing… {0} of {1}": "削除中… {0} / {1}"
+  "Removing… {0} of {1}": "削除中… {0} / {1}",
+  "See your Oriens and their names": "あなたのOrienとその名前を見る"
 }

@@ -2677,5 +2677,6 @@
   "Remove offline rigs": "移除离线矿机",
   "Remove {0} offline rigs from the list?": "从列表中移除 {0} 台离线矿机？",
   "To show one again, pair it again.": "要重新显示某台矿机，请重新配对。",
-  "Removing… {0} of {1}": "正在移除… {0} / {1}"
+  "Removing… {0} of {1}": "正在移除… {0} / {1}",
+  "See your Oriens and their names": "查看你的 Orien 和它们的名字"
 }

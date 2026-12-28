@@ -31,7 +31,7 @@ SKILL_README = """Orien mini apps: the AI skill
 =============================
 
 Teaches an AI coding agent everything it needs to build, test and submit
-Orien mini apps: the manifest, window.orien (sign-in and payments),
+Orien mini apps: the manifest, window.orien (sign-in, payments and Oriens),
 checking payments on your server, controllers, Developer Mode and review.
 
 Install it by copying the orien-mini-apps folder (the one with SKILL.md):
@@ -56,7 +56,7 @@ STARTER_README = """Orien Mini Apps: starter app
 ============================
 
 A small working mini app: it signs a person in with Orien and asks for a
-payment in ORN. Start from it, or open it to see how window.orien is used.
+payment in ORN, and shows their own Orien pet. Start from it, or open it to see how window.orien is used.
 
 Try it in Orien Wallet (on a computer):
   1. Settings > Developers > Developer Mode: on.

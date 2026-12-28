@@ -174,7 +174,7 @@ export const labels = [
   '{0} of {1} left', 'You got {0} ORN', '{0} red envelopes to open', 'A red envelope to open',
   'Something went wrong.',
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
-  'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
+  'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'See your Oriens and their names', 'Search apps',
   'Remember wallet password',
   'Use Touch ID',
   // payments/mac.rs: a wallet Wallet 1.x locked with Touch ID on a Mac.
