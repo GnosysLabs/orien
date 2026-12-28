@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Modal, { LEAVE } from '../components/Modal.svelte';
   import Ray from '../components/Ray.svelte';
   import Avatar from '../features/messages/Avatar.svelte';
   import { display } from '../preferences.svelte.ts';
+  import { setupRobots } from '../services/robots.ts';
   import { raysMissing, type RaysAsk, type RaysAskHost } from '../services/raysPay.ts';
 
   /**
@@ -21,6 +22,8 @@
     picture?: (name: string) => Promise<string>;
   } = $props();
   const { t, format, settings } = display();
+  // The developer's robot, when they have no picture: this stands outside the wallet's frame, which draws its own.
+  onDestroy(setupRobots());
   const SETTLE = 450;
 
   let queue = $state.raw<RaysAsk[]>([]);
