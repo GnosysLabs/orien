@@ -241,7 +241,7 @@
       case 'folder': return t('Read a folder you choose');
       case 'pet': return t('See your Oriens and their names');
       case 'leaderboard': return 'View leaderboards and post scores';
-      case 'pay': return t('Ask you to pay with Rays');
+      case 'pay': return t('Ask you to pay with Rays or ORN');
       case 'signIn': return 'Wallet sign-in · unavailable in this build';
       default: return key;
     }

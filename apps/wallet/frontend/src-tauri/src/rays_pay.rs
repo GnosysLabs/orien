@@ -1,7 +1,7 @@
 //! An app asks the person using it to pay in Rays (`window.orien.pay` with
 //! currency "RAYS"). The Rays go to the app's developer, on Orien Network.
 //!
-//! The wallet's own window asks (desktop/RaysPay.svelte) and only its yes
+//! The wallet's own window asks (desktop/AppPay.svelte) and only its yes
 //! pays. The page's words are checked again here, and the Market moves the
 //! Rays (crates/market/src/app_rays.rs): each question has one key, and the
 //! Market never takes the same key twice, so asking again after a lost answer
@@ -10,6 +10,9 @@
 //! An app is never told a balance. When there aren't enough Rays the question
 //! still comes up, with no way to pay, so an app can't find a balance out by
 //! asking for one amount after another unseen.
+//!
+//! Payments in ORN are asked in the same window, from the same list of
+//! questions (orn_pay.rs).
 use crate::messages::Network;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -23,17 +26,17 @@ use tauri::{AppHandle, Manager};
 const MOST: u64 = 1000;
 const LONGEST: usize = 120;
 /// How long the person has to answer.
-const ANSWER: Duration = Duration::from_secs(600);
+pub(crate) const ANSWER: Duration = Duration::from_secs(600);
 /// How often a question looks whether it still stands.
 const LOOK: Duration = Duration::from_millis(250);
 
 const SIGN_IN: &str = "Sign in to Orien Network in Orien Wallet to pay with Rays.";
 const NOT_REACHED: &str = "Orien Network didn't answer, so nothing was paid. Try again.";
-const ALREADY: &str = "This app is already asking for a payment.";
-const SAID_NO: &str = "You chose not to pay.";
+pub(crate) const ALREADY: &str = "This app is already asking for a payment.";
+pub(crate) const SAID_NO: &str = "You chose not to pay.";
 const NO_ANSWER: &str = "Nobody answered in Orien Wallet, so nothing was paid.";
-const ENDED: &str = "The payment was stopped, and nothing was paid. Try again.";
-const NOT_DONE: &str = "The payment didn't go through. Nothing was paid.";
+pub(crate) const ENDED: &str = "The payment was stopped, and nothing was paid. Try again.";
+pub(crate) const NOT_DONE: &str = "The payment didn't go through. Nothing was paid.";
 const UNSURE: &str = "Orien Network didn't confirm the payment. Look at your Rays activity in Orien Wallet before you pay again.";
 
 fn lock<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,24 +83,35 @@ pub struct AppShown {
 /// Why the person can't pay this, if they can't.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Short {
+pub(crate) enum Short {
     Rays,
     Today,
+    Orn,
 }
 
 /// A question as the window shows it.
 #[derive(Clone, Serialize)]
 pub struct Shown {
-    id: u64,
-    app: AppShown,
-    rays: u64,
-    item: String,
-    /// `{ name, picture }` of who gets the Rays, or null.
-    developer: Value,
-    balance: f64,
-    /// Nothing moves: the developer trying their own app.
-    test: bool,
-    short: Option<Short>,
+    pub(crate) id: u64,
+    pub(crate) app: AppShown,
+    pub(crate) item: String,
+    pub(crate) short: Option<Short>,
+    #[serde(flatten)]
+    pub(crate) pays: Pays,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum Pays {
+    Rays {
+        rays: u64,
+        /// `{ name, picture }` of who gets the Rays, or null.
+        developer: Value,
+        balance: f64,
+        /// Nothing moves: the developer trying their own app.
+        test: bool,
+    },
+    Orn(crate::orn_pay::OrnShown),
 }
 
 struct Question {
@@ -112,10 +126,10 @@ static ASKED: Condvar = Condvar::new();
 /// The apps with a payment under way, by window: one each.
 static BUSY: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
 
-struct Turn(String);
+pub(crate) struct Turn(String);
 
 impl Turn {
-    fn take(window: &str) -> Result<Turn, String> {
+    pub(crate) fn take(window: &str) -> Result<Turn, String> {
         if lock(&BUSY).insert(window.into()) { Ok(Turn(window.into())) } else { Err(ALREADY.into()) }
     }
 }
@@ -126,29 +140,52 @@ impl Drop for Turn {
     }
 }
 
-/// Puts a question to the window and waits for its answer, for as long as
-/// `stands` says it still means something. Ok(false) is a no.
-fn ask(mut shown: Shown, patience: Duration, stands: impl Fn() -> bool) -> Result<bool, &'static str> {
-    let (reply, answer) = mpsc::sync_channel(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    shown.id = id;
-    let payable = shown.short.is_none();
-    lock(&QUESTIONS).insert(id, Question { shown, reply });
-    ASKED.notify_all();
-    let until = Instant::now() + patience;
-    let answered = loop {
-        match answer.recv_timeout(LOOK) {
-            // Never a yes to what can't be paid, whatever the window says.
-            Ok(yes) => break Ok(yes && payable),
-            Err(mpsc::RecvTimeoutError::Disconnected) => break Err(ENDED),
-            Err(mpsc::RecvTimeoutError::Timeout) if !stands() => break Err(ENDED),
-            Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() >= until => break Err(NO_ANSWER),
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-        }
-    };
-    lock(&QUESTIONS).remove(&id);
-    // A yes in the last moment still has to mean something.
-    if answered == Ok(true) && !stands() { Err(ENDED) } else { answered }
+/// A question put to the window, there until this is dropped.
+pub(crate) struct Put {
+    id: u64,
+    payable: bool,
+    answer: mpsc::Receiver<bool>,
+}
+
+impl Put {
+    pub(crate) fn new(mut shown: Shown) -> Put {
+        let (reply, answer) = mpsc::sync_channel(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        shown.id = id;
+        let payable = shown.short.is_none();
+        lock(&QUESTIONS).insert(id, Question { shown, reply });
+        ASKED.notify_all();
+        Put { id, payable, answer }
+    }
+
+    /// Waits for the answer, for as long as `stands` says the question still
+    /// means something. Ok(false) is a no.
+    pub(crate) fn wait(&self, patience: Duration, stands: impl Fn() -> bool) -> Result<bool, &'static str> {
+        let until = Instant::now() + patience;
+        let answered = loop {
+            match self.answer.recv_timeout(LOOK) {
+                // Never a yes to what can't be paid, whatever the window says.
+                Ok(yes) => break Ok(yes && self.payable),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break Err(ENDED),
+                Err(mpsc::RecvTimeoutError::Timeout) if !stands() => break Err(ENDED),
+                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() >= until => break Err(NO_ANSWER),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+            }
+        };
+        // A yes in the last moment still has to mean something.
+        if answered == Ok(true) && !stands() { Err(ENDED) } else { answered }
+    }
+}
+
+impl Drop for Put {
+    fn drop(&mut self) {
+        lock(&QUESTIONS).remove(&self.id);
+    }
+}
+
+/// Puts a question to the window and waits for its answer.
+fn ask(shown: Shown, patience: Duration, stands: impl Fn() -> bool) -> Result<bool, &'static str> {
+    Put::new(shown).wait(patience, stands)
 }
 
 fn next_question(after: u64, wait: Duration) -> Option<Shown> {
@@ -164,7 +201,8 @@ pub async fn rays_ask(after: u64) -> Option<Shown> {
     tauri::async_runtime::spawn_blocking(move || next_question(after, Duration::from_secs(25))).await.ok().flatten()
 }
 
-/// The questions still waiting, so the window can drop the others.
+/// The questions still waiting, so the window can drop the others. ORN said
+/// yes to stays until it's paid or has failed: the window says it's paying.
 #[tauri::command]
 pub fn rays_open() -> Vec<u64> {
     lock(&QUESTIONS).keys().copied().collect()
@@ -172,8 +210,12 @@ pub fn rays_open() -> Vec<u64> {
 
 #[tauri::command]
 pub fn rays_answer(id: u64, yes: bool) {
-    if let Some(question) = lock(&QUESTIONS).remove(&id) {
-        let _ = question.reply.send(yes);
+    let mut questions = lock(&QUESTIONS);
+    let Some(question) = questions.get(&id) else { return };
+    // Only the first answer is read.
+    let _ = question.reply.try_send(yes);
+    if !(yes && matches!(question.shown.pays, Pays::Orn(_))) {
+        questions.remove(&id);
     }
 }
 
@@ -181,7 +223,7 @@ pub fn rays_answer(id: u64, yes: bool) {
 
 /// How the Market answered.
 #[derive(Debug, PartialEq)]
-enum Heard {
+pub(crate) enum Heard {
     Yes(Value),
     /// It said no, in its own words: nothing was done.
     No(String),
@@ -190,7 +232,7 @@ enum Heard {
     Nothing,
 }
 
-fn hear(answer: Result<ureq::Response, ureq::Error>) -> Heard {
+pub(crate) fn hear(answer: Result<ureq::Response, ureq::Error>) -> Heard {
     let read = |response: ureq::Response| serde_json::from_reader::<_, Value>(response.into_reader().take(1 << 20)).ok();
     match answer {
         Ok(response) if (200..300).contains(&response.status()) => read(response).map_or(Heard::Nothing, Heard::Yes),
@@ -291,7 +333,7 @@ pub fn pay(app: &AppHandle, network: &Network, id: &str, window: &str, shown: Ap
     }
     crate::device::show(app);
     let answered = ask(
-        Shown { id: 0, app: shown, rays: asked.rays, item: asked.item.clone(), developer, balance, test, short },
+        Shown { id: 0, app: shown, item: asked.item.clone(), short, pays: Pays::Rays { rays: asked.rays, developer, balance, test } },
         ANSWER,
         stands,
     );

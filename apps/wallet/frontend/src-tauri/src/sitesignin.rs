@@ -7,13 +7,16 @@
 //! The sign-in key and its counters live in the same `settings.json` Wallet
 //! 1.x keeps them in, so a person never signs in twice with one key.
 
+use crate::profile::Profile;
 use crate::signin_slots::reserve;
 use crate::{bridge, device, payments};
 #[cfg(not(target_os = "macos"))]
 use crate::payment_auth;
 use orien_crypto::{Hash32, keytree::TreeSignature, signin};
+use orien_ledger::AccountId;
+use orien_net::keys::Wallet;
 #[cfg(not(target_os = "macos"))]
-use orien_net::keys::{OpenError, Wallet};
+use orien_net::keys::OpenError;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -59,7 +62,6 @@ fn keep(root: &Path, address: &str, made: &Kept) -> Result<(), String> {
 /// The extension has approved the website. Mac also requires one fresh
 /// wallet approval, even when this device already has a site sign-in key.
 pub fn approved(app: &tauri::AppHandle, origin: String, nonce: String, password: Option<String>) -> Result<Value, String> {
-    use base64::Engine;
     check(&origin, &nonce)?;
     let _signing = bridge::Signing::start();
     let profile = bridge::current(app).ok_or("Make a wallet in Orien Wallet first.")?;
@@ -113,7 +115,32 @@ pub fn approved(app: &tauri::AppHandle, origin: String, nonce: String, password:
     };
     #[cfg(target_os = "macos")]
     crate::session(app).check_payment(generation, &address.to_string())?;
-    let (slot, leaf) = reserve(&root, &address.to_string())?;
+    prove(&root, address, (key, binding, first_key), origin, nonce)
+}
+
+/// Signs for `origin` with a wallet already open for the payment that asked
+/// for it, so one approval covers both. The caller holds the wallet
+/// folder's lock.
+pub(crate) fn beside_payment(profile: &Profile, wallet: &mut Wallet, origin: &str, nonce: &str) -> Result<Value, String> {
+    check(origin, nonce)?;
+    if wallet.address() != profile.address {
+        return Err("The wallet changed. Review again.".into());
+    }
+    let address = profile.address.to_string();
+    let made = match kept(&profile.root, &address) {
+        Some(kept) => kept,
+        None => {
+            let made = wallet.sign_in_key().map_err(|error| error.to_string())?;
+            keep(&profile.root, &address, &made)?;
+            made
+        }
+    };
+    prove(&profile.root, profile.address, made, origin.into(), nonce.into())
+}
+
+fn prove(root: &Path, address: AccountId, (key, binding, first_key): Kept, origin: String, nonce: String) -> Result<Value, String> {
+    use base64::Engine;
+    let (slot, leaf) = reserve(root, &address.to_string())?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let message = signin::Message { origin, address, nonce, issued: now, expires: now + GOOD_FOR };
     let proof = key.sign(slot, leaf, message, binding, first_key);

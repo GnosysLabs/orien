@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "Bu bir test. Hiç Rays hareket etmez.",
   "That’s more than you can pay in apps today.": "Bu, bugün uygulamalarda ödeyebileceğinizden fazla.",
   "Don’t pay": "Ödeme yapma",
-  "Ask you to pay with Rays": "Sizden Rays ile ödeme istemek",
+  "Ask you to pay with Rays or ORN": "Sizden Rays veya ORN ile ödeme istemek",
   "Paid in {0}": "{0} içinde ödendi",
   "Someone paid in {0}": "Biri {0} içinde ödedi",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Uygulamalar sizden Rays ile ödeme isteyebilir. Rays uygulamanın geliştiricisine gider ve her seferinde siz onaylarsınız.",
   "This app can't take Rays yet.": "Bu uygulama henüz Rays alamıyor.",
   "This app isn't in Discover right now.": "Bu uygulama şu anda Keşfet’te değil.",
   "This app can't take Rays right now.": "Bu uygulama şu anda Rays alamıyor.",
-  "See your Oriens and their names": "Orien'lerinizi ve adlarını görmek"
+  "See your Oriens and their names": "Orien'lerinizi ve adlarını görmek",
+  "Pay {0} ORN in {1}?": "{1} içinde {0} ORN ödensin mi?",
+  "Paid from": "Ödeyen cüzdan",
+  "You need {0} more ORN.": "{0} ORN daha gerekiyor.",
+  "You need more ORN.": "Daha fazla ORN gerekiyor.",
+  "Paying…": "Ödeniyor…",
+  "This app is in development. Real ORN will be sent.": "Bu uygulama geliştirme aşamasında. Gerçek ORN gönderilir.",
+  "Paying also signs you in to this app.": "Ödeme yapınca bu uygulamada oturum da açarsınız."
 }

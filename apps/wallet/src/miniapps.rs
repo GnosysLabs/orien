@@ -311,7 +311,7 @@ pub async fn app_open(app: AppHandle, id: String, widen: Option<f64>) -> Result<
     let home_alt = format!("http://{SCHEME}.localhost/{id}/");
     #[allow(unused_mut)]
     let mut builder = tauri::webview::WebviewBuilder::new(label(&id), tauri::WebviewUrl::CustomProtocol(url))
-        .initialization_script(bridge(&app, &m, synced.as_ref(), true))
+        .initialization_script(bridge(&app, &m, synced.as_ref(), &["ORN", "SOL", "USDC"]))
         // Only its own pages: no other website, no new windows.
         .on_navigation(move |url| {
             let url = url.as_str();

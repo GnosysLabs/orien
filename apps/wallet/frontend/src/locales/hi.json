@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "यह एक टेस्ट है। कोई Rays नहीं कटेंगे।",
   "That’s more than you can pay in apps today.": "यह उससे ज़्यादा है जितना आप आज ऐप्स में भुगतान कर सकते हैं।",
   "Don’t pay": "भुगतान न करें",
-  "Ask you to pay with Rays": "आपसे Rays में भुगतान माँगना",
+  "Ask you to pay with Rays or ORN": "आपसे Rays या ORN में भुगतान माँगना",
   "Paid in {0}": "{0} में भुगतान किया",
   "Someone paid in {0}": "किसी ने {0} में भुगतान किया",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "ऐप्स आपसे Rays में भुगतान माँग सकते हैं। Rays ऐप के डेवलपर को जाते हैं, और हर बार आपकी मंज़ूरी ली जाती है।",
   "This app can't take Rays yet.": "यह ऐप अभी Rays नहीं ले सकता।",
   "This app isn't in Discover right now.": "यह ऐप फ़िलहाल “खोजें” में नहीं है।",
   "This app can't take Rays right now.": "यह ऐप फ़िलहाल Rays नहीं ले सकता।",
-  "See your Oriens and their names": "आपके Orien और उनके नाम देखना"
+  "See your Oriens and their names": "आपके Orien और उनके नाम देखना",
+  "Pay {0} ORN in {1}?": "{1} में {0} ORN का भुगतान करें?",
+  "Paid from": "इस वॉलेट से",
+  "You need {0} more ORN.": "आपको {0} और ORN चाहिए।",
+  "You need more ORN.": "आपको और ORN चाहिए।",
+  "Paying…": "भुगतान हो रहा है…",
+  "This app is in development. Real ORN will be sent.": "यह ऐप अभी बन रहा है। असली ORN भेजे जाएंगे।",
+  "Paying also signs you in to this app.": "भुगतान करने पर आप इस ऐप में साइन इन भी हो जाएंगे।"
 }

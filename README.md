@@ -143,8 +143,7 @@ One account, signed in to with a wallet, for everything around the coin:
   where people offer work and things for ORN, with profiles, messages and
   a [community](https://orien.network/community/) feed. The design is in `docs/marketplace.md`.
 - **Mini apps.** Small web apps that open inside Orien Wallet on the
-  desktop, take payments in Rays, which go to the app's
-  developer, and keep leaderboards. Approved developers submit them:
+  desktop, take payments in ORN or Rays, and keep leaderboards. Approved developers submit them:
   [orien.network/developers/apps](https://orien.network/developers/apps/).
 - **Supply figures** for exchanges and price trackers, as plain numbers in
   whole ORN:

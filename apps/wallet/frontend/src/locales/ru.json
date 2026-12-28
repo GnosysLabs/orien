@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "Это тест. Rays не списываются.",
   "That’s more than you can pay in apps today.": "Это больше, чем вы можете заплатить в приложениях сегодня.",
   "Don’t pay": "Не платить",
-  "Ask you to pay with Rays": "Просить вас заплатить Rays",
+  "Ask you to pay with Rays or ORN": "Просить вас заплатить Rays или ORN",
   "Paid in {0}": "Оплата в {0}",
   "Someone paid in {0}": "Кто-то заплатил в {0}",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Приложения могут попросить вас заплатить Rays. Они идут разработчику приложения, и вы каждый раз даёте согласие.",
   "This app can't take Rays yet.": "Это приложение пока не может принимать Rays.",
   "This app isn't in Discover right now.": "Этого приложения сейчас нет в разделе «Обзор».",
   "This app can't take Rays right now.": "Это приложение сейчас не может принимать Rays.",
-  "See your Oriens and their names": "Видеть ваших Orien и их имена"
+  "See your Oriens and their names": "Видеть ваших Orien и их имена",
+  "Pay {0} ORN in {1}?": "Заплатить {0} ORN в {1}?",
+  "Paid from": "Из кошелька",
+  "You need {0} more ORN.": "Не хватает {0} ORN.",
+  "You need more ORN.": "Не хватает ORN.",
+  "Paying…": "Оплата…",
+  "This app is in development. Real ORN will be sent.": "Это приложение в разработке. Будут отправлены настоящие ORN.",
+  "Paying also signs you in to this app.": "При оплате вы также войдёте в это приложение."
 }

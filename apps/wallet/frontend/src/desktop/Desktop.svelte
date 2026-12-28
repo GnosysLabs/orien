@@ -6,9 +6,9 @@
   import PasswordPrompt, { type Prompt, type PromptHost } from './PasswordPrompt.svelte';
   import AiAsk from './AiAsk.svelte';
   import AiProgress from './AiProgress.svelte';
-  import RaysPay from './RaysPay.svelte';
+  import AppPay from './AppPay.svelte';
   import { provideAi, type AskHost } from '../services/ai.ts';
-  import type { RaysAskHost } from '../services/raysPay.ts';
+  import type { PayAskHost } from '../services/appPay.ts';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
@@ -77,8 +77,8 @@
     answer: (id, allow, skip, words) => bridge.core.invoke('ai_answer', { id, allow, skip: skip ?? [], words: words ?? {} }),
     progress: () => bridge.core.invoke('ai_progress'),
   };
-  // An app asks to be paid in Rays.
-  const payAsks: RaysAskHost | undefined = phone ? undefined : bridge && {
+  // An app asks to be paid in Rays or ORN.
+  const payAsks: PayAskHost | undefined = phone ? undefined : bridge && {
     next: after => bridge.core.invoke('rays_ask', { after }),
     open: () => bridge.core.invoke('rays_open'),
     answer: (id, yes) => bridge.core.invoke('rays_answer', { id, yes }),
@@ -674,7 +674,8 @@
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0} allowed={() => aiProgress?.look()}/>
     <AiProgress bind:this={aiProgress} host={asks}/>{/if}
-  {#if payAsks}<RaysPay host={payAsks} wait={typing.length > 0} picture={name => network('chat_picture', { name })}/>{/if}
+  {#if payAsks}<AppPay host={payAsks} wait={typing.length > 0} picture={name => network('chat_picture', { name })}
+    settled={() => { void refresh(true); }}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     {#if bridge}
