@@ -8382,6 +8382,8 @@
   // replaces (or hides) the frame too instead of nesting a new one inside it.
   const faceSlot = (id) => { const el = $(id); return el && el.parentElement && el.parentElement.classList.contains("look-frame") ? el.parentElement : el; };
   const lookEmblem = (look, size) => window.OrienV1 ? OrienV1.emblemHtml(look, size) : "";
+  // Where a message's looks start in their loops, so a chat never blinks all at once.
+  const lookBeat = (id) => window.OrienV1?.beatOf ? `--look-beat:${OrienV1.beatOf(id)}` : "";
   const lookRain = () => window.OrienV1 ? OrienV1.rainHtml() : "";
   const lookEffect = (look) => window.OrienV1 ? OrienV1.effectHtml(look) : "";
   const lookBubble = (look) => window.OrienV1 ? OrienV1.bubbleInfo(look) : { class: "", style: "", rain: false };
@@ -22093,7 +22095,7 @@
         ${deletable ? `<button class="bad" data-dm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
       </div>` : "";
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body, (!chat.orig.has(q.id) && dmTr(q.id)) || q.body))}</span></button>` : "";
-    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${sfxTag(m)}${after}${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
+    return `<div class="dm-msg look-beat${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}" style="${lookBeat(m.id)}">${quote}<div class="dm-line">${html}${tools}</div>${sfxTag(m)}${after}${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
   }
   // toBottom: a conversation just opened, so start on its newest. Otherwise a
   // repaint (they typed, reacted, edited) keeps the reader where they are and
@@ -24187,7 +24189,7 @@
     const piece = handset && !sticker && !m.deleted && !m.post && !m.envelope && !m.pictures?.length && !m.gif
       && !m.wheel && !m.wheel_rays && !m.rays && !m.crew && !m.post_only && OrienV1.sharedPiece(m.body);
     const text = piece ? OrienV1.captionOf(piece, roomBody(m)) : roomBody(m);
-    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}">
+    return `<div class="rm-msg look-beat${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}" style="${lookBeat(m.id)}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body, (!room.orig.has(q.id) && roomTr(q.id)) || q.body))}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
@@ -26068,7 +26070,7 @@
       : m.kind === "text" ? `${piece && !said ? "" : `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(said || "", names, you)}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}`}${cmYouTube(m.body)}${piece ? pieceSlot(piece, a.name) : crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
-    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}">
+    return `<div class="rm-msg look-beat${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}" style="${lookBeat(m.id)}">
       ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body))}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
