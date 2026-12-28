@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "Das ist ein Test. Es werden keine Rays bewegt.",
   "That’s more than you can pay in apps today.": "Das ist mehr, als du heute in Apps zahlen kannst.",
   "Don’t pay": "Nicht zahlen",
-  "Ask you to pay with Rays": "Dich um Zahlung mit Rays bitten",
+  "Ask you to pay with Rays or ORN": "Dich um Zahlung mit Rays oder ORN bitten",
   "Paid in {0}": "In {0} gezahlt",
   "Someone paid in {0}": "Jemand hat in {0} gezahlt",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Apps können dich bitten, mit Rays zu zahlen. Sie gehen an den Entwickler der App, und du stimmst jedes Mal zu.",
   "This app can't take Rays yet.": "Diese App kann noch keine Rays annehmen.",
   "This app isn't in Discover right now.": "Diese App ist gerade nicht in Discover.",
   "This app can't take Rays right now.": "Diese App kann gerade keine Rays annehmen.",
-  "See your Oriens and their names": "Deine Oriens und ihre Namen sehen"
+  "See your Oriens and their names": "Deine Oriens und ihre Namen sehen",
+  "Pay {0} ORN in {1}?": "{0} ORN in {1} zahlen?",
+  "Paid from": "Bezahlt aus",
+  "You need {0} more ORN.": "Dir fehlen noch {0} ORN.",
+  "You need more ORN.": "Du brauchst mehr ORN.",
+  "Paying…": "Wird bezahlt…",
+  "This app is in development. Real ORN will be sent.": "Diese App ist in Entwicklung. Es werden echte ORN gesendet.",
+  "Paying also signs you in to this app.": "Mit der Zahlung meldest du dich auch in dieser App an."
 }

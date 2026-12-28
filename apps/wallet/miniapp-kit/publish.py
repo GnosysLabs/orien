@@ -31,7 +31,8 @@ SKILL_README = """Orien mini apps: the AI skill
 =============================
 
 Teaches an AI coding agent everything it needs to build, test and submit
-Orien mini apps: the manifest, window.orien (sign-in, payments and Oriens),
+Orien mini apps: the manifest, window.orien (payments in ORN and Rays,
+Oriens, leaderboards),
 checking payments on your server, controllers, Developer Mode and review.
 
 Install it by copying the orien-mini-apps folder (the one with SKILL.md):
@@ -55,8 +56,9 @@ The latest copy is always at https://orien.network/developers/apps/
 STARTER_README = """Orien Mini Apps: starter app
 ============================
 
-A small working mini app: it asks for a payment in Rays (Orien Wallet 2.9.7
-and later), shows your own Orien pet, and has sign-in and coin payments where the wallet has them.
+A small working mini app: it sells the same thing for Rays or ORN (Orien
+Wallet 2.9.7 and later), shows your own Orien pet, and has sign-in where the
+wallet has it.
 Start from it, or open it to see how window.orien is used.
 
 Try it in Orien Wallet (on a computer):
@@ -70,8 +72,8 @@ Make it yours:
   - icon.png: square, at least 512 x 512. Add 1 to 8 screenshots.
 
 Rays paid in an app that isn't published yet, or by its own developer, are a
-test: nothing moves. Payments in ORN, SOL or USDC are real: use small amounts,
-between your own wallets.
+test: nothing moves. Payments in ORN are real: use small amounts, and receive
+into another wallet of yours.
 
 To submit: zip these files (with index.html at the top of the zip) and upload
 it at https://orien.network/developers/apps/. Plain files like these are their

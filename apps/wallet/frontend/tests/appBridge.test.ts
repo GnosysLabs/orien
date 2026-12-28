@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { payAddress, raysMissing } from '../src/services/appPay.ts';
 
 // The page script every app gets, as shared.rs writes it.
 const rust = readFileSync(new URL('../../src/miniapps/shared.rs', import.meta.url), 'utf8');
@@ -56,6 +57,31 @@ test('a currency this wallet does not take is refused in plain words', async () 
   await assert.rejects(coins.orien.pay({ currency: 'RAYS', amount: 5, memo: 'x' }), /can't take a payment in RAYS/);
   await coins.orien.pay({ to, amount: '1.5', memo: 'Tip' });
   assert.deepEqual(coins.asked, [{ pay: { to, amount: '1.5', memo: 'Tip', currency: 'ORN' } }]);
+});
+
+test('a wallet that takes ORN and Rays pays in both, ORN unless told otherwise', async () => {
+  const { orien, asked } = open('["ORN", "RAYS"]');
+  assert.deepEqual(plain(orien.currencies), ['ORN', 'RAYS']);
+  const to = 'a'.repeat(64);
+  await orien.pay({ to, amount: '12.5', memo: 'Season pass', order: 'order-2', nonce: 'n1' });
+  await orien.pay({ to, amount: '0.000000001', currency: 'orn' });
+  await orien.pay({ currency: 'RAYS', amount: '25', memo: '50 gems' });
+  assert.deepEqual(plain(asked), [
+    { pay: { to, amount: '12.5', memo: 'Season pass', currency: 'ORN', order: 'order-2', nonce: 'n1' } },
+    { pay: { to, amount: '0.000000001', memo: '', currency: 'ORN' } },
+    { pay: { currency: 'RAYS', amount: '25', memo: '50 gems', order: '' } },
+  ]);
+  for (const change of [{ to: undefined }, { to: 'a'.repeat(63) }, { amount: 5 }, { amount: '0' }, { amount: '-1' }, { amount: '1,250' }, { amount: '0.0000000001' },
+    { memo: 'x'.repeat(121) }, { order: 'a\nb' }, { nonce: '' }])
+    await assert.rejects(orien.pay({ to, amount: '1', ...change }), JSON.stringify(change));
+  for (const currency of ['SOL', 'USDC']) await assert.rejects(orien.pay({ to, amount: '1', currency }), /only in ORN, RAYS/);
+  assert.equal(asked.length, 3);
+});
+
+test('an address is never shown without both of its ends', () => {
+  const to = '4be1f02c' + 'a'.repeat(50) + '2d97b5';
+  assert.equal(payAddress(to), '4be1f02c…2d97b5');
+  assert.equal(raysMissing({ rays: 25, balance: 24.75 }), 1);
 });
 
 test('past payments come as a plain list', async () => {

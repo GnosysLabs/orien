@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "Dit is een test. Er gaan geen Rays weg.",
   "That’s more than you can pay in apps today.": "Dat is meer dan je vandaag in apps kunt betalen.",
   "Don’t pay": "Niet betalen",
-  "Ask you to pay with Rays": "Je vragen om met Rays te betalen",
+  "Ask you to pay with Rays or ORN": "Je vragen om met Rays of ORN te betalen",
   "Paid in {0}": "Betaald in {0}",
   "Someone paid in {0}": "Iemand heeft betaald in {0}",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Apps kunnen je vragen om met Rays te betalen. Ze gaan naar de ontwikkelaar van de app en je geeft elke keer toestemming.",
   "This app can't take Rays yet.": "Deze app kan nog geen Rays ontvangen.",
   "This app isn't in Discover right now.": "Deze app staat nu niet in Ontdekken.",
   "This app can't take Rays right now.": "Deze app kan nu geen Rays ontvangen.",
-  "See your Oriens and their names": "Je Oriens en hun namen zien"
+  "See your Oriens and their names": "Je Oriens en hun namen zien",
+  "Pay {0} ORN in {1}?": "{0} ORN betalen in {1}?",
+  "Paid from": "Betaald vanuit",
+  "You need {0} more ORN.": "Je hebt nog {0} ORN nodig.",
+  "You need more ORN.": "Je hebt meer ORN nodig.",
+  "Paying…": "Betalen…",
+  "This app is in development. Real ORN will be sent.": "Deze app is in ontwikkeling. Er worden echte ORN verstuurd.",
+  "Paying also signs you in to this app.": "Met betalen log je ook in bij deze app."
 }

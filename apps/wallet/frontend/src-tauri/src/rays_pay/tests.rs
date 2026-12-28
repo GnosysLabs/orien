@@ -55,12 +55,9 @@ fn shown(app: &str, short: Option<Short>) -> Shown {
     Shown {
         id: 0,
         app: AppShown { name: app.into(), icon: None },
-        rays: 25,
         item: "50 gems".into(),
-        developer: json!({ "name": "Ada", "picture": null }),
-        balance: 90.0,
-        test: false,
         short,
+        pays: Pays::Rays { rays: 25, developer: json!({ "name": "Ada", "picture": null }), balance: 90.0, test: false },
     }
 }
 
@@ -97,6 +94,45 @@ fn only_the_windows_yes_to_that_question_pays() {
     let asker = std::thread::spawn(|| ask(shown("short", Some(Short::Rays)), LONG, || true));
     rays_answer(waiting("short"), true);
     assert_eq!(asker.join().unwrap(), Ok(false));
+}
+
+/// The window says it's paying until the ORN is there, and a second press pays nothing.
+#[test]
+fn orn_said_yes_to_stays_until_it_is_settled() {
+    let orn = |app: &str| Shown {
+        pays: Pays::Orn(crate::orn_pay::OrnShown {
+            amount: "12.5".into(),
+            fee: "0.00125".into(),
+            total: "12.50125".into(),
+            to: "ab".repeat(32),
+            name: None,
+            wallet: "Main".into(),
+            missing: None,
+            signs_in: false,
+            dev: false,
+        }),
+        ..shown(app, None)
+    };
+    let put = Put::new(orn("orn"));
+    let id = waiting("orn");
+    rays_answer(id, true);
+    assert_eq!(put.wait(LONG, || true), Ok(true));
+    rays_answer(id, true);
+    assert!(rays_open().contains(&id));
+    drop(put);
+    assert!(!rays_open().contains(&id));
+
+    let put = Put::new(orn("orn no"));
+    let id = waiting("orn no");
+    rays_answer(id, false);
+    assert!(!rays_open().contains(&id));
+    assert_eq!(put.wait(LONG, || true), Ok(false));
+
+    // The names the window reads.
+    let seen = serde_json::to_value(orn("names")).unwrap();
+    assert_eq!((seen["kind"].as_str(), seen["amount"].as_str(), seen["signsIn"].as_bool()), (Some("orn"), Some("12.5"), Some(false)));
+    let seen = serde_json::to_value(shown("names", Some(Short::Rays))).unwrap();
+    assert_eq!((seen["kind"].as_str(), seen["rays"].as_u64(), seen["short"].as_str()), (Some("rays"), Some(25), Some("rays")));
 }
 
 #[test]

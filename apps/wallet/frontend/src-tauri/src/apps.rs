@@ -313,7 +313,7 @@ fn open(app: &AppHandle, generation: u64, id: &str) -> Result<(), String> {
         .prevent_overflow()
         .resizable(true)
         .disable_drag_drop_handler()
-        .initialization_script(bridge(app, &m, saved.as_ref(), false))
+        .initialization_script(bridge(app, &m, saved.as_ref(), crate::orn_pay::currencies()))
         .on_navigation(move |url| {
             #[cfg(windows)]
             if url.as_str().starts_with(&home_alt) {
@@ -470,8 +470,21 @@ impl Instance {
                 self.pays()?;
                 crate::rays_pay::payments(&self.payer(app)?, id)
             }
-            Question::Pay(_) | Question::SignIn(_) => {
-                Err("Wallet payments and signing are unavailable in this preview.".into())
+            Question::Pay(asked) if asked["currency"].is_null() || asked["currency"] == "ORN" => {
+                self.pays()?;
+                let asked = crate::orn_pay::Asked::read(&asked)?;
+                if asked.signs_in() && !self.permits("signIn") {
+                    return Err("This app didn't request sign-in.".into());
+                }
+                let app_shown = crate::rays_pay::AppShown {
+                    name: self.manifest.name.clone(),
+                    icon: icon(app, key),
+                };
+                crate::orn_pay::pay(app, id, &label(key), app_shown, asked, key.ends_with(DEV))
+            }
+            Question::Pay(_) => Err("Apps can ask for ORN or Rays in this version of Orien Wallet.".into()),
+            Question::SignIn(_) => {
+                Err("Apps can't ask to sign in with a wallet in this version of Orien Wallet.".into())
             }
             Question::Folder(ask) if self.permits("folder") => {
                 folder(app, key, &self.manifest.name, ask)

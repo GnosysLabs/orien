@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "這是測試，不會動用任何 Rays。",
   "That’s more than you can pay in apps today.": "這超過了你今天能在應用程式中支付的數量。",
   "Don’t pay": "不支付",
-  "Ask you to pay with Rays": "請你用 Rays 支付",
+  "Ask you to pay with Rays or ORN": "請你用 Rays 或 ORN 支付",
   "Paid in {0}": "在 {0} 支付",
   "Someone paid in {0}": "有人在 {0} 支付",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "應用程式可以請你用 Rays 支付。Rays 會交給應用程式的開發者，每次都需要你同意。",
   "This app can't take Rays yet.": "此應用程式還不能收取 Rays。",
   "This app isn't in Discover right now.": "此應用程式目前不在「探索」中。",
   "This app can't take Rays right now.": "此應用程式目前無法收取 Rays。",
-  "See your Oriens and their names": "查看你的 Orien 和牠們的名字"
+  "See your Oriens and their names": "查看你的 Orien 和牠們的名字",
+  "Pay {0} ORN in {1}?": "在 {1} 支付 {0} ORN？",
+  "Paid from": "付款錢包",
+  "You need {0} more ORN.": "你還差 {0} ORN。",
+  "You need more ORN.": "你的 ORN 不夠。",
+  "Paying…": "正在支付…",
+  "This app is in development. Real ORN will be sent.": "此應用程式正在開發中，會送出真實的 ORN。",
+  "Paying also signs you in to this app.": "支付的同時也會登入此應用程式。"
 }

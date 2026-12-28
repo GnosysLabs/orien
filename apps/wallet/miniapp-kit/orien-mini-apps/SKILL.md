@@ -1,6 +1,6 @@
 ---
 name: orien-mini-apps
-description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, sign people in with Orien, ask them to pay in Rays, ORN, SOL or USDC through the wallet's own prompt, keep leaderboards on Orien Network, and show the person's own Orien pet. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, raysPayments, leaderboard, pet, language), check a Rays, ORN, SOL or USDC payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
+description: Build, test and submit mini apps for Orien Wallet: small web apps (HTML/CSS/JS, any framework or game engine) that open full-window inside the Orien Wallet desktop app, ask people to pay in ORN, Rays or both through the wallet's own prompt, keep leaderboards on Orien Network, and show the person's own Orien pet. Use when the user wants to make an Orien mini app, write or fix an orien-app.json manifest, use window.orien (inWallet, signIn, pay, raysPayments, leaderboard, pet, language), check a Rays, ORN, SOL or USDC payment or a sign-in proof on their server, package an app for review, test it with Developer Mode, or submit it on orien.network.
 ---
 
 # Orien mini apps
@@ -37,11 +37,13 @@ const inOrien = Boolean(window.orien?.inWallet)
 // The wallet sets window.orien before your scripts run; "orien#initialized" also fires on window.
 ```
 
-Both calls show the **wallet's own prompt** over the app; the app is hidden while the person answers. Each promise rejects with an `Error` whose `message` is a plain sentence you can show (for example, the person chose not to pay). An app may only use the calls its manifest lists in `permissions`; others are refused.
+A payment (and a sign-in, where the wallet has it) shows the **wallet's own prompt**: the person answers there, then comes back to your app. Each promise rejects with an `Error` whose `message` is a plain sentence you can show (for example, the person chose not to pay). An app may only use the calls its manifest lists in `permissions`; others are refused.
 
 ### What works in current wallets
 
-Orien Wallet 2.0 and later doesn't yet let apps sign people in with their wallet or take ORN, SOL or USDC: `signIn` and `pay` in those currencies are refused with a message. **Rays are the payment that works there**, from Orien Wallet 2.9.7. `window.orien.currencies` lists what `pay` can take in the wallet the app is running in, so always check it, and hide any way to pay that isn't on it:
+**In Orien Wallet 2.9.7 and later, apps can take ORN and Rays**, either one or both in the same app.
+
+`window.orien.currencies` lists what `pay` can take in the wallet the app is running in. Always check it, and hide any way to pay that isn't on it:
 
 ```js
 const takes = (currency) => Boolean(window.orien?.currencies?.includes(currency))
@@ -49,7 +51,45 @@ if (takes("RAYS")) showRaysButton()
 if (takes("ORN")) showOrnButton()
 ```
 
-(Wallets before 1.11 have no `currencies` and pay only in ORN.)
+| Orien Wallet | `currencies` | `signIn` |
+|---|---|---|
+| 2.9.7 and later | `["ORN", "RAYS"]` | refused, except with an ORN payment (`nonce`) |
+| 2.0 to 2.9.6 | `[]`: every payment is refused | refused |
+| 1.11 to 1.x | `["ORN", "SOL", "USDC"]` | works |
+| before 1.11 | not there: pays only in ORN | works |
+
+So `signIn` on its own, and `pay` in SOL or USDC, are refused with a message in today's wallets. An app that can't do without payments sets `"minWallet": "2.9.7"` in `orien-app.json`, and older wallets offer to update.
+
+### Rays or ORN?
+
+| | Rays | ORN |
+|---|---|---|
+| What it is | Orien Network's points, a tiny unit people earn by taking part | Orien's coin, with a real market price |
+| Good for | Microtransactions: a hint, an extra life, 50 gems | Bigger things: a full game, a month of a service, a credit pack |
+| Amount | Whole numbers, 1 to 1,000 | Up to 9 decimals, any size |
+| Goes to | The app's own developer, always | Any Orien address you choose |
+| You can | Spend them on Orien Network; they can't be cashed out | Keep, send or sell it |
+| Fee | None | The network's small fee, which the payer pays on top |
+| The person needs | To be signed in to Orien Network | A wallet with enough ORN |
+
+Both are asked for in the wallet every time, and both are final. You can offer one thing for either, and let the person choose:
+
+```js
+const GEMS = { memo: "50 gems", rays: "25", orn: "2.5" }      // the same thing, two prices of your choosing
+const PAY_TO = "your 64-character Orien address"
+
+async function buyGems(currency) {                            // from a button: "25 Rays" or "2.5 ORN"
+  const order = crypto.randomUUID()                           // with a server, use its own order id
+  const paid = currency === "RAYS"
+    ? await window.orien.pay({ currency: "RAYS", amount: GEMS.rays, memo: GEMS.memo, order })
+    : await window.orien.pay({ currency: "ORN", to: PAY_TO, amount: GEMS.orn, memo: GEMS.memo, order })
+  // Rays: paid.id names the payment. ORN: paid.from and paid.seq do. Your server looks it up and serves it once.
+  return currency === "RAYS" ? { currency, id: paid.id, order } : { currency, from: paid.from, seq: paid.seq, order }
+}
+
+raysButton.hidden = !takes("RAYS")
+ornButton.hidden = !takes("ORN")
+```
 
 ### The person's language: `orien.language`
 
@@ -68,6 +108,8 @@ window.addEventListener("orien#languagechange", () => draw(pick()))  // they pic
 It is one of `en`, `de`, `es`, `fr`, `hi`, `id`, `ja`, `ko`, `nl`, `pt`, `ru`, `tr`, `vi`, `zh` (Simplified Chinese) or `zh-TW` (Traditional Chinese); more may come. The codes work as they are in `<html lang>` and in `Intl` (`new Intl.NumberFormat(window.orien.language)`).
 
 ### Sign in: `orien.signIn({ nonce })`
+
+Refused in Orien Wallet 2.0 and later. To know who paid there, [pay and sign in at once](#pay-and-sign-in-at-once-orienpay-to-amount-memo-nonce-).
 
 ```js
 // 1. Your server makes a one-time nonce (up to 200 characters) and remembers it.
@@ -88,7 +130,9 @@ const address = verifySignIn(proof, { origin: "https://<your-app-id>.apps.orien.
 
 The **origin is always `https://<id>.apps.orien.network`**, where `<id>` is your manifest's `id`. A proof is good for five minutes.
 
-### Payment: `orien.pay({ to, amount, memo, order })`
+### ORN: `orien.pay({ to, amount, memo, order })`
+
+Works in Orien Wallet 2.9.7 and later, and in 1.x.
 
 ```js
 const paid = await window.orien.pay({
@@ -98,9 +142,14 @@ const paid = await window.orien.pay({
   order: "order-1182",                // optional, up to 120 characters: your server's id for what's bought
 })
 // paid → { currency: "ORN", from, to, amount, fee, seq, order, receipt }
+// amount and fee are plain numbers as text ("1250.5") from Orien Wallet 2.9.7; 1.x wrote "1,250.5".
 ```
 
 The wallet shows the app's name, the amount, the recipient and the memo, and sends only if the person presses **Pay** (with their password or Touch ID when needed). `pay` resolves once the payment is **final**. The memo is shown in the prompt; it is **not** written to the network.
+
+- `currency` is `"ORN"` when left out.
+- If the person doesn't have enough ORN, the wallet tells them how much more they need and `pay` rejects. Your app is never told how much someone has.
+- If the payment was sent but the network didn't confirm it in time, `pay` rejects with a sentence telling them to look at Activity in Orien Wallet before paying again. It may still go through: show the sentence, and don't ask for the payment again by yourself. The wallet records its receipt when it can, so support can look it up by the payer's address and the payment's number.
 
 **Every ORN payment has its own name: `from` and `seq`** (the payer's address and the payment's number in their account). No other payment has both. In Orien Wallet 1.12 and later, the wallet also records a **receipt** on Orien Network as it pays, signed by the paying wallet: this payment was for this app, for this `order`. `receipt` is `true` once it's recorded (rarely `false`, if Orien Network couldn't be reached; the payment still went through). See [Confirm a payment on your server](#confirm-an-orn-payment-on-your-server).
 
@@ -121,7 +170,7 @@ A wallet can't pay its own address: while developing, receive into a separate wa
 
 ### SOL and USDC: `orien.pay({ currency, to, amount, memo })`
 
-Orien Wallet 1.11 and later can also pay in **SOL** or **USDC** (Circle's, on Solana), from the wallet's own Solana account to your Solana wallet address. If the app takes only SOL or USDC, set `"minWallet": "1.11.0"` in `orien-app.json`, and older wallets offer to update instead. If it also takes ORN, check `window.orien.currencies` instead: older wallets have no such list, and they refuse a Solana address (they never pay ORN instead), so offer ORN there.
+Refused in Orien Wallet 2.0 and later: take ORN or Rays there. Orien Wallet 1.11 to the last 1.x can also pay in **SOL** or **USDC** (Circle's, on Solana), from the wallet's own Solana account to your Solana wallet address. Check `window.orien.currencies`, and always offer ORN or Rays as well.
 
 ```js
 if (window.orien.currencies?.includes("USDC")) {
@@ -317,7 +366,7 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
   "version": "1.0.0",
   "description": "One line, up to 80 characters.",
   "category": "games",
-  "about": "What it does, in a few paragraphs. Say plainly if and why it asks for ORN.",
+  "about": "What it does, in a few paragraphs. Say plainly if and why it asks for Rays or ORN.",
   "icon": "icon.png",
   "screenshots": ["shot-1.jpg", "shot-2.jpg"],
   "servers": ["https://api.my-app.com", "wss://live.my-app.com"],
@@ -337,8 +386,8 @@ A zip with `index.html` and `orien-app.json` **at the top level** (not inside a 
 | `icon` | Required. **Square, at least 512 × 512 px**, PNG, JPEG or WebP, up to 1 MB. Full-bleed artwork; the wallet rounds the corners itself. |
 | `screenshots` | Required: **1 to 8** pictures of the running app, inside the zip. Landscape, around 1280 × 800 or larger. **The first one is your card in Discover**, shown 16:9 across the top: pick your best-looking screen, with the action near the middle. |
 | `servers` | Up to 20 origins, `https://` or `wss://`, with nothing after the host name or port (no path, no trailing slash). List every server the app talks to. |
-| `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`, `pet`. List only what the app uses. `pay` covers Rays, ORN, SOL and USDC. |
-| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (Rays payments, `orien.pet` and `orien.language` need 2.9.7; SOL and USDC payments, 1.11.0; ORN payment receipts, 1.12.0). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
+| `permissions` | Any of `signIn`, `pay`, `leaderboard`, `folder`, `pet`. List only what the app uses. `pay` covers ORN and Rays (and SOL and USDC in 1.x). |
+| `minWallet` | Optional: the oldest Orien Wallet the app runs in, such as `"1.11.0"`. Set it when the app uses something a recent wallet added (payments, in ORN or Rays, `orien.pet` and `orien.language` need 2.9.7). An older wallet shows **Update Orien Wallet to Add** (or **to Open**, for a copy already added) and never installs or updates into a version it can't run; wallets before 1.11 don't see such an app in Discover at all. |
 | `leaderboard` | Optional: `"lowerIsBetter": true` when the lowest score wins, `"most"`: the highest score that can be real, `"format": "time"` for milliseconds, `"boards"`: up to 10 `{ id, name }`. See Leaderboards. |
 
 Package limits (the app, without `source/`): 50 MB zipped, 150 MB unzipped, 4,000 files. The whole upload, source included, is up to 100 MB. No hidden files (names starting with `.`), no symlinks, no `..` in paths. macOS `__MACOSX/` folders are ignored.
@@ -380,7 +429,7 @@ Apps get the standard web Gamepad API, so Bluetooth and USB controllers (Xbox, P
 
 This skill itself is at https://orien.network/developers/apps/orien-mini-apps-skill.zip, for anyone you work with.
 
-A working example to start from: the **demo app**, a small app that asks for a payment, in Rays where the wallet takes them. In Developer Mode, **Apps → In development → Try the demo app** loads it; its files are the starter at https://orien.network/developers/apps/orien-mini-app-starter.zip (unzip, load the folder, change it into yours).
+A working example to start from: the **demo app**, a small app that sells the same thing for Rays or ORN. In Developer Mode, **Apps → In development → Try the demo app** loads it; its files are the starter at https://orien.network/developers/apps/orien-mini-app-starter.zip (unzip, load the folder, change it into yours).
 
 1. In Orien Wallet on a computer: **Settings → Developers → Developer Mode** on.
 2. **Apps → In development** (the tab Developer Mode adds) **→ Load an app from a folder**, and choose the folder that holds `index.html` and `orien-app.json` (your build output).
@@ -389,7 +438,7 @@ A working example to start from: the **demo app**, a small app that asks for a p
 
 Keep the project folder outside iCloud Drive (not on a synced Desktop or Documents): the wallet reads the app's files straight from the folder, and iCloud can hold a file back or swap it out mid-test. A folder under your home, such as `~/Dev/my-app`, is best.
 
-Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Rays you pay in your own app, or in one not published yet, are a test and nothing moves. ORN, SOL and USDC paid while testing are **real**: test with small amounts, between your own wallets.
+Developer Mode applies the same walls as a published app (only listed servers, `window.orien` only for the listed permissions, real payment prompts), so what works there works after review. It is relaxed only on the icon and screenshots, which the submission checks. Rays you pay in your own app, or in one not published yet, are a test and nothing moves. **ORN paid while testing is real**, in Developer Mode too: test with small amounts, and receive into another wallet of yours.
 
 ## Submit it
 
@@ -455,7 +504,8 @@ Each update is a new version and is reviewed again. Once approved it reaches eve
   "icon": "icon.png",
   "screenshots": ["shot-1.png"],
   "servers": [],
-  "permissions": ["pay"]
+  "permissions": ["pay"],
+  "minWallet": "2.9.7"
 }
 ```
 
@@ -468,7 +518,7 @@ Each update is a new version and is reviewed again. Once approved it reaches eve
 - [ ] With `leaderboard`: the UI hides when `window.orien?.leaderboard` is missing, and a signed-out player gets a Sign in button where their score is shown.
 - [ ] Description and about say plainly what the app does and what it charges for.
 - [ ] Only currencies in `window.orien.currencies` are offered.
-- [ ] Payments confirmed on your server from the network (Orien Network's for Rays, with `test` false; Orien's for ORN, Solana's for SOL and USDC), never from the app's word.
+- [ ] Payments confirmed on your server from the network (by `id` for Rays, with `test` false; by `from` and `seq` for ORN), never from the app's word.
 - [ ] Sign-in proofs checked on your server with origin `https://<id>.apps.orien.network`.
 - [ ] Tested in Orien Wallet with Developer Mode, at a small and a large wide-window size (resize the wallet before opening the app: it can't be resized while the app is open).
 - [ ] With more than one language: the app opens in `window.orien.language`, and in English when it doesn't have that one.

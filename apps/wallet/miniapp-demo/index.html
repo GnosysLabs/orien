@@ -21,6 +21,11 @@
   button { padding: 11px 18px; border: 0; border-radius: 999px; font: 600 14px inherit; font-family: inherit; color: #0d1a05; background: linear-gradient(135deg, #d6f57c, #7fd14e); cursor: pointer; }
   button.ghost { color: inherit; background: rgba(255,255,255,0.1); }
   pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.35); color: #cfe7b8; font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; min-height: 20px; }
+  .offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .offers > div { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.09); }
+  .offers h3 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+  .offers p { margin: 0 0 auto; }
+  .offers input { flex: none; min-width: 0; }
   .oriens { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 14px; }
   .oriens figure { margin: 0; text-align: center; }
   .oriens figcaption { color: #a9b4a0; font-size: 13px; }
@@ -33,14 +38,24 @@
   <p class="lead" id="where">Checking where this runs…</p>
   <p id="language" hidden></p>
 
-  <div class="card" id="rays-card" hidden>
-    <h2>Pay with Rays</h2>
-    <p>The app asks; Orien Wallet shows what it's for and who gets the Rays. This app isn't published, so paying is a test and nothing moves.</p>
-    <div class="row">
-      <button id="rays">Pay 5 Rays</button>
-      <button class="ghost" id="rays-paid">What I paid here</button>
+  <div class="card" id="buy-card">
+    <h2>50 gems</h2>
+    <p>One thing, two prices: the app offers what this wallet can pay with, and Orien Wallet asks you before anything moves.</p>
+    <div class="offers">
+      <div id="rays-offer">
+        <h3>5 Rays</h3>
+        <p>A tiny unit, for small things. They go to the app's developer. This app isn't published, so it's a test and nothing moves.</p>
+        <button id="rays">Pay 5 Rays</button>
+        <button class="ghost" id="rays-paid">What I paid here</button>
+      </div>
+      <div id="orn-offer">
+        <h3>0.01 ORN</h3>
+        <p>The coin, for bigger things. It goes to the address the app gives, and it's real: put in another wallet of yours.</p>
+        <input id="orn-to" placeholder="Orien address (64 letters and digits)" spellcheck="false" aria-label="Orien address to pay">
+        <button id="orn">Pay 0.01 ORN</button>
+      </div>
     </div>
-    <pre id="rays-out"></pre>
+    <pre id="buy-out"></pre>
   </div>
 
   <div class="card" id="signin-card">
@@ -51,12 +66,12 @@
   </div>
 
   <div class="card" id="coins-card">
-    <h2>Pay with coins</h2>
-    <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay. SOL and USDC go from the wallet's Solana account.</p>
+    <h2>Pay with SOL or USDC</h2>
+    <p>The app asks; Orien Wallet shows the amount and who gets it. Nothing moves unless you press Pay. It goes from the wallet's Solana account.</p>
     <div class="row">
-      <select id="currency"><option>ORN</option><option>SOL</option><option>USDC</option></select>
-      <input id="to" placeholder="Orien address to pay (64 letters and digits)" spellcheck="false">
-      <input id="amount" class="amount" value="0.01" inputmode="decimal">
+      <select id="currency"><option>SOL</option><option>USDC</option></select>
+      <input id="to" placeholder="Solana wallet address to pay" spellcheck="false">
+      <input id="amount" class="amount" value="0.001" inputmode="decimal">
       <button id="pay">Pay</button>
     </div>
     <pre id="pay-out"></pre>
@@ -110,27 +125,28 @@
     try { say("pay-out", await window.orien.pay({ currency: $("currency").value, to: $("to").value.trim(), amount: $("amount").value.trim(), memo: "Orien Demo test" })); }
     catch (e) { say("pay-out", "No: " + e.message); }
   };
-  // What pay can take in this wallet. Wallets before 1.11 have no list, and pay only in ORN.
-  const currencies = window.orien && window.orien.currencies;
-  const coins = currencies ? ["ORN", "SOL", "USDC"].filter((c) => currencies.includes(c)) : ["ORN"];
-  $("currency").hidden = !currencies;
-  // Wallets that don't take coins from apps don't sign people in for them either.
-  $("coins-card").hidden = $("signin-card").hidden = !coins.length;
-  $("rays-card").hidden = !(currencies && currencies.includes("RAYS"));
-  $("rays").onclick = async () => {
-    say("rays-out", "Waiting for you in Orien Wallet…");
-    // A real app sends paid.id to its server, which looks the payment up before giving anything.
-    try { say("rays-out", await window.orien.pay({ currency: "RAYS", amount: "5", memo: "Orien Demo test", order: "demo-" + Date.now() })); }
-    catch (e) { say("rays-out", "No: " + e.message); }
+  // What pay can take in this wallet: offer only that. Wallets before 1.11 have no list, and pay only in ORN.
+  const currencies = window.orien ? window.orien.currencies || ["ORN"] : [];
+  const takes = (currency) => currencies.includes(currency);
+  $("rays-offer").hidden = !takes("RAYS");
+  $("orn-offer").hidden = !takes("ORN");
+  $("buy-card").hidden = !takes("RAYS") && !takes("ORN");
+  // Orien Wallet 1.x also pays in SOL and USDC and signs people in on their own; 2.0 and later doesn't.
+  $("coins-card").hidden = !takes("SOL");
+  $("signin-card").hidden = !window.orien || (Boolean(window.orien.currencies) && !takes("SOL"));
+  const buy = async (price) => {
+    say("buy-out", "Waiting for you in Orien Wallet…");
+    // A real app sends paid.id (Rays) or paid.from and paid.seq (ORN) to its server, which looks the payment up before giving anything.
+    try { say("buy-out", await window.orien.pay({ ...price, memo: "50 gems", order: "demo-" + Date.now() })); }
+    catch (e) { say("buy-out", "No: " + e.message); }
   };
+  $("rays").onclick = () => buy({ currency: "RAYS", amount: "5" });
+  $("orn").onclick = () => buy({ currency: "ORN", amount: "0.01", to: $("orn-to").value.trim() });
   $("rays-paid").onclick = async () => {
-    try { say("rays-out", await window.orien.raysPayments()); }
-    catch (e) { say("rays-out", "No: " + e.message); }
+    try { say("buy-out", await window.orien.raysPayments()); }
+    catch (e) { say("buy-out", "No: " + e.message); }
   };
-  $("currency").onchange = () => {
-    $("to").placeholder = $("currency").value === "ORN" ? "Orien address to pay (64 letters and digits)" : "Solana wallet address to pay";
-    $("amount").value = { ORN: "0.01", SOL: "0.001", USDC: "0.01" }[$("currency").value];
-  };
+  $("currency").onchange = () => { $("amount").value = { SOL: "0.001", USDC: "0.01" }[$("currency").value]; };
   // The person's own Oriens. Wallets before 2.9.7 have no orien.pet.
   (async () => {
     const oriens = window.orien && window.orien.pet;

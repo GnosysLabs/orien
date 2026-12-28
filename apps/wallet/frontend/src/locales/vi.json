@@ -2688,12 +2688,19 @@
   "This is a test. No Rays move.": "Đây là thử nghiệm. Không có Rays nào được chuyển.",
   "That’s more than you can pay in apps today.": "Số này vượt quá mức bạn có thể trả trong ứng dụng hôm nay.",
   "Don’t pay": "Không trả",
-  "Ask you to pay with Rays": "Yêu cầu bạn trả bằng Rays",
+  "Ask you to pay with Rays or ORN": "Yêu cầu bạn trả bằng Rays hoặc ORN",
   "Paid in {0}": "Đã trả trong {0}",
   "Someone paid in {0}": "Ai đó đã trả trong {0}",
   "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Ứng dụng có thể yêu cầu bạn trả bằng Rays. Rays được chuyển cho nhà phát triển ứng dụng và bạn phải đồng ý mỗi lần.",
   "This app can't take Rays yet.": "Ứng dụng này chưa thể nhận Rays.",
   "This app isn't in Discover right now.": "Ứng dụng này hiện không có trong Khám phá.",
   "This app can't take Rays right now.": "Ứng dụng này hiện không thể nhận Rays.",
-  "See your Oriens and their names": "Xem các Orien của bạn và tên của chúng"
+  "See your Oriens and their names": "Xem các Orien của bạn và tên của chúng",
+  "Pay {0} ORN in {1}?": "Trả {0} ORN trong {1}?",
+  "Paid from": "Trả từ",
+  "You need {0} more ORN.": "Bạn cần thêm {0} ORN.",
+  "You need more ORN.": "Bạn cần thêm ORN.",
+  "Paying…": "Đang thanh toán…",
+  "This app is in development. Real ORN will be sent.": "Ứng dụng này đang được phát triển. ORN thật sẽ được gửi đi.",
+  "Paying also signs you in to this app.": "Khi thanh toán, bạn cũng đăng nhập vào ứng dụng này."
 }

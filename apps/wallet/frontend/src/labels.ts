@@ -1061,10 +1061,12 @@ export const labels = [
   // Paying in an app with Rays: the wallet's question, the app's page, the Rays sheet, and the Market's
   // refusals (app_rays.rs).
   'Pay {0} Rays in {1}?', 'Pay 1 Ray in {0}?', 'You need 1 more Ray.', 'What for', 'Goes to', 'Rays left after', 'You need {0} more Rays.', 'This is a test. No Rays move.',
-  'That’s more than you can pay in apps today.', 'Don’t pay', 'Ask you to pay with Rays',
+  'That’s more than you can pay in apps today.', 'Don’t pay', 'Ask you to pay with Rays or ORN',
   'Paid in {0}', 'Someone paid in {0}',
   'Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.',
   "This app can't take Rays yet.", "This app isn't in Discover right now.", "This app can't take Rays right now.",
+  // Paying in an app with ORN: the wallet's question.
+  'Pay {0} ORN in {1}?', 'Paid from', 'You need {0} more ORN.', 'You need more ORN.', 'Paying…', 'This app is in development. Real ORN will be sent.', 'Paying also signs you in to this app.',
   // Shouts in the group chat, and the Market's own words for one that can't start.
   'Shout',
   'End shout',
