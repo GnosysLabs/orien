@@ -88,6 +88,8 @@
   .fly { animation: fly 2.8s cubic-bezier(.3, .1, .6, 1) infinite; }
   .corona { animation: spin 12s linear infinite, glow 5s ease-in-out infinite; }
   .moon { animation: pass 5s ease-in-out infinite; }
+  /* In a chat, each message keeps its own time (looks.css). */
+  .spin, .beat, .fly, .corona, .moon { animation-delay: var(--look-beat, 0s); }
   @keyframes spin { to { transform: rotate(1turn); } }
   @keyframes beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.7); } }
   @keyframes fly { 0% { transform: translate(-6px, 6px); opacity: 0; } 20% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }

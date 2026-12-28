@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wearable, wheelOf } from '../src/features/looks/looks.ts';
+import { beatOf, bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wearable, wheelOf } from '../src/features/looks/looks.ts';
 import { sendEffectOf, sendEffects } from '../src/features/looks/sendEffects.ts';
 import { CLASSIC_WHEEL, envelopeLook, envelopeSkins, miniWheel, slice, wheelSkin, wheelSkins } from '../src/features/looks/skins.ts';
 
@@ -150,4 +150,16 @@ test('looks the Market sends in lists are remembered for everyone named there', 
   assert.equal(lookOf('sam'), null, 'wears nothing');
   assert.equal(lookOf('nobody'), undefined, 'not seen yet');
   forget();
+});
+
+test('messages in a chat start their looks apart, and always at the same point', () => {
+  assert.equal(beatOf(41), beatOf(41));
+  assert.equal(beatOf('41'), beatOf(41));
+  assert.match(beatOf(-3), /^-[\d.]+s$/);
+  assert.equal(beatOf('new'), '0s');
+  // The flickers are the ones people notice: neighbours never flicker together.
+  for (const loop of [4.6, 5]) for (let id = 1; id < 90; id++) {
+    const gap = Math.abs(parseFloat(beatOf(id)) - parseFloat(beatOf(id + 1))) % loop;
+    assert.ok(Math.min(gap, loop - gap) > loop / 5, id + ' at ' + loop);
+  }
 });

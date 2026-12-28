@@ -330,6 +330,10 @@ export function bubbleOf(look?: Look | null) {
     rain: item.art === 'rain',
   } : undefined;
 }
+/** Where a message's looks start in their loops, as a CSS delay, so bubbles, frames
+ *  and names in a chat don't all blink at once. It comes from the message's id, so it
+ *  never changes, and the step is out of time with every loop: neighbours stay apart. */
+export const beatOf = (id: number | string) => -((Math.abs(Math.trunc(Number(id))) || 0) % 97 * 19 / 10) + 's';
 export const emblemOf = (look?: Look | null) => known(look?.emblem, 'emblem');
 export const effectOf = (look?: Look | null) => known(look?.effect, 'effect');
 /** A send effect by its shop id ("send-confetti"), as a message carries it. */

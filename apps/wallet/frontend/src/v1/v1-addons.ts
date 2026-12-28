@@ -67,7 +67,7 @@ import CrewEmblem from '../features/crew/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
 import {
-  bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, paintName, slots, tabs, wear, wheelOf,
+  beatOf as looksBeat, bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, paintName, slots, tabs, wear, wheelOf,
   type Item,
 } from '../features/looks/looks';
 import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } from '../features/looks/skins';
@@ -547,6 +547,9 @@ export function bubbleInfo(look?: Look | null) {
   const bubble = bubbleOf(look);
   return bubble ? { class: bubble.class, style: bubble.style, rain: bubble.rain } : { class: '', style: '', rain: false };
 }
+
+/** Where a message's looks start in their loops (--look-beat), so a chat never blinks all at once. */
+export const beatOf = (id: number | string) => looksBeat(id);
 
 /** Placeholders are mounted by hydrate(), after the old UI sets innerHTML. */
 export function emblemHtml(look: Look | null | undefined, size = 15) {
