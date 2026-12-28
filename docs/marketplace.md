@@ -243,6 +243,32 @@ hardest part to run well, so at first a listing says how to reach the
 seller), pictures, reporting listings and removing them, and Bitcoin trades
 as listings, using swaps.
 
+## The 2026 recap cards
+
+OrienBot can send each member a picture of their year one (14 November to
+31 December 2026) in Messages: a sunrise with a ray for each day, longer the
+more they mined, or posted if they never mined. It needs no new wallet. The
+code is `crates/market/src/recap.rs`; deploying it sends nothing. On the
+server, `recap` runs beside the service, as its user:
+
+```
+sudo -u orien-market orien-market --db /var/lib/orien-market/market.db \
+  --genesis /etc/orien-market/genesis.json recap count
+```
+
+- `recap count` says how many members have a card, and how far back the
+  mining records go;
+- `recap preview <member> /tmp/recap` saves one member's pictures to look at;
+- `recap send <member>` sends one member theirs. Before 2027's first
+  checkpoint this is a trial, and they still get the finished ones;
+- `recap send-all` sends everyone theirs, once each. It refuses until 2027's
+  first checkpoint, and is safe to run again if it stops part way.
+
+A member is a number, an email or a username. Suspended accounts and people
+who blocked OrienBot are passed over. No phone alert goes out: the message
+shows as unread in the app. Pictures say how much ORN was mined (with a second
+one that doesn't), and leave out staking rewards and Rays.
+
 ## The admin dashboard
 
 https://cyphers-vps.yakalo-lizard.ts.net:8448/admin/, from any device on the

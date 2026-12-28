@@ -28,6 +28,9 @@ orien-ledger = { workspace = true, features = ["randomx"] }
 orien-swap = { path = "../swap" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+# The recap cards: tiny-skia draws the shapes, ttf-parser gives the letters.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+ttf-parser = "0.25"
 base64 = "0.22"
 borsh.workspace = true
 ureq = { version = "3", features = ["json"] }

@@ -55,6 +55,7 @@ pub mod solana_relay;
 pub mod push;
 mod quota;
 pub mod rays;
+pub mod recap;
 pub mod shop;
 pub mod supers;
 pub mod referrals;

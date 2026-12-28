@@ -296,6 +296,17 @@ impl Earned {
         self.upto = Some(latest);
         Ok(())
     }
+
+    /// Who each checkpoint paid for staking, and which of `ids` no validator
+    /// has answered for.
+    fn staking(&self, ids: &[AccountId]) -> (BTreeMap<u64, Vec<String>>, std::collections::HashSet<String>) {
+        let address = |id: &AccountId| hex::encode(id.as_bytes());
+        let paid = |entries: &Vec<(AccountId, Income, u64)>| {
+            entries.iter().filter(|(_, income, _)| *income == Income::Fees).map(|(id, ..)| address(id)).collect()
+        };
+        let staked = self.by_epoch.iter().map(|(epoch, entries)| (*epoch, paid(entries))).collect();
+        (staked, ids.iter().filter(|id| !self.asked.contains_key(id)).map(address).collect())
+    }
 }
 
 /// The network's hashrate, from the targets checkpoints set. Each hour's
@@ -749,6 +760,15 @@ pub struct Mined {
     pub stakes: Option<Stakes>,
 }
 
+/// What the recap cards (recap.rs) are worked out from.
+pub(crate) struct YearRecord {
+    pub mined: Mined,
+    /// Who each checkpoint paid for staking.
+    pub staked: BTreeMap<u64, Vec<String>>,
+    /// Addresses no validator answered for: what they were paid isn't here.
+    pub unanswered: std::collections::HashSet<String>,
+}
+
 /// Stake at the start of `epoch`, by wallet: (validator, amount) pairs.
 pub struct Stakes {
     pub epoch: u64,
@@ -787,6 +807,14 @@ impl Explorer {
                 .collect(),
         });
         Some(Mined { since: earned.since?, upto: earned.upto?, by_epoch, times, stakes })
+    }
+
+    /// `mined`, with who was paid for staking and who couldn't be asked about.
+    pub(crate) fn year(&self, payments: &dyn crate::wallets::Payments) -> Option<YearRecord> {
+        let mined = self.mined(payments)?;
+        let ids = payments.tokenomics().ok()?.ids;
+        let (staked, unanswered) = self.earned.lock().unwrap().staking(&ids);
+        Some(YearRecord { mined, staked, unanswered })
     }
 }
 
@@ -964,6 +992,19 @@ mod tests {
         assert_eq!(holders(&holds, 259, &digest, 4).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
         assert_eq!(holders(&holds, 259, &digest, 5).count(), 5);
         assert_eq!(holders(&holds, 258, &digest, 5).count(), 0);
+    }
+
+    #[test]
+    fn a_year_knows_who_staked_and_whom_nobody_answered_for() {
+        let id = |n: u8| orien_crypto::Hash32([n; 32]);
+        let earned = Earned {
+            asked: [(id(1), 8), (id(2), 8)].into(),
+            by_epoch: [(6, vec![(id(1), Income::Mining, 5)]), (7, vec![(id(1), Income::Mining, 5), (id(2), Income::Fees, 9)])].into(),
+            ..Earned::default()
+        };
+        let (staked, unanswered) = earned.staking(&[id(1), id(2), id(3)]);
+        assert_eq!(staked, [(6, vec![]), (7, vec!["02".repeat(32)])].into());
+        assert_eq!(unanswered, ["03".repeat(32)].into());
     }
 
     #[test]
