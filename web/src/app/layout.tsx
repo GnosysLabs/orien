@@ -14,7 +14,7 @@ import { SIDEBAR } from '@/lib/nav'
 import { SynthriseBadge } from '@/components/SynthriseBadge'
 import { MiningChampBadge } from '@/components/MiningChampBadge'
 import { Wordmark } from '@/components/Wordmark'
-import { DISCORD, MARKETPLACE_LIVE, OPERATOR, OPERATOR_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_CODE, TAGLINE, X_ACCOUNT, YOUTUBE } from '@/lib/brand'
+import { MARKETPLACE_LIVE, OPERATOR, OPERATOR_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_CODE, TAGLINE, X_ACCOUNT, YOUTUBE } from '@/lib/brand'
 import { SHARE_IMAGE } from '@/lib/seo'
 import { MEMBER_SCRIPT } from '@/lib/member'
 import './globals.css'
@@ -101,7 +101,7 @@ const SITE_DATA = {
       url: SITE_URL,
       logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon-rounded-512.png`, width: 512, height: 512 },
       description: SITE_DESCRIPTION,
-      sameAs: [X_ACCOUNT, YOUTUBE, DISCORD, SOURCE_CODE],
+      sameAs: [X_ACCOUNT, YOUTUBE, SOURCE_CODE],
       parentOrganization: { '@id': `${SITE_URL}/#org` },
     },
     {

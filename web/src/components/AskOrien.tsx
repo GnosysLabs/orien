@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { ArrowUp, MessageCircleQuestion, RotateCcw, X } from 'lucide-react'
-import { DISCORD } from '@/lib/brand'
 
 // The site-wide chat bubble: a small chat with the AI assistant (/api/ask),
 // the same Orien expert as the Discord bot, which answers from the site's own
@@ -308,10 +307,7 @@ export function AskOrien() {
               </button>
             </div>
             <p className="mt-2 text-center text-[11px] leading-snug text-muted">
-              AI answers can be wrong. Never share your recovery phrase.{' '}
-              <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-                Ask people on Discord
-              </a>
+              AI answers can be wrong. Never share your recovery phrase.
             </p>
           </form>
         </section>

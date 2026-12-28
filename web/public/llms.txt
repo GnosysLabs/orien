@@ -20,4 +20,4 @@
 - Fee: 0.1% of each payment, never more than 1 ORN, paid to validators
 - Supply: at most 100 million ORN; half released in the first four years, halving every four years after
 - Mining: RandomX, about a thousand work shares an hour shared out at each hourly checkpoint
-- Community: https://x.com/OrienNetwork and https://discord.gg/5FFRZAw3u9
+- Community: https://x.com/OrienNetwork

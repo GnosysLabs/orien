@@ -1,6 +1,6 @@
 "use client";
 
-import { DISCORD, IPHONE_BETA, OPERATOR_URL, SOURCE_CODE, X_ACCOUNT, YOUTUBE } from "@/lib/brand";
+import { IPHONE_BETA, OPERATOR_URL, SOURCE_CODE, X_ACCOUNT, YOUTUBE } from "@/lib/brand";
 import Link from "next/link";
 import { AdminNav } from "@/app/admin/nav";
 import { usePathname } from "next/navigation";
@@ -332,7 +332,7 @@ export function TelegramIcon({ className = "" }: { className?: string }) {
   );
 }
 
-/** Discord's mark, which its brand guidelines let anyone use to link to a server. */
+/** Discord's mark, beside the Discord username on someone's profile. */
 export function DiscordIcon({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -396,16 +396,6 @@ export function Header() {
 
         {!admin && (
           <div className="ml-auto flex items-center gap-1">
-            <a
-              href={DISCORD}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Join Orien on Discord"
-              title="Join Orien on Discord"
-              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink xl:flex"
-            >
-              <DiscordIcon className="h-5 w-5" />
-            </a>
             <a
               href={X_ACCOUNT}
               target="_blank"
@@ -594,16 +584,6 @@ export function Sidebar() {
 
       <div className="shrink-0 space-y-3 border-t border-line/70 p-4">
         <div className="flex items-center justify-center gap-1">
-          <a
-            href={DISCORD}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Join Orien on Discord"
-            title="Join Orien on Discord"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink"
-          >
-            <DiscordIcon className="h-5 w-5" />
-          </a>
           <a
             href={X_ACCOUNT}
             target="_blank"

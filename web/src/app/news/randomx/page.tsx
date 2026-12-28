@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CopyText } from '@/components/CopyText'
-import { RANDOMX_FROM } from '@/lib/brand'
+import { RANDOMX_FROM, X_ACCOUNT } from '@/lib/brand'
 import { jsonLd, pageMeta } from '@/lib/seo'
 import { SITE_URL } from '@/lib/brand'
 
@@ -122,7 +122,7 @@ export default function RandomXPost() {
         <p>
           The exact rules are in the <Link href="/paper/#coins" className="font-semibold text-ink underline underline-offset-4">technical paper</Link>, and
           every release is in the <Link href="/changelog/" className="font-semibold text-ink underline underline-offset-4">changelog</Link>. Questions are
-          welcome on <a href="https://discord.gg/5FFRZAw3u9" target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-4">Discord</a>.
+          welcome on <a href={X_ACCOUNT} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-4">X</a>.
         </p>
       </Section>
     </article>
