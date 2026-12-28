@@ -232,7 +232,6 @@ fn say(app: &AppHandle, english: &str) -> String {
 
 /// The page script every app gets: `window.orien`.
 fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payments: bool) -> String {
-    let currencies = if payments { r#"["ORN", "SOL", "USDC"]"# } else { "[]" };
     let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
     let saved = if m.best_with_controller {
         // The wallet's card, in the wallet's language.
@@ -247,6 +246,12 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let saved = if cfg!(target_os = "macos") { saved } else { format!("{saved}\n{FULL_SCREEN_OFF}") };
+    bridge_script(m, payments, &saved)
+}
+
+/// `payments`: this wallet pays in coins. Otherwise apps are paid in Rays.
+fn bridge_script(m: &Manifest, payments: bool, saved: &str) -> String {
+    let currencies = if payments { r#"["ORN", "SOL", "USDC"]"# } else { r#"["RAYS"]"# };
     let name = serde_json::to_string(&m.name).unwrap_or_else(|_| "\"\"".into());
     let id = serde_json::to_string(&m.id).unwrap_or_else(|_| "\"\"".into());
     format!(
@@ -257,6 +262,18 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     const body = await answer.json();
     if (!answer.ok) throw new Error(body.error || "Orien Wallet said no.");
     return body;
+  }};
+  const currencies = Object.freeze({currencies});
+  const line = (text) => typeof text === "string" && text.length <= 120 && !/[\u0000-\u001f\u007f-\u009f]/.test(text);
+  // Rays always go to the app's developer, so there is no address to give.
+  const payRays = ({{ to, amount, memo, nonce, order }}) => {{
+    if (to !== undefined) return Promise.reject(new Error("Rays always go to the app's developer: leave out to."));
+    if (nonce !== undefined) return Promise.reject(new Error("A payment in Rays can't sign in too: leave out nonce."));
+    const rays = typeof amount === "number" ? String(amount) : amount;
+    if (typeof rays !== "string" || !/^[1-9][0-9]{{0,3}}$/.test(rays) || Number(rays) > 1000) return Promise.reject(new Error("pay needs a whole number of Rays, from 1 to 1000."));
+    if (!line(memo) || !memo.trim()) return Promise.reject(new Error("A payment in Rays needs a memo: what it's for, up to 120 characters, on one line."));
+    if (order !== undefined && !line(order)) return Promise.reject(new Error("An order is up to 120 characters, on one line."));
+    return ask({{ pay: {{ currency: "RAYS", amount: rays, memo: memo.trim(), order: order || "" }} }});
   }};
   const orien = Object.freeze({{
     isOrien: true,
@@ -270,7 +287,7 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     }},
     /** The currencies pay can ask for here. (Wallets before 1.11 have no
      *  such list, and pay only in ORN.) */
-    currencies: Object.freeze({currencies}),
+    currencies,
     /** Asks the person to pay: {{ to, amount, memo, nonce, currency, order }}.
      *  ORN (the default): to an Orien address → {{ currency, from, to, amount, fee, seq, order, receipt }}:
      *  final, and recorded on Orien Network as this app's, for `order`
@@ -278,10 +295,13 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
      *  SOL or USDC: to a Solana wallet address, from the wallet's own Solana
      *  account, the memo going on Solana with it →
      *  {{ currency, from, to, amount, fee, memo, signature, state }}.
-     *  Plus {{ address, proof }} when a nonce asks the same Pay to sign them in. */
+     *  Plus {{ address, proof }} when a nonce asks the same Pay to sign them in.
+     *  RAYS: {{ currency, amount, memo, order }}, a whole number from 1 to 1000,
+     *  to the app's developer → {{ currency, id, amount, memo, order, test }}. */
     pay({{ to, amount, memo, nonce, currency = "ORN", order }} = {{}}) {{
-      if (typeof currency !== "string" || !["ORN", "SOL", "USDC"].includes(currency.toUpperCase())) return Promise.reject(new Error("currency is \"ORN\", \"SOL\" or \"USDC\"."));
-      currency = currency.toUpperCase();
+      currency = String(currency).toUpperCase();
+      if (!currencies.includes(currency)) return Promise.reject(new Error("This Orien Wallet can't take a payment in " + currency.slice(0, 12) + ", only in " + currencies.join(", ") + "."));
+      if (currency === "RAYS") return payRays({{ to, amount, memo, nonce, order }});
       const places = {{ ORN: 9, SOL: 9, USDC: 6 }}[currency];
       if (currency === "ORN" && (typeof to !== "string" || !/^[0-9a-fA-F]{{64}}$/.test(to))) return Promise.reject(new Error("pay needs an Orien address (64 letters and digits)."));
       if (currency !== "ORN" && (typeof to !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{{32,44}}$/.test(to))) return Promise.reject(new Error("pay needs a Solana wallet address for " + currency + "."));
@@ -290,6 +310,11 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
       if (nonce !== undefined && (typeof nonce !== "string" || !nonce || nonce.length > 200)) return Promise.reject(new Error("A nonce is a value from your server, up to 200 characters."));
       if (order !== undefined && (typeof order !== "string" || order.length > 120 || /[\u0000-\u001f\u007f]/.test(order))) return Promise.reject(new Error("An order is up to 120 characters, on one line."));
       return ask({{ pay: {{ to, amount, memo: memo || "", nonce, currency, order }} }});
+    }},
+    /** What the person has paid this app in Rays, newest first:
+     *  [{{ id, amount, memo, order, test, at }}]. Empty when signed out. */
+    raysPayments() {{
+      return ask({{ raysPayments: true }}).then((a) => a.payments);
     }},
     /** The app's leaderboards, for apps with the "leaderboard" permission.
      *  Players signed in to Orien Network are on them; anyone can look. */

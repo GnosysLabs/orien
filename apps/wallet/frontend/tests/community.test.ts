@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { append, problem, arrange, cursor, freshPosts, klipy, linked, offers, ready, unseenPosts, video,
-  visible, type Draft, type Post } from '../src/services/community.ts';
+import { append, newSales, problem, arrange, cursor, freshPosts, klipy, linked, offers, ready, unseenPosts, video,
+  visible, type Draft, type Post, type Rays } from '../src/services/community.ts';
 import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
 import { sampleCommunity } from '../src/preview/community.ts';
 import { sampleMessenger } from '../src/preview/messages.ts';
@@ -155,4 +155,14 @@ test('a poll\'s answers come translated in the poll\'s own order, and a poll alr
   assert.equal(polls?.[90]?.length, 2);
   assert.equal(polls?.[99], null);
   assert.ok(polls && !(94 in polls), 'a post with no poll has no answers');
+});
+
+test('Rays paid in an app of one’s own are news once, and never on a first look', () => {
+  const row = (id: string, got: boolean) => ({ id, app: 'demo', name: 'Demo', item: 'One gem', rays: 25, got, at: 1 });
+  const seen = (...apps: NonNullable<Rays['apps']>) => ({ apps }) as Rays;
+  const now = seen(row('c', true), row('b', false), row('a', true));
+  assert.deepEqual(newSales(undefined, now), []);
+  assert.deepEqual(newSales({} as Rays, now), [], 'the Market didn’t say yet');
+  assert.deepEqual(newSales(seen(row('a', true)), now).map(r => r.id), ['c'], 'a payment of one’s own isn’t income');
+  assert.deepEqual(newSales(now, now), []);
 });

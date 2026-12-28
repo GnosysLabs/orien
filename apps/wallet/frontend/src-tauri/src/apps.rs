@@ -367,13 +367,32 @@ enum Question {
     Score(ScoreAsk),
     Account(bool),
     Folder(FolderAsk),
-    Pay(serde::de::IgnoredAny),
+    Pay(Value),
+    RaysPayments(serde::de::IgnoredAny),
     SignIn(serde::de::IgnoredAny),
+}
+
+/// The app's icon as My Apps draws it.
+fn icon(app: &AppHandle, key: &str) -> Option<String> {
+    installed(app.clone()).ok()?.into_iter().find(|kept| kept.manifest.id == key)?.icon_data
 }
 
 impl Instance {
     fn permits(&self, what: &str) -> bool {
         self.manifest.permissions.iter().any(|p| p == what)
+    }
+
+    fn pays(&self) -> Result<(), String> {
+        if self.permits("pay") { Ok(()) } else { Err("This app didn't request payments.".into()) }
+    }
+
+    /// The account that pays: the one the app was opened with. An app opened
+    /// signed out takes whoever has signed in since.
+    fn payer(&self, app: &AppHandle) -> Result<Network, String> {
+        if self.account.as_ref().is_some_and(Network::signed_in) {
+            self.network(app)?;
+        }
+        Network::new(app).map_err(|_| "Orien Network is unavailable.".into())
     }
 
     fn network(&self, app: &AppHandle) -> Result<&Network, String> {
@@ -394,6 +413,19 @@ impl Instance {
             serde_json::from_slice(body).map_err(|_| "Invalid app request.")?;
         let id = app_id(key);
         match question {
+            Question::Pay(asked) if asked["currency"] == "RAYS" => {
+                self.pays()?;
+                let asked = crate::rays_pay::Asked::read(&asked)?;
+                let app_shown = crate::rays_pay::AppShown {
+                    name: self.manifest.name.clone(),
+                    icon: icon(app, key),
+                };
+                crate::rays_pay::pay(app, &self.payer(app)?, id, &label(key), app_shown, asked)
+            }
+            Question::RaysPayments(_) => {
+                self.pays()?;
+                crate::rays_pay::payments(&self.payer(app)?, id)
+            }
             Question::Pay(_) | Question::SignIn(_) => {
                 Err("Wallet payments and signing are unavailable in this preview.".into())
             }

@@ -13,6 +13,9 @@ use apps as miniapps;
 use apps::profile_dir as folder;
 #[cfg(desktop)]
 mod ai;
+// Apps ask to be paid in Rays: computers only, as the apps are.
+#[cfg(desktop)]
+mod rays_pay;
 mod alerts;
 #[path = "../../../src/draft_media.rs"]
 mod draft_media;
@@ -627,6 +630,12 @@ pub fn run() {
             ai::ai_answer,
             #[cfg(desktop)]
             ai::ai_progress,
+            #[cfg(desktop)]
+            rays_pay::rays_ask,
+            #[cfg(desktop)]
+            rays_pay::rays_open,
+            #[cfg(desktop)]
+            rays_pay::rays_answer,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             wallets::receive::receive_wallets,

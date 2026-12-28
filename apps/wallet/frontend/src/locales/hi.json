@@ -2677,5 +2677,20 @@
   "Remove offline rigs": "ऑफ़लाइन रिग हटाएं",
   "Remove {0} offline rigs from the list?": "सूची से {0} ऑफ़लाइन रिग हटाएँ?",
   "To show one again, pair it again.": "किसी रिग को फिर से दिखाने के लिए, उसे दोबारा पेयर करें।",
-  "Removing… {0} of {1}": "हटाया जा रहा है… {1} में से {0}"
+  "Removing… {0} of {1}": "हटाया जा रहा है… {1} में से {0}",
+  "Pay {0} Rays in {1}?": "{1} में {0} Rays का भुगतान करें?",
+  "What for": "किसलिए",
+  "Goes to": "किसे मिलेंगे",
+  "Rays left after": "इसके बाद बचे Rays",
+  "You need {0} more Rays.": "आपको {0} और Rays चाहिए।",
+  "This is a test. No Rays move.": "यह एक टेस्ट है। कोई Rays नहीं कटेंगे।",
+  "That’s more than you can pay in apps today.": "यह उससे ज़्यादा है जितना आप आज ऐप्स में भुगतान कर सकते हैं।",
+  "Don’t pay": "भुगतान न करें",
+  "Ask you to pay with Rays": "आपसे Rays में भुगतान माँगना",
+  "Paid in {0}": "{0} में भुगतान किया",
+  "Someone paid in {0}": "किसी ने {0} में भुगतान किया",
+  "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "ऐप्स आपसे Rays में भुगतान माँग सकते हैं। Rays ऐप के डेवलपर को जाते हैं, और हर बार आपकी मंज़ूरी ली जाती है।",
+  "This app can't take Rays yet.": "यह ऐप अभी Rays नहीं ले सकता।",
+  "This app isn't in Discover right now.": "यह ऐप फ़िलहाल “खोजें” में नहीं है।",
+  "This app can't take Rays right now.": "यह ऐप फ़िलहाल Rays नहीं ले सकता।"
 }

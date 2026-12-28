@@ -2677,5 +2677,20 @@
   "Remove offline rigs": "오프라인 리그 제거",
   "Remove {0} offline rigs from the list?": "오프라인 리그 {0}대를 목록에서 제거할까요?",
   "To show one again, pair it again.": "다시 표시하려면 다시 페어링하세요.",
-  "Removing… {0} of {1}": "제거 중… {1}대 중 {0}대"
+  "Removing… {0} of {1}": "제거 중… {1}대 중 {0}대",
+  "Pay {0} Rays in {1}?": "{1}에서 {0} Rays를 결제할까요?",
+  "What for": "결제 내용",
+  "Goes to": "받는 사람",
+  "Rays left after": "결제 후 남는 Rays",
+  "You need {0} more Rays.": "Rays가 {0} 더 필요합니다.",
+  "This is a test. No Rays move.": "테스트입니다. Rays는 이동하지 않습니다.",
+  "That’s more than you can pay in apps today.": "오늘 앱에서 결제할 수 있는 한도를 넘었습니다.",
+  "Don’t pay": "결제 안 함",
+  "Ask you to pay with Rays": "Rays 결제 요청",
+  "Paid in {0}": "{0}에서 결제함",
+  "Someone paid in {0}": "누군가 {0}에서 결제함",
+  "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "앱에서 Rays 결제를 요청할 수 있습니다. Rays는 앱 개발자에게 전달되며, 매번 직접 승인합니다.",
+  "This app can't take Rays yet.": "이 앱은 아직 Rays를 받을 수 없습니다.",
+  "This app isn't in Discover right now.": "이 앱은 지금 둘러보기에 없습니다.",
+  "This app can't take Rays right now.": "이 앱은 지금 Rays를 받을 수 없습니다."
 }

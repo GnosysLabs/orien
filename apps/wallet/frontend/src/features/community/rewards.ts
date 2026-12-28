@@ -1,6 +1,6 @@
 import sample from '../../../../ui/sounds/rays.wav?inline';
 import type { Template } from '../../labels.ts';
-import type { Rays } from '../../services/community.ts';
+import { newSales, type Rays } from '../../services/community.ts';
 
 type Say = (key: Template, ...values: (number | string)[]) => string;
 const english: Say = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)]));
@@ -34,7 +34,8 @@ export function rewards(previous: Rays | undefined, next: Rays, say: Say = engli
   // Lucky wheel Rays already had the wheel's own celebration in Messages: they
   // count toward the balance but never pop up or chime a second time.
   const incoming = next.events.filter(e => e.status !== 'dropped' && e.kind !== 'wheel' && !known.has(e.id));
-  const received = Math.round(incoming.reduce((v, e) => v + e.rays, 0) * 100) / 100;
+  const sold = newSales(previous, next);
+  const received = Math.round([...incoming, ...sold].reduce((v, e) => v + e.rays, 0) * 100) / 100;
   const payout = next.payouts.find(p => p.at > Date.now()/1000 - 8*86400 && !paid.has(p.id));
   const gave = previous && next.gave?.find(e => !previous.gave?.some(old => old.id === e.id));
   for (const row of next.events) known.add(row.id);

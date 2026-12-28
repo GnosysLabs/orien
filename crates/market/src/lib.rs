@@ -6,6 +6,7 @@ pub mod account_wallets;
 pub mod ai_check;
 pub mod announcements;
 pub mod app_payments;
+pub mod app_rays;
 pub mod app_reports;
 pub mod app_scores;
 pub mod app_signing;

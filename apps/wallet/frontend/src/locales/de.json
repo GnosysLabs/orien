@@ -2677,5 +2677,20 @@
   "Remove offline rigs": "Offline-Rigs entfernen",
   "Remove {0} offline rigs from the list?": "{0} Offline-Rigs aus der Liste entfernen?",
   "To show one again, pair it again.": "Um eines wieder anzuzeigen, kopple es erneut.",
-  "Removing… {0} of {1}": "Wird entfernt… {0} von {1}"
+  "Removing… {0} of {1}": "Wird entfernt… {0} von {1}",
+  "Pay {0} Rays in {1}?": "{0} Rays in {1} zahlen?",
+  "What for": "Wofür",
+  "Goes to": "Geht an",
+  "Rays left after": "Rays danach übrig",
+  "You need {0} more Rays.": "Dir fehlen noch {0} Rays.",
+  "This is a test. No Rays move.": "Das ist ein Test. Es werden keine Rays bewegt.",
+  "That’s more than you can pay in apps today.": "Das ist mehr, als du heute in Apps zahlen kannst.",
+  "Don’t pay": "Nicht zahlen",
+  "Ask you to pay with Rays": "Dich um Zahlung mit Rays bitten",
+  "Paid in {0}": "In {0} gezahlt",
+  "Someone paid in {0}": "Jemand hat in {0} gezahlt",
+  "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Apps können dich bitten, mit Rays zu zahlen. Sie gehen an den Entwickler der App, und du stimmst jedes Mal zu.",
+  "This app can't take Rays yet.": "Diese App kann noch keine Rays annehmen.",
+  "This app isn't in Discover right now.": "Diese App ist gerade nicht in Discover.",
+  "This app can't take Rays right now.": "Diese App kann gerade keine Rays annehmen."
 }

@@ -2677,5 +2677,20 @@
   "Remove offline rigs": "Hapus rig offline",
   "Remove {0} offline rigs from the list?": "Hapus {0} rig offline dari daftar?",
   "To show one again, pair it again.": "Untuk menampilkannya lagi, pasangkan ulang.",
-  "Removing… {0} of {1}": "Menghapus… {0} dari {1}"
+  "Removing… {0} of {1}": "Menghapus… {0} dari {1}",
+  "Pay {0} Rays in {1}?": "Bayar {0} Rays di {1}?",
+  "What for": "Untuk apa",
+  "Goes to": "Penerima",
+  "Rays left after": "Sisa Rays setelahnya",
+  "You need {0} more Rays.": "Anda perlu {0} Rays lagi.",
+  "This is a test. No Rays move.": "Ini hanya tes. Tidak ada Rays yang berpindah.",
+  "That’s more than you can pay in apps today.": "Ini melebihi jumlah yang bisa Anda bayar di aplikasi hari ini.",
+  "Don’t pay": "Jangan bayar",
+  "Ask you to pay with Rays": "Meminta Anda membayar dengan Rays",
+  "Paid in {0}": "Membayar di {0}",
+  "Someone paid in {0}": "Seseorang membayar di {0}",
+  "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "Aplikasi dapat meminta Anda membayar dengan Rays. Rays masuk ke pengembang aplikasi, dan Anda menyetujuinya setiap kali.",
+  "This app can't take Rays yet.": "Aplikasi ini belum bisa menerima Rays.",
+  "This app isn't in Discover right now.": "Aplikasi ini sedang tidak ada di Jelajahi.",
+  "This app can't take Rays right now.": "Aplikasi ini sedang tidak bisa menerima Rays."
 }

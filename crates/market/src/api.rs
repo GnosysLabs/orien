@@ -917,6 +917,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::app_sync::routes())
         .merge(crate::app_scores::routes())
         .merge(crate::app_payments::routes())
+        .merge(crate::app_rays::routes())
         .merge(crate::support::routes())
         .merge(crate::exchanges::routes())
         .merge(crate::solana_relay::routes())

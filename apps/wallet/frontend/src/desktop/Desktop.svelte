@@ -6,7 +6,9 @@
   import PasswordPrompt, { type Prompt, type PromptHost } from './PasswordPrompt.svelte';
   import AiAsk from './AiAsk.svelte';
   import AiProgress from './AiProgress.svelte';
+  import RaysPay from './RaysPay.svelte';
   import { provideAi, type AskHost } from '../services/ai.ts';
+  import type { RaysAskHost } from '../services/raysPay.ts';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
@@ -74,6 +76,12 @@
     open: () => bridge.core.invoke('ai_open'),
     answer: (id, allow, skip, words) => bridge.core.invoke('ai_answer', { id, allow, skip: skip ?? [], words: words ?? {} }),
     progress: () => bridge.core.invoke('ai_progress'),
+  };
+  // An app asks to be paid in Rays.
+  const payAsks: RaysAskHost | undefined = phone ? undefined : bridge && {
+    next: after => bridge.core.invoke('rays_ask', { after }),
+    open: () => bridge.core.invoke('rays_open'),
+    answer: (id, yes) => bridge.core.invoke('rays_answer', { id, yes }),
   };
   /** What a SOL is worth, for the amounts in its question: where the Exchange has it from. */
   const solPrices = () => network<{ solana?: unknown } | null>('exchange_market', { path: ordersPath }).then(page => page?.solana);
@@ -661,6 +669,7 @@
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0} allowed={() => aiProgress?.look()}/>
     <AiProgress bind:this={aiProgress} host={asks}/>{/if}
+  {#if payAsks}<RaysPay host={payAsks} wait={typing.length > 0} picture={name => network('chat_picture', { name })}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     {#if bridge}

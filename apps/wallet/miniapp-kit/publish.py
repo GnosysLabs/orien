@@ -55,8 +55,9 @@ The latest copy is always at https://orien.network/developers/apps/
 STARTER_README = """Orien Mini Apps: starter app
 ============================
 
-A small working mini app: it signs a person in with Orien and asks for a
-payment in ORN. Start from it, or open it to see how window.orien is used.
+A small working mini app: it asks for a payment in Rays (Orien Wallet 2.9.7
+and later) and shows sign-in and coin payments where the wallet has them.
+Start from it, or open it to see how window.orien is used.
 
 Try it in Orien Wallet (on a computer):
   1. Settings > Developers > Developer Mode: on.
@@ -68,7 +69,9 @@ Make it yours:
   - index.html: your app. Everything it loads must be in this folder.
   - icon.png: square, at least 512 x 512. Add 1 to 8 screenshots.
 
-Payments while testing are real ORN: use small amounts, between your own wallets.
+Rays paid in an app that isn't published yet, or by its own developer, are a
+test: nothing moves. Payments in ORN, SOL or USDC are real: use small amounts,
+between your own wallets.
 
 To submit: zip these files (with index.html at the top of the zip) and upload
 it at https://orien.network/developers/apps/. Plain files like these are their

@@ -8,8 +8,9 @@
 //!
 //! Everything bought is kept for good, and can be worn or taken off any
 //! time. One item is worn in each slot. Anyone may buy an item for someone
-//! else; the receiver can wear it or not. Rays never move between people:
-//! only items do, and items can't be cashed out.
+//! else; the receiver can wear it or not. Here Rays never move between
+//! people: only items do, and items can't be cashed out. (Rays do go to
+//! someone else in a mini app: its developer, see app_rays.rs.)
 //!
 //! Send effects (confetti, starfall, supernova) are kept, never worn: the
 //! sender picks one they own for a message as it's sent, and everyone in
@@ -17,8 +18,7 @@
 //!
 //! A purchase takes settled Rays only,
 //! so faked activity that gets deleted is dropped before it can buy
-//! anything. Rays go only here and to an Orien's adoption and food
-//! (pets.rs): they are never paid in ORN.
+//! anything. Rays are never paid out in ORN (rays.rs says where they go).
 //!
 //! The server only knows item ids and prices. The apps hold the art, and
 //! draw an id they don't know as nothing.

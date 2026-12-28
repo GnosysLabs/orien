@@ -240,7 +240,7 @@
     switch (key) {
       case 'folder': return t('Read a folder you choose');
       case 'leaderboard': return 'View leaderboards and post scores';
-      case 'pay': return 'Payments · unavailable in this build';
+      case 'pay': return t('Ask you to pay with Rays');
       case 'signIn': return 'Wallet sign-in · unavailable in this build';
       default: return key;
     }

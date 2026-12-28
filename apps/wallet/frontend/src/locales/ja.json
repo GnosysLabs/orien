@@ -2677,5 +2677,20 @@
   "Remove offline rigs": "オフラインのリグを削除",
   "Remove {0} offline rigs from the list?": "オフラインのリグ{0}台をリストから削除しますか？",
   "To show one again, pair it again.": "もう一度表示するには、再度ペアリングしてください。",
-  "Removing… {0} of {1}": "削除中… {0} / {1}"
+  "Removing… {0} of {1}": "削除中… {0} / {1}",
+  "Pay {0} Rays in {1}?": "{1} で {0} Rays を支払いますか？",
+  "What for": "内容",
+  "Goes to": "支払い先",
+  "Rays left after": "支払い後の Rays",
+  "You need {0} more Rays.": "Rays があと {0} 必要です。",
+  "This is a test. No Rays move.": "これはテストです。Rays は動きません。",
+  "That’s more than you can pay in apps today.": "今日アプリで支払える上限を超えています。",
+  "Don’t pay": "支払わない",
+  "Ask you to pay with Rays": "Rays での支払いを求める",
+  "Paid in {0}": "{0} で支払いました",
+  "Someone paid in {0}": "{0} で支払いがありました",
+  "Apps can ask you to pay with Rays. They go to the app’s developer, and you say yes each time.": "アプリは Rays での支払いを求めることがあります。Rays はアプリの開発者に届き、毎回あなたの承認が必要です。",
+  "This app can't take Rays yet.": "このアプリはまだ Rays を受け取れません。",
+  "This app isn't in Discover right now.": "このアプリは現在「見つける」にありません。",
+  "This app can't take Rays right now.": "このアプリは現在 Rays を受け取れません。"
 }

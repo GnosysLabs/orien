@@ -29371,6 +29371,8 @@
     $("rays-sheet-sub").textContent = s.reason ? `To earn: ${s.reason}.` : ryAbout(s);
     const rows = [];
     for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${ryPayoutLabel(p)}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
+    // Paid with Rays in mini apps on a computer, or by someone in an app of one's own.
+    for (const a of s.apps || []) rows.push({ at: a.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${esc(`${a.got ? "Someone paid" : "Paid"} in ${a.name}`)}</span><small>${a.item ? `<span data-no-i18n dir="auto">${esc(a.item)}</span> · ` : ""}<span>${RY_WHEN(a.at)}</span></small></div><span class="rays-amt${a.got ? "" : " spent"}" data-no-i18n>${a.got ? "+" : "−"}${ryShort(Number(a.rays))}</span></div>` });
     // Rays spent on shouts in the group chat (free accounts' cost nothing).
     for (const sh of s.shouts || []) rows.push({ at: sh.at, html: `<div class="rays-row"><span class="rays-ico shout">${MEGAPHONE_ICON}</span><div class="rays-what"><span>Shout</span><small>${RY_WHEN(sh.at)}</small></div>${Number(sh.rays) > 0 ? `<span class="rays-amt spent" data-no-i18n>−${ryShort(Number(sh.rays))}</span>` : '<span class="rays-amt spent">Free</span>'}</div>` });
     for (const e of s.events || []) {

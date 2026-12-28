@@ -137,7 +137,15 @@ export type Rays = {
   free?: boolean;
   /** Posts put in the spotlight (rays is 0 for the free accounts). */
   spotlights?: { id: number; post: number; hours: number; rays: number; at: number }[];
+  /** Paid with Rays in mini apps, newest first: by the person, or (`got`) by someone in an app they made.
+   *  `app` is the app's id and `name` what it is called; `item` is what it was for, in the app's words. */
+  apps?: { id: string; app: string; name: string; item: string; rays: number; got: boolean; at: number }[];
 };
+/** What came in through an app they made since the last look. None on a first look: those aren't news. */
+export function newSales(previous: Rays | undefined, next: Rays) {
+  const known = previous?.apps;
+  return known ? (next.apps ?? []).filter(row => row.got && !known.some(old => old.got && old.id === row.id)) : [];
+}
 /** Putting one of your posts on top of People. The desktop sends `price` as a string. */
 export type SpotlightStatus = {
   price: number | string; hours: number[]; max: number; live: number; next_free: number | null;
