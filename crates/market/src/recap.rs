@@ -16,7 +16,7 @@
 pub mod card;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use rusqlite::params;
@@ -489,7 +489,7 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn preview(&self, who: &str, folder: &std::path::Path) -> Result<()> {
+    fn preview(&self, who: &str, folder: &Path) -> Result<()> {
         let (account, name) = self.member(who)?;
         if self.unanswered(account) {
             bail!("no validator answered for one of {name}'s wallets: try again");
@@ -549,10 +549,12 @@ impl<'a> Run<'a> {
     }
 }
 
-/// Does what the founder asks, beside the running marketplace.
-pub fn run(store: &Store, images: &Folder, payments: &dyn Payments, ask: Ask) -> Result<()> {
+/// Does what the founder asks, beside the running marketplace, going on from
+/// the checkpoints its explorer keeps in `kept`.
+pub fn run(store: &Store, images: &Folder, kept: &Path, payments: &dyn Payments, ask: Ask) -> Result<()> {
+    let explorer = Explorer::beside(kept)?;
     println!("asking the validators for the year; this takes a while");
-    let year = Explorer::default().year(payments).context("no validator answered with the network's records")?;
+    let year = explorer.year(payments).context("no validator answered with the network's records")?;
     let run = Run::new(store, images, year)?;
     match ask {
         Ask::Count => run.count(),

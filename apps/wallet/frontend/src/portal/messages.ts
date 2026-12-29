@@ -82,6 +82,17 @@ async function thread(viewer: number | null, chat: Chat, before?: number, cursor
   return page;
 }
 
+export const searchPath = (chat: Chat, term: string, before?: number, lang?: string) =>
+  `${base(chat)}/search?q=${encodeURIComponent(term)}${before ? '&before=' + before : ''}${lang ? '&lang=' + encodeURIComponent(lang) : ''}`;
+async function search(viewer: number | null, chat: Chat, term: string, before?: number, lang?: string): Promise<any> {
+  if (chat.kind !== 'room' && chat.kind !== 'group') throw 'invalid';
+  if (chat.kind !== 'room' && !viewer) throw 'signed-out';
+  const found = await get(searchPath(chat, term, before, lang));
+  if (!Array.isArray(found?.messages)) throw 'not-found';
+  if ((found.me ?? null) !== viewer) throw 'account-changed';
+  return found;
+}
+
 const word = /^\w{0,20}$/;
 async function people(viewer: number, term: string, room = false) {
   await same(viewer);
@@ -209,7 +220,7 @@ export function receipt(chat: Chat, answer: any, shout: boolean): Receipt {
 }
 
 export const messages: Messenger = {
-  youtube: 'direct', inbox, status, thread, people, send, picture: pictureUrl,
+  youtube: 'direct', inbox, status, thread, search, people, send, picture: pictureUrl,
   action: act,
   world: async (viewer, district) => {
     if (viewer) await same(viewer, true);

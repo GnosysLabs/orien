@@ -359,6 +359,11 @@ impl App {
     /// GIFs in the community composer, searched with this KLIPY key.
     /// Where to send alerts: the Discord bot's inbox, such as
     /// http://127.0.0.1:7301/alert.
+    pub fn with_explorer(mut self, explorer: crate::explorer::Explorer) -> App {
+        self.explorer = explorer;
+        self
+    }
+
     pub fn with_alerts(mut self, url: Option<String>) -> App {
         self.alerts = crate::alerts::Alerts::to(url);
         self

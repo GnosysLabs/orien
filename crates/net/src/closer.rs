@@ -42,6 +42,10 @@ pub struct Pace {
 /// built from the statement of a validator it cannot reach.
 const REACH_ROUNDS: u32 = 4;
 
+/// For how many units a proposer waits for the statement of a validator that
+/// can be reached and has not been heard from yet.
+const LATE_STATEMENT: u32 = 4;
+
 /// A pinned log that took at least this long to fetch is named in the log.
 const SLOW_LOG: Duration = Duration::from_secs(1);
 
@@ -856,8 +860,17 @@ impl Closer {
         }
         // Enough is not all. Wait a moment for the rest, so that payments
         // only a slow validator recorded are not put off to the next epoch.
+        // A statement that is only late is worth a longer wait. The proposal
+        // takes seconds to cross an ocean, so the others would hold that
+        // statement by the time they judge it, give no vote to a checkpoint
+        // without it (see `judge`), and the round would be lost.
         let since = *self.ready_since.get_or_insert(env.now);
-        if merged.len() < self.weights.len() && env.now.duration_since(since) < self.pace.unit {
+        let late = env.committee.delegating()
+            && round < REACH_ROUNDS
+            && (0..self.weights.len() as u16)
+                .any(|validator| !self.first.contains_key(&validator) && !env.unreached.contains(&validator));
+        let patience = self.pace.unit * if late { LATE_STATEMENT } else { 1 };
+        if merged.len() < self.weights.len() && env.now.duration_since(since) < patience {
             return;
         }
         self.need_value = None;
@@ -1474,6 +1487,12 @@ mod tests {
                 at(self);
                 self.freeze(v);
             }
+            self.finish(at);
+        }
+
+        /// Runs until every validator that has made its statement, or that
+        /// `at` lets make it, holds the decided checkpoint.
+        fn finish(&mut self, mut at: impl FnMut(&mut Sim)) {
             for _ in 0..20_000 {
                 if (0..self.nodes.len()).all(|v| self.decided(v).is_some()) {
                     return;
@@ -1619,6 +1638,71 @@ mod tests {
             }
         }
         assert!(left_out_before > 0, "before the upgrade a late log was left out");
+    }
+
+    #[test]
+    fn a_proposer_waits_a_moment_for_a_late_statement_once_coins_are_staked_behind_validators() {
+        let mut left_out_before = 0;
+        for seed in 1..=20 {
+            for (delegating, reached) in [(true, true), (true, false), (false, true)] {
+                let mut sim = Sim::new("late-statement", 4, 8, seed);
+                if delegating {
+                    sim.committee = sim.committee.with_delegation_from(0);
+                }
+                if !reached {
+                    for v in 0..3 {
+                        sim.unreached[v].insert(3);
+                    }
+                }
+                // Validator 3 makes its statement two waits after the
+                // others, who are enough to close without it.
+                (0..3).for_each(|v| sim.freeze(v));
+                let mut spoke = false;
+                sim.finish(|sim| {
+                    if !spoke && sim.clock >= PACE.unit * 2 {
+                        spoke = true;
+                        sim.freeze(3);
+                    }
+                });
+                sim.assert_consistent();
+                let checkpoint = sim.assert_agreed();
+                let has = checkpoint.merged.iter().any(|(validator, _)| *validator == 3);
+                match (delegating, reached) {
+                    (true, true) => {
+                        assert!(has, "seed {seed}: its statement was left out");
+                        let round = sim.nodes[0].closer.as_ref().unwrap().decided().unwrap().round;
+                        assert_eq!(round, 0, "seed {seed}: the close needed another round");
+                    }
+                    (true, false) => assert!(!has, "seed {seed}: a validator out of reach was waited for"),
+                    (false, _) => left_out_before += usize::from(!has),
+                }
+            }
+        }
+        assert!(left_out_before > 0, "before the upgrade a late statement was left out");
+    }
+
+    #[test]
+    fn a_validator_that_says_nothing_does_not_cost_the_others_a_round() {
+        for seed in 1..=20 {
+            let mut sim = Sim::new("silent", 4, 8, seed);
+            sim.committee = sim.committee.with_delegation_from(0);
+            // Nobody has noticed yet that validator 3 is gone. If the first
+            // turn is its own, that round is lost whatever the others do.
+            let first = sim.nodes[0].closer.as_ref().unwrap().agreement.proposer(0);
+            (0..3).for_each(|v| sim.freeze(v));
+            let mut spoke = false;
+            sim.finish(|sim| {
+                // It comes back once the others are done.
+                if !spoke && (0..3).all(|v| sim.decided(v).is_some()) {
+                    spoke = true;
+                    sim.freeze(3);
+                }
+            });
+            sim.assert_consistent();
+            assert_eq!(sim.assert_agreed().merged.len(), 3, "seed {seed}");
+            let round = sim.nodes[0].closer.as_ref().unwrap().decided().unwrap().round;
+            assert!(round == 0 || first == 3, "seed {seed}: closed in round {round}");
+        }
     }
 
     #[test]

@@ -285,20 +285,8 @@ fn send(app: &AppHandle, to: String, amount: String) -> Result<Value, String> {
         (state.generation, state.payment_owner.clone().ok_or("Open Orien Wallet's window first, then send from here.")?)
     };
     let profile = payments::current(app, generation, &owner)?;
-    let to = to.split_whitespace().collect::<String>();
-    let units = money::read(&amount)?;
-    let fee = profile.genesis.fee.on(&orien_ledger::Kind::Payment, units);
-    let status = profile.client().account(&profile.address, profile.next());
-    let balance = status.spendable.map(money::show).ok_or("Could not read this wallet's balance. Try again.")?;
-    let review = serde_json::from_value(json!({
-        "to": to,
-        "amount": money::show(units.into()),
-        "fee": money::show(fee.into()),
-        "sequence": status.seq.to_string(),
-        "balance": balance,
-        "resume": null,
-    }))
-    .map_err(|_| "Could not read that payment.".to_string())?;
+    let to = to.split_whitespace().collect::<String>().parse().map_err(|_| "Not an Orien address")?;
+    let review = payments::now(&profile, to, money::read(&amount)?)?.review;
     let receipt = payments::submit(app.clone(), generation, owner, review)?;
     refresh(app);
     let sent = serde_json::to_value(receipt).map_err(|error| error.to_string())?;

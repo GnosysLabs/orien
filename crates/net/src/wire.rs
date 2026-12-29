@@ -142,6 +142,10 @@ pub enum Request {
     /// from a backup learns that its own records are old (see
     /// `node::restored`).
     KeyMark(Hash32),
+    /// What the validator saw of its own connections to the others, in the
+    /// minutes from `from` on (seconds since 1970, by its clock, over 60).
+    /// For the network map. Validators answer this from release 1.13.6 on.
+    Links { from: u64 },
 }
 
 /// A validator's note of how many of its one-time keys it has used.
@@ -150,6 +154,43 @@ pub struct KeyMark {
     pub count: u32,
     /// See `KeyTree::mark`.
     pub tag: Hash32,
+}
+
+/// What a validator says of its connections to the others. Nothing proves
+/// it, and nothing but a picture may rest on it (see `node::links`).
+#[derive(Clone, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct Links {
+    /// Its clock, in seconds since 1970.
+    pub now: u64,
+    pub links: Vec<Link>,
+}
+
+/// The connections to one other validator.
+#[derive(Clone, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct Link {
+    /// Where the network lists that one.
+    pub address: String,
+    /// The minutes that are over, oldest first: of the last hour at most.
+    pub minutes: Vec<LinkMinute>,
+}
+
+/// The connections of one minute.
+#[derive(Clone, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+pub struct LinkMinute {
+    /// When it began, in seconds since 1970 over 60.
+    pub minute: u64,
+    pub tried: u32,
+    /// Those that never opened, or broke off before the answer was here.
+    pub failed: u32,
+    /// How long opening one took, in microseconds: the middle one of all.
+    /// The other server's system answers that, so it is the time there and
+    /// back, however busy the validator itself is.
+    pub connect: Option<u32>,
+    /// How long it took from the question to the first of the answer. The
+    /// time there and back is part of it.
+    pub answer: Option<u32>,
+    /// The packets that had to be sent again, where the system tells.
+    pub resent: Option<u32>,
 }
 
 #[derive(Clone, Debug, BorshSerialize, BorshDeserialize)]
@@ -258,6 +299,7 @@ pub enum Response {
     /// The count, and the tag that only that validator can make or check.
     /// `None` when there is none.
     KeyMark(Option<KeyMark>),
+    Links(Links),
 }
 
 /// `response` as the bytes of a frame, its length included.
@@ -598,6 +640,19 @@ mod tests {
         assert_ne!(of("2001:db8:1:2::4"), of("2001:db8:1:3::4"));
         assert_eq!(of("::ffff:10.0.0.1"), of("10.0.0.1"));
         assert_ne!(of("10.0.0.1"), of("10.0.0.2"));
+    }
+
+    /// The network map reads and writes these bytes by itself, in Python.
+    #[test]
+    fn the_map_finds_the_connections_where_it_looks() {
+        let request = borsh::to_vec(&Request::Links { from: 2 }).unwrap();
+        assert_eq!(request, [30, 2, 0, 0, 0, 0, 0, 0, 0]);
+        let minute = LinkMinute { minute: 3, tried: 4, failed: 1, connect: Some(5), answer: None, resent: Some(6) };
+        let links = vec![Link { address: "a:1".into(), minutes: vec![minute] }];
+        let answer = borsh::to_vec(&Response::Links(Links { now: 7, links })).unwrap();
+        let mut expected = vec![35, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, b'a', b':', b'1', 1, 0, 0, 0];
+        expected.extend([3, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0, 0, 0, 1, 6, 0, 0, 0]);
+        assert_eq!(answer, expected);
     }
 
     /// Every field as large as the rules allow.

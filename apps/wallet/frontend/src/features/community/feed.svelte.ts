@@ -1,3 +1,4 @@
+import { Asking } from '../messages/asking.ts';
 import { createContext, tick } from 'svelte';
 import { GifCache } from '../../services/gifs.ts';
 import { rewards, chime, enabled } from './rewards.ts';
@@ -105,7 +106,7 @@ export class FeedState {
   /** The answers of polls, by post. */
   polls = $state<Record<number, string[] | null>>({});
   originals = $state<Record<number, boolean>>({});
-  private attempted = new Map<number, number>();
+  private asking = new Asking();
   private translatingNow = false;
   private pictures = new Map<string, Promise<string>>();
   /** Small profile cards read lately (by lower-case name), shared by the hover card and
@@ -160,7 +161,7 @@ export class FeedState {
     ++this.preference;
     ++this.earning;
     this.translating = false;
-    this.attempted.clear();
+    this.asking.clear();
     this.pending = {};
     this.tags = []; this.people = []; this.fresh = [];
     this.busy = this.older = this.explore = false;
@@ -478,10 +479,11 @@ export class FeedState {
       }
     }
     const missing = (id: number) => (ids.has(id) && !(id in this.translations)) || (polls.has(id) && !(id in this.polls));
-    const batch = [...new Set([...ids, ...polls])].filter(id => missing(id) && Date.now() - (this.attempted.get(id) ?? 0) >= 60000).slice(0, 40);
+    const batch = [...new Set([...ids, ...polls])].filter(id => missing(id) && this.asking.due(String(id))).slice(0, 40);
     if (!batch.length) return;
     this.translatingNow = true;
-    for (const id of batch) this.attempted.set(id, Date.now());
+    const keys = batch.map((id): [string, number] => [String(id), id]);
+    this.asking.sent(batch.map(String));
     try {
       const answer = await this.call({ kind: 'translate', lang: this.lang, ids: batch });
       Object.assign(this.translations, answer.translations);
@@ -489,6 +491,10 @@ export class FeedState {
       Object.assign(this.polls, answer.polls ?? Object.fromEntries(batch.filter(id => polls.has(id)).map(id => [id, null])));
     } catch { /* Always keep the original text readable. */ }
     finally { this.translatingNow = false; }
+    // What got no answer is asked for again in a while.
+    this.asking.answered(keys, Object.fromEntries(batch.filter(id => !missing(id)).map(id => [id, null])));
+    const wait = this.asking.wait(batch.map(String));
+    if (wait !== undefined) setTimeout(() => void this.translate(), wait);
     void this.translate();
   }
 

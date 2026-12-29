@@ -231,7 +231,7 @@ fn say(app: &AppHandle, english: &str) -> String {
 }
 
 /// The page script every app gets: `window.orien`.
-fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payments: bool) -> String {
+fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, currencies: &[&str]) -> String {
     let saved = sync.map(|kept| synced_storage(kept)).unwrap_or_default();
     let saved = if m.best_with_controller {
         // The wallet's card, in the wallet's language.
@@ -246,13 +246,13 @@ fn bridge(app: &AppHandle, m: &Manifest, sync: Option<&serde_json::Value>, payme
     };
     let saved = if cfg!(target_os = "linux") { format!("{saved}\n{LINUX_MEDIA}") } else { saved };
     let saved = if cfg!(target_os = "macos") { saved } else { format!("{saved}\n{FULL_SCREEN_OFF}") };
-    bridge_script(m, payments, &display_language(app), &saved)
+    bridge_script(m, currencies, &display_language(app), &saved)
 }
 
-/// `payments`: this wallet pays in coins. Otherwise apps are paid in Rays.
+/// `currencies`: what this wallet can pay in, such as "ORN" and "RAYS".
 /// `language`: the one the wallet is shown in, such as "de" or "zh-TW".
-fn bridge_script(m: &Manifest, payments: bool, language: &str, saved: &str) -> String {
-    let currencies = if payments { r#"["ORN", "SOL", "USDC"]"# } else { r#"["RAYS"]"# };
+fn bridge_script(m: &Manifest, currencies: &[&str], language: &str, saved: &str) -> String {
+    let currencies = serde_json::to_string(currencies).unwrap_or_else(|_| "[]".into());
     // Drawing Oriens goes along only with an app that says it shows them.
     let (draw_pet, pet) = if m.permissions.iter().any(|p| p == "pet") { (DRAW_PET, PET) } else { ("", "") };
     let language = serde_json::to_string(language).unwrap_or_else(|_| "\"en\"".into());

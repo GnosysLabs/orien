@@ -56,6 +56,14 @@ pub enum Query {
         #[serde(default)]
         open: bool,
     },
+    /// Through all of the group chat, or of a private group.
+    Search {
+        chat: Chat,
+        term: String,
+        before: Option<u64>,
+        /// The language messages are translated into, if they are.
+        lang: Option<String>,
+    },
     People {
         term: String,
         #[serde(default)]
@@ -120,6 +128,25 @@ impl Chat {
             }),
             _ => Err("invalid"),
         }
+    }
+
+    fn search(&self, term: &str, before: Option<u64>, lang: Option<&str>) -> Result<String> {
+        let plain = |lang: &str| (1..=10).contains(&lang.len()) && lang.bytes().all(|c| c.is_ascii_alphabetic() || c == b'-');
+        if !matches!(self, Self::Room {} | Self::Group { .. }) || term.chars().count() > 200 || !lang.is_none_or(plain) {
+            return Err("invalid");
+        }
+        // Anything but plain letters and digits is escaped, so the words
+        // stay inside this one value.
+        let asked: String = term
+            .bytes()
+            .map(|c| match c {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (c as char).to_string(),
+                _ => format!("%{c:02X}"),
+            })
+            .collect();
+        let older = before.map(|n| format!("&before={n}")).unwrap_or_default();
+        let lang = lang.map(|lang| format!("&lang={lang}")).unwrap_or_default();
+        Ok(format!("{}/search?q={asked}{older}{lang}", self.base()?))
     }
 
     fn destination(&self) -> Result<String> {
@@ -375,6 +402,19 @@ impl Network {
                     return Err("unavailable");
                 }
                 Ok(page)
+            }
+            Query::Search { chat, term, before, lang } => {
+                if !matches!(chat, Chat::Room {}) && viewer.is_none() {
+                    return Err("signed-out");
+                }
+                let found = self.get(&chat.search(&term, before, lang.as_deref())?)?;
+                if !found["messages"].is_array() {
+                    return Err("not-found");
+                }
+                if found["me"].as_u64() != viewer {
+                    return Err("account-changed");
+                }
+                Ok(found)
             }
             Query::People { term, room } => {
                 self.require(viewer)?;
@@ -1221,6 +1261,17 @@ mod tests {
         );
         assert_eq!(direct.page(None, None, true).unwrap(), "conversations/7");
         assert!(direct.page(Some(3), None, true).is_err());
+        assert_eq!(
+            Chat::Room {}.search("@Maya a&b/é", Some(9), Some("zh-TW")).unwrap(),
+            "room/search?q=%40Maya%20a%26b%2F%C3%A9&before=9&lang=zh-TW"
+        );
+        assert_eq!(
+            Chat::Group { id: 7 }.search("train", None, None).unwrap(),
+            "groups/7/search?q=train"
+        );
+        assert!(direct.search("train", None, None).is_err());
+        assert!(Chat::Room {}.search(&"a".repeat(201), None, None).is_err());
+        assert!(Chat::Room {}.search("train", None, Some("en&x=1")).is_err());
         assert_eq!(
             Chat::Group { id: 7 }.page(None, None, true).unwrap(),
             "groups/7"

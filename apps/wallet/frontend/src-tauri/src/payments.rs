@@ -676,12 +676,27 @@ fn approval_label(address: &str, label: Option<&str>) -> String {
     format!("{name} ({short})")
 }
 
+fn own_wallet_name<'a>(profile: &'a Profile, address: &str) -> Option<&'a str> {
+    profile
+        .wallets
+        .iter()
+        .find(|w| w.address == address || w.solana_address.as_deref() == Some(address))
+        .map(|w| w.name.as_str())
+}
+
 pub(crate) fn payment_names(
     app: &AppHandle,
     profile: &Profile,
     from: &str,
     to: &str,
 ) -> (String, String) {
+    let recipient = recipient_name(app, profile, to);
+    let state = crate::session(app);
+    let sender = state.payment_names.get(from).or_else(|| own_wallet_name(profile, from));
+    (approval_label(from, sender), approval_label(to, recipient.as_deref()))
+}
+
+fn recipient_name(app: &AppHandle, profile: &Profile, to: &str) -> Option<String> {
     static OFFICIAL: std::sync::LazyLock<HashMap<&str, &str>> = std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("../../src/services/official.json"))
             .expect("bundled wallet names")
@@ -690,23 +705,88 @@ pub(crate) fn payment_names(
     let contact = contacts.iter().find(|entry| {
         entry.address == to || (contacts::is_orien(to) && entry.address.eq_ignore_ascii_case(to))
     });
-    let wallet = |address: &str| {
-        profile
-            .wallets
-            .iter()
-            .find(|w| w.address == address || w.solana_address.as_deref() == Some(address))
-            .map(|w| w.name.as_str())
-    };
     let state = crate::session(app);
     let names = &state.payment_names;
-    let sender = names.get(from).or_else(|| wallet(from));
-    let recipient = OFFICIAL
+    OFFICIAL
         .get(to)
         .copied()
-        .or_else(|| wallet(to))
+        .or_else(|| own_wallet_name(profile, to))
         .or_else(|| contact.map(|c| c.name.as_str()))
-        .or_else(|| names.get(to));
-    (approval_label(from, sender), approval_label(to, recipient))
+        .or_else(|| names.get(to))
+        .map(str::to_owned)
+}
+
+/// The bare name this person knows an address by: an official wallet, one of
+/// their own, a contact or an Orien Network member. Never shown without the
+/// address.
+#[cfg(desktop)]
+pub(crate) fn known_name(app: &AppHandle, network: &messages::Network, profile: &Profile, address: &str) -> Option<String> {
+    let name = || recipient_name(app, profile, address).filter(|name| !name.chars().any(hidden_mark));
+    if let Some(name) = name() {
+        return Some(name);
+    }
+    let person = owner_of(network, address).ok().flatten()?;
+    crate::session(app).payment_names.record(address, Some(&person.name));
+    name()
+}
+
+/// A payment of `units` as it would be made now, read from the network.
+#[cfg(desktop)]
+pub(crate) struct Now {
+    pub fee: u64,
+    pub balance: i128,
+    pub review: Review,
+    /// An earlier order isn't finished, so this one can't be sent yet.
+    pub waiting: bool,
+}
+
+#[cfg(desktop)]
+pub(crate) fn now(profile: &Profile, to: AccountId, units: u64) -> Result<Now> {
+    let client = profile.client();
+    let status = client.account(&profile.address, profile.next());
+    let fee = profile.genesis.fee.on(&Kind::Payment, units);
+    let mut state = State::local(profile, profile.next());
+    state.reconcile(profile, &client, &status);
+    let waiting = state.pending.is_some() || state.blocked.is_some();
+    let balance = status.spendable.ok_or("Could not read this wallet's balance. Try again.")?;
+    Ok(Now {
+        fee,
+        balance,
+        waiting,
+        review: Review {
+            to: to.to_string(),
+            amount: money::show(units.into()),
+            fee: money::show(fee.into()),
+            sequence: status.seq.to_string(),
+            balance: Some(money::show(balance)),
+            resume: None,
+        },
+    })
+}
+
+/// Whether an account can be paid from this wallet at all.
+#[cfg(desktop)]
+pub(crate) fn payable(owner: AccountId, to: AccountId) -> bool {
+    to != owner && ![MINT, REWARDS, FEES, FORFEITED].contains(&to)
+}
+
+/// A payment an app asked for and the person said yes to. With the wallet
+/// open, `opened` runs before anything is signed, and can still stop it.
+/// `signed` runs once this very payment is signed, final or not, with its
+/// number.
+#[cfg(desktop)]
+pub(crate) fn submit_for_app(
+    app: &AppHandle,
+    generation: u64,
+    owner: &str,
+    review: Review,
+    name: &str,
+    check: impl Fn() -> Result<()>,
+    opened: impl FnOnce(&Profile, &mut Wallet) -> Result<()>,
+    signed: impl FnOnce(&Profile, &mut Wallet, u64),
+) -> Result<Receipt> {
+    let name: String = name.chars().filter(|c| !hidden_mark(*c)).take(40).collect();
+    submit_with(app.clone(), generation, owner.into(), review, Some(&name), check, opened, signed)
 }
 
 #[cfg(feature = "native-walletconnect")]
@@ -739,6 +819,20 @@ fn submit_checked(
     review: Review,
     origin: Option<&str>,
     check_request: impl Fn() -> Result<()>,
+) -> Result<Receipt> {
+    submit_with(task, generation, owner, review, origin, check_request, |_, _| Ok(()), |_, _, _| ())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn submit_with(
+    task: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    origin: Option<&str>,
+    check_request: impl Fn() -> Result<()>,
+    on_open: impl FnOnce(&Profile, &mut Wallet) -> Result<()>,
+    on_signed: impl FnOnce(&Profile, &mut Wallet, u64),
 ) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
@@ -778,12 +872,21 @@ fn submit_checked(
             .and_then(|m| m.modified())
             .map_err(|_| CHANGED)
     };
-    let opened = modified()?;
+    let mut opened = modified()?;
 
-    let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
+    let (mut wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
     if wallet.address() != profile.address {
         return Err(CHANGED.into());
     }
+    if opened != modified()? {
+        return Err(CHANGED.into());
+    }
+    on_open(&profile, &mut wallet)?;
+    // It may have written the wallet file itself, holding the lock.
+    opened = modified()?;
+    let sequence: u64 = review.sequence.parse().map_err(|_| CHANGED)?;
+    // One signed before this can only be an earlier payment.
+    let earlier = wallet.pending().map(|p| p.order.digest(&profile.genesis.id()));
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -793,7 +896,7 @@ fn submit_checked(
         Kind::Payment,
         to,
         amount,
-        Some(review.sequence.parse().map_err(|_| CHANGED)?),
+        Some(sequence),
         |status, pending| {
             check_request()?;
             review.check(status, pending)?;
@@ -804,8 +907,13 @@ fn submit_checked(
             crate::session(&task).check_payment(generation, &owner)?;
             Ok(())
         },
-    )
-    .map_err(|error| {
+    );
+    let mine = sent.is_ok()
+        || signing.pending().is_some_and(|p| p.order.seq == sequence && Some(p.order.digest(&profile.genesis.id())) != earlier);
+    if let (true, Signing::Here(wallet)) = (mine, &mut signing) {
+        on_signed(&profile, wallet, sequence);
+    }
+    let sent = sent.map_err(|error| {
         // A signed but unconfirmed order remains in the wallet. The UI
         // must refresh and offer Resume, never retry as a new payment.
         if error.contains(profile.file.to_string_lossy().as_ref()) {

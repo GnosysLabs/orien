@@ -16,6 +16,9 @@ mod ai;
 // Apps ask to be paid in Rays: computers only, as the apps are.
 #[cfg(desktop)]
 mod rays_pay;
+// And in ORN.
+#[cfg(desktop)]
+mod orn_pay;
 mod alerts;
 #[path = "../../../src/draft_media.rs"]
 mod draft_media;

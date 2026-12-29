@@ -5,14 +5,14 @@ export const metadata: Metadata = {
   ...pageMeta({
     title: 'Orien Mini Apps: apps and games inside Orien Wallet',
     description:
-      'Build apps and games that open inside Orien Wallet on computers: take payments in Rays, keep leaderboards, and reach everyone with the wallet. Every version is reviewed.',
+      'Build apps and games that open inside Orien Wallet on computers: take payments in ORN and Rays, keep leaderboards, and reach everyone with the wallet. Every version is reviewed.',
     path: '/developers/apps/',
   }),
 }
 
 const FEATURES: { title: string; text: string }[] = [
   { title: 'Edge to edge', text: 'Your app fills the Orien Wallet window under a slim bar with its name, on Mac, Windows and Linux.' },
-  { title: 'Paid in Rays', text: 'Sell things in your app for Rays. The wallet shows what it is for and asks each time, and all of it goes to you.' },
+  { title: 'Paid in ORN or Rays', text: 'Rays for tiny purchases, ORN for bigger ones, or both in one app. The wallet asks each time, and all of it goes to you.' },
   { title: 'Saves that follow people', text: 'What your app keeps in localStorage follows the person to every computer signed in to their account.' },
   { title: 'Made for games', text: 'Full window, no scroll bars, and Bluetooth or USB controllers through the standard Gamepad API.' },
   { title: 'Leaderboards', text: 'Post scores and show the top players, with their Orien Network names and pictures. No server of your own.' },
@@ -43,7 +43,8 @@ export default function AppsForDevelopersPage() {
       </div>
       <p className="mt-4 max-w-[640px] text-base leading-relaxed text-muted">
         Apps and games that open inside Orien Wallet on computers, edge to edge. They can ask people to pay
-        in Rays, always through the wallet’s own prompt, and every Ray goes to the app’s developer. Every version is reviewed before anyone can add it.
+        in ORN, Rays or both, always through the wallet’s own prompt, and all of it goes to the app’s developer. Every
+        version is reviewed before anyone can add it.
       </p>
 
       <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -92,7 +93,7 @@ export default function AppsForDevelopersPage() {
       <section className="mt-12 space-y-4">
         <h2 className="text-xl font-semibold text-ink">Start from a working app</h2>
         <p className="max-w-[640px] text-sm leading-relaxed text-muted">
-          The starter is a small app that asks for a payment in Rays. Unzip it, load its folder in
+          The starter is a small app that sells the same thing for Rays or ORN. Unzip it, load its folder in
           Orien Wallet, and change it into yours. The same app is built into the wallet: in Developer Mode, the{' '}
           <b className="text-ink">In development</b> tab of Apps has <b className="text-ink">Try the demo app</b>.
         </p>
@@ -147,7 +148,7 @@ export default function AppsForDevelopersPage() {
           opens. A game whose best score is the lowest (a time) adds{' '}
           <code>&quot;leaderboard&quot;: {'{'} &quot;lowerIsBetter&quot;: true {'}'}</code>, and{' '}
           <code>&quot;most&quot;</code> there caps what a score can be. An app that needs a recent Orien Wallet (to take
-          Rays, say) adds <code>&quot;minWallet&quot;: &quot;2.9.7&quot;</code>: an older wallet offers to update
+          payments, say) adds <code>&quot;minWallet&quot;: &quot;2.9.7&quot;</code>: an older wallet offers to update
           itself instead of adding or opening the app.
         </p>
         <p className="text-sm leading-relaxed text-muted">
@@ -156,6 +157,35 @@ export default function AppsForDevelopersPage() {
           <b className="text-ink">Store page</b> under it. It shows the page as Discover will,
           and lists anything Discover would refuse.
         </p>
+      </section>
+
+      <section className="mt-10 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">Take ORN, Rays or both</h2>
+        <p className="max-w-[640px] text-sm leading-relaxed text-muted">
+          In Orien Wallet 2.9.7 and later your app can take either, or let people choose.{' '}
+          <b className="text-ink">Rays</b> are a tiny unit, made for small things: a hint, an extra life, 50 gems.{' '}
+          <b className="text-ink">ORN</b> is the coin, for bigger things: a full game, a month of a service. The wallet
+          asks the person each time. Check <code>window.orien.currencies</code> and offer only what it lists.
+        </p>
+        <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`const takes = (currency) => Boolean(window.orien?.currencies?.includes(currency))
+raysButton.hidden = !takes("RAYS") // "25 Rays"
+ornButton.hidden = !takes("ORN")   // "2.5 ORN"`}</pre>
+      </section>
+
+      <section className="mt-10 space-y-4">
+        <h2 className="text-xl font-semibold text-ink">Take ORN</h2>
+        <p className="max-w-[640px] text-sm leading-relaxed text-muted">
+          ORN goes straight from the person’s wallet to the Orien address you choose, final within seconds. It is yours
+          to keep, send or sell. ORN paid while you test is real, in Developer Mode too: use small amounts, and receive
+          into another wallet of yours.
+        </p>
+        <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages", order: "order-1182" })
+// paid = { currency, from, to, amount, fee, seq, order, receipt }: from + seq name this payment exactly.
+// Your server asks orien.network/api/market/apps/<your-app-id>/payments/<from>/<seq>
+// for its receipt: your app's, for that order, final. Serve it once.
+
+// With a nonce from your server, the same approval also signs the person in:
+// paid then has { address, proof } too (permissions: "signIn" and "pay").`}</pre>
       </section>
 
       <section className="mt-10 space-y-4">
@@ -180,29 +210,13 @@ const payments = await window.orien.raysPayments()`}</pre>
       <section className="mt-10 space-y-4">
         <h2 className="text-xl font-semibold text-ink">Inside the wallet</h2>
         <p className="max-w-[640px] text-sm leading-relaxed text-muted">
-          Orien Wallet 2.0 and later doesn’t yet let apps sign people in with their wallet or take ORN, SOL or USDC. Check{' '}
-          <code>window.orien.currencies</code> and offer only what it lists.
+          Everything else your app can ask the wallet for. <code>signIn</code> on its own, and payments in SOL or USDC,
+          work only in Orien Wallet 1.x for now.
         </p>
         <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-4 text-xs leading-relaxed text-ink">{`if (window.orien?.inWallet) {
   // The language the person picked in the wallet, such as "en", "de" or "zh-TW"
   // (Orien Wallet 2.9.7 and later). When they pick another, "orien#languagechange" fires on window.
   document.documentElement.lang = window.orien.language || "en"
-
-  // Signs the person in: your server checks the proof.
-  const { address, proof } = await window.orien.signIn({ nonce })
-
-  // Asks them to pay: the wallet shows the amount and who gets it.
-  const paid = await window.orien.pay({ to: "64-character address", amount: "12.5", memo: "10 messages", order: "order-1182" })
-  // paid = { from, to, amount, fee, seq, order, receipt }: from + seq name this payment exactly.
-  // Your server asks orien.network/api/market/apps/<your-app-id>/payments/<from>/<seq>
-  // for its receipt (Orien Wallet 1.12 and later): your app's, for that order, final. Serve it once.
-
-  // SOL or USDC, from the wallet's own Solana account, to your Solana address
-  // (Orien Wallet 1.11 and later: set "minWallet": "1.11.0", or check window.orien.currencies first).
-  if (window.orien.currencies?.includes("USDC")) {
-    const paid = await window.orien.pay({ currency: "USDC", to: "Solana address", amount: "4.99", memo: "order-1182" })
-    // paid = { currency, from, to, amount, fee, memo, signature, state }: check the signature on Solana.
-  }
 
   // Leaderboards: each player keeps their best score, under their Orien Network name.
   const posted = await window.orien.leaderboard.post(18450)

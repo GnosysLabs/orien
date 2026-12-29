@@ -61,6 +61,7 @@ pub mod supers;
 pub mod referrals;
 pub mod earn;
 pub mod envelopes;
+pub mod chat_search;
 pub mod room;
 pub mod room_bot;
 pub mod shout;

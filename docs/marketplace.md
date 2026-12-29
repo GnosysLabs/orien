@@ -256,6 +256,10 @@ sudo -u orien-market orien-market --db /var/lib/orien-market/market.db \
   --genesis /etc/orien-market/genesis.json recap count
 ```
 
+It starts from the checkpoints the explorer keeps beside the database, and
+stops if they aren't there: reading them all again would use up what each
+validator hands this server in a day.
+
 - `recap count` says how many members have a card, and how far back the
   mining records go;
 - `recap preview <member> /tmp/recap` saves one member's pictures to look at;

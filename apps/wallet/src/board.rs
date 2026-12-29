@@ -266,6 +266,12 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
         Err(ureq::Error::Status(404, _)) if path == "/me/referrals" && method == "GET" => {
             return Ok(json!({ "active": false, "open": false }));
         }
+        // A Market from before chats could be searched: the app reads back
+        // through the chat instead.
+        Err(ureq::Error::Status(404, _)) if method == "GET" && chat_search(path) => {
+            return Ok(json!({ "unsupported": true }));
+        }
+        Err(ureq::Error::Status(404 | 405, _)) if path == "/rigs/remove" => return Ok(json!({})),
         Err(ureq::Error::Status(401, _)) => {
             if saved.cookie.take().is_some() {
                 let _ = save(dir, &saved);
@@ -288,6 +294,12 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
         save(dir, &saved).map_err(Failed::Said)?;
     }
     response.into_json().map_err(|_| Failed::Said("The swap board sent an answer this app can't read.".into()))
+}
+
+/// Whether `path` searches the group chat or a private group.
+fn chat_search(path: &str) -> bool {
+    let page = path.split('?').next().unwrap_or_default();
+    page == "/room/search" || (page.starts_with("/groups/") && page.ends_with("/search"))
 }
 
 fn capital(text: &str) -> String {
@@ -785,6 +797,15 @@ pub fn rig_rename(dir: &Path, id: &str, name: &str) -> Result<(), String> {
 pub fn rig_remove(dir: &Path, id: &str) -> Result<(), String> {
     call(dir, "DELETE", &format!("/rigs/{id}"), None)?;
     Ok(())
+}
+
+/// Takes every offline rig of `ids` off the list at once, and gives the ids
+/// that went. None from a Market that can only take them one by one.
+pub fn rigs_remove(dir: &Path, ids: &[String]) -> Result<Option<Vec<String>>, String> {
+    match call(dir, "POST", "/rigs/remove", Some(json!({ "ids": ids }))) {
+        Ok(answer) => Ok(serde_json::from_value(answer["removed"].clone()).ok()),
+        Err(failed) => Err(failed.into()),
+    }
 }
 
 /// This app's own line in Your rigs: how it's mining now, as this device.

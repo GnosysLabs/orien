@@ -19,7 +19,7 @@ use axum::{Json, Router};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 use tokio::sync::broadcast;
@@ -532,6 +532,29 @@ impl Live {
         Ok(list)
     }
 
+    /// Takes those of `ids` off the account that are paired rigs, offline
+    /// after at least one report, all at once. One that came back since the
+    /// list was read stays. Gives the ids that went.
+    pub fn remove_offline(&self, store: &Store, account: i64, ids: &[String]) -> Result<Vec<String>> {
+        ensure!(ids.len() <= MOST_RIGS as usize, "that's more rigs than an account can have");
+        let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let gone: Vec<String> = self
+            .list(store, account)?
+            .into_iter()
+            .filter(|rig| rig.kind == "rig" && !rig.online && rig.last_seen > 0 && wanted.contains(rig.id.as_str()))
+            .map(|rig| rig.id)
+            .collect();
+        let saving = store.db.unchecked_transaction()?;
+        for id in &gone {
+            store.remove_rig(account, id)?;
+        }
+        saving.commit()?;
+        for id in &gone {
+            self.removed(account, id);
+        }
+        Ok(gone)
+    }
+
     /// An app's computer tag, said when it lists its machines.
     fn tag_app(&self, store: &Store, account: i64, device: &str, machine: &str) -> Result<()> {
         let id: Option<String> = store
@@ -672,6 +695,17 @@ async fn remove(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
+#[derive(Deserialize)]
+struct RemoveMany {
+    ids: Vec<String>,
+}
+
+async fn remove_many(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<RemoveMany>) -> Answer {
+    let account = app.signed_in(&headers)?;
+    let removed = LIVE.remove_offline(&app.store(), account, &request.ids).map_err(refused)?;
+    Ok(Json(json!({ "removed": removed })).into_response())
+}
+
 /// The account's machines as they change, the moment they do: one line of
 /// JSON an event, `{"rig": …}` or `{"removed": id}`, and a comment every 15
 /// seconds to keep the line open.
@@ -708,6 +742,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/rigs/report", post(report))
         .route("/api/market/rigs/app", post(report_app))
         .route("/api/market/rigs/live", get(live))
+        .route("/api/market/rigs/remove", post(remove_many))
         .route("/api/market/rigs/{id}", delete(remove).put(rename))
 }
 
@@ -757,6 +792,37 @@ mod tests {
         store.remove_rig(maya, &id).unwrap();
         assert!(store.rigs(maya).unwrap().is_empty());
         assert!(store.rig_report(&id, &newer, &report(1.0)).is_err(), "a removed rig can't report");
+    }
+
+    #[test]
+    fn offline_rigs_go_together_and_the_rest_stay() {
+        let store = Store::in_memory().unwrap();
+        let maya = store.create_account("Maya", "maya").unwrap().id;
+        let sam = store.create_account("Sam", "sam").unwrap().id;
+        let live = Live { rigs: Mutex::default(), apps: Mutex::default(), tx: broadcast::channel(16).0 };
+        let rig = |account: i64, name: &str, ago: u64| {
+            let code = store.rig_code(account, false).unwrap();
+            let id = store.join_rig(&code, name).unwrap().0;
+            store.db.execute("UPDATE rigs SET last_seen = ?2 WHERE id = ?1", params![id, if ago == 0 { 0 } else { now() - ago }]).unwrap();
+            id
+        };
+        let (one, two) = (rig(maya, "one", 600), rig(maya, "two", 60));
+        let (unasked, back, new, other) = (rig(maya, "three", 600), rig(maya, "back", 1), rig(maya, "new", 0), rig(sam, "sam's", 600));
+        let app = store.app_report(maya, "device-a", &Report { name: "MacBook".into(), ..report(1.0) }).unwrap();
+        store.db.execute("UPDATE rigs SET last_seen = 5 WHERE id = ?1", [&app]).unwrap();
+        let ids = [&one, &two, &one, &back, &new, &other, &app].map(String::clone);
+        let mut gone = live.remove_offline(&store, maya, &ids).unwrap();
+        gone.sort();
+        let mut expected = vec![one, two];
+        expected.sort();
+        assert_eq!(gone, expected);
+        let mut left: Vec<String> = store.rigs(maya).unwrap().into_iter().map(|r| r.id).collect();
+        left.sort();
+        let mut expected = vec![unasked, back, new, app];
+        expected.sort();
+        assert_eq!(left, expected);
+        assert_eq!(store.rigs(sam).unwrap().len(), 1, "Sam's rig isn't Maya's to remove");
+        assert!(live.remove_offline(&store, maya, &vec![String::new(); MOST_RIGS as usize + 1]).is_err());
     }
 
     #[test]

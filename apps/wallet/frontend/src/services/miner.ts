@@ -69,6 +69,8 @@ export interface Miner {
   command(action: MinerAction): Promise<MinerView>;
   list?(pairing: boolean): Promise<Fleet>;
   edit?(viewer: number, change: RigEdit): Promise<void>;
+  /** Removes those of `ids` that are offline paired rigs. `more` asks for another round with the rest. */
+  clear?(viewer: number, ids: string[]): Promise<{ removed: string[]; more: boolean }>;
   history?: Point[];
 }
 
@@ -129,6 +131,16 @@ export function lostRigs(failing: number | undefined, now: number) {
 }
 
 const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
+
+export const systems: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone' };
+
+/** Whether every word of the search is in the rig's name, state or system. Not its
+ *  version: a number is looked for in the names. */
+export function matchesRig(rig: Rig, query: string, state = '') {
+  const os = rig.system?.split('-')[0] ?? '';
+  const text = [rig.name, state, systems[os] ?? os, rig.kind === 'app' ? 'Orien Wallet' : ''].join('\n').toLowerCase();
+  return query.toLowerCase().split(/\s+/).every(word => text.includes(word));
+}
 
 /** Use the same offline status as the list. Exclude rigs waiting for their
  *  first report, this device and any machine also running Orien Wallet. */

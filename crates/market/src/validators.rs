@@ -512,7 +512,9 @@ impl Validators {
             anyhow::bail!("still checking the checkpoints: at epoch {followed} of {}", listed.epoch);
         }
         let total: u128 = members.iter().map(|member| member.stake as u128).sum();
-        let agreement = app.explorer().agreement(payments);
+        let Some(agreement) = app.explorer().agreement(payments) else {
+            anyhow::bail!("still reading the checkpoints");
+        };
         // Every hour's shares start over, so for a while they hold only a few
         // of the miners: the last full hour's are shown until then.
         let fresh = payments.miners_report(listed.epoch);

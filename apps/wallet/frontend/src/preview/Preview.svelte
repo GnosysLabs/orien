@@ -6,8 +6,8 @@
   import PasswordPrompt, { type Prompt, type PromptHost } from '../desktop/PasswordPrompt.svelte';
   import AiAsk from '../desktop/AiAsk.svelte';
   import AiProgress from '../desktop/AiProgress.svelte';
-  import RaysPay from '../desktop/RaysPay.svelte';
-  import { sampleRaysPay } from './raysPay.ts';
+  import AppPay from '../desktop/AppPay.svelte';
+  import { samplePay } from './appPay.ts';
   import appIcon from '../../../miniapp-demo/icon.png?inline';
   import { provideAi } from '../services/ai.ts';
   import { sampleAi, sampleAsk, samplePrices } from './ai.ts';
@@ -66,8 +66,8 @@
   provideAi(sampleAi(query.get('ai')));
   let progress = $state<AiProgress>();
   const question = sampleAsk(query.get('ask'), query);
-  // ?pay=enough|test|short|today (preview/raysPay.ts).
-  const paying = sampleRaysPay(query.get('pay'), appIcon);
+  // ?pay=enough|test|short|today|orn|… (preview/appPay.ts).
+  const paying = samplePay(query.get('pay'), appIcon);
   // ?battle=map|fight|won opens the Orienverse and its adventure (preview/battle.ts says what each shows).
   if (new URLSearchParams(location.search).has('battle')) onMount(() => {
     let tries = 0;
@@ -103,7 +103,7 @@
   {#snippet banner(_busy?: boolean, _wide?: boolean, beside?: Snippet)}
     {#if demo}<PasswordPrompt host={demo}/>{/if}
     {#if question}<AiAsk host={question} prices={samplePrices(query.get('price'))} allowed={() => progress?.look()}/><AiProgress bind:this={progress} host={question}/>{/if}
-    {#if paying}<RaysPay host={paying}/>{/if}
+    {#if paying}<AppPay host={paying}/>{/if}
     {@render beside?.()}
     <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
       options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>

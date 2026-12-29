@@ -265,7 +265,7 @@
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
           <div><small>{t('Staked now')}</small><b>{whole(crew.staked)}<span>ORN</span></b><span class="pills"><em>{t('Stakers')} {stakers}</em><em>{validators(crew.validators)}</em></span></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
-          <div><small>{t('Newcomers who returned')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
+          <div><small>{t('Goals completed, all time')}</small><b>{crew.goals_total ?? '—'}</b>{#if !crew.next_level}<em>{t('Top level')}</em>{:else if crew.next_level.left !== undefined}<em>{format('{0} more for Level {1}', crew.next_level.left, crew.next_level.level)}</em>{/if}</div>
           <div class="rays"><small>{t('Your Rays this week')}</small><b><Ray size={18}/>{page.rays_week}</b></div>
         </section>
         <section class="goals">
@@ -273,6 +273,10 @@
             <h3>{t('This week’s goals')}<small>{t('Repeat every week')}</small></h3>
             <small><Refresh size={13}/>{format('Resets {0} · {1}', local(page.week.ends), until(page.week.ends, now, format))}</small>
           </div>
+          {#if crew.next_level?.left !== undefined}
+            <p class="note">{t('Every weekly goal your crew completes counts toward its level. The total never resets.')}<br>
+              <strong>{format('Goals left until Level {0}: {1}', crew.next_level.level, crew.next_level.left)}{' · '}{format('{0} seats', crew.next_level.seats)}{#if crew.next_level.level === 2}{' · '}{t('Crew tag')}{:else if crew.next_level.level === 4}{' · '}{t('Animated banner')}{/if}</strong></p>
+          {/if}
           {#each page.goals ?? [] as g (g.goal)}
             {@const Icon = icons[g.goal]}
             {@const small = crew.members < 3 && g.goal !== 'recruit'}
@@ -341,7 +345,7 @@
             </div>
           {/each}
           <p class="note">{t('Mine 3 hours or keep 100 ORN staked all week to qualify. For new members, stake counts from joining. Join before a goal is met to earn its Rays.')}</p>
-          <p class="note">{format('Up to {0} Rays a week including invites. Newcomers who qualify again next week unlock more seats.', page.weekly_cap)}</p>
+          <p class="note">{format('Up to {0} Rays a week including invites. Every completed goal helps the crew level up and open more seats.', page.weekly_cap)}</p>
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
@@ -417,7 +421,7 @@
               <span><b>{t('Public')}</b><small>{t('Listed here. Anyone signed in can press Join while there are seats.')}</small></span></button>
             <button type="button" class="choice" class:on={!open} onclick={() => open = false}><Lock size={15}/>
               <span><b>{t('Private')}</b><small>{t('Not listed. People join only with a member’s invite link.')}</small></span></button>
-            <p class="note">{t('Only new accounts joining by invite count toward Welcome new members. They unlock seats by returning the following week.')}</p>
+            <p class="note">{t('Only new accounts joining by invite count toward Welcome new members.')}</p>
             {#if page?.reason}<p class="note warn">{tr(page.reason)}</p>{/if}
             <button class="action primary wide" type="submit" disabled={busy || !name.trim() || page?.can_start === false}><Flag size={15}/>{t('Start crew')}</button>
           </form>
@@ -582,6 +586,7 @@
   .paid { color: #7fe0b5; }
   .note { padding: 0 var(--pad) 14px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
   .goals .note:first-of-type { padding-top: 4px; }
+  .note strong { color: var(--ink); font-weight: 600; }
   .members { border-bottom: 0; }
   .row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 1.2fr) 80px 96px 90px; align-items: center; gap: 16px; padding: 12px var(--pad); border-top: 1px solid var(--divider); }
   .row.labels { color: var(--dim); font-size: 12.5px; padding-top: 10px; padding-bottom: 10px; }

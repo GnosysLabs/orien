@@ -201,12 +201,8 @@ impl Store {
                 self.crew_goal_met(crew, week, item.goal, at)?;
             }
         }
-        let mut raised = false;
         for account in &state.retained {
-            raised |= self.db.execute("INSERT OR IGNORE INTO crew_retained(account,crew,week) VALUES (?1,?2,?3)", params![account, crew, week])? > 0;
-        }
-        if raised {
-            self.crew_level_up(crew)?;
+            self.db.execute("INSERT OR IGNORE INTO crew_retained(account,crew,week) VALUES (?1,?2,?3)", params![account, crew, week])?;
         }
         let mut query = self.db.prepare("SELECT goal,met FROM crew_goals WHERE crew=?1 AND week=?2 ORDER BY goal")?;
         for row in query.query_map(params![crew, week], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u64>(1)?)))? {

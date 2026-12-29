@@ -124,9 +124,9 @@ nowhere else. Three things bring back an older record, or none: a server
 put back from a backup, a data folder copied before its validator had
 stopped, and a key file started with an empty folder. A validator that
 trusted such a record would use the same keys again and forget its votes,
-and reusing a key costs the stake.
+and reusing a key costs part of the stake, or a launch seat its place.
 
-So from the release after 1.13.4, a validator does not go by its own record
+So from orien 1.13.6 on, a validator does not go by its own record
 alone:
 
 1. **It asks before it signs.** Each time it starts, it asks the other
@@ -142,7 +142,9 @@ alone:
    stake, its commission and the coins behind it stay as they are, and a
    launch seat keeps its seat. It misses the pay of about one checkpoint.
    The others must be able to reach it at its usual address for this, as for
-   any checkpoint.
+   any checkpoint. A restart in the meantime does not start the wait again.
+
+It goes on asking for as long as it runs.
 
 ### When it cannot recover by itself
 
@@ -173,6 +175,12 @@ A stake order names the validator for all of the account's stake, not only
 for the coins it adds. So any amount will do, and the address can stay the
 same. At the next checkpoint the new key takes the old one's place, with
 the whole stake, the commission and the coins others have behind it.
+
+That also settles it for the old server. From that checkpoint on its key is
+not in the list, so nothing it signs counts, whoever starts it again. If it
+comes back before, it announces no key of its own once the stake names
+another. After the checkpoint, look for the new address in `orien status`.
+If it is not there, send the same stake order once more.
 
 A launch seat is named in the genesis file and not by a stake, so it has no
 such way back: see "A seat that cannot come back" below.

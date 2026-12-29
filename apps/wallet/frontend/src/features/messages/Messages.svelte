@@ -9,6 +9,7 @@
   import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
+  import { Asking } from './asking.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
     translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
   import { around, leftOff, reaches } from './leftOff.ts';
@@ -154,7 +155,15 @@
   const clearRobots = setupRobots();
   const pictures = new Map<string, Promise<string>>();
   const cache = new Map<string, Thread>();
-  const attempted = new Map<string, number>();
+  const asking = new Asking();
+  // Counts finished requests, and turns that came for messages still open:
+  // each time, what is left is asked for.
+  let answers = $state(0);
+  function askAgain(keys: [string, number][]) {
+    ++answers;
+    const wait = asking.wait(keys.map(([key]) => key));
+    if (wait !== undefined) setTimeout(() => { if (!disposed) ++answers; }, wait);
+  }
   const previews: (() => Promise<void>)[] = [];
   let translatingPreviews = false;
   function picture(name: string) {
@@ -185,7 +194,7 @@
     translating = syncingRead = false;
     serverRead = 0;
     translations = {};
-    attempted.clear(); previews.length = 0;
+    asking.clear(); previews.length = 0;
     pictures.clear();
     cache.clear();
     clearRobots();
@@ -324,6 +333,7 @@
   // Translate message IDs, never drafts. A failed translation leaves the original visible.
   $effect(() => {
     if (!translating || !inbox) return;
+    void answers;
     const lang = settings.language;
     const tasks: [Chat, Iterable<TranslationSource>][] = [];
     if (active && page) tasks.push([active.chat, sources.values()]);
@@ -340,19 +350,22 @@
         for (const m of messages) {
           if (!canTranslate(m)) continue;
           const k = translationKey(chat, m, lang);
-          if (k in translations || Date.now() - (attempted.get(k) ?? 0) <= 60_000) continue;
+          if (k in translations || !asking.due(k)) continue;
           pending.push(m);
           if (pending.length === 25) break;
         }
         if (!pending.length) continue;
         async function translate() {
           if (!current()) return;
-          for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
-          try {
-            const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang });
-            if (!current()) return;
-            for (const m of pending) translations[translationKey(chat, m, lang)] = result.translations[m.id] ?? null;
-          } catch { /* Either participant can turn off translation. */ }
+          const keys = pending.map((m): [string, number] => [translationKey(chat, m, lang), m.id]);
+          asking.sent(keys.map(([k]) => k));
+          // No answer: either participant can turn off translation, or it failed.
+          const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang }).catch(() => undefined);
+          if (disposed || session !== version) return;
+          const said = asking.answered(keys, result?.translations);
+          if (!current()) return;
+          for (const [k, words] of said) translations[k] = words;
+          askAgain(keys);
         }
         if (chatKey(chat) === key) void translate();
         else previews.push(translate);
@@ -388,18 +401,24 @@
   const spoken = (post: number) => translating ? translations[postKey(post)] : undefined;
   $effect(() => {
     if (!translating || !cards || !page) return;
+    void answers;
     const lang = settings.language;
     const shared = [...page.messages.map(m => m.post), ...linkedIds(page.messages).map(id => linked[id])]
       .flatMap(post => post && !post.gone && (post.kind ?? 'post') === 'post' && post.body && !(drawable(post.meme) && !typed(post.meme, lang)) ? post.id : []);
     untrack(() => {
       const version = session;
-      const ids = [...new Set(shared)].filter(id => !(postKey(id) in translations) && Date.now() - (attempted.get(postKey(id)) ?? 0) > 60_000).slice(-40);
+      const ids = [...new Set(shared)].filter(id => !(postKey(id) in translations) && asking.due(postKey(id))).slice(-40);
       if (!ids.length) return;
-      for (const id of ids) attempted.set(postKey(id), Date.now());
-      void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).then(result => {
-        if (disposed || session !== version || !translating) return;
-        for (const id of ids) translations[['post', id, lang].join('/')] = result.translations[id] ?? null;
-      }).catch(() => { /* It stays as written. */ });
+      const keys = ids.map((id): [string, number] => [postKey(id), id]);
+      asking.sent(keys.map(([k]) => k));
+      // No answer: it stays as written until the next try.
+      void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).catch(() => undefined).then(result => {
+        if (disposed || session !== version) return;
+        const said = asking.answered(keys, result?.translations);
+        if (!translating) return;
+        for (const [k, words] of said) translations[k] = words;
+        askAgain(keys);
+      });
     });
   });
 
@@ -408,7 +427,7 @@
     try {
       if (viewer) await act({ kind: 'preference', on });
       translating = on;
-      if (!on) { translations = {}; attempted.clear(); previews.length = 0; }
+      if (!on) { translations = {}; asking.clear(); previews.length = 0; }
     } catch (error) { if (!expired(error)) issue = problem(error); }
   }
 
@@ -464,8 +483,11 @@
   // The group chat where the reader left off. Far back, only that stretch is
   // loaded, and it reads on from there (onward) until it meets the newest.
   async function catchUp() {
-    if (!client || key !== 'room' || !page || left == null || reaches(page, left)) return;
-    const id = ++threadVersion, mark = left;
+    if (left != null) await stretch(left);
+  }
+  async function stretch(mark: number) {
+    if (!client || key !== 'room' || !page || reaches(page, mark)) return;
+    const id = ++threadVersion;
     loading = true;
     loadingOlder = false;
     try {
@@ -474,6 +496,35 @@
         client.thread(viewer, chat, undefined, { after: mark, changes: page.version ?? 0 })]);
       if (id !== threadVersion || disposed) throw 'locked';
       page = around(page, upto, after);
+      cache.set(key, page);
+    } catch (error) {
+      if (id === threadVersion) expired(error);
+      throw error;
+    } finally { if (id === threadVersion) loading = false; }
+  }
+  /** Loads the chat back to `target`, a message a search found or one answered long ago. */
+  async function reach(target: number) {
+    if (!client || !selected || !page || page.messages.some(m => m.id === target)) return;
+    if (key === 'room') {
+      // Newer than an older stretch: back at the newest messages first.
+      if (page.ahead && target > (page.messages.at(-1)?.id ?? 0)) newest();
+      return stretch(target);
+    }
+    if (selected.chat.kind !== 'group') return;
+    const id = ++threadVersion, chat = selected.chat;
+    loading = true;
+    loadingOlder = false;
+    try {
+      let past: Message[] = [], more = page.more, before = page.messages[0]?.id;
+      for (let pages = 0; pages < 200 && more && before && before > target; ++pages) {
+        const next = await client.thread(viewer, chat, before);
+        if (id !== threadVersion || disposed) throw 'locked';
+        const older = next.messages.filter(m => m.id < before!);
+        past = [...older, ...past];
+        more = older.length > 0 && next.more;
+        before = older[0]?.id;
+      }
+      page = { ...page, more, messages: [...past, ...page.messages] };
       cache.set(key, page);
     } catch (error) {
       if (id === threadVersion) expired(error);
@@ -599,7 +650,7 @@
         seen = {};
         choose();
         translations = {};
-        attempted.clear(); previews.length = 0;
+        asking.clear(); previews.length = 0;
         cache.clear();
       }
       mailbox.account(next.me);
@@ -899,7 +950,7 @@
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}
             left={key === 'room' ? left : undefined} {found} seenLeft={() => found = true} dismiss={() => { left = undefined; mailbox.keep(); }}
-            {catchUp} {onward} {newest} keep={id => mailbox.keep(id)}
+            {catchUp} {reach} {onward} {newest} keep={id => mailbox.keep(id)}
             outgoing={sending} {retry} {discard}/>
         {/key}
       {:else if !narrow || selected}
