@@ -375,6 +375,7 @@
       command: action => network('miner', { action, owner: profile?.overview.address }),
       list: pairing => network('rigs', { action: { kind: 'list', pairing } }),
       edit: (viewer, change) => network('rigs', { action: { ...change, viewer } }),
+      clear: (viewer, ids) => network('rigs', { action: { kind: 'clear', viewer, ids } }),
     },
     payments: {
       transfers: {

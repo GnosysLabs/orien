@@ -3,11 +3,13 @@
   import Monitor from '@lucide/svelte/icons/monitor';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import Search from '@lucide/svelte/icons/search';
   import Trash from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
   import CopyButton from '../../components/CopyButton.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { dateTime, hashrate } from '../../services/explorer.ts';
-  import { unusedRigs, validCode, type Rig, type RigEdit } from '../../services/miner.ts';
+  import { matchesRig, systems, unusedRigs, validCode, type Rig, type RigEdit } from '../../services/miner.ts';
   import type { MiningSession } from './session.svelte.ts';
   import { phone } from '../../platform.ts';
 
@@ -23,9 +25,16 @@
   let input = $state<HTMLInputElement>();
   let confirm = $state<'rotate' | 'remove'>();
   let failed = $state(false);
-  const systems: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone' };
   const editable = $derived(!!miner.client.edit && !miner.rigError && !miner.editing);
-  const unused = $derived(fleet ? unusedRigs(fleet) : []);
+  let query = $state('');
+  let searchInput = $state<HTMLInputElement>();
+  const term = $derived(query.trim());
+  const status = (rig: Rig) => t(rig.mining ? 'Mining' : rig.online ? 'Not mining' : rig.last_seen ? 'Offline' : 'Waiting for its first report');
+  const found = (rig: Rig) => !term || matchesRig(rig, term, status(rig));
+  // The one being renamed stays in sight whatever is searched for.
+  const shown = $derived(miner.rows.filter(r => r.id === editId || found(r)));
+  /** Only the ones in sight: a search narrows what the button removes. */
+  const unused = $derived(fleet ? unusedRigs(fleet).filter(found) : []);
   /** The unused rigs being asked about: what was shown is what goes. */
   let clearing = $state.raw<Rig[]>();
   const rate = (rig: Rig) => net && rig.mining && fleet ? rig.tries_per_second / net * fleet.wanted : 0;
@@ -55,6 +64,7 @@
   export function back() {
     if (miner.editing) return true;
     if (confirm || editId || clearing) { clear(); return true; }
+    if (query) { query = ''; return true; }
     if (adding) { toggleSetup(); return true; }
     return false;
   }
@@ -145,7 +155,7 @@
       </section>
     {/if}
     {#if miner.clearing}
-      <div class="unused" role="status"><strong class="progress">{format('Removing… {0} of {1}', miner.clearing.done + 1, miner.clearing.of)}</strong></div>
+      <div class="unused" role="status"><strong class="progress">{format('Removing… {0} of {1}', miner.clearing.done, miner.clearing.of)}</strong></div>
     {:else if clearing}
       <div class="unused" role="alert">
         <div>
@@ -161,8 +171,16 @@
     {:else if unused.length}
       <div class="tidy"><button class="action" disabled={!editable} onclick={() => { clear(); clearing = unused; }}><Trash size={14}/>{t('Remove offline rigs')} · {unused.length}</button></div>
     {/if}
+    {#if miner.rows.length > 1 || query}
+      <div class="search">
+        <Search size={14}/>
+        <input bind:this={searchInput} bind:value={query} aria-label={t('Search')} placeholder={t('Search')} maxlength="100" autocomplete="off" spellcheck="false"/>
+        {#if term}<span role="status">{shown.length}</span>{/if}
+        {#if query}<button class="icon" aria-label={t('Clear')} onclick={() => { query = ''; searchInput?.focus(); }}><X size={13}/></button>{/if}
+      </div>
+    {/if}
     <div class="fleet"><div class="machines">
-    {#each miner.rows as rig (rig.id)}
+    {#each shown as rig (rig.id)}
       {@const os = rig.system?.split('-')[0]}
       {@const perHour = rate(rig)}
       <div class="machine">
@@ -209,7 +227,7 @@
         {/if}
       </div>
     {:else}
-      <div class="empty">{miner.missingLocal ? t('Waiting for its first report') : t('No machines yet. Mine in Orien Wallet while signed in, or add a rig.')}</div>
+      <div class="empty">{term && miner.rows.length ? t('No results') : miner.missingLocal ? t('Waiting for its first report') : t('No machines yet. Mine in Orien Wallet while signed in, or add a rig.')}</div>
     {/each}
     </div></div>
     <p class="note">{t('Each machine’s rewards go to the address it mines for, at every checkpoint.')}</p>
@@ -232,6 +250,10 @@
   .pair b { color: var(--ink); font: 550 20px ui-monospace, Menlo, monospace; letter-spacing: .1em; margin-right: auto; }
   .command { justify-content: space-between; margin: 10px 0 12px; background: var(--background); padding: 10px 10px 10px 14px; border-radius: 8px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
+  .search { display: flex; align-items: center; gap: 9px; min-height: 36px; margin-bottom: 14px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--rail); border: 1px solid var(--stroke); color: var(--dim); font-size: 12.5px; }
+  .search input { flex: 1; min-width: 0; width: auto; padding: 0; border: 0; color: var(--ink); }
+  .search:focus-within { border-color: var(--dim); }
+  .search input:focus-visible { outline: none; }
   .tidy { display: flex; justify-content: flex-end; margin-bottom: 14px; }
   .unused { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--rail); border: 1px solid var(--stroke); }
   .unused > div:first-child { flex: 1 1 340px; min-width: 0; }
@@ -275,6 +297,8 @@
   :global(.phone) .head > div { display: contents; }
   :global(.phone) .head h2 { grid-area: 1 / 1; margin: 0; }
   :global(.phone) .head button { grid-area: 1 / 2; }
+  :global(.phone) .search { min-height: 44px; }
+  :global(.phone) .search input { font-size: 1rem; }
   :global(.phone) .machine { align-items: flex-start; min-height: 0; padding-block: 11px; gap: 12px; }
   :global(.phone) .machine i { width: 8px; height: 8px; margin-top: 10px; }
   :global(.phone) .name { height: 28px; gap: 2px; min-width: 0; }

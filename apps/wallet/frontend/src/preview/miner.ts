@@ -101,5 +101,11 @@ export function sampleMiner(owner: () => string, empty: boolean, waiting: boolea
       else if (rig.kind !== 'app' || !rig.online) rigs.splice(rigs.indexOf(rig), 1);
       else throw 'refused';
     },
+    async clear(viewer, ids) {
+      if (viewer !== 1) throw 'account-changed';
+      const removed = rigs.filter(r => r.kind === 'rig' && !r.online && ids.includes(r.id)).map(r => r.id);
+      for (const id of removed) rigs.splice(rigs.findIndex(r => r.id === id), 1);
+      return { removed, more: false };
+    },
   };
 }

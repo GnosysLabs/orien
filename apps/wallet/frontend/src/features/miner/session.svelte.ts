@@ -2,8 +2,8 @@ import { phone } from '../../platform.ts';
 import { checkFleet, checkView, lostRigs, machines, record, speed, unusedRigs, validThreads,
   type Fleet, type Miner, type MinerAction, type MinerView, type Point, type RigEdit } from '../../services/miner.ts';
 
-/** Between two removals, in milliseconds. */
-const CLEAR_GAP = 450;
+/** Between two rounds of removals, in milliseconds. Only a Market that can't take them all at once needs more than one. */
+const CLEAR_GAP = 1200;
 
 // Owned by the unlocked workspace, not by a tab. Navigating away keeps
 // sampling, but lock/switch retires all outstanding responses and timers.
@@ -169,36 +169,33 @@ export class MiningSession {
     }
   }
 
-  /** Removes those of `ids` that are still unused, one by one. */
+  /** Removes those of `ids` that are still unused, all at once where the Market can. */
   async clear(ids: string[]) {
-    const { edit, list } = this.client;
-    if (this.disposed || this.editing || !edit || !list || !this.fleet) return false;
+    const { clear, list } = this.client;
+    if (this.disposed || this.editing || !clear || !list || !this.fleet) return false;
     const viewer = this.fleet.viewer;
     this.editing = true;
     ++this.rigSerial;
     this.listing = false;
     try {
-      // One may have started again while the question was open.
-      const fresh = checkFleet(await list.call(this.client, false));
-      if (fresh.viewer !== viewer) throw 'account-changed';
-      const going = unusedRigs(fresh).filter(r => ids.includes(r.id));
-      for (const [done, rig] of going.entries()) {
+      let done = 0;
+      this.clearing = { done, of: ids.length };
+      for (;;) {
+        // One may have started again while the question was open, or since the last round.
+        const fresh = checkFleet(await list.call(this.client, false));
+        if (fresh.viewer !== viewer) throw 'account-changed';
+        const going = unusedRigs(fresh).filter(r => ids.includes(r.id)).map(r => r.id);
+        if (!going.length) break;
         if (this.disposed) return false;
-        this.clearing = { done, of: going.length };
-        // A long batch can span multiple reports. Recheck before each removal.
-        if (done) {
-          await new Promise(resolve => setTimeout(resolve, CLEAR_GAP));
-          const latest = checkFleet(await list.call(this.client, false));
-          if (latest.viewer !== viewer) throw 'account-changed';
-          if (!unusedRigs(latest).some(r => r.id === rig.id)) continue;
-        }
+        this.clearing = { done, of: done + going.length };
+        const { removed, more } = await clear.call(this.client, viewer, going);
+        done += removed.length;
+        this.clearing = { done, of: this.clearing.of };
+        if (this.fleet) this.fleet = { ...this.fleet, rigs: this.fleet.rigs.filter(r => !removed.includes(r.id)) };
+        if (!more) break;
+        if (!removed.length) throw 'unconfirmed';
+        await new Promise(resolve => setTimeout(resolve, CLEAR_GAP));
         if (this.disposed) return false;
-        try {
-          await edit.call(this.client, viewer, { kind: 'remove', id: rig.id });
-        } catch (error) {
-          if (error !== 'not-found') throw error;
-        }
-        if (this.fleet) this.fleet = { ...this.fleet, rigs: this.fleet.rigs.filter(r => r.id !== rig.id) };
       }
       return true;
     } catch (error) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleMiner } from '../src/preview/miner.ts';
-import { checkFleet, checkView, estimate, lostRigs, machines, record, speed, unusedRigs, validCode, validThreads } from '../src/services/miner.ts';
+import { checkFleet, checkView, estimate, lostRigs, machines, record, speed, matchesRig, unusedRigs, validCode, validThreads } from '../src/services/miner.ts';
 
 test('start is explicit, tuning stays put and a wallet switch cannot redirect a job', async () => {
   let now = 0;
@@ -127,6 +127,19 @@ test('separately paired miners on cloned hosts keep both speeds and go offline i
   const later = machines({ ...fleet, rigs: [second, { ...first, online: false }, app] }, undefined, now);
   assert.deepEqual(later.map(r => r.tries_per_second), [0, 80680]);
   assert.equal(machines({ ...fleet, rigs: [first, { ...second, name: first.name }] }, undefined, now).length, 2);
+});
+
+test('searching rigs takes every word, in any order, from the name, state and system', () => {
+  const rig = { id: 'a', name: 'Golem 9950X 12', kind: 'rig' as const, system: 'linux-x86_64', version: '1.13.4',
+    mining: false, online: false, threads: 0, last_seen: 5, tries_per_second: 0 };
+  for (const query of ['golem', '9950x golem', 'GOL 12', 'offline golem', 'linux']) assert(matchesRig(rig, query, 'Offline'), query);
+  for (const query of ['clore', 'golem 13', 'golem mining', 'mac']) assert(!matchesRig(rig, query, 'Offline'), query);
+});
+
+test('offline rigs are cleared together and online ones stay', async () => {
+  const miner = sampleMiner(() => 'sample', true, false);
+  assert.deepEqual(await miner.clear!(1, ['rig', 'local', 'other']), { removed: [], more: false });
+  await assert.rejects(miner.clear!(2, []));
 });
 
 test('cleanup includes recently offline paired rigs and protects wallet devices and new pairings', () => {

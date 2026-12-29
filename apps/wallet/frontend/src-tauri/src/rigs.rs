@@ -38,7 +38,17 @@ pub enum Action {
         viewer: u64,
         id: String,
     },
+    /// Every one of `ids` that is a paired rig and offline.
+    Clear {
+        viewer: u64,
+        ids: Vec<String>,
+    },
 }
+
+/// The most rigs an account can have, and so the most to remove at once.
+const MOST: usize = 200;
+/// Removed at the same time where the Market can't take the whole list.
+const TOGETHER: usize = 8;
 
 fn valid_id(id: &str) -> bool {
     id.len() == 16 && id.bytes().all(|c| c.is_ascii_hexdigit())
@@ -77,6 +87,58 @@ fn list(app: &AppHandle, network: &Network) -> Result<Value> {
     network.get(&format!("rigs?device={}{machine}", device(app)?))
 }
 
+/// Those of `ids` that may go, from the list the Market just gave.
+fn offline(answer: &Value, ids: &[String]) -> Vec<String> {
+    let rows = answer["rigs"].as_array().map(Vec::as_slice).unwrap_or_default();
+    rows.iter()
+        .filter(|row| {
+            row["kind"] == "rig" && row["online"] == false && row["id"] != answer["this"]
+                && row["last_seen"].as_f64().is_some_and(|at| at > 0.0)
+        })
+        .filter_map(|row| row["id"].as_str())
+        .filter(|id| ids.iter().any(|asked| asked == id))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Gives the ids that went and whether to ask again for more: a Market with
+/// the batch route takes them all at once, an older one a few at a time.
+fn clear(app: &AppHandle, generation: u64, network: &Network, viewer: u64, ids: &[String]) -> Result<Value> {
+    if ids.len() > MOST || !ids.iter().all(|id| valid_id(id)) {
+        return Err("invalid");
+    }
+    network.require(Some(viewer))?;
+    still_current(app, generation, network)?;
+    match network.request("POST", "rigs/remove").send_json(json!({ "ids": ids })) {
+        Err(ureq::Error::Status(404 | 405, _)) => {}
+        response => {
+            let answer = decode(response, true)?;
+            return Ok(json!({ "removed": answer["removed"], "more": false }));
+        }
+    }
+    let going = offline(&list(app, network)?, ids);
+    still_current(app, generation, network)?;
+    let now = &going[..going.len().min(TOGETHER)];
+    let results: Vec<Result<()>> = std::thread::scope(|scope| {
+        let calls: Vec<_> = now
+            .iter()
+            .map(|id| scope.spawn(move || {
+                match decode(network.request("DELETE", &format!("rigs/{id}")).call(), true) {
+                    Ok(_) | Err("not-found") => Ok(()),
+                    Err(error) => Err(error),
+                }
+            }))
+            .collect();
+        calls.into_iter().map(|call| call.join().unwrap_or(Err("unconfirmed"))).collect()
+    });
+    let removed: Vec<&String> = now.iter().zip(&results).filter(|(_, done)| done.is_ok()).map(|(id, _)| id).collect();
+    // What did go is reported, and the rest is asked for again. Nothing went: say why.
+    if removed.is_empty() && let Some(Err(error)) = results.into_iter().find(|done| done.is_err()) {
+        return Err(error);
+    }
+    Ok(json!({ "more": going.len() > removed.len(), "removed": removed }))
+}
+
 fn execute(app: &AppHandle, generation: u64, network: &Network, action: Action) -> Result<Value> {
     if !network.signed_in() {
         return Err("signed-out");
@@ -94,6 +156,7 @@ fn execute(app: &AppHandle, generation: u64, network: &Network, action: Action) 
             }
             return Ok(answer);
         }
+        Action::Clear { viewer, ids } => return clear(app, generation, network, viewer, &ids),
         Action::Rotate { viewer } => (viewer, "POST", "rigs/code".to_string(), Some(json!({}))),
         Action::Rename { viewer, id, name } if valid_id(&id) => {
             let name = name.trim();
@@ -257,6 +320,18 @@ pub fn watch(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_offline_paired_rigs_that_were_asked_about_can_go() {
+        let rig = |id: &str, kind: &str, online: bool, seen: u64| json!({ "id": id, "kind": kind, "online": online, "last_seen": seen });
+        let answer = json!({ "this": "me", "rigs": [
+            rig("old", "rig", false, 5), rig("unasked", "rig", false, 5), rig("back", "rig", true, 5),
+            rig("new", "rig", false, 0), rig("app", "app", false, 5), rig("me", "rig", false, 5),
+        ] });
+        let asked = ["old", "back", "new", "app", "me", "gone"].map(str::to_string);
+        assert_eq!(offline(&answer, &asked), ["old"]);
+        assert!(offline(&json!({}), &asked).is_empty());
+    }
+
     #[test]
     fn only_rig_identifiers_can_enter_a_route() {
         assert!(valid_id("0011223344556677"));
