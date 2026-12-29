@@ -360,6 +360,7 @@
       library: () => network('apps_request', { request: { kind: 'installed' } }),
       discover: () => network('apps_request', { request: { kind: 'discover' } }),
       artwork: path => network('apps_request', { request: { kind: 'artwork', path } }),
+      words: (lang, ids, about) => network('apps_request', { request: { kind: 'words', lang, ids, about: about ?? null } }),
       sync: () => network('apps_request', { request: { kind: 'sync' } }),
       reorder: ids => network('apps_request', { request: { kind: 'reorder', ids } }),
       folder: () => network('apps_request', { request: { kind: 'folder' } }),

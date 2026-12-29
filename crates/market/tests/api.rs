@@ -3025,6 +3025,63 @@ async fn orien_announcements_are_posted_by_announcers_and_read_by_everyone() {
 }
 
 #[tokio::test]
+async fn apps_in_discover_are_described_in_the_readers_language_and_again_after_an_edit() {
+    use orien_market::translate::Translator;
+    use std::io::Write;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let data = std::env::temp_dir().join(format!("orien-app-words-{}", std::process::id()));
+    let publish = |id: &str, version: &str, description: &str, about: &str| {
+        let mut picture = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(512, 512, image::Rgba([90, 200, 60, 255])).write_to(&mut picture, image::ImageFormat::Png).unwrap();
+        let manifest = json!({ "id": id, "name": "Tiny Tower", "version": version, "description": description, "about": about, "icon": "i.png", "screenshots": ["i.png"] });
+        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, bytes) in [("orien-app.json", manifest.to_string().into_bytes()), ("index.html", b"x".to_vec()), ("i.png", picture.into_inner())] {
+            out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            out.write_all(&bytes).unwrap();
+        }
+        let zipped = out.finish().unwrap().into_inner();
+        store_for_tests(&market.app, |store| orien_market::apps::publish(store, &data, &zipped).unwrap());
+    };
+    publish("tower", "1.0.0", "Build a tower.", "Stack floors.\nEarn Rays.");
+    publish("translate", "1.0.0", "same words", "");
+    let path = "/api/market/app-translations";
+    let ask = json!({ "lang": "es", "ids": ["tower", "translate", "missing"] });
+    let (status, answer) = market.ask("POST", path, None, Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["descriptions"], json!({ "tower": "[es] Build a tower.", "translate": null }));
+    assert_eq!(answer["about"], json!({}), "long texts only when asked for");
+    let (_, answer) = market.ask("POST", path, None, Some(json!({ "lang": "es", "about": "tower" }))).await;
+    assert_eq!(answer["about"]["tower"], "[es] Stack floors.\nEarn Rays.");
+
+    // Kept: asked again, nothing goes to the translator.
+    let spent = || store_for_tests(&market.app, |store| store.translation_today().unwrap()).1;
+    assert_eq!(spent(), 3);
+    market.ask("POST", path, None, Some(ask.clone())).await;
+    assert_eq!(spent(), 3);
+    // A new version with the same words is not translated again; new words are.
+    publish("tower", "1.0.1", "Build a tower.", "Stack floors.\nEarn Rays.");
+    market.ask("POST", path, None, Some(ask.clone())).await;
+    assert_eq!(spent(), 3);
+    publish("tower", "1.1.0", "Build a taller tower.", "Stack floors.\nEarn Rays.");
+    let (_, answer) = market.ask("POST", path, None, Some(ask.clone())).await;
+    assert_eq!(answer["descriptions"]["tower"], "[es] Build a taller tower.");
+    assert_eq!(spent(), 4);
+
+    // The store itself keeps the maker's words, and an app may be called "translate".
+    let (_, listed) = market.ask("GET", "/api/market/apps/translate", None, None).await;
+    assert_eq!(listed["app"]["description"], "same words");
+    // Out of Discover, it is not translated; nor into a language there isn't.
+    store_for_tests(&market.app, |store| store.app_pull("tower").unwrap());
+    let (_, answer) = market.ask("POST", path, None, Some(ask)).await;
+    assert!(answer["descriptions"].get("tower").is_none());
+    assert_eq!(market.ask("POST", path, None, Some(json!({ "lang": "xx", "ids": [] }))).await.0, StatusCode::BAD_REQUEST);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[tokio::test]
 async fn orien_announcements_are_translated_once_per_language_and_again_after_an_edit() {
     use orien_market::translate::Translator;
     let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)

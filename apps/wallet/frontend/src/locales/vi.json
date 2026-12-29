@@ -2704,5 +2704,22 @@
   "You need more ORN.": "Bạn cần thêm ORN.",
   "Paying…": "Đang thanh toán…",
   "This app is in development. Real ORN will be sent.": "Ứng dụng này đang được phát triển. ORN thật sẽ được gửi đi.",
-  "Paying also signs you in to this app.": "Khi thanh toán, bạn cũng đăng nhập vào ứng dụng này."
+  "Paying also signs you in to this app.": "Khi thanh toán, bạn cũng đăng nhập vào ứng dụng này.",
+  "Drag an app to move it.": "Kéo một ứng dụng để di chuyển.",
+  "Remove {0}? Your folder will stay intact.": "Gỡ {0}? Thư mục của bạn vẫn được giữ nguyên.",
+  "Remove {0}? Local app data may be lost.": "Gỡ {0}? Dữ liệu cục bộ của ứng dụng có thể bị mất.",
+  "Apps you add will appear here.": "Các ứng dụng bạn thêm sẽ hiện ở đây.",
+  "Load a project folder with index.html and orien-app.json.": "Tải một thư mục dự án có index.html và orien-app.json.",
+  "None requested": "Không yêu cầu quyền nào",
+  "Wallet sign-in · unavailable in this build": "Đăng nhập bằng ví · chưa có trong phiên bản này",
+  "Couldn’t connect to Orien Network. Try again.": "Không thể kết nối với Orien Network. Hãy thử lại.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Không thể mở Khám phá. Kiểm tra kết nối rồi thử lại.",
+  "Close the app window first.": "Hãy đóng cửa sổ ứng dụng trước.",
+  "That app is no longer installed.": "Ứng dụng đó không còn được cài đặt.",
+  "That app isn't available on this computer.": "Ứng dụng đó không có trên máy tính này.",
+  "The app library is busy.": "Thư viện ứng dụng đang bận.",
+  "Could not save the app order.": "Không thể lưu thứ tự ứng dụng.",
+  "Choose an app folder with a valid orien-app.json.": "Chọn một thư mục ứng dụng có orien-app.json hợp lệ.",
+  "This folder is missing index.html.": "Thư mục này thiếu index.html.",
+  "The app's index.html is missing.": "Ứng dụng thiếu tệp index.html."
 }

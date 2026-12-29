@@ -2704,5 +2704,22 @@
   "You need more ORN.": "你的 ORN 不够。",
   "Paying…": "正在支付…",
   "This app is in development. Real ORN will be sent.": "此应用正在开发中，会发送真实的 ORN。",
-  "Paying also signs you in to this app.": "支付的同时也会登录此应用。"
+  "Paying also signs you in to this app.": "支付的同时也会登录此应用。",
+  "Drag an app to move it.": "拖动应用即可移动。",
+  "Remove {0}? Your folder will stay intact.": "移除 {0}？你的文件夹会保持不变。",
+  "Remove {0}? Local app data may be lost.": "移除 {0}？应用的本地数据可能会丢失。",
+  "Apps you add will appear here.": "你添加的应用会显示在这里。",
+  "Load a project folder with index.html and orien-app.json.": "加载包含 index.html 和 orien-app.json 的项目文件夹。",
+  "None requested": "未请求任何权限",
+  "Wallet sign-in · unavailable in this build": "钱包登录 · 此版本中不可用",
+  "Couldn’t connect to Orien Network. Try again.": "无法连接到 Orien Network。请重试。",
+  "Couldn’t reach Discover. Check your connection and try again.": "无法打开应用商店。请检查网络连接后重试。",
+  "Close the app window first.": "请先关闭应用窗口。",
+  "That app is no longer installed.": "该应用已不再安装。",
+  "That app isn't available on this computer.": "该应用在这台电脑上不可用。",
+  "The app library is busy.": "应用库正忙。",
+  "Could not save the app order.": "无法保存应用顺序。",
+  "Choose an app folder with a valid orien-app.json.": "请选择包含有效 orien-app.json 的应用文件夹。",
+  "This folder is missing index.html.": "此文件夹缺少 index.html。",
+  "The app's index.html is missing.": "应用缺少 index.html。"
 }

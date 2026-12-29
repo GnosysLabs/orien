@@ -2704,5 +2704,22 @@
   "You need more ORN.": "Anda perlu lebih banyak ORN.",
   "Paying…": "Membayar…",
   "This app is in development. Real ORN will be sent.": "Aplikasi ini masih dikembangkan. ORN sungguhan akan dikirim.",
-  "Paying also signs you in to this app.": "Dengan membayar, Anda juga masuk ke aplikasi ini."
+  "Paying also signs you in to this app.": "Dengan membayar, Anda juga masuk ke aplikasi ini.",
+  "Drag an app to move it.": "Seret aplikasi untuk memindahkannya.",
+  "Remove {0}? Your folder will stay intact.": "Hapus {0}? Folder Anda akan tetap utuh.",
+  "Remove {0}? Local app data may be lost.": "Hapus {0}? Data lokal aplikasi mungkin hilang.",
+  "Apps you add will appear here.": "Aplikasi yang Anda tambahkan akan muncul di sini.",
+  "Load a project folder with index.html and orien-app.json.": "Muat folder proyek yang berisi index.html dan orien-app.json.",
+  "None requested": "Tidak ada yang diminta",
+  "Wallet sign-in · unavailable in this build": "Masuk dengan dompet · tidak tersedia di versi ini",
+  "Couldn’t connect to Orien Network. Try again.": "Tidak dapat terhubung ke Orien Network. Coba lagi.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Tidak dapat membuka Jelajahi. Periksa koneksi Anda dan coba lagi.",
+  "Close the app window first.": "Tutup jendela aplikasi terlebih dahulu.",
+  "That app is no longer installed.": "Aplikasi itu sudah tidak terpasang.",
+  "That app isn't available on this computer.": "Aplikasi itu tidak tersedia di komputer ini.",
+  "The app library is busy.": "Pustaka aplikasi sedang sibuk.",
+  "Could not save the app order.": "Urutan aplikasi tidak dapat disimpan.",
+  "Choose an app folder with a valid orien-app.json.": "Pilih folder aplikasi dengan orien-app.json yang valid.",
+  "This folder is missing index.html.": "Folder ini tidak memiliki index.html.",
+  "The app's index.html is missing.": "index.html aplikasi tidak ada."
 }

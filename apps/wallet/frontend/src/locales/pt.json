@@ -2704,5 +2704,22 @@
   "You need more ORN.": "Você precisa de mais ORN.",
   "Paying…": "Pagando…",
   "This app is in development. Real ORN will be sent.": "Este app está em desenvolvimento. ORN de verdade será enviado.",
-  "Paying also signs you in to this app.": "Ao pagar, você também entra neste app."
+  "Paying also signs you in to this app.": "Ao pagar, você também entra neste app.",
+  "Drag an app to move it.": "Arraste um app para movê-lo.",
+  "Remove {0}? Your folder will stay intact.": "Remover {0}? Sua pasta continuará intacta.",
+  "Remove {0}? Local app data may be lost.": "Remover {0}? Os dados locais do app podem ser perdidos.",
+  "Apps you add will appear here.": "Os apps que você adicionar aparecerão aqui.",
+  "Load a project folder with index.html and orien-app.json.": "Carregue uma pasta de projeto com index.html e orien-app.json.",
+  "None requested": "Nenhuma solicitada",
+  "Wallet sign-in · unavailable in this build": "Login com a carteira · indisponível nesta versão",
+  "Couldn’t connect to Orien Network. Try again.": "Não foi possível conectar à Orien Network. Tente novamente.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Não foi possível acessar Descobrir. Verifique sua conexão e tente novamente.",
+  "Close the app window first.": "Feche a janela do app primeiro.",
+  "That app is no longer installed.": "Esse app não está mais instalado.",
+  "That app isn't available on this computer.": "Esse app não está disponível neste computador.",
+  "The app library is busy.": "A biblioteca de apps está ocupada.",
+  "Could not save the app order.": "Não foi possível salvar a ordem dos apps.",
+  "Choose an app folder with a valid orien-app.json.": "Escolha uma pasta de app com um orien-app.json válido.",
+  "This folder is missing index.html.": "Falta o index.html nesta pasta.",
+  "The app's index.html is missing.": "Falta o index.html do app."
 }

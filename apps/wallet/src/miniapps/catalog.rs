@@ -7,6 +7,19 @@ pub fn apps_catalog(id: Option<&str>) -> Result<Value, String> {
     agent().get(&format!("{}{path}", base())).call().map_err(|error| error.to_string())?.into_json().map_err(|error| error.to_string())
 }
 
+/// What the makers say about apps in Discover, in another language (see the
+/// Market's translate.rs). The first to ask waits while it is translated.
+#[allow(dead_code)] // Wallet 1.x shares this file.
+pub fn app_words(ask: &Value) -> Result<Value, String> {
+    agent()
+        .post(&format!("{}/api/market/app-translations", base()))
+        .timeout(Duration::from_secs(90))
+        .send_json(ask)
+        .map_err(|error| error.to_string())?
+        .into_json()
+        .map_err(|error| error.to_string())
+}
+
 /// A published version of an app, as its zip: at most 50 MB.
 pub fn app_package(id: &str, version: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;

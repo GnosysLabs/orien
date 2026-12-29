@@ -14,7 +14,7 @@ import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
 test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
-  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa',
+  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa', 'v', '→ v',
     // WalletConnect: its names, and the copyright line of its license.
     'WalletConnect', 'WalletConnect Pay', 'Portions © 2025 Reown, Inc. All Rights Reserved']);
   for (const name of [
@@ -25,6 +25,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',
+    'apps/Apps', 'apps/Library',
     'walletconnect/Connections', 'walletconnect/WalletConnect', 'walletconnect/Pay',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');

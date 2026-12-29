@@ -2704,5 +2704,22 @@
   "You need more ORN.": "आपको और ORN चाहिए।",
   "Paying…": "भुगतान हो रहा है…",
   "This app is in development. Real ORN will be sent.": "यह ऐप अभी बन रहा है। असली ORN भेजे जाएंगे।",
-  "Paying also signs you in to this app.": "भुगतान करने पर आप इस ऐप में साइन इन भी हो जाएंगे।"
+  "Paying also signs you in to this app.": "भुगतान करने पर आप इस ऐप में साइन इन भी हो जाएंगे।",
+  "Drag an app to move it.": "ऐप को दूसरी जगह ले जाने के लिए उसे खींचें।",
+  "Remove {0}? Your folder will stay intact.": "{0} हटाएँ? आपका फ़ोल्डर वैसा ही रहेगा।",
+  "Remove {0}? Local app data may be lost.": "{0} हटाएँ? ऐप का स्थानीय डेटा मिट सकता है।",
+  "Apps you add will appear here.": "आप जो ऐप जोड़ेंगे, वे यहाँ दिखेंगे।",
+  "Load a project folder with index.html and orien-app.json.": "index.html और orien-app.json वाला प्रोजेक्ट फ़ोल्डर लोड करें।",
+  "None requested": "कोई अनुमति नहीं माँगी गई",
+  "Wallet sign-in · unavailable in this build": "वॉलेट से साइन इन · इस संस्करण में उपलब्ध नहीं",
+  "Couldn’t connect to Orien Network. Try again.": "Orien Network से कनेक्ट नहीं हो सका। फिर से कोशिश करें।",
+  "Couldn’t reach Discover. Check your connection and try again.": "ऐप स्टोर नहीं खुल सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "Close the app window first.": "पहले ऐप की विंडो बंद करें।",
+  "That app is no longer installed.": "वह ऐप अब इंस्टॉल नहीं है।",
+  "That app isn't available on this computer.": "वह ऐप इस कंप्यूटर पर उपलब्ध नहीं है।",
+  "The app library is busy.": "ऐप लाइब्रेरी व्यस्त है।",
+  "Could not save the app order.": "ऐप्स का क्रम सहेजा नहीं जा सका।",
+  "Choose an app folder with a valid orien-app.json.": "सही orien-app.json वाला ऐप फ़ोल्डर चुनें।",
+  "This folder is missing index.html.": "इस फ़ोल्डर में index.html नहीं है।",
+  "The app's index.html is missing.": "ऐप की index.html फ़ाइल नहीं मिली।"
 }

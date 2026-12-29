@@ -2704,5 +2704,22 @@
   "You need more ORN.": "ORN が足りません。",
   "Paying…": "支払い中…",
   "This app is in development. Real ORN will be sent.": "このアプリは開発中です。本物の ORN が送られます。",
-  "Paying also signs you in to this app.": "支払うと、このアプリへのサインインも行われます。"
+  "Paying also signs you in to this app.": "支払うと、このアプリへのサインインも行われます。",
+  "Drag an app to move it.": "アプリをドラッグして移動できます。",
+  "Remove {0}? Your folder will stay intact.": "{0}を削除しますか？フォルダはそのまま残ります。",
+  "Remove {0}? Local app data may be lost.": "{0}を削除しますか？アプリのローカルデータが失われる場合があります。",
+  "Apps you add will appear here.": "追加したアプリがここに表示されます。",
+  "Load a project folder with index.html and orien-app.json.": "index.htmlとorien-app.jsonが入ったプロジェクトフォルダを読み込んでください。",
+  "None requested": "求める権限はありません",
+  "Wallet sign-in · unavailable in this build": "ウォレットでのサインイン · このバージョンでは利用できません",
+  "Couldn’t connect to Orien Network. Try again.": "Orien Networkに接続できませんでした。もう一度お試しください。",
+  "Couldn’t reach Discover. Check your connection and try again.": "アプリストアを開けませんでした。接続を確認して、もう一度お試しください。",
+  "Close the app window first.": "先にアプリのウィンドウを閉じてください。",
+  "That app is no longer installed.": "そのアプリはもうインストールされていません。",
+  "That app isn't available on this computer.": "そのアプリはこのコンピューターでは利用できません。",
+  "The app library is busy.": "アプリライブラリは処理中です。",
+  "Could not save the app order.": "アプリの並び順を保存できませんでした。",
+  "Choose an app folder with a valid orien-app.json.": "有効なorien-app.jsonが入ったアプリのフォルダを選んでください。",
+  "This folder is missing index.html.": "このフォルダにはindex.htmlがありません。",
+  "The app's index.html is missing.": "アプリのindex.htmlが見つかりません。"
 }
