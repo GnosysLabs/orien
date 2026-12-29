@@ -1722,6 +1722,7 @@
   @media (hover: hover) { #ch-found button:hover { background:rgba(var(--tint), 0.06); } }
   #ch-found button:disabled { cursor:wait; }
   #ch-found .cf-head { display:flex; align-items:center; gap:8px; font-size:calc(13px * var(--chat-text, 1)); font-weight:600; }
+  #ch-found :is(.rm-face, .rm-face .avatar) { flex:none; width:26px; height:26px; font-size:11px; }
   #ch-found .cf-head b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   #ch-found time { flex:none; color:var(--dim); font-weight:400; font-size:calc(11.5px * var(--chat-text, 1)); font-variant-numeric:tabular-nums; }
   #ch-found .cf-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin:3px 0 0 34px; color:var(--dim); font-size:calc(13.5px * var(--chat-text, 1)); line-height:1.45; overflow-wrap:anywhere; }
@@ -23319,7 +23320,7 @@
     $("ch-older").disabled = found.busy;
     const html = list.map((m, i) => {
       const a = m.author || {}, look = lookFor(a);
-      return `<button type="button" data-found="${m.id}"${i === found.at ? ' class="on"' : ""}${found.going ? " disabled" : ""}><span class="cf-head">${a.pet ? petFace(a.pet, 26, a.name) : a.bot ? "" : mkAvatar(a.name, a.picture, look, 26)}<b>${esc(a.name || "")}</b><time>${esc(found.going === m.id ? t("Loading…") : foundWhen.format(m.created * 1000))}</time></span><span class="cf-text" dir="auto">${foundText(m, words)}</span></button>`;
+      return `<button type="button" data-found="${m.id}"${i === found.at ? ' class="on"' : ""}${found.going ? " disabled" : ""}><span class="cf-head"><span class="rm-face">${a.pet ? petFace(a.pet, 26, a.name) : a.bot ? BOT_FACE : mkAvatar(a.name, a.picture, look, 26)}</span><b>${esc(a.name || "")}</b><time>${esc(found.going === m.id ? t("Loading…") : foundWhen.format(m.created * 1000))}</time></span><span class="cf-text" dir="auto">${foundText(m, words)}</span></button>`;
     }).join("");
     if ($("ch-found")._html !== html) { $("ch-found")._html = html; $("ch-found").innerHTML = html; hydrateLooks($("ch-found")); }
   }
@@ -23332,9 +23333,7 @@
     foundPaint();
     try {
       while (!found.old) {
-        let a;
-        try { a = await mk("GET", `${here}/search?q=${encodeURIComponent(words.join(" "))}${found.next ? `&before=${found.next}` : ""}`); }
-        catch (e) { if (!/not found|404/i.test(String((e && e.message) || e))) throw e; if (alive()) found.old = true; break; }
+        const a = await mk("GET", `${here}/search?q=${encodeURIComponent(words.join(" "))}${found.next ? `&before=${found.next}` : ""}`);
         if (!alive()) return;
         if (!Array.isArray(a.messages)) { found.old = true; break; }
         const last = found.next;

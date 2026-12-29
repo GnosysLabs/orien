@@ -266,6 +266,11 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
         Err(ureq::Error::Status(404, _)) if path == "/me/referrals" && method == "GET" => {
             return Ok(json!({ "active": false, "open": false }));
         }
+        // A Market from before chats could be searched: the app reads back
+        // through the chat instead.
+        Err(ureq::Error::Status(404, _)) if method == "GET" && chat_search(path) => {
+            return Ok(json!({ "unsupported": true }));
+        }
         Err(ureq::Error::Status(401, _)) => {
             if saved.cookie.take().is_some() {
                 let _ = save(dir, &saved);
@@ -288,6 +293,12 @@ fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Val
         save(dir, &saved).map_err(Failed::Said)?;
     }
     response.into_json().map_err(|_| Failed::Said("The swap board sent an answer this app can't read.".into()))
+}
+
+/// Whether `path` searches the group chat or a private group.
+fn chat_search(path: &str) -> bool {
+    let page = path.split('?').next().unwrap_or_default();
+    page == "/room/search" || (page.starts_with("/groups/") && page.ends_with("/search"))
 }
 
 fn capital(text: &str) -> String {
