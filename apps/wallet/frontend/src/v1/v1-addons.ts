@@ -37,9 +37,10 @@ import { sharedPiece as pieceIn, captionOf } from '../features/collectables/shar
 import { resume, sharedVideo } from '../features/orientube/share.ts';
 export { captionOf };
 import { sharedOffer } from '../features/exchange/share.ts';
+import { sharedApp } from '../features/apps/share.ts';
 import { linkedPost } from '../features/community/postLink.ts';
-/** A collectable, an OrienTube video, an Exchange offer or a Community post shared in a post or message. */
-export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body) ?? sharedOffer(body) ?? linkedPost(body);
+/** A collectable, an OrienTube video, an Exchange offer, a mini app or a Community post shared in a post or message. */
+export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body) ?? sharedOffer(body) ?? sharedApp(body) ?? linkedPost(body);
 import V1SharePost from './V1SharePost.svelte';
 import V1SharedPiece from './V1SharedPiece.svelte';
 import V1PieceViewer from './V1PieceViewer.svelte';

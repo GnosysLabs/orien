@@ -22008,10 +22008,10 @@
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
   const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
   const dmBody = (m) => (!chat.orig.has(m.id) && dmTr(m.id)) || m.body;
-  // A shared collectable, video, Exchange offer or post in a line of its own: its caption, never its link.
+  // A shared collectable, video, Exchange offer, app or post in a line of its own: its caption, never its link.
   function sharedLine(body, text = body) {
     const piece = handset && window.OrienV1?.sharedPiece(body);
-    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.post ? "Shared a post" : piece.offer ? "Shared an Exchange offer" : "Shared a collectable"));
+    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.post ? "Shared a post" : piece.offer ? "Shared an Exchange offer" : piece.app ? "Shared an app" : "Shared a collectable"));
   }
   function trPill(id, body, pending, translated, shown, attr) {
     if (translated) return `<button class="rm-tr" ${attr}="${id}">${GLOBE_SMALL}${shown ? '<span>Translated</span><span class="dot">·</span><span>Show original</span>' : "<span>Show translation</span>"}</button>`;

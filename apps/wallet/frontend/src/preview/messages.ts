@@ -6,6 +6,7 @@ import type { HomePet, PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
+import { appLine, appLink } from '../features/apps/share.ts';
 import { postLine, postLink } from '../features/community/postLink.ts';
 import { sampleMemes, typedMeme } from './memes.ts';
 import { sampleWorld } from './world.ts';
@@ -345,6 +346,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   room.messages.push(message(people[4]!, 0.5, shareOffer('buy', 32, 1_000, 3.9)), message(people[2]!, 0.4, shareOffer('sell', 190, 75, 0.2925)),
     message(people[3]!, 0.3, shareOffer('sell', 205, 1_100, 4.532, 'Selling some of what I mined this month. Any amount is fine 🌅')),
     message(people[0]!, 0.2, shareOffer('buy', 2, 1_500, 5.685)));
+  // Mini apps, as in preview/apps.ts: one there, one that has left Discover.
+  room.messages.push(message(people[2]!, 0.15, appLine('Old Maze') + '\n' + appLink('old-maze')),
+    message(people[4]!, 0.1, ['Beat my time 🏁', appLine('Voxel Racer'), appLink('voxel-racer')].join('\n')));
   // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
   const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
     prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),

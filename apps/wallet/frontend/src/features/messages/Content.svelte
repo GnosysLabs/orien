@@ -20,6 +20,8 @@
   import type { SharedVideo } from '../orientube/share.ts';
   import OfferCard from '../exchange/OfferCard.svelte';
   import type { SharedOffer } from '../exchange/share.ts';
+  import AppCard from '../apps/AppCard.svelte';
+  import type { SharedApp } from '../apps/share.ts';
   import type { LinkedPost } from '../community/postLink.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Media from './Media.svelte';
@@ -33,10 +35,10 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, offer, linked, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, viewer, spoken, translating }: {
-    piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer;
+  let { skin, piece, tube, offer, mini, linked, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, viewer, spoken, translating }: {
+    piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer; mini?: SharedApp;
     /** The link `message.post` was found by, left out of the words. */ linked?: LinkedPost;
-    /** Where a shared video's Back returns to. */
+    /** Where a shared video's or app's Back returns to. */
     chat?: MessageTarget; original?: boolean; quote?: Snippet;
     /** The sender's bubble skin, worn by a caption under a photo, GIF or card. */
     skin?: { class?: string; style?: string; rain?: boolean };
@@ -59,7 +61,7 @@
   // A mood this app doesn't know shows those words instead.
   const sticker = $derived(message.kind !== 'deleted' && message.sticker && isMood(message.sticker.mood) ? message.sticker : undefined);
   const small = new MediaQuery('max-width: 700px');
-  const text = $derived(captionOf(piece ?? tube ?? offer ?? linked, translation && !original ? translation : message.body));
+  const text = $derived(captionOf(piece ?? tube ?? offer ?? mini ?? linked, translation && !original ? translation : message.body));
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const mentions = $derived(mentionsOf(message, members));
@@ -67,7 +69,7 @@
   const showText = $derived(!!text && !message.post_only && !sticker && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
-  const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || offer || photos || gif || crewCode || sticker || message.post) && (showText || !!quote));
+  const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || offer || mini || photos || gif || crewCode || sticker || message.post) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
   // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
   const win = $derived(wheelWin(message));
@@ -122,7 +124,7 @@
   {#if showText}
     {#if !caption}{@render body()}{/if}
     {#if videoId}<YouTube id={videoId} {youtube}/>{/if}
-  {:else if !piece && !tube && !offer && !gif && !photos && !message.post}{messageText(message, t)}{/if}
+  {:else if !piece && !tube && !offer && !mini && !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
     <PostCard post={message.post} body={message.body} sharer={message.author?.name} playing={videoId || undefined} {picture} {open} {youtube} {spoken} {translating}/>
   {/if}
@@ -132,6 +134,8 @@
     <VideoCard id={tube.video} {chat}/>
   {:else if offer}
     <OfferCard shared={offer}/>
+  {:else if mini}
+    <AppCard id={mini.app} {chat}/>
   {:else if crewCode && crewFeed}
     <InviteCard code={crewCode} f={crewFeed}/>
   {:else if photos || gif}

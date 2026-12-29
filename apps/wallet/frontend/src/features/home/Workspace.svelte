@@ -103,6 +103,8 @@
     creator: visitCreator,
     get offers() { const market = controls?.exchanges?.orien; return market && ((path: string) => market.market(path)); },
     get trade() { return exchangeSession && !phone ? tradeOffer : undefined; },
+    get apps() { return controls?.apps; },
+    get openApp() { return controls?.apps && !phone ? viewApp : undefined; },
     async send(destination, body, clientId, picture) {
       if (!network || !viewer) throw 'signed-out';
       if (picture) return sendPicture(network, chat, viewer, destination, body, clientId, picture);
@@ -326,6 +328,17 @@
     open('Exchange');
     await tick();
     exchange?.buy();
+  }
+  // A shared app's card in a chat or Community: its page in Apps, which goes back there.
+  async function viewApp(id: string, chat?: MessageTarget) {
+    const from = page;
+    open('Apps');
+    await tick();
+    apps?.show(id, () => {
+      if (from === 'Messages' && chat) openMessages(chat);
+      else if (from && from !== 'Apps') open(from);
+      else void leavePage();
+    });
   }
   // An offer's card in a chat or Community: the Exchange, with that offer filled in.
   async function tradeOffer(offer: BoardOffer) {

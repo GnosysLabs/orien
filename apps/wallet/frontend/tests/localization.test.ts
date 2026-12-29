@@ -25,7 +25,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',
-    'apps/Apps', 'apps/Library',
+    'apps/Apps', 'apps/Library', 'apps/AppCard',
     'walletconnect/Connections', 'walletconnect/WalletConnect', 'walletconnect/Pay',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');

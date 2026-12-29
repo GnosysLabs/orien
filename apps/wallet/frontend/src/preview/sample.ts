@@ -1,3 +1,4 @@
+import { sampleApps } from './apps.ts';
 import { sampleCommunity } from './community.ts';
 import { sampleMessenger } from './messages.ts';
 import { sampleNode, sampleStakes } from './staking.ts';
@@ -138,6 +139,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
         orien: exchange,
       },
       messages,
+      apps: sampleApps(),
       staking: sampleStakes(() => active.address, sampleNode(stakes), stakes === 'joining', stakes === 'many'),
       settings: sampleSettings(),
       manager: sampleManager(),

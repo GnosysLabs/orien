@@ -2386,6 +2386,8 @@
   "This offer can't be read just now.": "Сейчас не удаётся прочитать это предложение.",
   "That offer isn't open right now.": "Это предложение сейчас не открыто.",
   "Any offer": "Все предложения",
+  "View app": "Посмотреть приложение",
+  "Open on desktop": "Откройте на компьютере",
   "Shared an Exchange offer": "Предложение на Бирже",
   "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "Ваша заявка на покупку купила {0} ORN. Пока это {1} из {2} ORN.",
   "took your offer: {0} ORN for {1}": "принял(а) ваше предложение: {0} ORN за {1}",
