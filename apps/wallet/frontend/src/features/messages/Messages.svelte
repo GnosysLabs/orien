@@ -9,6 +9,7 @@
   import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
+  import { Asking } from './asking.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
     translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
   import { around, leftOff, reaches } from './leftOff.ts';
@@ -154,7 +155,15 @@
   const clearRobots = setupRobots();
   const pictures = new Map<string, Promise<string>>();
   const cache = new Map<string, Thread>();
-  const attempted = new Map<string, number>();
+  const asking = new Asking();
+  // Counts finished requests, and turns that came for messages still open:
+  // each time, what is left is asked for.
+  let answers = $state(0);
+  function askAgain(keys: [string, number][]) {
+    ++answers;
+    const wait = asking.wait(keys.map(([key]) => key));
+    if (wait !== undefined) setTimeout(() => { if (!disposed) ++answers; }, wait);
+  }
   const previews: (() => Promise<void>)[] = [];
   let translatingPreviews = false;
   function picture(name: string) {
@@ -185,7 +194,7 @@
     translating = syncingRead = false;
     serverRead = 0;
     translations = {};
-    attempted.clear(); previews.length = 0;
+    asking.clear(); previews.length = 0;
     pictures.clear();
     cache.clear();
     clearRobots();
@@ -324,6 +333,7 @@
   // Translate message IDs, never drafts. A failed translation leaves the original visible.
   $effect(() => {
     if (!translating || !inbox) return;
+    void answers;
     const lang = settings.language;
     const tasks: [Chat, Iterable<TranslationSource>][] = [];
     if (active && page) tasks.push([active.chat, sources.values()]);
@@ -340,19 +350,22 @@
         for (const m of messages) {
           if (!canTranslate(m)) continue;
           const k = translationKey(chat, m, lang);
-          if (k in translations || Date.now() - (attempted.get(k) ?? 0) <= 60_000) continue;
+          if (k in translations || !asking.due(k)) continue;
           pending.push(m);
           if (pending.length === 25) break;
         }
         if (!pending.length) continue;
         async function translate() {
           if (!current()) return;
-          for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
-          try {
-            const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang });
-            if (!current()) return;
-            for (const m of pending) translations[translationKey(chat, m, lang)] = result.translations[m.id] ?? null;
-          } catch { /* Either participant can turn off translation. */ }
+          const keys = pending.map((m): [string, number] => [translationKey(chat, m, lang), m.id]);
+          asking.sent(keys.map(([k]) => k));
+          // No answer: either participant can turn off translation, or it failed.
+          const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang }).catch(() => undefined);
+          if (disposed || session !== version) return;
+          const said = asking.answered(keys, result?.translations);
+          if (!current()) return;
+          for (const [k, words] of said) translations[k] = words;
+          askAgain(keys);
         }
         if (chatKey(chat) === key) void translate();
         else previews.push(translate);
@@ -388,18 +401,24 @@
   const spoken = (post: number) => translating ? translations[postKey(post)] : undefined;
   $effect(() => {
     if (!translating || !cards || !page) return;
+    void answers;
     const lang = settings.language;
     const shared = [...page.messages.map(m => m.post), ...linkedIds(page.messages).map(id => linked[id])]
       .flatMap(post => post && !post.gone && (post.kind ?? 'post') === 'post' && post.body && !(drawable(post.meme) && !typed(post.meme, lang)) ? post.id : []);
     untrack(() => {
       const version = session;
-      const ids = [...new Set(shared)].filter(id => !(postKey(id) in translations) && Date.now() - (attempted.get(postKey(id)) ?? 0) > 60_000).slice(-40);
+      const ids = [...new Set(shared)].filter(id => !(postKey(id) in translations) && asking.due(postKey(id))).slice(-40);
       if (!ids.length) return;
-      for (const id of ids) attempted.set(postKey(id), Date.now());
-      void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).then(result => {
-        if (disposed || session !== version || !translating) return;
-        for (const id of ids) translations[['post', id, lang].join('/')] = result.translations[id] ?? null;
-      }).catch(() => { /* It stays as written. */ });
+      const keys = ids.map((id): [string, number] => [postKey(id), id]);
+      asking.sent(keys.map(([k]) => k));
+      // No answer: it stays as written until the next try.
+      void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).catch(() => undefined).then(result => {
+        if (disposed || session !== version) return;
+        const said = asking.answered(keys, result?.translations);
+        if (!translating) return;
+        for (const [k, words] of said) translations[k] = words;
+        askAgain(keys);
+      });
     });
   });
 
@@ -408,7 +427,7 @@
     try {
       if (viewer) await act({ kind: 'preference', on });
       translating = on;
-      if (!on) { translations = {}; attempted.clear(); previews.length = 0; }
+      if (!on) { translations = {}; asking.clear(); previews.length = 0; }
     } catch (error) { if (!expired(error)) issue = problem(error); }
   }
 
@@ -631,7 +650,7 @@
         seen = {};
         choose();
         translations = {};
-        attempted.clear(); previews.length = 0;
+        asking.clear(); previews.length = 0;
         cache.clear();
       }
       mailbox.account(next.me);
