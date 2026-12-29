@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { feed } from './feed.svelte.ts';
   import Profile from './Profile.svelte';
+  import { handScroll } from '../../components/popup.ts';
   import { type Profile as Account, type Social } from '../../services/community.ts';
 
   // Resting the mouse on a person's picture or name (anything marked
@@ -73,15 +74,19 @@
       void load(anchor.dataset.mpName!, idOf(anchor)).catch(() => {});
     };
     const dismiss = (event: Event) => { if (shown && !card?.contains(event.target as Node)) close(); };
+    // A chat moving up for a new message leaves the card open.
+    const hand = handScroll(node => !!card?.contains(node));
+    const scrolled = (event: Event) => { if (hand.recent()) dismiss(event); };
     document.addEventListener('mouseover', over);
     document.addEventListener('pointerdown', dismiss, true);
-    document.addEventListener('scroll', dismiss, { capture: true, passive: true });
+    document.addEventListener('scroll', scrolled, { capture: true, passive: true });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
     return () => {
       clearTimeout(wait); clearTimeout(leave);
+      hand.stop();
       document.removeEventListener('mouseover', over);
       document.removeEventListener('pointerdown', dismiss, true);
-      document.removeEventListener('scroll', dismiss, true);
+      document.removeEventListener('scroll', scrolled, true);
     };
   });
   $effect(() => { if (f.dialog) close(); });
