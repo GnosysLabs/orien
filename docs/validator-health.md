@@ -62,6 +62,12 @@ The regular connection log still appears each minute. Open and peak are gauges. 
 - Check file limits for accept errors. The startup warning estimates one file per connection. Check the service and parent cgroups before increasing capacity.
 - Timeouts include ordinary idle clients. An isolated timeout is not evidence of overload. If the counters are flat during an outage, compare the advertised endpoint, epoch, node version, routing, and firewall rules.
 
+## Connections between validators
+
+From orien 1.13.6 on, a validator times the connections it makes to each of the others anyway, about one a second. No traffic is sent for it. For every minute it keeps, for each other validator: how many it tried, how many failed, the middle time to open one, the middle time until the answer began, and on Linux how many packets had to be sent again. The last hour is kept in memory and is gone after a restart.
+
+Whoever asks a validator gets these numbers (`Request::Links`), so they are public, for every validator on this release, whoever runs it. They are not signed, and a validator could make them up. They are for showing on the network map only: pay, votes, stake and checkpoints never depend on them (`crates/net/src/node/links.rs`).
+
 ## Rehearsal
 
 Run `cargo test --locked -p orien-net --test devnet scale::committees -- --ignored --exact --nocapture` separately from other network tests. The harness uses temporary keys and loopback sockets. With 8 clients and committees of 8, 16 and 33 processes, 52 payments per size settled with matching balances and every first checkpoint closed in round zero. Median latencies in one run were 84, 142 and 308 ms. The 95th percentiles were 108, 147 and 438 ms.

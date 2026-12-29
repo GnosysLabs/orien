@@ -185,12 +185,15 @@ fn found_at(address: &str) -> io::Result<(Vec<SocketAddr>, bool)> {
     }
 }
 
-fn first_to_answer(addresses: &[SocketAddr], timeout: Duration) -> io::Result<TcpStream> {
+/// Connects to the first of `addresses` that answers, and says how long that
+/// one took.
+fn first_to_answer(addresses: &[SocketAddr], timeout: Duration) -> io::Result<(TcpStream, Duration)> {
     // A name can resolve to several addresses (IPv6 and IPv4, say). Try each.
     let mut last_error = io::Error::new(io::ErrorKind::NotFound, "address did not resolve");
     for resolved in addresses {
+        let started = Instant::now();
         match TcpStream::connect_timeout(resolved, timeout) {
-            Ok(stream) => return Ok(stream),
+            Ok(stream) => return Ok((stream, started.elapsed())),
             Err(error) => last_error = error,
         }
     }
@@ -198,9 +201,15 @@ fn first_to_answer(addresses: &[SocketAddr], timeout: Duration) -> io::Result<Tc
 }
 
 pub(crate) fn connect(address: &str, timeout: Duration) -> io::Result<TcpStream> {
+    Ok(connect_timed(address, timeout)?.0)
+}
+
+/// `connect`, and how long opening the connection took: the time to the
+/// other server and back, without any lookup of its name.
+fn connect_timed(address: &str, timeout: Duration) -> io::Result<(TcpStream, Duration)> {
     let (found, remembered) = found_at(address)?;
-    let stream = match first_to_answer(&found, timeout) {
-        Ok(stream) => stream,
+    let (stream, took) = match first_to_answer(&found, timeout) {
+        Ok(opened) => opened,
         // Nobody answers where the name was last found: it may have moved.
         Err(error) if remembered => match look_up(address) {
             Ok(now) if now != found => first_to_answer(&now, timeout)?,
@@ -216,7 +225,7 @@ pub(crate) fn connect(address: &str, timeout: Duration) -> io::Result<TcpStream>
     // macOS reports "invalid argument" here when the peer has already reset
     // the connection. Report it as what it is.
     configure().map_err(|error| io::Error::new(io::ErrorKind::ConnectionReset, error))?;
-    Ok(stream)
+    Ok((stream, took))
 }
 
 /// One request and its answer over an open connection.
@@ -230,6 +239,67 @@ pub(crate) fn exchange(stream: &mut TcpStream, request: &Request) -> io::Result<
 /// Sends one request to one validator over a fresh connection.
 pub fn rpc(address: &str, request: &Request, timeout: Duration) -> io::Result<Response> {
     exchange(&mut connect(address, timeout)?, request)
+}
+
+/// How one connection went.
+pub(crate) struct Tried {
+    /// How long it took to open, if it did.
+    pub connect: Option<Duration>,
+    /// How long it took from the question to the first of the answer.
+    pub answer: Option<Duration>,
+    /// Whether the whole answer came.
+    pub answered: bool,
+    /// The packets this side had to send again, where the system tells.
+    pub resent: Option<u32>,
+}
+
+/// `rpc`, and how it went.
+pub(crate) fn rpc_timed(address: &str, request: &Request, timeout: Duration) -> (io::Result<Response>, Tried) {
+    let mut tried = Tried { connect: None, answer: None, answered: false, resent: None };
+    let (mut stream, took) = match connect_timed(address, timeout) {
+        Ok(opened) => opened,
+        Err(error) => return (Err(error), tried),
+    };
+    tried.connect = Some(took);
+    let mut ask = || {
+        let payload = borsh::to_vec(request)?;
+        let asked = Instant::now();
+        write_frame(&mut stream, &payload)?;
+        // Looks at the first byte and leaves it. A connection that ended
+        // gives none, which `read_frame` tells apart.
+        if stream.peek(&mut [0])? > 0 {
+            tried.answer = Some(asked.elapsed());
+        }
+        let frame =
+            read_frame(&mut stream)?.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "connection closed"))?;
+        borsh::from_slice(&frame)
+    };
+    let answer = ask();
+    tried.answered = answer.is_ok();
+    tried.resent = resent(&stream);
+    (answer, tried)
+}
+
+/// How many packets the system had to send again on `stream`.
+#[cfg(target_os = "linux")]
+fn resent(stream: &TcpStream) -> Option<u32> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: it is made of whole numbers only, for which zeros will do.
+    let mut info: libc::tcp_info = unsafe { std::mem::zeroed() };
+    let mut size = std::mem::size_of_val(&info) as libc::socklen_t;
+    // SAFETY: the socket is open for as long as `stream` is borrowed, and the
+    // system writes at most `size` bytes to `info`.
+    let told = unsafe {
+        libc::getsockopt(stream.as_raw_fd(), libc::IPPROTO_TCP, libc::TCP_INFO, (&raw mut info).cast(), &mut size)
+    };
+    // An older system tells less.
+    let end = std::mem::offset_of!(libc::tcp_info, tcpi_total_retrans) + std::mem::size_of::<u32>();
+    (told == 0 && size as usize >= end).then_some(info.tcpi_total_retrans)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn resent(_: &TcpStream) -> Option<u32> {
+    None
 }
 
 /// Asks the validator at `address` what any wallet asks first, over a fresh
