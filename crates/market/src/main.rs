@@ -219,6 +219,9 @@ struct Args {
 enum Admin {
     /// List reports nobody has dealt with yet.
     Reports,
+    /// Read every checkpoint from the network into a file the explorer
+    /// starts from (explorer-checkpoints.bin beside the database).
+    Checkpoints { file: std::path::PathBuf },
     /// Mark a report dealt with, without taking anything down.
     Handled { report: i64 },
     /// Take a listing down for good.
@@ -286,6 +289,7 @@ enum Admin {
 
 fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
     match command {
+        Admin::Checkpoints { .. } => unreachable!("done before the database is opened"),
         Admin::Reports => {
             let reports = store.open_reports()?;
             if reports.is_empty() {
@@ -437,6 +441,13 @@ impl Args {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
+    // Needs no database, so that a file can be filled on another computer.
+    if let Some(Admin::Checkpoints { file }) = &args.admin {
+        let (last, epoch) = orien_market::explorer::Explorer::keeping(file.clone()).fill(&Network::open(&args.genesis)?)?;
+        println!("{} holds the checkpoints up to {last:?}; the network is in epoch {epoch}", file.display());
+        anyhow::ensure!(last.is_some_and(|last| last + 2 >= epoch), "some are missing: run it again");
+        return Ok(());
+    }
     if let Some(command) = args.admin {
         let images = Folder::open(&args.db.parent().unwrap_or(std::path::Path::new(".")).join("images"))?;
         return admin(&Store::open(&args.db)?, &images, command);
@@ -476,6 +487,8 @@ async fn main() -> Result<()> {
     )?
     .with_orientube(args.orientube_config.as_deref(), args.orientube_unlimited.clone())?
     .with_traffic(orien_market::traffic::Traffic::open(traffic))
+    // And the checkpoints, for the explorer.
+    .with_explorer(orien_market::explorer::Explorer::keeping(args.db.parent().unwrap_or(std::path::Path::new(".")).join("explorer-checkpoints.bin")))
     .with_min_swap_version(args.min_swap_version)
     .with_alerts(args.alerts.clone())
     .with_support(Some(args.support.clone()))

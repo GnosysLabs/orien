@@ -12,11 +12,13 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
+use borsh::{BorshDeserialize, BorshSerialize};
 use orien_ledger::{AccountId, Income};
 use orien_net::history::Received;
 use orien_net::wire::CHECKPOINTS_PAGE;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
+use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -35,6 +37,8 @@ const HASHRATE_HOURS: usize = 6;
 const HASHRATE_LOOK_BACK: usize = 12;
 /// Checkpoints per page of the list.
 const PAGE: u64 = 50;
+/// The form `Explorer::file` is written in. One in another form is not read.
+const FORM: u32 = 1;
 /// Most activity entries shown for one address, newest first.
 const MAX_ENTRIES: usize = 500;
 
@@ -55,7 +59,7 @@ pub struct Looked {
 }
 
 /// One hourly checkpoint.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, BorshSerialize, BorshDeserialize)]
 pub struct Checkpoint {
     pub epoch: u64,
     /// When it was made, in seconds since 1970.
@@ -218,6 +222,13 @@ pub struct Address {
 #[derive(Default)]
 pub struct Explorer {
     overview: Mutex<Option<(Instant, Overview)>>,
+    /// Held by the one ask that brings the overview up to date. After a
+    /// start that reads every checkpoint there is from every validator: done
+    /// once for each visitor waiting, it takes more memory than there is.
+    refreshing: Mutex<()>,
+    /// Where the checkpoints are kept, if anywhere. Validators hand one
+    /// address the old ones only so many times a day.
+    file: Option<PathBuf>,
     checkpoints: Mutex<BTreeMap<u64, Checkpoint>>,
     /// When validators missing from recent checkpoints were last asked again.
     rechecked: Mutex<Option<Instant>>,
@@ -372,6 +383,18 @@ fn earnings(
     Some((since, found, first))
 }
 
+/// The checkpoints kept in `file`: none when there is no file yet.
+fn read_kept(file: &FilePath) -> anyhow::Result<BTreeMap<u64, Checkpoint>> {
+    let bytes = match std::fs::read(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        bytes => bytes?,
+    };
+    let (form, kept): (u32, BTreeMap<u64, Checkpoint>) = borsh::from_slice(&bytes)?;
+    anyhow::ensure!(form == FORM, "they are in form {form}, not {FORM}");
+    anyhow::ensure!(kept.iter().enumerate().all(|(at, (epoch, c))| at as u64 == *epoch && c.epoch == *epoch), "some are missing");
+    Ok(kept)
+}
+
 /// The mining rewards and fee shares of one checkpoint.
 fn rewards_of(
     explorer: &Explorer,
@@ -426,9 +449,49 @@ fn rewards_of(
 }
 
 impl Explorer {
+    /// An explorer that goes on from the checkpoints in `file`, and keeps
+    /// those it reads there.
+    pub fn keeping(file: PathBuf) -> Explorer {
+        let checkpoints = match read_kept(&file) {
+            Ok(kept) => kept,
+            Err(error) => {
+                eprintln!("explorer: the checkpoints in {} are read again: {error:#}", file.display());
+                BTreeMap::new()
+            }
+        };
+        Explorer { checkpoints: Mutex::new(checkpoints), file: Some(file), ..Explorer::default() }
+    }
+
+    /// Reads every checkpoint there is into the file, and gives the epoch
+    /// of the last one kept and the epoch under way.
+    pub fn fill(&self, payments: &dyn crate::wallets::Payments) -> anyhow::Result<(Option<u64>, u64)> {
+        let epoch = self.overview(payments)?.epoch;
+        Ok((self.checkpoints.lock().unwrap().keys().next_back().copied(), epoch))
+    }
+
+    /// Writes the checkpoints down, whole or not at all.
+    fn keep(&self) {
+        let Some(file) = &self.file else { return };
+        let bytes = borsh::to_vec(&(FORM, &*self.checkpoints.lock().unwrap()));
+        let part = file.with_extension("part");
+        let done = bytes.and_then(|bytes| std::fs::write(&part, bytes)).and_then(|()| std::fs::rename(&part, file));
+        if let Err(error) = done {
+            eprintln!("explorer: could not keep the checkpoints in {}: {error}", file.display());
+        }
+    }
+
     /// Fetches the checkpoints after the last one kept, up to `epoch`, and
     /// asks again about validators that did not answer for recent ones.
     fn catch_up(&self, payments: &dyn crate::wallets::Payments, epoch: u64) {
+        let before = self.checkpoints.lock().unwrap().len();
+        self.catch_up_to(payments, epoch);
+        self.recheck(payments);
+        if self.checkpoints.lock().unwrap().len() > before {
+            self.keep();
+        }
+    }
+
+    fn catch_up_to(&self, payments: &dyn crate::wallets::Payments, epoch: u64) {
         loop {
             let (from, previous) = {
                 let kept = self.checkpoints.lock().unwrap();
@@ -491,7 +554,6 @@ impl Explorer {
                 break;
             }
         }
-        self.recheck(payments);
     }
 
     /// Asks again, at most once a minute, about recent checkpoints some
@@ -524,10 +586,16 @@ impl Explorer {
 
     /// For each staked validator, by its operator's account: how many of
     /// the latest checkpoints (up to 24) it was a validator for, and how
-    /// many included its statement.
-    pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> HashMap<AccountId, (usize, usize)> {
+    /// many included its statement. None while the checkpoints are first
+    /// read: those read so far are old ones.
+    pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> Option<HashMap<AccountId, (usize, usize)>> {
         // Catches up with the checkpoints; with no network there are none.
-        let _ = self.overview(payments);
+        if self.overview(payments).is_err()
+            && self.overview.lock().unwrap().is_none()
+            && matches!(self.refreshing.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+        {
+            return None;
+        }
         let kept = self.checkpoints.lock().unwrap();
         let recent: Vec<&Checkpoint> = kept.values().rev().take(RECENT + 1).collect();
         let mut found: HashMap<AccountId, (usize, usize)> = HashMap::new();
@@ -547,10 +615,27 @@ impl Explorer {
                 }
             }
         }
-        found
+        Some(found)
     }
 
     pub(crate) fn overview(&self, payments: &dyn crate::wallets::Payments) -> anyhow::Result<Overview> {
+        if let Some((at, known)) = self.overview.lock().unwrap().as_ref()
+            && at.elapsed() < FRESH
+        {
+            return Ok(known.clone());
+        }
+        // One at a time, and nobody waits in line: the others get what was
+        // last known, or are told to come back when nothing is yet.
+        let _refreshing = match self.refreshing.try_lock() {
+            Ok(mine) => mine,
+            // One that panicked left nothing half done that matters here.
+            Err(std::sync::TryLockError::Poisoned(left)) => left.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                let known = self.overview.lock().unwrap().as_ref().map(|(_, known)| known.clone());
+                return known.ok_or_else(|| anyhow::anyhow!("the explorer is still reading the checkpoints, try again in a minute"));
+            }
+        };
+        // Another may have finished between the two looks.
         if let Some((at, known)) = self.overview.lock().unwrap().as_ref()
             && at.elapsed() < FRESH
         {
@@ -1038,6 +1123,67 @@ mod tests {
         next.agree([2, 1, 0, 2]);
         next.agree([3]);
         assert_eq!(next.agreed, vec![0, 2]);
+    }
+
+    #[test]
+    fn a_start_goes_on_from_the_checkpoints_kept() {
+        let file = std::env::temp_dir().join(format!("orien-explorer-{}-{:?}", std::process::id(), Instant::now()));
+        let one = |epoch: u64| Checkpoint {
+            epoch,
+            time: epoch * 3600,
+            payments: 1,
+            released: "5".into(),
+            agreed: vec![0, 2],
+            merged: vec![1],
+            of: 3,
+            seats: 4,
+            out: vec![3],
+            round: 1,
+            state: "ab".into(),
+            digest: "cd".into(),
+            next: vec![],
+            target: 7,
+            digest_bytes: orien_crypto::Hash32([epoch as u8; 32]),
+        };
+        let explorer = Explorer::keeping(file.clone());
+        assert!(explorer.checkpoints.lock().unwrap().is_empty(), "no file yet");
+        explorer.checkpoints.lock().unwrap().extend((0..40).map(|epoch| (epoch, one(epoch))));
+        explorer.keep();
+        let again = Explorer::keeping(file.clone());
+        let (kept, was) = (again.checkpoints.lock().unwrap(), explorer.checkpoints.lock().unwrap());
+        assert_eq!(format!("{:?}", *kept), format!("{:?}", *was), "every part of them, also what is never shown");
+        drop((kept, was));
+        // One with a gap, or that can't be read, is started over.
+        explorer.checkpoints.lock().unwrap().remove(&3);
+        explorer.keep();
+        assert!(Explorer::keeping(file.clone()).checkpoints.lock().unwrap().is_empty());
+        std::fs::write(&file, b"no").unwrap();
+        assert!(Explorer::keeping(file.clone()).checkpoints.lock().unwrap().is_empty());
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn only_one_visitor_at_a_time_reads_the_checkpoints() {
+        let payments = crate::wallets::Fake::default();
+        *payments.epoch.lock().unwrap() = 1;
+        let explorer = Explorer::default();
+        // While the first after a start is reading, the rest are not kept
+        // waiting and read nothing themselves.
+        let reading = explorer.refreshing.lock().unwrap();
+        let said = explorer.overview(&payments).unwrap_err().to_string();
+        assert!(said.contains("still reading"), "{said}");
+        assert!(explorer.agreement(&payments).is_none(), "old checkpoints say nothing about now");
+        drop(reading);
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 1);
+        assert!(explorer.agreement(&payments).is_some());
+        // Later they get what was last known, however old.
+        *payments.epoch.lock().unwrap() = 2;
+        let old = Instant::now().checked_sub(FRESH * 2).unwrap();
+        explorer.overview.lock().unwrap().as_mut().unwrap().0 = old;
+        let reading = explorer.refreshing.lock().unwrap();
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 1);
+        drop(reading);
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 2);
     }
 }
 
