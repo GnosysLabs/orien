@@ -50,7 +50,8 @@
   import { crewInviteIn } from '../crew/crew.ts';
   import { feed as feedContext } from '../community/feed.svelte.ts';
   import { superBurst } from '../../components/superBurst.ts';
-  import { boosted, learnRays, superChip, superProblem, superSending, superTitle, type Place } from '../looks/supers.svelte.ts';
+  import { ReactionTaps } from '../../services/reactionTaps.ts';
+  import { boosted, learnRays, superChip, superProblem, superTitle, type Place } from '../looks/supers.svelte.ts';
   import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, read, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
@@ -390,7 +391,7 @@
     composer?.focus();
   }
 
-  async function change(action: Extract<Action, { kind: 'react' | 'remove' | 'ban' }>) {
+  async function change(action: Extract<Action, { kind: 'remove' | 'ban' }>) {
     if (updating) return;
     tapped = undefined;
     updating = true;
@@ -406,11 +407,39 @@
     finally { updating = false; }
   }
 
-  // Super reactions you're sending, shown at once (and bursting) until the
-  // chat reloads with the Market's own count, or taken back if it refuses.
+  // Reactions show as you tap them, until a read has the Market's own count.
+  const taps = new ReactionTaps();
+  let tapTurn = $state(0);
+  $effect(() => {
+    const asked = read, messages = page.messages;
+    untrack(() => {
+      taps.landed(asked, id => {
+        const message = messages.find(m => m.id === id);
+        return message && (message.reactions ?? []);
+      });
+      tapTurn++;
+    });
+  });
+  async function toggle(message: Message, emoji: string) {
+    if (updating) return;
+    tapped = undefined;
+    issue = '';
+    const chat = active.chat;
+    const sent = taps.tap(message.id, emoji, message.reactions ?? [], () => act({ kind: 'react', chat, id: message.id, emoji }));
+    tapTurn++;
+    if (!sent) return;
+    try { await sent; }
+    catch (error) { issue = superProblem(error, format) ?? problem(error); }
+    tapTurn++;
+    await reload(message.id);
+  }
+
+  // Super reactions the Market has taken, shown (and bursting) until the
+  // chat reloads with its own count. Never before: they cost Rays.
   const boosting = $state<Record<string, true>>({});
   const chips = (message: Message) => {
-    let list = message.reactions ?? [];
+    void tapTurn;
+    let list = taps.show(message.id, message.reactions ?? [], page.you?.name ?? you?.name);
     for (const name of Object.keys(boosting)) {
       const [id, emoji] = [Number(name.slice(0, name.indexOf(':'))), name.slice(name.indexOf(':') + 1)];
       if (id === message.id && !list.some(chip => chip.emoji === emoji && chip.super_me)) list = boosted(list, emoji, page.you?.name ?? you?.name);
@@ -427,7 +456,7 @@
       tapped = undefined;
       replay(message, emoji);
     } else if (boost) void superReact(message, emoji);
-    else void change({ kind: 'react', chat: active.chat, id: message.id, emoji });
+    else void toggle(message, emoji);
   }
   async function superReact(message: Message, emoji: string) {
     if (updating) return;
@@ -435,17 +464,17 @@
     updating = true;
     issue = '';
     const name = message.id + ':' + emoji;
-    const undo = superSending(place, message.id, emoji);
-    boosting[name] = true;
     try {
+      await taps.idle(message.id, emoji);
       const answer = await act({ kind: 'react', chat: active.chat, id: message.id, emoji, super: true });
+      taps.forget(message.id, emoji);
+      boosting[name] = true;
       if (typeof answer.balance === 'number') {
         learnRays({ balance: answer.balance });
         if (community?.rays) community.rays.balance = answer.balance;
       }
       await reload(message.id);
     } catch (error) {
-      undo();
       issue = superProblem(error, format) ?? problem(error);
     } finally {
       delete boosting[name];
@@ -908,7 +937,7 @@
                       data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
                       aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || (updating && !reaction.super_me)}
                       use:superChip={{ place, id: message.id, emoji: reaction.emoji, super: reaction.super, super_at: reaction.super_at }}
-                      onclick={event => reaction.super_me ? superBurst(event.currentTarget) : change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>
+                      onclick={event => reaction.super_me ? superBurst(event.currentTarget) : toggle(message, reaction.emoji)}>
                       {#if reaction.super}<span class="super-mark" aria-hidden="true"></span>{/if}{reaction.emoji} {reaction.count}</button>
                   {/each}
                   {#if message.earned}<small><Ray size={14}/>+{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}

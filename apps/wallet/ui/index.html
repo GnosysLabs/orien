@@ -8957,6 +8957,48 @@
     feel("medium");
     return true;
   }
+  // ---- Reactions in chats show as they're tapped (OrienV1.ReactionTaps, as
+  // Wallet 2.0). `place` is SUPER_PLACES' own: "rm", "dm" or "g".
+  let reactTaps = null;
+  const reactShown = (place, m) => reactTaps ? reactTaps.show(`${place}:${m.id}`, m.reactions || [], board.me?.name) : m.reactions || [];
+  const reactMsgs = (place) => place === "rm" ? room.msgs : place === "g" ? grpMsgs() : chat.messages || [];
+  // A read asked for at `asked` is in.
+  function reactLanded(place, asked) {
+    if (reactTaps) reactTaps.landed(asked, (key) => {
+      const [at, id] = key.split(":");
+      const m = at === place && reactMsgs(place).find((x) => x.id === Number(id));
+      return m ? m.reactions || [] : undefined;
+    });
+  }
+  // Paints the tap at once, and again if the Market refuses it. True when
+  // your reaction is new and the Market took it.
+  async function reactTap(place, id, emoji, path, paint) {
+    const m = reactMsgs(place).find((x) => x.id === id);
+    if (!m) return false;
+    reactTaps = reactTaps || new OrienV1.ReactionTaps();
+    const key = `${place}:${id}`, mineIn = (list) => list.some((r) => r.emoji === emoji && rmMine(r));
+    const was = mineIn(reactShown(place, m));
+    const sent = reactTaps.tap(key, emoji, m.reactions || [], () => mk("POST", path, { emoji }));
+    feel("selection");
+    paint();
+    // An earlier tap on it is still going out, and sends this one too.
+    if (!sent) return false;
+    let ok = true;
+    try { await sent; } catch (err) { ok = false; problem("ch-problem", mkProblem(err)); }
+    // Kept on the message too: a group's older ones aren't read again.
+    const now = reactMsgs(place).find((x) => x.id === id);
+    if (now) now.reactions = reactShown(place, now);
+    paint();
+    return ok && !was && !!now && mineIn(now.reactions);
+  }
+  // A super reaction waits for a plain one still going out, then replaces
+  // it. It costs Rays, so it only shows once the Market has taken it.
+  async function reactSuper(place, id, emoji, path) {
+    if (reactTaps) await reactTaps.idle(`${place}:${id}`, emoji);
+    await mk("POST", path, superBody(emoji, true));
+    if (reactTaps) reactTaps.forget(`${place}:${id}`, emoji);
+    superSent(`${place}:${id}:${emoji}`);
+  }
   const superBody = (emoji, sup) => sup ? { emoji, super: true } : { emoji };
   // Address poisoning: an address made to look like one you know, which then
   // sends you next to nothing, waiting to be copied. The rule is Wallet 2.0's
@@ -22098,6 +22140,7 @@
     const changed = force || key !== chat.key;
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
+    reactLanded("dm", asked);
     if (changed) paintChat(force);
     void payTell();
     sfxScan(asked);
@@ -22121,7 +22164,7 @@
   // (on a hover, or a long press on phones).
   function dmRow(m, html, mine, plain, after = "") {
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
+    const chips = reactShown("dm", m).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid" && m.kind !== "deleted";
     // Your own words can be edited (a sticker's are only for apps that
     // can't draw it), and your own words, photos and GIFs deleted for both
@@ -22514,11 +22557,9 @@
       return true;
     }
     const react = async (emoji, sup) => {
-      try {
-        await mk("POST", `/conversations/${conv}/messages/${id}/react`, superBody(emoji, sup));
-        feel("selection");
-        if (sup) { superSent(`dm:${id}:${emoji}`); ryLoad(); }
-      }
+      const path = `/conversations/${conv}/messages/${id}/react`;
+      if (!sup) await reactTap("dm", id, emoji, path, () => { if (chat.id === conv && chat.conv) paintChat(); });
+      else try { await reactSuper("dm", id, emoji, path); feel("selection"); ryLoad(); }
       catch (err) { problem("ch-problem", mkProblem(err)); }
       refreshChat(false);
     };
@@ -24028,7 +24069,7 @@
     if (!roomPolling) {
       const asked = Date.now();
       let read = false;
-      roomPolling = roomPollOnce().then((ok) => { read = ok; }).finally(() => { roomPolling = null; if (read) sfxScan(asked); });
+      roomPolling = roomPollOnce().then((ok) => { read = ok; }).finally(() => { roomPolling = null; if (read) { reactLanded("rm", asked); sfxScan(asked); } });
     }
     return roomPolling;
   }
@@ -24378,7 +24419,7 @@
     const mine = m.mine !== undefined ? !!m.mine : !!(room.you && a.id === room.you.id);
     const mod = !!(room.you && room.you.moderator);
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
+    const chips = reactShown("rm", m).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const armed = room.armed === m.id;
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
     // A crew invite gets its card in place of the link's preview.
@@ -24452,7 +24493,7 @@
     const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
     roomLeftArm(toBottom);
     const pends = room.ahead ? [] : pendDraw("room", room.msgs, mine);
-    const key = JSON.stringify([room.left, room.ahead, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
+    const key = JSON.stringify([room.left, room.ahead, room.msgs.map((m) => [m.id, m.body, reactShown("rm", m), m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
     roomPostsTranslate();
     envBar();
@@ -24521,6 +24562,11 @@
     held?.();
     superScan(log);
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
+  }
+  async function roomReact(id, emoji) {
+    const gave = await reactTap("rm", id, emoji, `/room/messages/${id}/react`, () => roomPaint(false, room.ahead));
+    if (gave) ryGave($("ch-log"));
+    await roomPoll();
   }
   function roomCan(t) {
     if (room.you && room.you.verified && !room.you.banned) return true;
@@ -24600,7 +24646,8 @@
       if (!phone) row.classList.add("picking");
       emoOpen(phone ? row : t, async (emoji, sup) => {
         const key = `rm:${id}:${emoji}`;
-        try { await mk("POST", `/room/messages/${id}/react`, superBody(emoji, sup)); if (sup) superSent(key); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
+        if (!sup) { await roomReact(id, emoji); return; }
+        try { await reactSuper("rm", id, emoji, `/room/messages/${id}/react`); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
         await roomPoll();
         // A look that was already on its way left before it: once more.
         if (superWaiting(key)) roomPoll();
@@ -24630,10 +24677,8 @@
         feel("success");
       } else {
         cmClosePickers();
-        const was = t.classList.contains("on");
-        await mk("POST", `/room/messages/${id}/react`, { emoji: t.dataset.emoji });
-        feel("selection");
-        if (!was) ryGave(t);
+        await roomReact(id, t.dataset.emoji);
+        return;
       }
     } catch (err) { problem("ch-problem", mkProblem(err)); }
     roomPoll();
@@ -26189,6 +26234,7 @@
     if (!grp.older.length) grp.olderMore = !!a.more;
     const listed = grp.list.find((g) => g.id === id);
     if (listed) { listed.name = a.group.name; listed.count = a.group.count; listed.unread = false; }
+    reactLanded("g", asked);
     grpHead();
     grpPaint(!!force);
     sfxScan(asked);
@@ -26257,7 +26303,7 @@
     const at = chatTime.format(m.created * 1000);
     const admin = !!(grp.data && grp.data.group.admin), mine = !!m.mine, gone = m.kind === "deleted";
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
+    const chips = reactShown("g", m).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const armed = grp.armed === m.id;
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
@@ -26295,7 +26341,7 @@
     if (!$("ch-found").hidden) foundPaint();
     const msgs = grpMsgs();
     const pends = pendDraw(`g${chat.grp}`, grpMsgs(), (m) => !!m.mine);
-    const key = JSON.stringify([pends.map((p) => [p.n, p.failed]), msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
+    const key = JSON.stringify([pends.map((p) => [p.n, p.failed]), msgs.map((m) => [m.id, m.kind, m.body, m.edited, reactShown("g", m), m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
       translateOn, roomLang(), grp.trv, [...grp.trPending], [...grp.orig]]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
@@ -26361,14 +26407,16 @@
     if (t.dataset.gPick) {
       if (!phone) row.classList.add("picking");
       emoOpen(phone ? row : t, async (emoji, sup) => {
-        try { await mk("POST", `${base}/${id}/react`, superBody(emoji, sup)); if (sup) { superSent(`g:${id}:${emoji}`); ryLoad(); } } catch (err) { problem("ch-problem", mkProblem(err)); }
+        const path = `${base}/${id}/react`;
+        if (!sup) await reactTap("g", id, emoji, path, () => grpPaint(false));
+        else try { await reactSuper("g", id, emoji, path); ryLoad(); } catch (err) { problem("ch-problem", mkProblem(err)); }
         grpRefresh(false);
       }, room.reactions || cm.reactions, () => row.classList.remove("picking"), true);
       return;
     }
     if (t.dataset.gReact) {
       if (superReplay(t)) return;
-      try { await mk("POST", `${base}/${id}/react`, { emoji: t.dataset.emoji }); feel("light"); } catch (err) { problem("ch-problem", mkProblem(err)); }
+      await reactTap("g", id, t.dataset.emoji, `${base}/${id}/react`, () => grpPaint(false));
       grpRefresh(false);
       return;
     }

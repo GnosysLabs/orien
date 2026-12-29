@@ -45,6 +45,9 @@ pub enum Request {
     Sync,
     Discover,
     Artwork { path: String },
+    /// What the makers say about apps in Discover, in the wallet's language:
+    /// the one-line descriptions of `ids`, or the longer text of `about`.
+    Words { lang: String, ids: Vec<String>, about: Option<String> },
     Open { id: String },
     Add { id: String },
     Remove { id: String },
@@ -115,6 +118,15 @@ fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, Stri
                     "Couldn’t reach Discover. Check your connection and try again.".into()
                 });
         }
+        Request::Words { lang, ids, about } => {
+            if language_code(lang).is_none()
+                || ids.len() > 100
+                || ids.iter().chain(about).any(|id| clean_id(id).is_none())
+            {
+                return Err("Invalid app ID.".into());
+            }
+            return crate::board::app_words(&json!({"lang":lang, "ids":ids, "about":about}));
+        }
         Request::Sync => return sync_library(app, generation, &root).map(Value::Bool),
         Request::Folder => {
             if !preferences(app).is_some_and(|p| p.developer_mode) {
@@ -145,7 +157,9 @@ fn run(app: &AppHandle, generation: u64, request: Request) -> Result<Value, Stri
                 json!({"apps":installed(app.clone())?, "developer": preferences(app).is_some_and(|p| p.developer_mode)}),
             );
         }
-        Request::Discover | Request::Artwork { .. } | Request::Sync => unreachable!(),
+        Request::Discover | Request::Artwork { .. } | Request::Words { .. } | Request::Sync => {
+            unreachable!()
+        },
         Request::Folder => {
             let path = picked.ok_or("Choose a folder first.")?;
             let m = manifest(&path)

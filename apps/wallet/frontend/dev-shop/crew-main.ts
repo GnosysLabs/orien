@@ -25,8 +25,8 @@ let inFuture = mode === 'future';
 const future: CrewSummary = {
   id: 501, name: 'Future Billionaires', slug: 'future-billionaires', motto: '', emblem: 'dollar-sign', public: false, level: 1,
   tag: null, colour: 'green', animated: false, created: now - 2 * 86400, founder: 'rowan',
-  members: 1, seats: 10, full: false, hours: 3, mined: '0', mining: 1, recruits: 0, staked: '31000', validators: 2,
-  next_level: { level: 2, recruits: 3, seats: 20 }, rank: 1, crews: 1, group: 7,
+  members: 1, seats: 10, full: false, hours: 3, mined: '0', mining: 1, recruits: 0, goals_total: 3, staked: '31000', validators: 2,
+  next_level: { level: 2, recruits: 3, goals: 5, left: 2, seats: 20 }, rank: 1, crews: 1, group: 7,
   faces: [{ id: 1, name: 'rowan' }],
 };
 const me: CrewMember = {

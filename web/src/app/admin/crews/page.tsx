@@ -15,6 +15,7 @@ type Crew = {
   mined: string
   mining: number
   recruits: number
+  goals_total?: number
   founder: string | null
   created: number
 }
@@ -82,7 +83,7 @@ export default function AdminCrews() {
                 {` · Level ${c.level} · ${c.public ? 'public' : 'private'}`}
               </span>
               <span className="text-muted">
-                {`${c.members} of ${c.seats} seats · ${c.hours} h and ${c.mined} ORN this week · ${c.mining} mining now · ${c.recruits} returning newcomers · started ${day(c.created)}`}
+                {`${c.members} of ${c.seats} seats · ${c.hours} h and ${c.mined} ORN this week · ${c.mining} mining now · ${c.goals_total ?? 0} goals completed · ${c.recruits} returning newcomers · started ${day(c.created)}`}
                 {c.founder && <> by <span data-no-i18n>{c.founder}</span></>}
               </span>
             </article>
