@@ -17,7 +17,7 @@
 //! log for the next epoch. One thread per other validator keeps this one
 //! caught up with it, and another sends it what this one says.
 
-use crate::client::{connect, exchange, rpc};
+use crate::client::{connect, exchange, rpc, rpc_timed};
 use crate::closer::{Closer, Env, Pace, Wanted};
 use crate::history::{History, Received};
 use crate::keys::ValidatorKey;
@@ -47,8 +47,10 @@ use tokio::runtime::Handle;
 use tokio::sync::oneshot::{self, Sender as Reply};
 
 mod front;
+mod links;
 mod restored;
 
+use links::LinkTimes;
 use restored::{Check, Marks, Outdated, Signing, Silence, Told};
 
 fn unix_now() -> u64 {
@@ -579,6 +581,8 @@ struct Shared {
     own_votes: Mutex<(Hash32, u32)>,
     /// The other validators' notes of the keys they have used.
     marks: Mutex<Marks>,
+    /// How its connections to the others go, for the network map.
+    links: Mutex<LinkTimes>,
     /// Whether this validator may sign, and what its operator should know.
     ready: AtomicBool,
     trouble: Mutex<Option<String>>,
@@ -1241,6 +1245,8 @@ impl Shared {
                 }
                 Response::Received
             }
+            // The core has no part in this.
+            Request::Links { from } => Response::Links(self.links.lock().unwrap().since(from, unix_now())),
             request => self.ask(|reply| Command::Query { request, reply }).await.unwrap_or_else(stopped),
         }
     }
@@ -1816,6 +1822,7 @@ impl Core {
         self.peers.retain(|address, _| wanted.contains(address));
         self.share_peers.retain(|address, _| wanted.contains(address));
         self.notes.retain(|(address, _), _| wanted.contains(address));
+        self.shared.links.lock().unwrap().keep(|address| wanted.iter().any(|wanted| wanted == address));
         for address in wanted {
             if self.peers.contains_key(&address) {
                 continue;
@@ -3232,7 +3239,8 @@ impl Core {
             | Request::SubmitCertificate(_)
             | Request::Confirm(_)
             | Request::SubmitShare(_)
-            | Request::Close { .. } => Response::Invalid("not a query".into()),
+            | Request::Close { .. }
+            | Request::Links { .. } => Response::Invalid("not a query".into()),
         }
     }
 
@@ -3376,7 +3384,8 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
                 return;
             }
             let request = Request::Sync { epoch, certs, messages, max: CERTS_AT_ONCE as u32 };
-            let answer = rpc(&address, &request, TIMEOUT);
+            let (answer, tried) = rpc_timed(&address, &request, TIMEOUT);
+            shared.links.lock().unwrap().count(&address, &tried, unix_now());
             let Ok(Response::Sync { epoch: theirs, certs: got, certs_total, messages: heard, messages_total, decided }) =
                 answer
             else {
@@ -4233,6 +4242,7 @@ impl Node {
             check_every: config.check_every,
             own_votes: Mutex::new((tree.root(), 0)),
             marks: Mutex::new(Marks::open(&data_dir)),
+            links: Mutex::default(),
             ready: AtomicBool::new(false),
             trouble: Mutex::new(None),
         });
