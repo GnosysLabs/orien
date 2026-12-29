@@ -7,11 +7,13 @@
 
   // What a search in a chat found, newest first, over the chat itself: the
   // loaded messages at once, then the rest of its history as it comes.
-  let { term, chat, viewer, page, client, picture, author, writer, translated, spoken, going, go, count = $bindable() }: {
+  let { term, chat, viewer, page, client, picture, author, writer, translated, spoken, lang, going, go, count = $bindable() }: {
     term: string; chat: Chat; viewer: number | null; page: Thread; client: Messenger; picture: Messenger['picture'];
     /** The name a message is found by, and who to draw beside it. */
     author: (message: Message) => string; writer: (message: Message) => Pick<Person, 'name' | 'picture' | 'bot' | 'look' | 'pet'> & { id?: number };
     translated: (id: number) => string | null | undefined; spoken?: (post: number) => string | null | undefined;
+    /** The language messages are translated into, if they are. */
+    lang?: string;
     /** The message being gone to. */
     going?: number; go: (id: number) => void;
     count?: string;
@@ -32,13 +34,15 @@
   const year = $derived(new Intl.DateTimeFormat(settings.language, { month: 'short', day: 'numeric', year: 'numeric' }));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
-  const textOf = (m: Message, looked: string[]) => foundText(m, looked, author(m), messageText(m, t), [translated(m.id), m.post && !m.post.gone ? m.post.body : undefined, m.post && spoken?.(m.post.id)]);
+  // The Market's copy of a translation stands in until the chat has its own.
+  const textOf = (m: Message, looked: string[], kept: Message | undefined = m) => foundText(m, looked, author(m), messageText(m, t),
+    [translated(m.id) ?? (kept?.edited === m.edited ? kept?.translated : undefined), ...(m.post && !m.post.gone ? [m.post.body, spoken?.(m.post.id) ?? kept?.post_translated] : [])]);
   const results = $derived.by(() => {
     const found = new Map<number, { message: Message; text: string }>();
     for (const message of past) found.set(message.id, { message, text: textOf(message, words) ?? messageText(message, t) });
     // The loaded ones are the freshest, and have their translations.
     for (const message of page.messages) {
-      const text = textOf(message, words);
+      const text = textOf(message, words, found.get(message.id)?.message);
       if (text !== undefined) found.set(message.id, { message, text });
       else found.delete(message.id);
     }
@@ -60,13 +64,14 @@
         const known = new Set(past.map(m => m.id));
         past = [...past, ...found.messages.filter(m => !known.has(m.id))];
         more = found.more;
-      }, next);
+      }, next, lang);
       if (id === turn) next = at;
     } catch { if (id === turn) failed = true; }
     finally { if (id === turn) looking = false; }
   }
   $effect(() => {
     void asked;
+    void lang;
     return untrack(() => {
       ++turn;
       past = [];

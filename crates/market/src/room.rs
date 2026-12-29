@@ -947,6 +947,8 @@ impl Store {
             self.db.execute("INSERT OR IGNORE INTO room_mentions (message, account) VALUES (?1, ?2)", params![id, account])?;
         }
         self.db.execute("DELETE FROM room_links WHERE message = ?1", [id])?;
+        // Its translations say the old words.
+        self.db.execute("DELETE FROM room_translations WHERE message = ?1", [id])?;
         self.bump_room_message(id)?;
         Ok(())
     }
@@ -1077,21 +1079,23 @@ impl Store {
 
     /// The whole chat's messages that hold what `ask` looks for, newest
     /// first, as `viewer` sees them, without lucky wheel wins. A shared
-    /// post's words count too.
+    /// post's words count too, and the kept translations of both.
     pub fn room_search(&self, viewer: Option<i64>, ask: &SearchAsk) -> Result<Value> {
         let mut answer = json!({ "me": viewer, "messages": [], "next": null });
         let Some(words) = Words::new(&ask.q) else { return Ok(answer) };
         let (found, next) = self.search_scan(
             &words,
             &format!(
-                "SELECT m.id, a.name, m.body || ' ' || COALESCE(p.body, '')
+                "SELECT m.id, a.name, m.body || ' ' || COALESCE(p.body, '') || ' ' || COALESCE(t.body, '') || ' ' || COALESCE(pt.body, '')
                  FROM room_messages m JOIN accounts a ON a.id = m.author
                  LEFT JOIN room_posts s ON s.message = m.id LEFT JOIN posts p ON p.id = s.post AND p.removed = 0
+                 LEFT JOIN room_translations t ON t.message = m.id AND t.lang = ?3 AND t.at >= m.edited
+                 LEFT JOIN post_translations pt ON pt.message = p.id AND pt.lang = ?3
                  WHERE m.id < ?1 AND m.removed = 0 AND {NOT_A_SPIN} AND NOT {}
                  ORDER BY m.id DESC",
                 hidden("m.author")
             ),
-            params![ask.before.unwrap_or(i64::MAX), viewer.unwrap_or(-1)],
+            params![ask.before.unwrap_or(i64::MAX), viewer.unwrap_or(-1), ask.lang],
         )?;
         let moderator = match viewer {
             Some(viewer) => self.room_moderator(viewer)?,
@@ -1099,11 +1103,19 @@ impl Store {
         };
         let mut messages = Vec::with_capacity(found.len());
         for id in found {
-            let Some(message) = self.room_rows(viewer, moderator, "m.id = ?1", "ASC", id, 1)?.pop() else { continue };
+            let Some(mut message) = self.room_rows(viewer, moderator, "m.id = ?1", "ASC", id, 1)?.pop() else { continue };
+            if let Some(words) = self.kept_translation(crate::translate::Place::Room, id, &ask.lang)? {
+                message["translated"] = json!(words);
+            }
+            if let Some(post) = message["post"]["id"].as_i64().filter(|_| message["post"]["gone"] != true)
+                && let Some(words) = self.kept_translation(crate::translate::Place::Post, post, &ask.lang)?
+            {
+                message["post_translated"] = json!(words);
+            }
             // A post by someone the viewer doesn't see is gone for them, so
             // its words must not be what found it.
             if message["post"].is_object() {
-                let said = format!("{} {}", message["body"].as_str().unwrap_or_default(), message["post"]["body"].as_str().unwrap_or_default());
+                let said = [&message["body"], &message["post"]["body"], &message["translated"], &message["post_translated"]].map(|text| text.as_str().unwrap_or_default()).join(" ");
                 if !words.fit(message["author"]["name"].as_str().unwrap_or_default(), &said) {
                     continue;
                 }
@@ -1833,7 +1845,7 @@ mod tests {
     }
 
     fn look(store: &Store, viewer: Option<i64>, q: &str, before: Option<i64>) -> (Vec<String>, Option<i64>) {
-        let answer = store.room_search(viewer, &crate::chat_search::SearchAsk { q: q.into(), before }).unwrap();
+        let answer = store.room_search(viewer, &crate::chat_search::SearchAsk { q: q.into(), before, ..Default::default() }).unwrap();
         let bodies = answer["messages"].as_array().unwrap().iter().map(|m| m["body"].as_str().unwrap().to_string()).collect();
         (bodies, answer["next"].as_i64())
     }
@@ -1863,6 +1875,27 @@ mod tests {
         store.block_account(maya, sam, true).unwrap();
         assert!(look(&store, Some(sam), "rewards", None).0.is_empty());
         assert_eq!(look(&store, None, "rewards", Some(first + 1)).0.len(), 1);
+    }
+
+    #[test]
+    fn a_search_finds_kept_translations_in_the_readers_language() {
+        let (store, maya, sam, _ana) = people();
+        let id = store.room_send(sam, "\u{7248}\u{4e3b}\u{6bd4}\u{9a74}\u{90fd}\u{80fd}\u{5e72}", &[], None, None).unwrap();
+        let translate = |lang: &str, body: &str| {
+            store.db.execute("INSERT OR REPLACE INTO room_translations (message, lang, body, at) VALUES (?1, ?2, ?3, ?4)", rusqlite::params![id, lang, body, crate::store::now() as i64]).unwrap();
+        };
+        translate("en", "The admin works harder than a donkey");
+        translate("de", "Der Admin arbeitet mehr als ein Esel");
+        let find = |q: &str, lang: &str| {
+            store.room_search(Some(maya), &crate::chat_search::SearchAsk { q: q.into(), before: None, lang: lang.into() }).unwrap()["messages"].clone()
+        };
+        assert_eq!(find("DONKEY admin", "en")[0]["translated"], "The admin works harder than a donkey");
+        assert_eq!(find("\u{9a74}", "en").as_array().unwrap().len(), 1, "its own words still do");
+        for (q, lang) in [("donkey", "de"), ("donkey", ""), ("esel", "en")] {
+            assert!(find(q, lang).as_array().unwrap().is_empty(), "{q} {lang}");
+        }
+        store.room_edit(sam, id, "\u{4eca}\u{5929}").unwrap();
+        assert!(find("donkey", "en").as_array().unwrap().is_empty(), "edited since");
     }
 
     #[test]

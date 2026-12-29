@@ -63,13 +63,14 @@ export class PastSearch {
     this.older = !!(page.ahead || page.more);
   }
 
-  /** Searches for `term` until something is found or there is no more. `add` gets each step's finds. */
-  async run(term: string, matches: (message: Message) => boolean, alive: () => boolean, add: (found: Found) => void, next?: number): Promise<number | undefined> {
+  /** Searches for `term` until something is found or there is no more. `add` gets each step's finds.
+   *  `lang`: the language messages are translated into, for the Market's kept translations. */
+  async run(term: string, matches: (message: Message) => boolean, alive: () => boolean, add: (found: Found) => void, next?: number, lang?: string): Promise<number | undefined> {
     if (this.chat.kind !== 'room' && this.chat.kind !== 'group') return;
     if (this.client.search && !this.unable) {
       try {
         for (;;) {
-          const answer = await this.client.search(this.viewer, this.chat, term, next);
+          const answer = await this.client.search(this.viewer, this.chat, term, next, lang);
           if (!alive()) return;
           // The Market stops after so many messages, even with nothing found.
           const done = !answer.next || answer.next === next || answer.messages.length > 0;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { excerpt, foundText, PastSearch, searchWords } from '../src/features/messages/search.ts';
+import { searchPath } from '../src/portal/messages.ts';
 import { matchesMessage, type Message } from '../src/services/messages.ts';
 
 const m = (id: number, body: string, extra: Partial<Message> = {}): Message => ({ id, created: id, body, author: { id: 7, name: 'Mira' }, ...extra });
@@ -39,6 +40,16 @@ test('the Market searches on while it finds nothing, and stops at a find', async
   const past = new PastSearch({ search, thread: () => { throw 'unavailable'; } }, 1, { kind: 'room' }, { messages: [m(100, 'hay')], more: true });
   const next = await past.run('needle', matches, () => true, step => found.push(...step.messages.map(x => x.id)));
   assert.deepEqual([asked, found, next], [[undefined, 50], [5], 5]);
+});
+
+test('a search asks for translations in the language they are read in', async () => {
+  const asked: (string | undefined)[] = [];
+  const search = async (_: unknown, _chat: unknown, _term: string, _before?: number, lang?: string) => { asked.push(lang); return { messages: [], next: null }; };
+  const past = new PastSearch({ search, thread: () => { throw 'unavailable'; } }, 1, { kind: 'room' }, { messages: [], more: false });
+  for (const lang of ['de', undefined]) await past.run('esel', matches, () => true, () => {}, undefined, lang);
+  assert.deepEqual(asked, ['de', undefined]);
+  assert.equal(searchPath({ kind: 'room' }, 'esel', 9, 'zh-TW'), 'room/search?q=esel&before=9&lang=zh-TW');
+  assert.equal(searchPath({ kind: 'group', id: 7 }, 'esel'), 'groups/7/search?q=esel');
 });
 
 test('an older Market is read back page by page, once', async () => {

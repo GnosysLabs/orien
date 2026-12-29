@@ -433,7 +433,7 @@
       world: (viewer, district) => readMessages(viewer, { kind: 'world', district }),
       status: () => readMessages(null, { kind: 'status' }),
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
-      search: (viewer, chat, term, before) => readMessages(viewer, { kind: 'search', chat, term, before }),
+      search: (viewer, chat, term, before, lang) => readMessages(viewer, { kind: 'search', chat, term, before, lang }),
       people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
       action: (viewer, action) => network('message_action', { viewer, action }),
       send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null, effect: request.effect ?? null, sticker: request.sticker ?? null, clientId: request.clientId ?? null }),
