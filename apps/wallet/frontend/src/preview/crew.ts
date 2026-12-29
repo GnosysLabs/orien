@@ -8,7 +8,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
   const ends = starts + 7 * 86400;
   const emblems = ['moon', 'flame', 'zap', 'pickaxe', 'gem', 'mountain', 'rocket', 'star', 'sun', 'waves', 'leaf', 'crown', 'shield', 'anchor', 'cpu', 'atom'];
   const colours = ['violet', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'pearl'];
-  const levels = [{ recruits: 0, seats: 10 }, { recruits: 3, seats: 20 }, { recruits: 10, seats: 30 }, { recruits: 25, seats: 50 }];
+  const levels = [{ recruits: 0, goals: 0, seats: 10 }, { recruits: 5, goals: 5, seats: 20 }, { recruits: 15, goals: 15, seats: 30 }, { recruits: 40, goals: 40, seats: 50 }];
   let joined: string | null = 'night-shift';
   let leftUntil = 0;
 
@@ -30,14 +30,14 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
   const crew = (name: string, slug: string, emblem: string, o: Partial<CrewSummary>): CrewSummary => ({
     id: ++ids, name, slug, motto: '', emblem, public: true, level: 1, tag: null, colour: null, animated: false,
     created: now - 40 * 86400, founder: people[0]!.name, members: 6, seats: 10, full: false, hours: 120,
-    mined: '2400', mining: 2, recruits: 1, staked: '1800', validators: 2, next_level: { level: 2, recruits: 3, seats: 20 }, ...o,
+    mined: '2400', mining: 2, recruits: 1, goals_total: 3, staked: '1800', validators: 2, next_level: { level: 2, recruits: 3, goals: 5, left: 2, seats: 20 }, ...o,
   });
   const list = [
     crew('Night Shift', 'night-shift', 'moon', { motto: 'We mine while you sleep', level: 2, tag: 'NIGHT', colour: 'violet', members: 9, seats: 20,
-      hours: 141, mined: '6120', mining: 4, recruits: 6, staked: '4920', validators: 2, rank: 2, crews: 37, founder: 'mira', group: 2,
-      next_level: { level: 3, recruits: 10, seats: 30 }, faces: people.slice(0, 5).map(face) }),
+      hours: 141, mined: '6120', mining: 4, recruits: 6, goals_total: 11, staked: '4920', validators: 2, rank: 2, crews: 37, founder: 'mira', group: 2,
+      next_level: { level: 3, recruits: 10, goals: 15, left: 4, seats: 30 }, faces: people.slice(0, 5).map(face) }),
     crew('Hashbrowns', 'hashbrowns', 'flame', { motto: 'Breakfast of miners', level: 3, tag: 'HASH', colour: 'orange', members: 24, seats: 30,
-      hours: 388, mined: '15800', mining: 11, recruits: 14, staked: '13650', validators: 4, rank: 1, founder: 'alex_m', next_level: { level: 4, recruits: 25, seats: 50 } }),
+      hours: 388, mined: '15800', mining: 11, recruits: 14, goals_total: 27, staked: '13650', validators: 4, rank: 1, founder: 'alex_m', next_level: { level: 4, recruits: 27, goals: 40, left: 13, seats: 50 } }),
     crew('Lagos Rigs', 'lagos-rigs', 'zap', { motto: 'Naija no dey carry last', members: 10, seats: 10, full: true, hours: 96, mined: '3900', staked: '5200', validators: 3, rank: 3, founder: 'jonah' }),
     crew('Quiet Hours', 'quiet-hours', 'leaf', { members: 4, hours: 52, mined: '1700', staked: '650', validators: 1, mining: 1, recruits: 0, rank: 6, founder: 'lena' }),
     crew('Block Party', 'block-party', 'rocket', { motto: 'Every checkpoint is a party', members: 7, hours: 71, mined: '2900', staked: '2300', rank: 4, founder: 'river' }),

@@ -26,8 +26,10 @@ const WEEK: u64 = 7 * DAY;
 pub const MIN_NAME: usize = 3;
 pub const MAX_NAME: usize = 24;
 pub const MAX_MOTTO: usize = 80;
-/// Retained newcomers, and the seats they open.
-pub const LEVELS: [(i64, usize); 4] = [(0, 10), (3, 20), (10, 30), (25, 50)];
+/// Weekly goals completed over a crew's life, and the seats they open. A
+/// crew of three that never recruits can meet six of the seven goals, so
+/// every level is in reach of a small crew.
+pub const LEVELS: [(i64, usize); 4] = [(0, 10), (5, 20), (15, 30), (40, 50)];
 /// What a new member must do, and how soon.
 pub const RECRUIT_HOURS: i64 = 10;
 const RECRUIT_DAYS: u64 = 7;
@@ -154,8 +156,8 @@ pub fn crew_week_start(week: i64) -> u64 {
     ((week * 7 - 3).max(0) as u64) * DAY
 }
 
-pub fn level_for(recruits: i64) -> usize {
-    LEVELS.iter().filter(|(needed, _)| recruits >= *needed).count()
+pub fn level_for(goals: i64) -> usize {
+    LEVELS.iter().filter(|(needed, _)| goals >= *needed).count()
 }
 
 pub fn seats(level: usize) -> usize {
@@ -244,7 +246,7 @@ impl Store {
                  -- Its chat, a private group.
                  grp INTEGER REFERENCES chat_groups(id) ON DELETE SET NULL,
                  created INTEGER NOT NULL,
-                 -- From retained newcomers: 1 to 4.
+                 -- From weekly goals completed: 1 to 4. Never goes down.
                  level INTEGER NOT NULL DEFAULT 1,
                  -- Level 2 and up: a short tag. Any level: the emblem's colour.
                  tag TEXT,
@@ -430,8 +432,15 @@ impl Store {
         Ok(self.db.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1", [crew], |r| r.get::<_, i64>(0))? as usize)
     }
 
+    #[cfg(test)]
     fn crew_retained_count(&self, crew: i64) -> Result<i64> {
         Ok(self.db.query_row("SELECT COUNT(*) FROM crew_retained WHERE crew = ?1", [crew], |r| r.get(0))?)
+    }
+
+    /// The weekly goals a crew has completed in its life: up to seven a
+    /// week. The extra welcome tiers (8 and 9) don't add to it.
+    fn crew_goals_total(&self, crew: i64) -> Result<i64> {
+        Ok(self.db.query_row("SELECT COUNT(*) FROM crew_goals WHERE crew = ?1 AND goal <= 7", [crew], |r| r.get(0))?)
     }
 
     fn crew_name_free(&self, name: &str, except: Option<i64>) -> Result<()> {
@@ -894,6 +903,7 @@ impl Store {
             for w in [week - 1, week] {
                 self.settle_week(crew, w, at)?;
             }
+            self.crew_level_up(crew)?;
         }
         tx.commit()?;
         Ok(())
@@ -950,10 +960,12 @@ impl Store {
         Ok(())
     }
 
+    /// Raises a crew to the level its completed goals reach. Levels only go
+    /// up, so crews that rose by an earlier rule keep theirs.
     fn crew_level_up(&self, crew: i64) -> Result<()> {
         let (name, group, level): (String, Option<i64>, i64) =
             self.db.query_row("SELECT name, grp, level FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        let now_level = level_for(self.crew_retained_count(crew)?);
+        let now_level = level_for(self.crew_goals_total(crew)?);
         if now_level as i64 > level {
             self.db.execute("UPDATE crews SET level = ?2 WHERE id = ?1", params![crew, now_level as i64])?;
             if let Some(group) = group {
@@ -1090,14 +1102,21 @@ impl Store {
                     (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.epoch = ?3),
                     (SELECT COUNT(*) FROM crew_retained r WHERE r.crew = c.id),
                     (SELECT COALESCE(SUM(s.amount), 0) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4),
-                    (SELECT COUNT(DISTINCT s.validator) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4)
+                    (SELECT COUNT(DISTINCT s.validator) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4),
+                    (SELECT COUNT(*) FROM crew_goals g WHERE g.crew = c.id AND g.goal <= 7)
              FROM crews c LEFT JOIN accounts f ON f.id = c.founder WHERE c.id = ?1",
             params![crew, start as i64, latest, staked_at],
             |r| {
                 let level = r.get::<_, i64>(6)? as usize;
                 let members: i64 = r.get(11)?;
                 let recruits: i64 = r.get(15)?;
-                let next = LEVELS.get(level).map(|(needed, seats)| json!({ "level": level + 1, "recruits": needed, "seats": seats }));
+                let goals: i64 = r.get(18)?;
+                // Wallets up to 2.9.7 show `next_level.recruits - recruits` as what's
+                // left to the next level: keep that figure the goals left.
+                let next = LEVELS.get(level).map(|(needed, seats)| {
+                    let left = (needed - goals).max(0);
+                    json!({ "level": level + 1, "goals": needed, "left": left, "recruits": recruits + left, "seats": seats })
+                });
                 Ok(json!({
                     "id": r.get::<_, i64>(0)?,
                     "name": r.get::<_, String>(1)?,
@@ -1118,6 +1137,7 @@ impl Store {
                     "mined": crate::store::orn(r.get::<_, i64>(13)? as u64),
                     "mining": r.get::<_, i64>(14)?,
                     "recruits": recruits,
+                    "goals_total": goals,
                     "staked": crate::store::orn(r.get::<_, i64>(16)?.max(0) as u64),
                     "validators": r.get::<_, i64>(17)?,
                     "next_level": next,
@@ -1204,7 +1224,7 @@ impl Store {
             "weekly_cap": WEEKLY_CAP / RAY,
             "emblems": EMBLEMS,
             "colours": COLOURS,
-            "levels": LEVELS.iter().map(|(recruits, seats)| json!({ "recruits": recruits, "seats": seats })).collect::<Vec<_>>(),
+            "levels": LEVELS.iter().map(|(goals, seats)| json!({ "goals": goals, "recruits": goals, "seats": seats })).collect::<Vec<_>>(),
         });
         let Some(crew) = self.crew_of(account)? else {
             let why = self.crew_start_why_not(account, at)?;
@@ -1575,7 +1595,7 @@ mod tests {
         assert_eq!(invite_code("https://orien.network/c/night-owls?i=a1b2c3d4").as_deref(), Some("A1B2C3D4"));
         assert_eq!(invite_code(" A1B2C3D4 ").as_deref(), Some("A1B2C3D4"));
         assert_eq!(invite_code("nope"), None);
-        assert_eq!((level_for(0), level_for(2), level_for(3), level_for(10), level_for(25), level_for(99)), (1, 1, 2, 3, 4, 4));
+        assert_eq!((level_for(0), level_for(4), level_for(5), level_for(15), level_for(40), level_for(99)), (1, 1, 2, 3, 4, 4));
         assert_eq!((seats(1), seats(2), seats(3), seats(4)), (10, 20, 30, 50));
     }
 
@@ -1688,7 +1708,7 @@ mod tests {
         let next = crew_week_start(crew_week(NOW) + 1);
         store.track_crew_mining(&mined(next, 3, &[(100, 1000), (101, 1000), (102, 1000)]), next + 4 * HOUR).unwrap();
         let page = store.crew_page(recruits[0], "", next + 4 * HOUR).unwrap();
-        assert_eq!(page["crew"]["seats"], 20);
+        assert_eq!(page["crew"]["seats"], 10, "newcomers returning no longer raise a level by themselves");
         assert_eq!(page["goals"][6]["bonus"]["earned"], 150);
         assert_eq!(page["goals"][6]["target"], 6);
         assert!(page["goals"][6]["met"].is_null());
@@ -1697,6 +1717,53 @@ mod tests {
         store.crew_settle(next + 4 * WEEK).unwrap();
         let retained: i64 = store.db.query_row("SELECT retained_four FROM crew_week_stats WHERE crew=?1 AND week=?2", params![crew, crew_week(NOW)], |r| r.get(0)).unwrap();
         assert_eq!(retained, 2);
+    }
+
+    #[test]
+    fn a_crew_of_three_reaches_every_level_on_goals_alone() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, _, _) = crew_of_three(&store);
+        let first = crew_week(NOW) + 1;
+        let mut reached = BTreeMap::new();
+        for week in first..first + 14 {
+            let start = crew_week_start(week);
+            // Mining only, 26 hours each: enough to pool the hours and cover a day.
+            store.track_crew_mining(&mined(start, 26, &[(1, 1000), (2, 1000), (3, 1000)]), start + 26 * HOUR).unwrap();
+            store.crew_settle(start + 26 * HOUR).unwrap();
+            let crew = store.crew_page(maya, "", start + 26 * HOUR).unwrap()["crew"].clone();
+            reached.entry(crew["level"].as_u64().unwrap()).or_insert(week - first + 1);
+            if let Some(next) = crew["next_level"].as_object() {
+                let (left, total) = (next["left"].as_i64().unwrap(), crew["goals_total"].as_i64().unwrap());
+                assert_eq!(left, next["goals"].as_i64().unwrap() - total);
+                assert_eq!(left, next["recruits"].as_i64().unwrap() - crew["recruits"].as_i64().unwrap(), "what older wallets show");
+            }
+        }
+        assert_eq!(store.crew_retained_count(crew).unwrap(), 0, "nobody was recruited");
+        assert_eq!(reached.keys().copied().collect::<Vec<_>>(), [1, 2, 3, 4], "{reached:?}");
+        let page = store.crew_page(maya, "", crew_week_start(first + 14)).unwrap();
+        assert_eq!((page["crew"]["seats"].as_i64(), page["crew"]["animated"].as_bool(), page["crew"]["next_level"].is_null()), (Some(50), Some(true), true));
+    }
+
+    #[test]
+    fn past_goals_count_bonus_tiers_do_not_and_no_crew_drops() {
+        let store = Store::in_memory().unwrap();
+        let (crew, _, _, _) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let level = |store: &Store| store.crew_summary(crew, NOW).unwrap()["level"].as_i64().unwrap();
+        // Goals from weeks long settled, and the extra welcome tiers.
+        for (w, goal) in [(week - 9, 2), (week - 9, 3), (week - 9, 4), (week - 8, 2), (week - 9, 8), (week - 8, 9)] {
+            store.db.execute("INSERT INTO crew_goals (crew, week, goal, met) VALUES (?1, ?2, ?3, 1)", params![crew, w, goal]).unwrap();
+        }
+        store.crew_settle(NOW).unwrap();
+        assert_eq!(level(&store), 1, "four goals and two bonus tiers");
+        store.db.execute("INSERT INTO crew_goals (crew, week, goal, met) VALUES (?1, ?2, 3, 1)", params![crew, week - 8]).unwrap();
+        store.crew_settle(NOW).unwrap();
+        assert_eq!(level(&store), 2);
+        // A crew that reached a higher level by the earlier rule keeps it.
+        store.db.execute("UPDATE crews SET level = 3 WHERE id = ?1", [crew]).unwrap();
+        store.crew_settle(NOW + HOUR).unwrap();
+        let now = store.crew_summary(crew, NOW).unwrap();
+        assert_eq!((now["level"].as_i64(), now["seats"].as_i64(), now["next_level"]["left"].as_i64()), (Some(3), Some(30), Some(35)));
     }
 
     #[test]

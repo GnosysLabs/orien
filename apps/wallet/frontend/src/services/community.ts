@@ -181,8 +181,9 @@ export type CrewGoal = {
 export type CrewSummary = {
   id: number; name: string; slug: string; motto: string; emblem: string; public: boolean; level: number;
   tag: string | null; colour: string | null; animated: boolean; created: number; founder: string | null;
-  members: number; seats: number; full: boolean; hours: number; mined: string; mining: number; recruits: number; staked: string; validators: number;
-  next_level: { level: number; recruits: number; seats: number } | null;
+  members: number; seats: number; full: boolean; hours: number; mined: string; mining: number; recruits: number; goals_total?: number; staked: string; validators: number;
+  // `left` and `goals_total` are missing from a Market that hasn't counted goals yet.
+  next_level: { level: number; recruits: number; goals?: number; left?: number; seats: number } | null;
   rank?: number; crews?: number; group?: number | null; faces?: (Face & { id: number })[]; goals?: CrewGoal[];
 };
 export type CrewMember = Face & {
@@ -195,7 +196,7 @@ export type CrewInviteRow = Face & {
 };
 export type CrewPage = {
   week: { starts: number; ends: number }; rays_week: number; weekly_cap: number;
-  emblems: string[]; colours: string[]; levels: { recruits: number; seats: number }[];
+  emblems: string[]; colours: string[]; levels: { goals?: number; recruits: number; seats: number }[];
   crew: CrewSummary | null;
   // Without a crew:
   can_start?: boolean; reason?: string | null; wait?: { crew: string; until: number } | null;
@@ -445,7 +446,7 @@ export function problem(e: unknown) {
     case 'pet-none': return 'Adopt an Orien to use stickers: they’re of your own Orien.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
-    case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';
+    case 'crew-full': return 'That crew is full. More seats open as it completes weekly goals and levels up.';
     case 'crew-private': return 'That crew is private. Ask a member for their invite link.';
     case 'crew-wait': return 'You left a crew lately. You can join or start another 7 days after leaving.';
     case 'crew-taken': return 'There’s already a crew with that name. Pick another.';
