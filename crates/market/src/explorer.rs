@@ -218,6 +218,10 @@ pub struct Address {
 #[derive(Default)]
 pub struct Explorer {
     overview: Mutex<Option<(Instant, Overview)>>,
+    /// Held by the one ask that brings the overview up to date. After a
+    /// start that reads every checkpoint there is from every validator: done
+    /// once for each visitor waiting, it takes more memory than there is.
+    refreshing: Mutex<()>,
     checkpoints: Mutex<BTreeMap<u64, Checkpoint>>,
     /// When validators missing from recent checkpoints were last asked again.
     rechecked: Mutex<Option<Instant>>,
@@ -524,10 +528,16 @@ impl Explorer {
 
     /// For each staked validator, by its operator's account: how many of
     /// the latest checkpoints (up to 24) it was a validator for, and how
-    /// many included its statement.
-    pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> HashMap<AccountId, (usize, usize)> {
+    /// many included its statement. None while the checkpoints are first
+    /// read: those read so far are old ones.
+    pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> Option<HashMap<AccountId, (usize, usize)>> {
         // Catches up with the checkpoints; with no network there are none.
-        let _ = self.overview(payments);
+        if self.overview(payments).is_err()
+            && self.overview.lock().unwrap().is_none()
+            && matches!(self.refreshing.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+        {
+            return None;
+        }
         let kept = self.checkpoints.lock().unwrap();
         let recent: Vec<&Checkpoint> = kept.values().rev().take(RECENT + 1).collect();
         let mut found: HashMap<AccountId, (usize, usize)> = HashMap::new();
@@ -547,10 +557,27 @@ impl Explorer {
                 }
             }
         }
-        found
+        Some(found)
     }
 
     pub(crate) fn overview(&self, payments: &dyn crate::wallets::Payments) -> anyhow::Result<Overview> {
+        if let Some((at, known)) = self.overview.lock().unwrap().as_ref()
+            && at.elapsed() < FRESH
+        {
+            return Ok(known.clone());
+        }
+        // One at a time, and nobody waits in line: the others get what was
+        // last known, or are told to come back when nothing is yet.
+        let _refreshing = match self.refreshing.try_lock() {
+            Ok(mine) => mine,
+            // One that panicked left nothing half done that matters here.
+            Err(std::sync::TryLockError::Poisoned(left)) => left.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                let known = self.overview.lock().unwrap().as_ref().map(|(_, known)| known.clone());
+                return known.ok_or_else(|| anyhow::anyhow!("the explorer is still reading the checkpoints, try again in a minute"));
+            }
+        };
+        // Another may have finished between the two looks.
         if let Some((at, known)) = self.overview.lock().unwrap().as_ref()
             && at.elapsed() < FRESH
         {
@@ -1038,6 +1065,30 @@ mod tests {
         next.agree([2, 1, 0, 2]);
         next.agree([3]);
         assert_eq!(next.agreed, vec![0, 2]);
+    }
+
+    #[test]
+    fn only_one_visitor_at_a_time_reads_the_checkpoints() {
+        let payments = crate::wallets::Fake::default();
+        *payments.epoch.lock().unwrap() = 1;
+        let explorer = Explorer::default();
+        // While the first after a start is reading, the rest are not kept
+        // waiting and read nothing themselves.
+        let reading = explorer.refreshing.lock().unwrap();
+        let said = explorer.overview(&payments).unwrap_err().to_string();
+        assert!(said.contains("still reading"), "{said}");
+        assert!(explorer.agreement(&payments).is_none(), "old checkpoints say nothing about now");
+        drop(reading);
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 1);
+        assert!(explorer.agreement(&payments).is_some());
+        // Later they get what was last known, however old.
+        *payments.epoch.lock().unwrap() = 2;
+        let old = Instant::now().checked_sub(FRESH * 2).unwrap();
+        explorer.overview.lock().unwrap().as_mut().unwrap().0 = old;
+        let reading = explorer.refreshing.lock().unwrap();
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 1);
+        drop(reading);
+        assert_eq!(explorer.overview(&payments).unwrap().epoch, 2);
     }
 }
 
