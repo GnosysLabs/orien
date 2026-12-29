@@ -1,5 +1,6 @@
 <script lang="ts">
   import Scan from '@lucide/svelte/icons/scan-qr-code';
+  import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import { scanImage } from '../home/qr.ts';
@@ -88,7 +89,7 @@
 {#if person}
   <div class="hit">{@render identity(person)}</div>
 {:else if term}
-  <button type="button" class="search" disabled={looking} onclick={find}>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
+  <button type="button" class="action lookup" disabled={looking} onclick={find}><Search size={14}/>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
   {#each results as hit}
     <button type="button" class="hit" onclick={() => choose(hit)}>{@render identity(hit)}</button>
   {/each}
@@ -96,7 +97,8 @@
 {#if error}<p role="alert">{error}</p>{/if}
 
 <style>
-  .search { min-height: 42px; color: var(--accent); }
+  .lookup { margin-top: 9px; max-width: 100%; color: var(--ink); }
+  .lookup:focus-visible { border-color: var(--accent); }
   .hit { display: flex; gap: 9px; width: 100%; align-items: center; text-align: left; padding: 10px 4px; border-bottom: 1px solid var(--stroke); color: var(--ink); overflow-wrap: anywhere; }
   button.hit:hover { background: var(--selected); }
   code { display: block; font-size: 11px; color: var(--dim); }

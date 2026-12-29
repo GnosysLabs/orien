@@ -2,6 +2,7 @@
   import AddressText from '../activity/AddressText.svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import Scan from '@lucide/svelte/icons/scan-qr-code';
+  import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
@@ -186,7 +187,7 @@
       <button class="result" onclick={() => choose(place)} aria-label={place.name + ' · ' + place.address}>{@render identity(place)}</button>
     {/each}
     {#if canSearch && search !== term}
-      <button class="lookup" disabled={looking} onclick={find}>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
+      <button type="button" class="action lookup" disabled={looking} onclick={find}><Search size={14}/>{looking ? t('Loading…') : t('Search') + ' · Orien Network'}</button>
     {/if}
     {#if !valid && !local.length && !network.length && !looking}
       {#if orien && /^[0-9a-f]+$/.test(address) && address.length < 64}
@@ -222,7 +223,8 @@
   .selected strong { margin-bottom: 2px; }
   .selected div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
   .selected button { flex: none; }
-  .lookup { color: var(--accent); padding: 8px 0; }
+  .lookup { margin-top: 9px; max-width: 100%; color: var(--ink); }
+  .lookup:focus-visible { border-color: var(--accent); }
   .result { padding: 9px 8px; text-align: left; gap: 9px; border-bottom: 1px solid var(--divider); width: 100%; border-radius: 6px; }
   .identity { min-width: 0; }
   small { display: block; font-size: 11px; margin-top: 2px; }
