@@ -1273,6 +1273,10 @@
   .rg-code b { flex: 1; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); font-size: 20px; letter-spacing: 0.08em; }
   .rg-cmd { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 10px 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground-deep, rgba(0,0,0,0.25)); }
   .rg-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; }
+  .rg-search { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 10px 14px; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; font: inherit; font-size: 14px; }
+  .rg-search[hidden] { display: none; }
+  .rg-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  body.phone .rg-search { font-size: 16px; }
   .rg-old { margin: 0 4px 12px; font-size: 13.5px; line-height: 1.5; }
   .rg-old p { margin: 0; color: var(--dim); overflow-wrap: anywhere; }
   .rg-old-ask { display: grid; gap: 10px; margin-inline: -4px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -7455,6 +7459,7 @@
             </div>
             <p id="rg-old-busy" role="status" hidden></p>
           </div>
+          <input class="rg-search" id="rg-search" type="search" placeholder="Search" aria-label="Search" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
           <div class="rg-list" id="rg-list"><div class="empty">Loading…</div></div>
           <div class="problem" id="rg-problem" hidden></div>
           <p class="fineprint">Each machine’s rewards go to the address it mines for, at every checkpoint.</p>
@@ -11822,13 +11827,19 @@
   function paintRigs() {
     const answer = rigsData, rigs = (answer && answer.rigs) || [];
     paintOldRigs();
+    $("rg-search").hidden = rigs.length < 2 && !$("rg-search").value;
     if (!rigs.length) {
       $("rg-list").innerHTML = '<div class="empty">No machines yet. Mine in Orien Wallet while signed in, or add a rig.</div>';
       return;
     }
     // In one order, by name, so a card never moves as machines start and stop.
     const ordered = rigOneEach(rigs.map(rigFresh).map(rigSelf)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
-    $("rg-list").innerHTML = ordered.map((r) => {
+    const shown = ordered.filter((r) => r.id === rigOpen || rigFound(r));
+    if (!shown.length) {
+      $("rg-list").innerHTML = '<div class="empty">No results</div>';
+      return;
+    }
+    $("rg-list").innerHTML = shown.map((r) => {
       const kind = r.kind === "app" ? `Orien Wallet${r.system ? " · " + rigSystem(r.system) : ""}` : `orien${r.version ? " " + r.version : ""}${r.system ? " · " + rigSystem(r.system) : ""}`;
       const state = !r.online ? (r.last_seen ? `<span>Offline</span> · <span>${esc(ago(r.last_seen))}</span>` : "<span>Waiting for its first report</span>")
         : r.mining ? `<span>Mining</span>${r.threads ? ` · <span>${r.threads} cores</span>` : ""}` : "<span>Not mining</span>";
@@ -11927,6 +11938,15 @@
     const fresh = r.last_seen && Date.now() / 1000 - r.last_seen <= ((rigsData && rigsData.online_for) || 20) + 3;
     return fresh ? r : { ...r, online: false, mining: false, tries_per_second: 0 };
   };
+  // Every word of the search is in the machine's name or what its card says.
+  const rigFound = (r) => {
+    const words = $("rg-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const state = !r.online ? (r.last_seen ? "Offline" : "Waiting for its first report") : r.mining ? "Mining" : "Not mining";
+    const text = [r.name, state, window.t(state), rigSystem(r.system), r.kind === "app" ? "Orien Wallet" : ""].join("\n").toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+  $("rg-search").oninput = () => { rigOpen = null; paintRigs(); };
   // Match the offline rows, except this device and machines also running Wallet.
   const rigsGone = (list) => {
     const named = (r) => `${(r.name || "").toLowerCase()}|${r.system || ""}`;
@@ -11939,8 +11959,10 @@
   // how far their removal is.
   let rigsAsked = null, rigsBusy = null;
   const setText = (id, text) => { if ($(id).dataset.said !== text) { $(id).dataset.said = text; $(id).textContent = text; } };
+  // Only the ones in sight: a search narrows what the button removes.
+  const rigsGoneShown = () => rigsGone((rigsData && rigsData.rigs) || []).filter((r) => rigFound(rigFresh(r)));
   function paintOldRigs() {
-    const gone = rigsData ? rigsGone(rigsData.rigs || []) : [];
+    const gone = rigsGoneShown();
     setText("rg-old-total", String(gone.length));
     $("rg-old").hidden = !gone.length && !rigsAsked && !rigsBusy;
     $("rg-old-open").hidden = !!(rigsAsked || rigsBusy);
@@ -11953,7 +11975,7 @@
     if (rigsBusy) setText("rg-old-busy", `Removing… ${rigsBusy.done} of ${rigsBusy.of}`);
   }
   $("rg-old-open").onclick = () => {
-    const gone = rigsGone((rigsData && rigsData.rigs) || []);
+    const gone = rigsGoneShown();
     rigsAsked = gone.length ? gone.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })) : null;
     paintOldRigs();
   };
@@ -11965,25 +11987,30 @@
     paintOldRigs();
     let failed = null;
     try {
-      // One may have come back since the question opened.
-      const answer = await invoke("rigs_list");
-      const ids = rigsGone((answer && answer.rigs) || []).filter((r) => !r.online).map((r) => r.id).filter((id) => asked.has(id));
-      rigsBusy.of = ids.length;
-      for (const id of ids) {
-        if (rigsBusy.done) {
-          await new Promise((resolve) => setTimeout(resolve, 450));
-          const latest = await invoke("rigs_list");
-          if (!latest || latest.viewer !== answer.viewer) break;
-          if (!rigsGone(latest.rigs || []).some((r) => r.id === id && !r.online)) {
-            rigsBusy.done++;
-            continue;
-          }
+      let viewer, whole = true;
+      for (;;) {
+        // One may have come back since the question opened, or since the last round.
+        const answer = await invoke("rigs_list");
+        if (!answer || (viewer !== undefined && answer.viewer !== viewer)) break;
+        viewer = answer.viewer;
+        const ids = rigsGone(answer.rigs || []).filter((r) => !r.online).map((r) => r.id).filter((id) => asked.has(id));
+        rigsBusy.of = rigsBusy.done + ids.length;
+        if (!ids.length) break;
+        // All at once, or a few together from a Market that can't do that yet.
+        let removed = whole ? await invoke("rigs_remove", { ids }) : null;
+        whole = !!removed;
+        if (!whole) {
+          const now = ids.slice(0, 8);
+          const results = await Promise.allSettled(now.map((id) => invoke("rig_remove", { id })));
+          // Already gone, taken off on another device: nothing left to do.
+          removed = now.filter((_, i) => results[i].status === "fulfilled" || /isn.t one of yours/.test(String(results[i].reason)));
+          if (!removed.length) throw results[0].reason;
         }
-        // Already gone, taken off on another device: nothing left to do.
-        try { await invoke("rig_remove", { id }); } catch (e) { if (!/isn.t one of yours/.test(String(e))) throw e; }
-        if (rigsData) rigsData.rigs = rigsData.rigs.filter((r) => r.id !== id);
-        rigsBusy.done++;
+        if (rigsData) rigsData.rigs = rigsData.rigs.filter((r) => !removed.includes(r.id));
+        rigsBusy.done += removed.length;
         paintOldRigs();
+        if (whole) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       }
     } catch (e) { failed = e; }
     rigsAsked = rigsBusy = null;
