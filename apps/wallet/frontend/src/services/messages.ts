@@ -212,6 +212,8 @@ export type MessageQuery =
   | { kind: 'inbox' | 'status' }
   | { kind: 'world'; district?: number }
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
+  /** Through all of the group chat, or of a private group. `before` goes on from an earlier answer's `next`. */
+  | { kind: 'search'; chat: Chat; term: string; before?: number }
   | { kind: 'people'; term: string; room?: boolean };
 /** What came after a message, and what changed since a version. `few`: only the changes are wanted. */
 export type Cursor = { after: number; changes: number; few?: boolean };
@@ -337,6 +339,8 @@ export interface Messenger {
   world?(viewer: number | null, district?: number): Promise<import('../features/orienverse/world.ts').WorldResponse>;
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
+  /** Newest first. 'not-found' from a Market that can't search chats yet. */
+  search?(viewer: number | null, chat: Chat, term: string, before?: number): Promise<{ messages: Message[]; next?: number | null }>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;
   action<A extends Action>(viewer: number | null, action: A): Promise<Result<A['kind']>>;
   send(request: TextRequest): Promise<Receipt>;
@@ -435,7 +439,10 @@ export function messageText(message: Message, t: (key: Label) => string): string
 // original and translated words independently of that summary.
 export function matchesMessage(message: Message, query: string,
   translated?: (id: number) => string | null | undefined, author?: string, summary?: string,
-  /** A shared post's words in the reader's language. */ spoken?: (post: number) => string | null | undefined) {
+  /** A shared post's words in the reader's language. */ spoken?: (post: number) => string | null | undefined): boolean {
+  // Several words can be anywhere in it, in any order.
+  const words = query.split(/\s+/).filter(Boolean);
+  if (words.length > 1) return words.every(word => matchesMessage(message, word, translated, author, summary, spoken));
   const contains = (text?: string | null) => !!text?.toLowerCase().includes(query);
   const named = (name?: string | null) => !!name && contains('@' + name);
   if (named(message.author?.name) || named(author) || contains(summary)) return true;

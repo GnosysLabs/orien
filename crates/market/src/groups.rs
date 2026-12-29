@@ -8,6 +8,7 @@
 //! leaves groups out.
 
 use crate::api::{App, Failure, refused, screened};
+use crate::chat_search::{SearchAsk, Words};
 use crate::community::{Gif, is_reaction};
 use crate::once::Mark;
 use crate::stickers::Spot;
@@ -729,6 +730,31 @@ impl Store {
         }))
     }
 
+    /// The group's messages that hold what `ask` looks for, newest first, as
+    /// `viewer`, one of its members, sees them. Nothing is marked read.
+    pub fn group_search(&self, group: i64, viewer: i64, ask: &SearchAsk) -> Result<Value> {
+        self.group_member(group, viewer)?;
+        let mut answer = json!({ "me": viewer, "messages": [], "next": null });
+        let Some(words) = Words::new(&ask.q) else { return Ok(answer) };
+        // A photo's or GIF's body only says that it is one.
+        let (found, next) = self.search_scan(
+            &words,
+            "SELECT m.id, a.name, CASE m.kind WHEN 'text' THEN m.body ELSE '' END
+             FROM group_messages m JOIN accounts a ON a.id = m.sender
+             WHERE m.grp = ?1 AND m.id < ?2 AND m.kind NOT IN ('deleted', 'system')
+               AND m.sender NOT IN (SELECT blocked FROM blocks WHERE blocker = ?3)
+             ORDER BY m.id DESC",
+            params![group, ask.before.unwrap_or(i64::MAX), viewer],
+        )?;
+        let mut messages = Vec::with_capacity(found.len());
+        for id in found {
+            messages.extend(self.group_rows(group, viewer, "m.id = ?2", id, 1, true)?);
+        }
+        answer["messages"] = json!(messages);
+        answer["next"] = json!(next);
+        Ok(answer)
+    }
+
     /// Messages matching `filter` (?1 the group, ?2 `key`), newest first, as
     /// `viewer`, one of its members, sees them. People the viewer blocked
     /// are left out.
@@ -890,6 +916,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/groups", get(list).post(create))
         .route("/api/market/groups/people", get(people))
         .route("/api/market/groups/{id}", get(page).put(rename))
+        .route("/api/market/groups/{id}/search", get(search))
         .route("/api/market/groups/{id}/messages", post(send))
         .route("/api/market/groups/{id}/messages/{message}", put(edit).delete(delete))
         .route("/api/market/groups/{id}/messages/{message}/react", post(react))
@@ -949,6 +976,11 @@ async fn page(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
     let mut answer = store.group_page(id, account, ask.before, !ask.peek).map_err(|_| Failure::NotFound)?;
     answer["typing"] = store.group_typing(id, account, &typing)?;
     Ok(private(answer))
+}
+
+async fn search(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Query(ask): Query<SearchAsk>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    Ok(private(app.reading()?.group_search(id, account, &ask).map_err(|_| Failure::NotFound)?))
 }
 
 #[derive(Deserialize)]
@@ -1165,6 +1197,30 @@ mod tests {
         let page = store.group_page(g, maya, None, true).unwrap();
         let last = page["messages"].as_array().unwrap().last().unwrap().clone();
         assert_eq!(last["reply_to"]["body"], "hi all");
+    }
+
+    #[test]
+    fn a_groups_search_is_its_members_own() {
+        let (store, maya, sam, ana, joe) = people();
+        let g = store.create_group(maya, "Trip", &["Sam".into(), "Ana".into()]).unwrap();
+        let other = store.create_group(joe, "Else", &["Ana".into()]).unwrap();
+        store.group_send(other, joe, "the train elsewhere", None, &[], None, None).unwrap();
+        let (gone, _) = store.group_send(g, sam, "a slow train", None, &[], None, None).unwrap();
+        store.group_send(g, maya, "The night Train to Oslo", None, &[], None, None).unwrap();
+        store.group_send(g, sam, "see you there", None, &[], None, None).unwrap();
+        let look = |viewer: i64, q: &str| -> Vec<String> {
+            let answer = store.group_search(g, viewer, &crate::chat_search::SearchAsk { q: q.into(), before: None }).unwrap();
+            answer["messages"].as_array().unwrap().iter().map(|m| m["body"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(look(ana, "train"), ["The night Train to Oslo", "a slow train"]);
+        assert_eq!(look(ana, "oslo night"), ["The night Train to Oslo"]);
+        assert_eq!(look(ana, "@sam"), ["see you there", "a slow train"]);
+        assert_eq!(store.groups_unread(ana).unwrap(), 2, "searching reads nothing");
+        assert!(store.group_search(g, joe, &crate::chat_search::SearchAsk { q: "train".into(), before: None }).is_err(), "not in it");
+        store.group_delete(g, sam, gone).unwrap();
+        assert_eq!(look(ana, "train").len(), 1);
+        store.block_account(ana, maya, true).unwrap();
+        assert!(look(ana, "train").is_empty());
     }
 
     #[test]

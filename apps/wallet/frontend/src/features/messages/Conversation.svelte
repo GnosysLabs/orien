@@ -26,7 +26,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatEntries, mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, isFounder, isOrienBot, matchesMessage, messageText, moderatorTag, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, isFounder, isOrienBot, messageText, moderatorTag, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -36,6 +36,8 @@
   import Sign from '../looks/Sign.svelte';
   import { lookOf as known } from '../looks/known.svelte.ts';
   import Composer from './Composer.svelte';
+  import Found from './Found.svelte';
+  import { searchWords } from './search.ts';
   import { captionOf, sharedPiece } from '../collectables/share.ts';
   import { isChart } from '../exchange/chartPicture.ts';
   import { sharedVideo } from '../orientube/share.ts';
@@ -53,11 +55,14 @@
 
   let { active, viewer, you, quick, page, read, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, posts, translating, translate, shouted, effects,
-    outgoing = [], retry, discard, left, found, seenLeft, dismiss, catchUp, onward, newest, keep }: {
+    outgoing = [], retry, discard, left, found, seenLeft, dismiss, catchUp, reach, onward, newest, keep }: {
     /** The group chat's last message read before this visit, when enough was missed. `found` once its line has been on screen. */
     left?: number; found: boolean; seenLeft: () => void; dismiss: () => void;
     /** Loads the chat around `left`, then what follows it, and goes back to the newest messages. */
-    catchUp: () => Promise<void>; onward: () => Promise<void>; newest: () => void;
+    catchUp: () => Promise<void>;
+    /** Loads the chat back to a message that isn't loaded, if it's still there. */
+    reach: (id: number) => Promise<void>;
+    onward: () => Promise<void>; newest: () => void;
     /** Keeps the place of someone still catching up, for their next visit. */
     keep: (id?: number) => void;
     /** Your messages on their way, drawn after the chat's own until it shows them. */
@@ -246,7 +251,11 @@
   let pinnedTop = 0;
   // Mount older rows in small groups, independently of the server's page size.
   const batch = 20;
-  const query = $derived(term.trim().toLowerCase());
+  // What it finds shows over the messages (Found), which stay as they were.
+  const query = $derived(searchWords(term).length > 0);
+  let foundList = $state<Found>();
+  let foundCount = $state('');
+  let reaching = $state<number>();
   const mine = (message: Message) => message.mine ?? (!!viewer && (message.sender ?? message.author?.id) === viewer);
   const author = (message: Message) => mine(message) ? t('You') : message.author?.name ?? active.name;
   // What the writer wears from the Rays shop; a direct chat sends both sides' looks once.
@@ -263,19 +272,15 @@
   const wheelSkin = $derived(viewer ? known({ id: page.me ?? viewer })?.wheel : undefined);
   // The person a direct chat is with.
   const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
-  const results = $derived(query ? page.messages.filter(m =>
-    matchesMessage(m, query, translated, author(m), messageText(m, t), spoken)) : outgoing.length ? [...page.messages, ...outgoing.map(out => out.message)] : page.messages);
+  const results = $derived(outgoing.length ? [...page.messages, ...outgoing.map(out => out.message)] : page.messages);
   const going = $derived(new Map(outgoing.map(out => [out.message.id, out])));
   // Keep a stable first ID, so incoming messages never push older rows out.
-  let firstId = $derived.by(() => {
-    void query;
-    return untrack(() => (results.at(-100) ?? results[0])?.id);
-  });
+  let firstId = $state(untrack(() => (results.at(-100) ?? results[0])?.id));
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
   // Messages, with the lucky wheel's wins gathered by quarter hour,
   // and the line where the reader left off.
-  const entries = $derived(chatEntries(visible, !query && left != null && reaches(page, left) ? left : undefined));
+  const entries = $derived(chatEntries(visible, left != null && reaches(page, left) ? left : undefined));
 
   // Send effects. When a message with one lands while this chat is open, it
   // plays over the chat from that message. Opening a chat, or coming back to
@@ -456,10 +461,22 @@
   }
 
   export async function jump(id: number) {
-    const index = page.messages.findIndex(m => m.id === id);
+    if (reaching !== undefined) return;
+    let index = page.messages.findIndex(m => m.id === id);
+    if (index === -1 && (room || group)) {
+      reaching = id;
+      issue = '';
+      try { await reach(id); }
+      catch (error) { if (error !== 'locked') issue = problem(error); return; }
+      finally { reaching = undefined; }
+      index = page.messages.findIndex(m => m.id === id);
+    }
     if (index === -1) { issue = 'This message is outside the loaded history.'; return; }
     closeSearch();
-    if (index < start) firstId = page.messages[Math.max(0, index - 5)]?.id;
+    // Hold this place, also where newer messages are still to load.
+    pinned = false;
+    measureShift = undefined;
+    if (index < start || page.ahead) firstId = page.messages[Math.max(0, index - 15)]?.id;
     await tick();
     const row = log?.querySelector('[data-id="' + id + '"]');
     row?.scrollIntoView({ block: 'center' });
@@ -526,7 +543,7 @@
     if (chasing) keepReading();
     if (pinned) measureShift = undefined;
     else if (!measureShift) measureShift = readingPosition(log);
-    if (!pinned && nearTop(log) && (!query || start)) void earlier();
+    if (!pinned && nearTop(log)) void earlier();
     else waiting = false;
   }
 
@@ -537,12 +554,8 @@
     }
   });
 
-  // Changing the search starts at the newest match. Polling and paging don't.
-  $effect(() => {
-    void query;
-    waiting = false;
-    untrack(bottom);
-  });
+  // A chat opens at its newest message.
+  $effect(() => untrack(bottom));
 
   // Where the reader left off: a button over the messages while that point is
   // above, and a line at it.
@@ -556,7 +569,7 @@
   export const atNewest = () => pinned;
 
   function lookLeft() {
-    if (!log?.clientHeight || left == null || found || query) { above = false; return; }
+    if (!log?.clientHeight || left == null || found) { above = false; return; }
     const top = log.getBoundingClientRect().top;
     const box = line?.getBoundingClientRect();
     // Not drawn: it's further up, unless nothing came after it.
@@ -616,7 +629,7 @@
       if (pinned) bottom();
       else keepPlace(box);
       lookLeft();
-      if (!query && box.scrollHeight <= box.clientHeight + 80) void earlier();
+      if (box.scrollHeight <= box.clientHeight + 80) void earlier();
     });
     observer.observe(list);
     observer.observe(box);
@@ -760,25 +773,28 @@
   {#if finding}
     <div class="find">
       <Search size={14}/>
-      <input bind:this={searchInput} bind:value={term} aria-label={t('Search messages')} placeholder={t('Search messages')} autocomplete="off" spellcheck="false"/>
-      {#if query}<span>{results.length}</span>{/if}
+      <input bind:this={searchInput} bind:value={term} aria-label={t('Search messages')} placeholder={t('Search messages')} maxlength="100" autocomplete="off" spellcheck="false"
+        onkeydown={event => foundList?.key(event)}/>
+      {#if query}<span role="status">{foundCount}</span>{/if}
       <button class="icon" aria-label={t('Close')} onclick={closeSearch}><X size={14}/></button>
     </div>
   {/if}
-  {#if above && !found}
+  {#if above && !found && !query}
     <div class="left-off"><div>
       <button class="go" disabled={jumping} aria-busy={jumping} onclick={jumpLeft}><Up size={15}/>{t('Jump to where you left off')}</button>
       <button class="shut" title={t('Close')} aria-label={t('Close')} onclick={dismiss}><X size={14}/></button>
     </div></div>
   {/if}
-  <div class="transcript" bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
-    onpointerup={tap} onscroll={scrolled} onwheel={event => { if ((!query || start) && event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
+  <div class="view">
+  {#if query}
+    <Found bind:this={foundList} bind:count={foundCount} {term} chat={active.chat} {viewer} {page} {client} {picture} {translated} {spoken} going={reaching} go={id => void jump(id)}
+      author={message => mine(message) ? page.you?.name ?? you?.name ?? t('You') : message.author?.name ?? active.name}
+      writer={message => ({ ...(message.author ?? (mine(message) ? page.you ?? you : peer)), name: author(message) })}/>
+  {/if}
+  <div class="transcript" inert={query} bind:this={log} use:follow role="log" aria-label={active.name} aria-busy={loadingOlder}
+    onpointerup={tap} onscroll={scrolled} onwheel={event => { if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0) void earlier(); }}>
     <div class="history">
-      {#if query && (room || group) && page.more && !start}
-        <button class="action retry" disabled={loadingOlder} onclick={() => earlier(true)}>
-          {loadingOlder ? t('Loading…') : olderFailed ? t('Try again') : t('Search older messages')}
-        </button>
-      {:else if olderFailed && !start}
+      {#if olderFailed && !start}
         <button class="action retry" onclick={() => earlier(true)}>{t('Try again')}</button>
       {/if}
       {#each entries as entry (entry.id)}
@@ -903,12 +919,13 @@
         {/if}
         {/if}
       {:else}
-        <div class="empty">{query ? t('No results') : t('Nothing here yet.')}</div>
+        <div class="empty">{t('Nothing here yet.')}</div>
       {/each}
     </div>
   </div>
+  </div>
   <footer bind:this={foot}>
-    {#if !pinned}<button class="action down" title={t('Jump to newest')} aria-label={t('Jump to newest')} onclick={bottom}><Down size={15}/></button>{/if}
+    {#if !pinned && !query}<button class="action down" title={t('Jump to newest')} aria-label={t('Jump to newest')} onclick={bottom}><Down size={15}/></button>{/if}
     {#if issue}<p role="alert">{tr(issue)} <button class="action" onclick={() => issue = ''}>{t('Close')}</button></p>{/if}
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
@@ -982,6 +999,7 @@
   small { font-size: calc(11.5px * var(--chat-text, 1)); color: var(--dim); }
   .find { font-size: calc(12px * var(--chat-text, 1)); color: var(--dim); min-height: 41px; padding: 0 22px; border-bottom: 1px solid var(--stroke); }
   input, input:focus-visible { flex: 1; color: var(--ink); outline: none; min-width: 0; }
+  .view { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .transcript { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 0 clamp(18px, 2.2vw, 46px) 8px; }
   .history { display: flow-root; }
   .retry { display: block; margin: 14px auto; }
