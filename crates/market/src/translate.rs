@@ -340,6 +340,23 @@ impl Store {
         Ok((known, missing))
     }
 
+    /// `id`'s words in `lang`, if they were translated before (chat_search.rs).
+    pub(crate) fn kept_translation(&self, place: Place, id: i64, lang: &str) -> Result<Option<String>> {
+        let sql = match place {
+            Place::Room => {
+                "SELECT t.body FROM room_translations t JOIN room_messages m ON m.id = t.message
+                 WHERE t.message = ?1 AND t.lang = ?2 AND t.at >= m.edited"
+            }
+            Place::Post => "SELECT body FROM post_translations WHERE message = ?1 AND lang = ?2",
+            Place::Group { .. } => {
+                "SELECT t.body FROM group_translations t JOIN group_messages m ON m.id = t.message
+                 WHERE t.message = ?1 AND t.lang = ?2 AND NOT EXISTS (SELECT 1 FROM translation_off o WHERE o.account = m.sender)"
+            }
+            _ => return Ok(None),
+        };
+        Ok(self.db.query_row(sql, params![id, lang], |row| row.get::<_, Option<String>>(0)).optional()?.flatten())
+    }
+
     fn keep_translation(&self, place: Place, id: i64, lang: &str, body: Option<&str>) -> Result<()> {
         let table = match place {
             Place::Room => "room_translations",

@@ -1,7 +1,8 @@
 //! Searching a chat's whole history: the group chat (room.rs) and private
 //! groups (groups.rs). Words match in any order and any case, in what was
 //! said or in who said it; `@name` asks for someone's messages, or those
-//! that name them.
+//! that name them. A message's kept translation (translate.rs) into the
+//! reader's language counts as what was said; nothing is translated for it.
 //!
 //! The words are compared here and not in SQL, whose lower() only knows
 //! English letters. An answer reads at most [`SCAN`] messages: when there
@@ -25,6 +26,9 @@ pub struct SearchAsk {
     pub q: String,
     /// Only messages before this one: an earlier answer's `next`.
     pub before: Option<i64>,
+    /// The language the reader sees the chat translated into, if they do.
+    #[serde(default)]
+    pub lang: String,
 }
 
 /// The words searched for, in small letters.

@@ -108,6 +108,9 @@ export interface Message {
   crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
+  /** From a search: its words, and its shared post's, in the language searched in. */
+  translated?: string;
+  post_translated?: string;
   /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
   effect?: string | null;
   /** An Orien sticker (pets/stickers.ts), drawn in place of `body`: its words are for apps that can't. */
@@ -212,8 +215,9 @@ export type MessageQuery =
   | { kind: 'inbox' | 'status' }
   | { kind: 'world'; district?: number }
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
-  /** Through all of the group chat, or of a private group. `before` goes on from an earlier answer's `next`. */
-  | { kind: 'search'; chat: Chat; term: string; before?: number }
+  /** Through all of the group chat, or of a private group. `before` goes on from an earlier answer's `next`.
+   *  `lang`: kept translations into it count too. */
+  | { kind: 'search'; chat: Chat; term: string; before?: number; lang?: string }
   | { kind: 'people'; term: string; room?: boolean };
 /** What came after a message, and what changed since a version. `few`: only the changes are wanted. */
 export type Cursor = { after: number; changes: number; few?: boolean };
@@ -340,7 +344,7 @@ export interface Messenger {
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
   /** Newest first. 'not-found' from a Market that can't search chats yet. */
-  search?(viewer: number | null, chat: Chat, term: string, before?: number): Promise<{ messages: Message[]; next?: number | null }>;
+  search?(viewer: number | null, chat: Chat, term: string, before?: number, lang?: string): Promise<{ messages: Message[]; next?: number | null }>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;
   action<A extends Action>(viewer: number | null, action: A): Promise<Result<A['kind']>>;
   send(request: TextRequest): Promise<Receipt>;

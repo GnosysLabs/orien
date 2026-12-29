@@ -739,16 +739,23 @@ impl Store {
         // A photo's or GIF's body only says that it is one.
         let (found, next) = self.search_scan(
             &words,
-            "SELECT m.id, a.name, CASE m.kind WHEN 'text' THEN m.body ELSE '' END
+            "SELECT m.id, a.name, CASE m.kind WHEN 'text' THEN m.body || ' ' || COALESCE(t.body, '') ELSE '' END
              FROM group_messages m JOIN accounts a ON a.id = m.sender
+             LEFT JOIN group_translations t ON t.message = m.id AND t.lang = ?4
+               AND NOT EXISTS (SELECT 1 FROM translation_off o WHERE o.account = m.sender)
              WHERE m.grp = ?1 AND m.id < ?2 AND m.kind NOT IN ('deleted', 'system')
                AND m.sender NOT IN (SELECT blocked FROM blocks WHERE blocker = ?3)
              ORDER BY m.id DESC",
-            params![group, ask.before.unwrap_or(i64::MAX), viewer],
+            params![group, ask.before.unwrap_or(i64::MAX), viewer, ask.lang],
         )?;
         let mut messages = Vec::with_capacity(found.len());
         for id in found {
-            messages.extend(self.group_rows(group, viewer, "m.id = ?2", id, 1, true)?);
+            for mut message in self.group_rows(group, viewer, "m.id = ?2", id, 1, true)? {
+                if let Some(words) = self.kept_translation(crate::translate::Place::Group { id: group }, id, &ask.lang)? {
+                    message["translated"] = json!(words);
+                }
+                messages.push(message);
+            }
         }
         answer["messages"] = json!(messages);
         answer["next"] = json!(next);
@@ -1209,14 +1216,21 @@ mod tests {
         store.group_send(g, maya, "The night Train to Oslo", None, &[], None, None).unwrap();
         store.group_send(g, sam, "see you there", None, &[], None, None).unwrap();
         let look = |viewer: i64, q: &str| -> Vec<String> {
-            let answer = store.group_search(g, viewer, &crate::chat_search::SearchAsk { q: q.into(), before: None }).unwrap();
+            let answer = store.group_search(g, viewer, &crate::chat_search::SearchAsk { q: q.into(), before: None, ..Default::default() }).unwrap();
             answer["messages"].as_array().unwrap().iter().map(|m| m["body"].as_str().unwrap().to_string()).collect()
         };
         assert_eq!(look(ana, "train"), ["The night Train to Oslo", "a slow train"]);
         assert_eq!(look(ana, "oslo night"), ["The night Train to Oslo"]);
         assert_eq!(look(ana, "@sam"), ["see you there", "a slow train"]);
         assert_eq!(store.groups_unread(ana).unwrap(), 2, "searching reads nothing");
-        assert!(store.group_search(g, joe, &crate::chat_search::SearchAsk { q: "train".into(), before: None }).is_err(), "not in it");
+        assert!(store.group_search(g, joe, &crate::chat_search::SearchAsk { q: "train".into(), before: None, ..Default::default() }).is_err(), "not in it");
+        // A kept translation counts, unless its writer turned translating off.
+        store.db.execute("INSERT INTO group_translations (message, lang, body, at) VALUES (?1, 'de', 'ein langsamer Zug', 1)", [gone]).unwrap();
+        let german = |lang: &str| store.group_search(g, ana, &crate::chat_search::SearchAsk { q: "zug".into(), before: None, lang: lang.into() }).unwrap()["messages"].clone();
+        assert_eq!(german("de")[0]["translated"], "ein langsamer Zug");
+        assert!(german("en").as_array().unwrap().is_empty());
+        store.set_translation(sam, false).unwrap();
+        assert!(german("de").as_array().unwrap().is_empty());
         store.group_delete(g, sam, gone).unwrap();
         assert_eq!(look(ana, "train").len(), 1);
         store.block_account(ana, maya, true).unwrap();

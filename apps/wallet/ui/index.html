@@ -23307,7 +23307,8 @@
   // A message's words, its translation first. A private photo's or GIF's own only say that it is one.
   function foundSays(m) {
     const post = m.post && !m.post.gone ? m.post : null;
-    return [chat.room ? roomTr(m.id) : grpTr(m), m.kind === "photo" || m.kind === "gif" ? "" : m.body, post && post.body, post && cmTr(post.id)].filter(Boolean);
+    const kept = found.past.find((p) => p.id === m.id && p.edited === m.edited) || {}, on = translateOn;
+    return [(chat.room ? roomTr(m.id) : grpTr(m)) || (on && kept.translated), m.kind === "photo" || m.kind === "gif" ? "" : m.body, post && post.body, post && (cmTr(post.id) || (on && kept.post_translated))].filter(Boolean);
   }
   const foundName = (m) => (m.author && m.author.name) || "";
   function foundFits(m, words) {
@@ -23360,7 +23361,7 @@
     foundPaint();
     try {
       while (!found.old) {
-        const a = await mk("GET", `${here}/search?q=${encodeURIComponent(words.join(" "))}${found.next ? `&before=${found.next}` : ""}`);
+        const a = await mk("GET", `${here}/search?q=${encodeURIComponent(words.join(" "))}${found.next ? `&before=${found.next}` : ""}${translateOn ? `&lang=${encodeURIComponent(roomLang())}` : ""}`);
         if (!alive()) return;
         if (!Array.isArray(a.messages)) { found.old = true; break; }
         const last = found.next;

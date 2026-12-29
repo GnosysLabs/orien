@@ -787,7 +787,7 @@
   {/if}
   <div class="view">
   {#if query}
-    <Found bind:this={foundList} bind:count={foundCount} {term} chat={active.chat} {viewer} {page} {client} {picture} {translated} {spoken} going={reaching} go={id => void jump(id)}
+    <Found bind:this={foundList} bind:count={foundCount} {term} chat={active.chat} {viewer} {page} {client} {picture} {translated} {spoken} lang={translating ? settings.language : undefined} going={reaching} go={id => void jump(id)}
       author={message => mine(message) ? page.you?.name ?? you?.name ?? t('You') : message.author?.name ?? active.name}
       writer={message => ({ ...(message.author ?? (mine(message) ? page.you ?? you : peer)), name: author(message) })}/>
   {/if}
