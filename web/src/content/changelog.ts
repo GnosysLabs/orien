@@ -26,6 +26,20 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-29',
+    products: ['wallet'],
+    version: '2.9.7',
+    title: 'Pay in apps with Rays or ORN, bring your Orien along, and search the whole chat',
+    changes: [
+      'Apps can take payments in Rays, ORN or both. The wallet asks you every time, and all of it goes to the app’s developer.',
+      'Up to 1,000 Rays a payment and 2,000 Rays a day can go to apps. Payments in apps are final.',
+      'Apps can show your Oriens, with their names and outfits. They never see your chats with them or their memories.',
+      'Apps can follow the language you picked in the wallet.',
+      'Search in the group chat and in private groups covers the whole history, including messages you read in translation. Words can be in any order, and picking a result opens the chat at that message.',
+      'Your rigs has a search, and removing offline rigs takes them all at once.',
+    ],
+  },
+  {
     date: '2026-12-28',
     products: ['wallet'],
     version: '2.9.6',
