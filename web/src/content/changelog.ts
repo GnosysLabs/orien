@@ -27,6 +27,20 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-29',
+    products: ['orien', 'validators'],
+    version: '1.13.6',
+    title: 'Validators put back from a backup recover by themselves, and fewer second tries at a checkpoint',
+    changes: [
+      'A validator put back from a backup recovers by itself. It asks the others what they have seen from it before it signs anything. If its records are too old, it stops voting, makes a new key and votes again, normally within two hours. Its stake stays where it is.',
+      'This protects backups made with orien 1.13.6 or later. Never run two copies of a validator, and turn off automatic restores at your hosting company.',
+      'After each start, a validator checks its records with the others. That normally takes a second or two.',
+      'At a checkpoint, the validator that leads waits up to 2 seconds for one whose report is late. Before, that often meant a second try, which took longer.',
+      'Validators time the connections they make to each other anyway, and tell whoever asks. No traffic is added, and pay, votes, stake and checkpoints never depend on it. The network map will use it to show the real connections between validators.',
+      'Validators that update themselves need do nothing.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     products: ['wallet'],
     version: '2.9.7',
     title: 'Pay in apps with Rays or ORN, bring your Orien along, and search the whole chat',

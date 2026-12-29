@@ -126,7 +126,7 @@ stopped, and a key file started with an empty folder. A validator that
 trusted such a record would use the same keys again and forget its votes,
 and reusing a key costs part of the stake, or a launch seat its place.
 
-So from the release after 1.13.4, a validator does not go by its own record
+So from orien 1.13.6 on, a validator does not go by its own record
 alone:
 
 1. **It asks before it signs.** Each time it starts, it asks the other
