@@ -33,6 +33,8 @@
   const last = $derived(row + visibleRows + overscan);
 
   function scroll() {
+    // A scroll still on its way when an emoji is picked arrives after it closed.
+    if (!grid) return;
     const y = Math.max(0, grid.scrollTop);
     row = Math.floor(y / step);
     let index = 0;

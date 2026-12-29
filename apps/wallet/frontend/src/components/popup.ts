@@ -22,6 +22,24 @@ export function lift(panel: HTMLElement) {
   return { destroy() { panel.remove(); } };
 }
 
+// Whether the person is scrolling something outside `inside` themselves. A chat
+// also scrolls on its own, to stay at the newest message whenever someone
+// types or sends: that must never close what the person has open.
+export function handScroll(inside: (node: Node) => boolean) {
+  let last = -Infinity;
+  const keys = ['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '];
+  function moved(event: Event) {
+    if (event instanceof KeyboardEvent && !keys.includes(event.key)) return;
+    if (event.target instanceof Node && !inside(event.target)) last = performance.now();
+  }
+  const events = ['wheel', 'touchmove', 'keydown'];
+  for (const name of events) document.addEventListener(name, moved, { capture: true, passive: true });
+  return {
+    recent: () => performance.now() - last < 400,
+    stop() { for (const name of events) document.removeEventListener(name, moved, true); },
+  };
+}
+
 // Keep popups in the wallet's theme and outside the scrolling panel's clipping area.
 export function popup(panel: HTMLElement, { trigger, close, align = 'start', position }: Popup) {
   const menu = panel.getAttribute('role') === 'menu';
@@ -42,10 +60,15 @@ export function popup(panel: HTMLElement, { trigger, close, align = 'start', pos
   function outside(event: Event) {
     if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) close();
   }
+  const hand = handScroll(node => panel.contains(node));
   function scroll(event: Event) {
     // A text box scrolling its own words stays where it is.
     if (event.target === trigger) return;
-    if (event.target instanceof Node && event.target.contains(trigger)) close();
+    if (!(event.target instanceof Node) || !event.target.contains(trigger)) return;
+    if (hand.recent()) close();
+    // It scrolled on its own: a menu keeps to its button. The emoji picker
+    // holds still, so nothing moves under the mouse mid-choice.
+    else if (!position) place();
   }
   function keys(event: KeyboardEvent) {
     if (event.isComposing) return;
@@ -80,6 +103,7 @@ export function popup(panel: HTMLElement, { trigger, close, align = 'start', pos
   window.addEventListener('blur', close);
   return {
     destroy() {
+      hand.stop();
       observer.disconnect();
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('focusin', outside, true);
