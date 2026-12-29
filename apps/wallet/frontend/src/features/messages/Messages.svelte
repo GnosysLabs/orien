@@ -464,8 +464,11 @@
   // The group chat where the reader left off. Far back, only that stretch is
   // loaded, and it reads on from there (onward) until it meets the newest.
   async function catchUp() {
-    if (!client || key !== 'room' || !page || left == null || reaches(page, left)) return;
-    const id = ++threadVersion, mark = left;
+    if (left != null) await stretch(left);
+  }
+  async function stretch(mark: number) {
+    if (!client || key !== 'room' || !page || reaches(page, mark)) return;
+    const id = ++threadVersion;
     loading = true;
     loadingOlder = false;
     try {
@@ -474,6 +477,35 @@
         client.thread(viewer, chat, undefined, { after: mark, changes: page.version ?? 0 })]);
       if (id !== threadVersion || disposed) throw 'locked';
       page = around(page, upto, after);
+      cache.set(key, page);
+    } catch (error) {
+      if (id === threadVersion) expired(error);
+      throw error;
+    } finally { if (id === threadVersion) loading = false; }
+  }
+  /** Loads the chat back to `target`, a message a search found or one answered long ago. */
+  async function reach(target: number) {
+    if (!client || !selected || !page || page.messages.some(m => m.id === target)) return;
+    if (key === 'room') {
+      // Newer than an older stretch: back at the newest messages first.
+      if (page.ahead && target > (page.messages.at(-1)?.id ?? 0)) newest();
+      return stretch(target);
+    }
+    if (selected.chat.kind !== 'group') return;
+    const id = ++threadVersion, chat = selected.chat;
+    loading = true;
+    loadingOlder = false;
+    try {
+      let past: Message[] = [], more = page.more, before = page.messages[0]?.id;
+      for (let pages = 0; pages < 200 && more && before && before > target; ++pages) {
+        const next = await client.thread(viewer, chat, before);
+        if (id !== threadVersion || disposed) throw 'locked';
+        const older = next.messages.filter(m => m.id < before!);
+        past = [...older, ...past];
+        more = older.length > 0 && next.more;
+        before = older[0]?.id;
+      }
+      page = { ...page, more, messages: [...past, ...page.messages] };
       cache.set(key, page);
     } catch (error) {
       if (id === threadVersion) expired(error);
@@ -899,7 +931,7 @@
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}
             left={key === 'room' ? left : undefined} {found} seenLeft={() => found = true} dismiss={() => { left = undefined; mailbox.keep(); }}
-            {catchUp} {onward} {newest} keep={id => mailbox.keep(id)}
+            {catchUp} {reach} {onward} {newest} keep={id => mailbox.keep(id)}
             outgoing={sending} {retry} {discard}/>
         {/key}
       {:else if !narrow || selected}

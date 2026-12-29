@@ -1,3 +1,4 @@
+import { foundText, searchWords } from '../features/messages/search.ts';
 import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
@@ -675,6 +676,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         Object.assign(page, { version: 1, more: from.length > size, messages: cursor && !before ? from.slice(0, size) : from.slice(-size) }, cursor && !before && { changed: [] });
       }
       return page;
+    },
+    async search(_, chat, term, before) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const words = searchWords(term);
+      const found = get(chat).messages.filter(m => m.id > 0 && (!before || m.id < before) && foundText(m, words, m.author?.name ?? '', m.body, [m.post?.body]) !== undefined).reverse();
+      return { messages: copy(found.slice(0, 30)), next: found.length > 30 ? found[29]!.id : null };
     },
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {

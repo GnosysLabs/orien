@@ -1714,7 +1714,18 @@
   #ch-older:disabled { color:var(--dim); cursor:wait; }
   @media (prefers-reduced-motion:no-preference) { #ch-older:disabled svg { animation:spin 1s linear infinite; } }
   #ch-search button:active { opacity:.65; }
-  #ch-search:not([hidden]) + #ch-log { margin-top:0; padding-top:4px; }
+  /* What a search found, in place of the messages. */
+  #ch-found { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 0 12px; }
+  body.split #ch-found { padding:4px 10px 12px; border-bottom:1px solid var(--line); }
+  #ch-found button { display:block; width:100%; padding:10px 8px; border:0; border-radius:12px; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+  #ch-found button.on { background:rgba(var(--tint), 0.06); }
+  @media (hover: hover) { #ch-found button:hover { background:rgba(var(--tint), 0.06); } }
+  #ch-found button:disabled { cursor:wait; }
+  #ch-found .cf-head { display:flex; align-items:center; gap:8px; font-size:calc(13px * var(--chat-text, 1)); font-weight:600; }
+  #ch-found .cf-head b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  #ch-found time { flex:none; color:var(--dim); font-weight:400; font-size:calc(11.5px * var(--chat-text, 1)); font-variant-numeric:tabular-nums; }
+  #ch-found .cf-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin:3px 0 0 34px; color:var(--dim); font-size:calc(13.5px * var(--chat-text, 1)); line-height:1.45; overflow-wrap:anywhere; }
+  #ch-found mark { background:color-mix(in srgb, var(--accent) 28%, transparent); color:var(--ink); border-radius:3px; }
   .ch-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px 4px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .ch-who:hover { background: rgba(var(--tint), 0.04); } }
   /* The group chat's name leads nowhere: no hover, no pointer. */
@@ -6972,6 +6983,7 @@
         </div>
       </div>
       <div class="scroll ch-log" id="ch-log"></div>
+      <div id="ch-found" data-no-i18n hidden></div>
       <div class="ch-left" id="ch-left" hidden><button type="button" id="ch-left-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><span>Jump to where you left off</span></button><button type="button" id="ch-left-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
       <div class="ch-askbox" id="ch-askbox" hidden>
@@ -23255,22 +23267,160 @@
     if (annOpen()) annRefresh();
     else if (!$("home").hidden || !$("inbox").hidden) annPeek();
   }, 30000);
-  // Keep the search local to this chat. Page back explicitly even when
-  // there are too few hits to scroll. Always page from the unfiltered list.
+  // A search looks through the whole chat, not only what's loaded: the loaded
+  // messages at once, then what the Market finds in the rest. A Market that
+  // can't search chats yet is read back a few pages at a time instead. The
+  // results stand in for the messages, and a tap goes to one where it was said.
   const chatQuery = () => $("ch-query").value.trim().toLowerCase();
+  const chatWords = () => chatQuery().split(/\s+/).filter((w) => w && w !== "@").slice(0, 8);
+  const found = { turn: 0, past: [], next: null, more: false, busy: false, failed: false, going: 0, at: 0, timer: 0, old: false, kept: [], back: undefined, older: true };
+  const foundWhen = new Intl.DateTimeFormat([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const foundMsgs = () => chat.room ? room.msgs : chat.grp ? grpMsgs() : [];
+  // A message's words, its translation first. A private photo's or GIF's own only say that it is one.
+  function foundSays(m) {
+    const post = m.post && !m.post.gone ? m.post : null;
+    return [chat.room ? roomTr(m.id) : grpTr(m), m.kind === "photo" || m.kind === "gif" ? "" : m.body, post && post.body, post && cmTr(post.id)].filter(Boolean);
+  }
+  const foundName = (m) => (m.author && m.author.name) || "";
+  function foundFits(m, words) {
+    if (!words.length || m.kind === "deleted" || m.kind === "system" || m.wheel || m.wheel_rays) return false;
+    const says = foundSays(m).map((t) => t.toLowerCase()), name = foundName(m).toLowerCase();
+    return words.every((w) => says.some((t) => t.includes(w)) || (w[0] === "@" ? name.startsWith(w.slice(1)) : name.includes(w)));
+  }
+  // The part of the message around the first match, with the matches marked.
+  function foundText(m, words) {
+    const says = foundSays(m).map((t) => sharedLine(t)), find = new RegExp("(" + [...words].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "giu");
+    const text = (says.find((t) => t.search(find) >= 0) || says[0] || "").replace(/\s+/g, " ").trim(), at = text.search(find);
+    let from = 0;
+    if (at > 60) {
+      const space = text.indexOf(" ", at - 45);
+      from = space >= 0 && space < at ? space + 1 : at - 20;
+      if (/[\udc00-\udfff]/.test(text[from])) from++;
+    }
+    return (from ? "…" : "") + text.slice(from, from + 400).split(find).map((t, i) => i % 2 ? `<mark>${esc(t)}</mark>` : esc(t)).join("");
+  }
+  function foundList(words) {
+    const all = new Map(found.past.map((m) => [m.id, m]));
+    for (const m of foundMsgs()) if (foundFits(m, words)) all.set(m.id, m); else all.delete(m.id);
+    return [...all.values()].sort((a, b) => b.id - a.id);
+  }
+  function foundPaint() {
+    const words = chatWords(), on = !$("ch-search").hidden && !!words.length && !!(chat.room || chat.grp);
+    $("ch-found").hidden = $("ch-results").hidden = !on;
+    $("ch-log").hidden = on;
+    if (!on) return;
+    const list = foundList(words), t = (key) => OrienV1.chatSearchLabel(key);
+    found.at = Math.max(0, Math.min(found.at, list.length - 1));
+    const n = list.length + (found.more ? "+" : "");
+    const status = !list.length ? t(found.busy ? "Loading…" : "No results")
+      : roomLang() === "en" ? (n === "1" ? "1 match" : n + " matches") : t("Messages") + " · " + n;
+    if ($("ch-count").textContent !== status) $("ch-count").textContent = status;
+    $("ch-older").hidden = !found.more && !found.failed;
+    $("ch-older").disabled = found.busy;
+    const html = list.map((m, i) => {
+      const a = m.author || {}, look = lookFor(a);
+      return `<button type="button" data-found="${m.id}"${i === found.at ? ' class="on"' : ""}${found.going ? " disabled" : ""}><span class="cf-head">${a.pet ? petFace(a.pet, 26, a.name) : a.bot ? "" : mkAvatar(a.name, a.picture, look, 26)}<b>${esc(a.name || "")}</b><time>${esc(found.going === m.id ? t("Loading…") : foundWhen.format(m.created * 1000))}</time></span><span class="cf-text" dir="auto">${foundText(m, words)}</span></button>`;
+    }).join("");
+    if ($("ch-found")._html !== html) { $("ch-found")._html = html; $("ch-found").innerHTML = html; hydrateLooks($("ch-found")); }
+  }
+  // One step further back: until something is found, or there is no more.
+  async function foundLook() {
+    const turn = ++found.turn, words = chatWords(), here = chat.room ? "/room" : `/groups/${chat.grp}`;
+    const alive = () => turn === found.turn;
+    const add = (msgs) => { const known = new Set(found.past.map((m) => m.id)); found.past = found.past.concat(msgs.filter((m) => !known.has(m.id))); foundPaint(); };
+    found.busy = true; found.failed = false;
+    foundPaint();
+    try {
+      while (!found.old) {
+        let a;
+        try { a = await mk("GET", `${here}/search?q=${encodeURIComponent(words.join(" "))}${found.next ? `&before=${found.next}` : ""}`); }
+        catch (e) { if (!/not found|404/i.test(String((e && e.message) || e))) throw e; if (alive()) found.old = true; break; }
+        if (!alive()) return;
+        if (!Array.isArray(a.messages)) { found.old = true; break; }
+        const last = found.next;
+        found.next = a.next || null; found.more = !!found.next;
+        add(a.messages);
+        if (!found.next || found.next === last || a.messages.length) return;
+      }
+      if (!alive()) return;
+      found.more = found.older;
+      add(found.kept.filter((m) => foundFits(m, words)));
+      for (let pages = 0, hits = 0; pages < 12 && hits < 20 && found.older; pages++) {
+        const before = found.back ? `before=${found.back}&` : "";
+        const a = await mk("GET", chat.room ? `/room/messages?${before}limit=50` : `${here}?${before}peek=true`);
+        // Typed on, or left: this page is read again if it's wanted.
+        if (!alive()) return;
+        const msgs = a.messages || [], first = msgs.length ? msgs[0].id : 0;
+        found.older = found.more = !!first && first !== found.back && (a.more !== undefined ? !!a.more : msgs.length >= 50);
+        found.back = first || found.back;
+        found.kept = found.kept.concat(msgs);
+        const fits = msgs.filter((m) => foundFits(m, words));
+        hits += fits.length;
+        add(fits);
+      }
+    } catch { if (alive()) found.failed = true; }
+    finally { if (alive()) { found.busy = false; foundPaint(); } }
+  }
+  function foundAsk() {
+    clearTimeout(found.timer);
+    found.turn++;
+    Object.assign(found, { past: [], next: null, more: false, failed: false, at: 0, busy: !!chatWords().length });
+    if (found.busy) found.timer = setTimeout(foundLook, 250);
+    foundPaint();
+    $("ch-found").scrollTop = 0;
+  }
+  // To a message where it was said, loading the chat back to it first.
+  async function foundGo(id) {
+    if (found.going) return;
+    const inRoom = chat.room, group = chat.grp, same = () => chat.room === inRoom && chat.grp === group;
+    found.going = id;
+    foundPaint();
+    let there = false;
+    try { there = inRoom ? await roomReach(id) : await grpReach(id); }
+    catch (e) { if (same()) problem("ch-problem", mkProblem(e)); return; }
+    finally { found.going = 0; if (same()) foundPaint(); }
+    if (!same()) return;
+    if (!there) { found.past = found.past.filter((m) => m.id !== id); foundPaint(); return; }
+    closeChatSearch();
+    const row = $("ch-log").querySelector(inRoom ? `[data-rm="${id}"]` : `[data-g="${id}"]`);
+    logPinned = false;
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 1600);
+  }
+  $("ch-found").onclick = (e) => { const b = e.target.closest("[data-found]"); if (b) void foundGo(Number(b.dataset.found)); };
+  $("ch-found").addEventListener("scroll", () => {
+    const box = $("ch-found");
+    if (found.more && !found.busy && !found.failed && box.scrollHeight - box.scrollTop - box.clientHeight < 400) void foundLook();
+  }, { passive: true });
+  $("ch-query").addEventListener("keydown", (e) => {
+    if (e.isComposing || $("ch-found").hidden) return;
+    const list = foundList(chatWords());
+    if (!list.length) return;
+    if (e.key === "Enter") void foundGo(list[found.at].id);
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      found.at = Math.max(0, Math.min(found.at + (e.key === "ArrowDown" ? 1 : -1), list.length - 1));
+      foundPaint();
+      $("ch-found").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+    } else return;
+    e.preventDefault();
+  });
   function resetChatSearch() {
     $("ch-query").value = "";
     $("ch-search").hidden = true;
     $("ch-find").setAttribute("aria-expanded", "false");
-  }
-  function paintChatSearch() {
-    if (chat.room) roomPaint(true);
-    else if (chat.grp) grpPaint(true);
+    clearTimeout(found.timer);
+    found.turn++;
+    Object.assign(found, { past: [], next: null, more: false, busy: false, failed: false, going: 0, at: 0 });
+    $("ch-found")._html = $("ch-found").innerHTML = "";
+    foundPaint();
   }
   function closeChatSearch() {
     if ($("ch-search").hidden) return;
     resetChatSearch();
-    paintChatSearch();
+    if (chat.room) roomPaint(true);
+    else if (chat.grp) grpPaint(true);
   }
   $("ch-find").onclick = () => {
     if (!$("ch-search").hidden) return closeChatSearch();
@@ -23282,10 +23432,13 @@
     $("ch-older").querySelector("span").textContent = OrienV1.chatSearchLabel("Search older messages");
     $("ch-search").hidden = false;
     $("ch-find").setAttribute("aria-expanded", "true");
-    paintChatSearch();
+    // Read back afresh each time, from before what's loaded.
+    const msgs = foundMsgs();
+    Object.assign(found, { old: false, kept: [], back: roomAway() ? undefined : msgs[0]?.id, older: roomAway() || !!(chat.room ? room.more : grp.olderMore) });
+    foundAsk();
     $("ch-query").focus();
   };
-  $("ch-query").oninput = paintChatSearch;
+  $("ch-query").oninput = foundAsk;
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || $("ch-search").hidden || $("chat").hidden) return;
     // Paging can remove the focused button when there is no older history.
@@ -23296,29 +23449,11 @@
   });
   $("ch-search-clear").onclick = () => {
     $("ch-query").value = "";
-    paintChatSearch();
+    foundAsk();
     $("ch-query").focus();
   };
   $("ch-search-close").onclick = closeChatSearch;
-  $("ch-older").onclick = async () => {
-    $("ch-older").disabled = true;
-    try { await (chat.room ? roomOlder() : grpOlder()); }
-    finally { $("ch-older").disabled = false; }
-  };
-  function chatResults(messages, query, more) {
-    const matches = query ? messages.filter(m => OrienV1.matchesMessage(m, query, chat.room ? roomTr : undefined, undefined, undefined, cmTr)) : messages;
-    $("ch-results").hidden = !query;
-    const translating = query && chat.room && translateOn && room.trPending.size &&
-      messages.some(m => room.trPending.has(m.id) || room.trPending.has(m.reply_to?.id));
-    let status = "";
-    if (query && !matches.length) status = OrienV1.chatSearchLabel(translating ? "Loading…" : "No results");
-    else if (query) status = roomLang() === "en"
-      ? (matches.length === 1 ? "1 match" : matches.length + " matches")
-      : OrienV1.chatSearchLabel("Messages") + " · " + matches.length;
-    if ($("ch-count").textContent !== status) $("ch-count").textContent = status;
-    $("ch-older").hidden = !query || !more;
-    return matches;
-  }
+  $("ch-older").onclick = () => void foundLook();
   function leaveRoom() {
     $("chat").classList.remove("loading");
     resetChatSearch();
@@ -24077,6 +24212,48 @@
       m.author = { ...a, name: p.name, picture: p.picture ?? null, look: p.look ?? null, pet: p.pet ?? a.pet };
     }
   }
+  // Loads the chat back to message `id`: only the stretch around it when it's
+  // far back, which reads on from there (roomNewer). Whether it's still there.
+  async function roomReach(id) {
+    const there = () => room.msgs.some((m) => m.id === id);
+    if (there()) return true;
+    if (!room.more && !room.ahead) return false;
+    const turn = room.turn;
+    const [was, then] = await Promise.all([
+      mk("GET", `/room/messages?before=${id + 1}&limit=50`),
+      mk("GET", `/room/messages?after=${id}&limit=100`)]);
+    if (!chat.room) return false;
+    // The chat moved meanwhile: look at it as it is now.
+    if (turn !== room.turn) return there();
+    const first = was.messages || [], next = then.messages || [], end = next.length ? next[next.length - 1].id : id;
+    if (!first.some((m) => m.id === id)) return false;
+    const on = then.more !== undefined ? !!then.more : next.length >= 100;
+    if (!on) { room.msgs = first.concat(next); room.ahead = false; room.live = null; }
+    else if (!room.ahead && room.msgs.length && room.msgs[0].id <= end) room.msgs = first.concat(next, room.msgs.filter((m) => m.id > end));
+    else {
+      if (!room.ahead) room.live = { msgs: room.msgs, more: room.more, version: room.version };
+      room.msgs = first.concat(next);
+      room.ahead = true;
+    }
+    if (was.version !== undefined && then.version !== undefined) room.version = Math.min(room.version ?? was.version, was.version, then.version);
+    room.more = was.more !== undefined ? !!was.more : first.length >= 50;
+    room.turn++;
+    return true;
+  }
+  async function grpReach(id) {
+    const group = chat.grp, there = () => grpMsgs().some((m) => m.id === id);
+    for (let pages = 0; pages < 200 && !there() && grp.olderMore; pages++) {
+      const first = grpMsgs()[0]?.id;
+      if (!first || first < id) break;
+      const a = await mk("GET", `/groups/${group}?before=${first}&peek=true`);
+      if (chat.grp !== group) return false;
+      // Someone scrolling may have loaded this page too.
+      if (grpMsgs()[0]?.id !== first) continue;
+      grp.older = (a.messages || []).concat(grp.older);
+      grp.olderMore = !!a.more && !!(a.messages || []).length;
+    }
+    return there();
+  }
   async function roomOlder() {
     if (!room.more || room.loadingOlder || !room.msgs.length) return;
     room.loadingOlder = true;
@@ -24090,7 +24267,7 @@
       room.msgs = older.concat(room.msgs);
       roomPaint(false, true);
       positionChatLog(log, log.scrollHeight - below);
-    } catch (e) { if (chat.room && chatQuery()) problem("ch-problem", mkProblem(e)); }
+    } catch { /* Asked again as you scroll. */ }
     finally { room.loadingOlder = false; }
   }
   // Every chat opens at its newest message, and stays there while pictures
@@ -24244,11 +24421,11 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const query = chatQuery();
+    if (!$("ch-found").hidden) foundPaint();
     const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
     roomLeftArm(toBottom);
-    const pends = query || room.ahead ? [] : pendDraw("room", room.msgs, mine);
-    const key = JSON.stringify([query, room.left, room.ahead, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
+    const pends = room.ahead ? [] : pendDraw("room", room.msgs, mine);
+    const key = JSON.stringify([room.left, room.ahead, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew, m.post && [cmTr(m.post.id), cm.orig.has(m.post.id), cm.trPending.has(m.post.id)]]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
     roomPostsTranslate();
     envBar();
@@ -24256,16 +24433,15 @@
     room.key = key;
     const log = $("ch-log");
     const atBottom = toBottom || (!room.ahead && log.scrollHeight - log.scrollTop - log.clientHeight < 80);
-    const blocks = room.more || query ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
+    const blocks = room.more ? [] : [["start", '<div class="rm-start">This is the start of the Orien group chat. Be kind; everything here is public.<br>Ask @OrienBot anything about Orien.</div>']];
     // Lucky wheel wins never break up the chat: those of one quarter hour
     // share the small card that stands where its first one landed, whatever
     // was said since. Cards with nothing between them are one card.
     let day = "", prev = null, tail = null;
     // The line is drawn once the messages here reach back to it. Wins after it get a card of their own.
-    let line = !query && room.msgs.length && (!room.more || room.msgs[0].id <= room.left) ? room.left : 0;
+    let line = room.msgs.length && (!room.more || room.msgs[0].id <= room.left) ? room.left : 0;
     const cards = [], quarters = new Map();
-    const matches = chatResults(room.msgs, query, room.more);
-    for (const m of matches) {
+    for (const m of room.msgs) {
       const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = tail = null; quarters.clear(); }
       if (line && m.id > line) { blocks.push([`left:${line}`, '<div class="rm-left"><span>You left off here</span></div>']); line = 0; prev = tail = null; quarters.clear(); }
@@ -24307,7 +24483,7 @@
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
       blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
     }
-    if (!query && !blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
+    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
     // Scrolled up, a wheel card above can grow: what is being read stays put.
     const held = atBottom || keepPlace ? null : chatReading(log);
@@ -26006,7 +26182,7 @@
       grp.olderMore = !!a.more;
       grpPaint(false);
       positionChatLog(log, log.scrollHeight - below);
-    } catch (e) { if (chat.grp === id && chatQuery()) problem("ch-problem", mkProblem(e)); }
+    } catch { /* Asked again as you scroll. */ }
     finally { grp.loadingOlder = false; }
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.grp && !chatQuery() && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
@@ -26089,10 +26265,10 @@
   function grpPaint(toBottom) {
     const a = grp.data;
     if (!chat.grp || !a) return;
-    const query = chatQuery();
-    const msgs = chatResults(grpMsgs(), query, grp.olderMore);
-    const pends = query ? [] : pendDraw(`g${chat.grp}`, grpMsgs(), (m) => !!m.mine);
-    const key = JSON.stringify([pends.map((p) => [p.n, p.failed]), query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
+    if (!$("ch-found").hidden) foundPaint();
+    const msgs = grpMsgs();
+    const pends = pendDraw(`g${chat.grp}`, grpMsgs(), (m) => !!m.mine);
+    const key = JSON.stringify([pends.map((p) => [p.n, p.failed]), msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
       translateOn, roomLang(), grp.trv, [...grp.trPending], [...grp.orig]]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
@@ -26121,7 +26297,7 @@
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
       blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
     }
-    if (!query && !blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
+    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
     paintLog(log, blocks);
     hydrateLooks(log);
     positionChatLog(log, atBottom ? log.scrollHeight : null);
