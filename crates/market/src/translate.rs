@@ -20,6 +20,10 @@
 //! message and language, leaving out the messages of anyone who turned
 //! translation off.
 //!
+//! What the makers of mini apps say about them in Discover is public, and is
+//! kept per app and language beside the words it was made from, so an edited
+//! description is translated again.
+//!
 //! OrienTube's comments, titles and descriptions are for members
 //! only, and go through the same translator (see orientube.rs).
 //!
@@ -203,6 +207,17 @@ impl Store {
              CREATE TRIGGER IF NOT EXISTS bio_changed AFTER UPDATE OF bio ON accounts WHEN NEW.bio <> OLD.bio BEGIN
                  DELETE FROM bio_translations WHERE message = NEW.id;
              END;
+             -- A mini app's description, and its longer about, in Discover:
+             -- good for as long as `source` is what the app says.
+             CREATE TABLE IF NOT EXISTS app_translations (
+                 app TEXT NOT NULL REFERENCES mini_apps(id) ON DELETE CASCADE,
+                 part TEXT NOT NULL,
+                 lang TEXT NOT NULL,
+                 source TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (app, part, lang)
+             );
              CREATE TABLE IF NOT EXISTS translation_repairs (name TEXT PRIMARY KEY);
              -- People who turned translation off.
              CREATE TABLE IF NOT EXISTS translation_off (
@@ -285,6 +300,7 @@ impl Store {
                  FROM accounts m LEFT JOIN bio_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND ?3 = 0 AND ?4 = 0"
             }
+            Place::AppText => bail!("app words are kept by app"),
             // Text in this conversation since the reader last cleared it,
             // theirs too: someone writing to others in their language reads
             // their own words back in the language they chose.
@@ -367,12 +383,30 @@ impl Store {
             Place::TubeTitle => "tube_title_translations",
             Place::TubeDescription => "tube_description_translations",
             Place::Bio => "bio_translations",
+            Place::AppText => bail!("app words are kept by app"),
             Place::Conversation { .. } => "message_translations",
             Place::Group { .. } => "group_translations",
         };
         self.db.execute(
             &format!("INSERT OR REPLACE INTO {table} (message, lang, body, at) VALUES (?1, ?2, ?3, ?4)"),
             params![id, lang, body, now() as i64],
+        )?;
+        Ok(())
+    }
+
+    /// The kept translation of `source`, what `app` says in `part` now.
+    /// None: not translated yet, or the app says something else since.
+    fn app_translation(&self, app: &str, part: &str, lang: &str, source: &str) -> Result<Option<Option<String>>> {
+        Ok(self
+            .db
+            .query_row("SELECT body FROM app_translations WHERE app = ?1 AND part = ?2 AND lang = ?3 AND source = ?4", params![app, part, lang, source], |row| row.get(0))
+            .optional()?)
+    }
+
+    fn keep_app_translation(&self, app: &str, part: &str, lang: &str, source: &str, body: Option<&str>) -> Result<()> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO app_translations (app, part, lang, source, body, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![app, part, lang, source, body, now() as i64],
         )?;
         Ok(())
     }
@@ -586,6 +620,9 @@ pub(crate) enum Place {
     TubeTitle,
     TubeDescription,
     Bio,
+    /// What a mini app's maker says about it in Discover: kept by
+    /// `app_translate`, as apps have names for ids.
+    AppText,
     Conversation { id: i64, cleared: i64 },
     Group { id: i64 },
 }
@@ -599,6 +636,7 @@ impl Place {
             Place::Meme => "messages that are the captions on memes, one caption a line, in the Orien cryptocurrency (ORN) community",
             Place::Poll => "messages that are the answers people can vote for in a poll, one answer a line, in the Orien cryptocurrency (ORN) community",
             Place::Bio => "messages in which members of the Orien cryptocurrency (ORN) community introduce themselves",
+            Place::AppText => "messages that describe apps and games in the app store of Orien Wallet, written by their makers,",
             _ => "messages from a public group chat about the Orien cryptocurrency (ORN)",
         }
     }
@@ -626,6 +664,10 @@ impl Place {
                 "Keep the same number of lines in the same order, separated by \\n, even when only some lines need translating: \
                  then \"from\" is the language of those lines. \
                  Keep each answer about as short as it was, with no numbers or marks added. Keep names unchanged."
+            }
+            Place::AppText => {
+                "Keep the names of apps, games, companies and people unchanged, and the words Orien, ORN and Rays. \
+                 Keep the line breaks and any list marks as they are."
             }
             _ => "Keep names unchanged.",
         }
@@ -687,6 +729,20 @@ pub(crate) fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> 
     // Someone else may have translated them while this waited.
     let (again, missing) = app.store().translations(place, lang, &ids)?;
     known.extend(again);
+    known.extend(translate_missing(app, place, lang, &missing, |store, id, body| store.keep_translation(place, id, lang, body))?);
+    Ok(known)
+}
+
+/// Translates `missing` now, as far as today's spending allows, giving each
+/// to `keep`. The caller holds `TRANSLATING`.
+fn translate_missing(
+    app: &App,
+    place: Place,
+    lang: &str,
+    missing: &[(i64, String)],
+    keep: impl Fn(&Store, i64, Option<&str>) -> Result<()>,
+) -> Result<BTreeMap<i64, Option<String>>> {
+    let mut known = BTreeMap::new();
     for batch in missing.chunks(BATCH) {
         if app.store().translation_spent_today()? >= DAILY_DOLLARS {
             break;
@@ -710,10 +766,69 @@ pub(crate) fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> 
         }
         let store = app.store();
         for (id, body) in done {
-            store.keep_translation(place, id, lang, body.as_deref())?;
+            keep(&store, id, body.as_deref())?;
             known.insert(id, body);
         }
     }
+    Ok(known)
+}
+
+/// Which of an app's own words in Discover.
+#[derive(Clone, Copy)]
+enum AppPart {
+    /// The one line on its card.
+    Description,
+    /// The longer text on its page.
+    About,
+}
+
+/// Those words of the apps `ids` in Discover, in `lang`: None when they are
+/// in it already, left out when they can't be translated just now.
+fn app_translate(app: &App, lang: &str, part: AppPart, ids: &[String]) -> Result<BTreeMap<String, Option<String>>> {
+    if language(lang).is_none() {
+        bail!("no such language");
+    }
+    let name = match part {
+        AppPart::Description => "description",
+        AppPart::About => "about",
+    };
+    let words: Vec<(String, String)> = app
+        .store()
+        .apps_live()?
+        .into_iter()
+        .filter(|listed| ids.contains(&listed.id))
+        .map(|listed| match part {
+            AppPart::Description => (listed.id, listed.description),
+            AppPart::About => (listed.id, listed.about),
+        })
+        .filter(|(_, text)| text.chars().any(char::is_alphabetic))
+        .take(MOST)
+        .collect();
+    let mut known = BTreeMap::new();
+    let look = |known: &mut BTreeMap<String, Option<String>>| -> Result<Vec<(i64, String)>> {
+        let store = app.store();
+        let mut missing = Vec::new();
+        for (i, (id, text)) in words.iter().enumerate() {
+            match store.app_translation(id, name, lang, text)? {
+                Some(kept) => {
+                    known.insert(id.clone(), kept);
+                }
+                None => missing.push((i as i64, text.clone())),
+            }
+        }
+        Ok(missing)
+    };
+    if look(&mut known)?.is_empty() {
+        return Ok(known);
+    }
+    let _one = TRANSLATING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // Someone else may have translated them while this waited.
+    let missing = look(&mut known)?;
+    let done = translate_missing(app, Place::AppText, lang, &missing, |store, i, body| {
+        let (id, text) = &words[i as usize];
+        store.keep_app_translation(id, name, lang, text, body)
+    })?;
+    known.extend(done.into_iter().map(|(i, body)| (words[i as usize].0.clone(), body)));
     Ok(known)
 }
 
@@ -722,6 +837,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/room/translate", post(translate))
         .route("/api/market/community/translate", post(translate_posts))
         .route("/api/market/announcements/translate", post(translate_announcements))
+        // Not under /api/market/apps/: an app may be called "translate".
+        .route("/api/market/app-translations", post(translate_apps))
         .route("/api/market/conversations/{id}/translate", post(translate_conversation))
         .route("/api/market/groups/{id}/translate", post(translate_group))
         .route("/api/market/translation", get(setting).post(set_setting))
@@ -768,6 +885,33 @@ async fn translate_announcements(State(app): State<Arc<App>>, Json(ask): Json<As
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(crate::api::refused)?;
     Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+#[derive(Deserialize)]
+struct AppsAsk {
+    lang: String,
+    /// The apps whose one-line descriptions are wanted.
+    #[serde(default)]
+    ids: Vec<String>,
+    /// The app whose longer text is wanted: one at a time, as it is opened,
+    /// because it can be long.
+    #[serde(default)]
+    about: Option<String>,
+}
+
+/// Everyone sees Discover: anyone may ask, and only apps in it are
+/// translated, once per language and wording.
+async fn translate_apps(State(app): State<Arc<App>>, Json(ask): Json<AppsAsk>) -> Result<Response, Failure> {
+    let lang = ask.lang.clone();
+    let (descriptions, about) = tokio::task::spawn_blocking(move || {
+        let descriptions = app_translate(&app, &ask.lang, AppPart::Description, &ask.ids)?;
+        let about = app_translate(&app, &ask.lang, AppPart::About, ask.about.as_slice())?;
+        anyhow::Ok((descriptions, about))
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "descriptions": descriptions, "about": about })).into_response())
 }
 
 fn as_json<T: serde::Serialize>(answer: BTreeMap<i64, Option<T>>) -> Map<String, Value> {

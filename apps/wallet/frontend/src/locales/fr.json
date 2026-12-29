@@ -2702,5 +2702,22 @@
   "You need more ORN.": "Il vous faut plus d’ORN.",
   "Paying…": "Paiement en cours…",
   "This app is in development. Real ORN will be sent.": "Cette appli est en développement. De vrais ORN seront envoyés.",
-  "Paying also signs you in to this app.": "Payer vous connecte aussi à cette appli."
+  "Paying also signs you in to this app.": "Payer vous connecte aussi à cette appli.",
+  "Drag an app to move it.": "Faites glisser une application pour la déplacer.",
+  "Remove {0}? Your folder will stay intact.": "Retirer {0} ? Votre dossier restera intact.",
+  "Remove {0}? Local app data may be lost.": "Retirer {0} ? Les données locales de l’application peuvent être perdues.",
+  "Apps you add will appear here.": "Les applications que vous ajoutez apparaîtront ici.",
+  "Load a project folder with index.html and orien-app.json.": "Chargez un dossier de projet contenant index.html et orien-app.json.",
+  "None requested": "Aucune demandée",
+  "Wallet sign-in · unavailable in this build": "Connexion avec le portefeuille · indisponible dans cette version",
+  "Couldn’t connect to Orien Network. Try again.": "Impossible de se connecter à Orien Network. Réessayez.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Impossible d’ouvrir Découvrir. Vérifiez votre connexion et réessayez.",
+  "Close the app window first.": "Fermez d’abord la fenêtre de l’application.",
+  "That app is no longer installed.": "Cette application n’est plus installée.",
+  "That app isn't available on this computer.": "Cette application n’est pas disponible sur cet ordinateur.",
+  "The app library is busy.": "La bibliothèque d’applications est occupée.",
+  "Could not save the app order.": "Impossible d’enregistrer l’ordre des applications.",
+  "Choose an app folder with a valid orien-app.json.": "Choisissez un dossier d’application avec un orien-app.json valide.",
+  "This folder is missing index.html.": "Il manque index.html dans ce dossier.",
+  "The app's index.html is missing.": "Le fichier index.html de l’application est introuvable."
 }

@@ -2702,5 +2702,22 @@
   "You need more ORN.": "Не хватает ORN.",
   "Paying…": "Оплата…",
   "This app is in development. Real ORN will be sent.": "Это приложение в разработке. Будут отправлены настоящие ORN.",
-  "Paying also signs you in to this app.": "При оплате вы также войдёте в это приложение."
+  "Paying also signs you in to this app.": "При оплате вы также войдёте в это приложение.",
+  "Drag an app to move it.": "Перетащите приложение, чтобы переместить его.",
+  "Remove {0}? Your folder will stay intact.": "Удалить {0}? Ваша папка останется нетронутой.",
+  "Remove {0}? Local app data may be lost.": "Удалить {0}? Локальные данные приложения могут быть потеряны.",
+  "Apps you add will appear here.": "Добавленные приложения появятся здесь.",
+  "Load a project folder with index.html and orien-app.json.": "Загрузите папку проекта с index.html и orien-app.json.",
+  "None requested": "Не запрашиваются",
+  "Wallet sign-in · unavailable in this build": "Вход через кошелёк · недоступен в этой версии",
+  "Couldn’t connect to Orien Network. Try again.": "Не удалось подключиться к Orien Network. Попробуйте ещё раз.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Не удалось открыть каталог приложений. Проверьте подключение и попробуйте ещё раз.",
+  "Close the app window first.": "Сначала закройте окно приложения.",
+  "That app is no longer installed.": "Это приложение больше не установлено.",
+  "That app isn't available on this computer.": "Это приложение недоступно на этом компьютере.",
+  "The app library is busy.": "Библиотека приложений занята.",
+  "Could not save the app order.": "Не удалось сохранить порядок приложений.",
+  "Choose an app folder with a valid orien-app.json.": "Выберите папку приложения с правильным файлом orien-app.json.",
+  "This folder is missing index.html.": "В этой папке нет index.html.",
+  "The app's index.html is missing.": "У приложения отсутствует index.html."
 }

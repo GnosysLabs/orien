@@ -2702,5 +2702,22 @@
   "You need more ORN.": "ORN이 더 필요합니다.",
   "Paying…": "결제 중…",
   "This app is in development. Real ORN will be sent.": "개발 중인 앱입니다. 실제 ORN이 전송됩니다.",
-  "Paying also signs you in to this app.": "결제하면 이 앱에 로그인도 됩니다."
+  "Paying also signs you in to this app.": "결제하면 이 앱에 로그인도 됩니다.",
+  "Drag an app to move it.": "앱을 드래그해서 옮기세요.",
+  "Remove {0}? Your folder will stay intact.": "{0}을(를) 제거할까요? 폴더는 그대로 남습니다.",
+  "Remove {0}? Local app data may be lost.": "{0}을(를) 제거할까요? 앱의 로컬 데이터가 사라질 수 있습니다.",
+  "Apps you add will appear here.": "추가한 앱이 여기에 표시됩니다.",
+  "Load a project folder with index.html and orien-app.json.": "index.html과 orien-app.json이 있는 프로젝트 폴더를 불러오세요.",
+  "None requested": "요청한 권한 없음",
+  "Wallet sign-in · unavailable in this build": "지갑으로 로그인 · 이 버전에서는 사용할 수 없음",
+  "Couldn’t connect to Orien Network. Try again.": "Orien Network에 연결할 수 없습니다. 다시 시도하세요.",
+  "Couldn’t reach Discover. Check your connection and try again.": "앱 스토어를 열 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "Close the app window first.": "먼저 앱 창을 닫으세요.",
+  "That app is no longer installed.": "그 앱은 더 이상 설치되어 있지 않습니다.",
+  "That app isn't available on this computer.": "그 앱은 이 컴퓨터에서 사용할 수 없습니다.",
+  "The app library is busy.": "앱 라이브러리가 사용 중입니다.",
+  "Could not save the app order.": "앱 순서를 저장할 수 없습니다.",
+  "Choose an app folder with a valid orien-app.json.": "올바른 orien-app.json이 있는 앱 폴더를 선택하세요.",
+  "This folder is missing index.html.": "이 폴더에 index.html이 없습니다.",
+  "The app's index.html is missing.": "앱의 index.html이 없습니다."
 }

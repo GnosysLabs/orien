@@ -2702,5 +2702,22 @@
   "You need more ORN.": "Daha fazla ORN gerekiyor.",
   "Paying…": "Ödeniyor…",
   "This app is in development. Real ORN will be sent.": "Bu uygulama geliştirme aşamasında. Gerçek ORN gönderilir.",
-  "Paying also signs you in to this app.": "Ödeme yapınca bu uygulamada oturum da açarsınız."
+  "Paying also signs you in to this app.": "Ödeme yapınca bu uygulamada oturum da açarsınız.",
+  "Drag an app to move it.": "Taşımak için bir uygulamayı sürükle.",
+  "Remove {0}? Your folder will stay intact.": "{0} kaldırılsın mı? Klasörün olduğu gibi kalır.",
+  "Remove {0}? Local app data may be lost.": "{0} kaldırılsın mı? Uygulamanın yerel verileri kaybolabilir.",
+  "Apps you add will appear here.": "Eklediğin uygulamalar burada görünür.",
+  "Load a project folder with index.html and orien-app.json.": "index.html ve orien-app.json içeren bir proje klasörü yükle.",
+  "None requested": "İstenen izin yok",
+  "Wallet sign-in · unavailable in this build": "Cüzdanla giriş · bu sürümde kullanılamıyor",
+  "Couldn’t connect to Orien Network. Try again.": "Orien Network'e bağlanılamadı. Tekrar dene.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Keşfet açılamadı. Bağlantını kontrol edip tekrar dene.",
+  "Close the app window first.": "Önce uygulamanın penceresini kapat.",
+  "That app is no longer installed.": "Bu uygulama artık yüklü değil.",
+  "That app isn't available on this computer.": "Bu uygulama bu bilgisayarda kullanılamıyor.",
+  "The app library is busy.": "Uygulama kitaplığı meşgul.",
+  "Could not save the app order.": "Uygulama sırası kaydedilemedi.",
+  "Choose an app folder with a valid orien-app.json.": "Geçerli bir orien-app.json içeren bir uygulama klasörü seç.",
+  "This folder is missing index.html.": "Bu klasörde index.html eksik.",
+  "The app's index.html is missing.": "Uygulamanın index.html dosyası eksik."
 }

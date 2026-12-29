@@ -1,7 +1,7 @@
 <script lang="ts">
   import { useProfiles } from '../activity/profiles.ts';
   import UserLabel from '../messages/UserLabel.svelte';
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Blocks from '@lucide/svelte/icons/blocks';
@@ -12,12 +12,12 @@
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import { asset, issue, type Action, type AppsClient, type Installed, type Listing } from '../../services/apps.ts';
+  import { asset, issue, type Action, type AppsClient, type Installed, type Listing, type Said } from '../../services/apps.ts';
 
   let { menu, banner, client, exit }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: AppsClient; exit: () => void;
   } = $props();
-  const { t } = display();
+  const { t, tr, format, settings } = display();
   const profiles = useProfiles();
   type Tab = 'My Apps' | 'Discover' | 'In development';
   type App = Installed | Listing;
@@ -31,6 +31,36 @@
   let loading = $state(true);
   let fetching = $state(false);
   let fetched = false;
+  // What the makers wrote, in the wallet's language, by the words themselves:
+  // an edited description is asked for again. The original shows until then.
+  let said = $state<Said>({});
+  const asked = new Map<string, number>();
+  const slot = (id: string, text: string) => settings.language + ' ' + id + ' ' + text;
+  const spoken = (id: string, text: string) => (translating() && said[slot(id, text)]) || text;
+  function translating() {
+    try { return localStorage.getItem('translate') !== 'off'; } catch { return true; }
+  }
+  function due(id: string, text?: string) {
+    if (!text || slot(id, text) in said || Date.now() - (asked.get(slot(id, text)) ?? 0) < 60_000) return false;
+    asked.set(slot(id, text), Date.now());
+    return true;
+  }
+  async function translate(apps: Listing[], about?: Listing) {
+    if (!translating()) return;
+    const lang = settings.language;
+    const wanted = apps.filter(a => due(a.id, a.description)).slice(0, 100);
+    const page = about && due(about.id, about.about) ? about : undefined;
+    if (!wanted.length && !page) return;
+    const names = new Map(wanted.map(a => [a.id, slot(a.id, a.description)]));
+    const long = page && slot(page.id, page.about);
+    try {
+      const answer = await client.words(lang, [...names.keys()], page?.id);
+      const found: Said = {};
+      for (const [id, name] of names) if (id in answer.descriptions) found[name] = answer.descriptions[id]!;
+      if (page && long && page.id in answer.about) found[long] = answer.about[page.id]!;
+      said = { ...said, ...found };
+    } catch { /* An older Market or host, or offline: the original stays. */ }
+  }
   let pending = $state<{ kind: Action | 'folder'; id?: string }>();
   let detail = $state<string>();
   let confirming = $state(false);
@@ -59,11 +89,17 @@
   const results = $derived(list.filter(a => {
     if (category && 'category' in a && a.category !== category) return false;
     const name = 'developer' in a ? a.developer?.name : '';
-    return [a.name, a.description, name].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+    return [a.name, a.description, spoken(a.id, a.description), name].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   }));
   const library = $derived(results.filter((a): a is Installed => 'icon_data' in a));
   const selected = $derived(detail ? (discover ? store.get(detail) : mine.get(detail)) : undefined);
   const busy = $derived(loading || ordering || !!pending || (discover && fetching));
+  $effect(() => {
+    const apps = listings;
+    const about = detail ? store.get(detail) : undefined;
+    void settings.language;
+    untrack(() => { void translate(apps); if (about) void translate([], about); });
+  });
   const error = $derived(failure || libraryError || (discover ? storeError : ''));
 
   async function readLibrary() {
@@ -236,13 +272,15 @@
     observer.observe(node);
     return { destroy() { active = false; observer.disconnect(); } };
   }
+  const removal = (app: Installed) =>
+    format(app.dev ? 'Remove {0}? Your folder will stay intact.' : 'Remove {0}? Local app data may be lost.', app.name);
   function permission(key: string) {
     switch (key) {
       case 'folder': return t('Read a folder you choose');
       case 'pet': return t('See your Oriens and their names');
-      case 'leaderboard': return 'View leaderboards and post scores';
+      case 'leaderboard': return t('Post your scores');
       case 'pay': return t('Ask you to pay with Rays or ORN');
-      case 'signIn': return 'Wallet sign-in · unavailable in this build';
+      case 'signIn': return t('Wallet sign-in · unavailable in this build');
       default: return key;
     }
   }
@@ -302,11 +340,11 @@
       {#if editing}
         {#if removing}
           {@const app = removing}
-          <span class="question">Remove {app.name}? {app.dev ? 'Your folder will stay intact.' : 'Local app data may be lost.'}</span>
+          <span class="question">{removal(app)}</span>
           <button class="action" disabled={busy} onclick={() => removing = undefined}>{t('Cancel')}</button>
           <button class="action danger" disabled={busy} onclick={() => act('remove', app.id)}>{t('Remove')}</button>
         {:else}
-          <span class="question">Drag an app to move it.</span>
+          <span class="question">{t('Drag an app to move it.')}</span>
           <button class="action primary" onclick={() => editing = false}>{t('Done')}</button>
         {/if}
       {:else if !selected && tab === 'In development' && developer}
@@ -319,7 +357,7 @@
     </nav>
     {#if error}
       <div class="notice" role="alert">
-        <span class="grow">{error}</span>
+        <span class="grow">{tr(error)}</span>
         {#if failure}<button class="icon" aria-label={t('Close')} onclick={() => failure = ''}><X size={15}/></button>
         {:else}<button class="action" disabled={busy} onclick={refresh}>{t('Try again')}</button>{/if}
       </div>
@@ -357,15 +395,15 @@
           <div class="details">
             <div>
               <h3>{t('About')}</h3>
-              <p class="about">{listing?.about || app.description || app.name}</p>
-              {#if app.bestWithController}<p class="controller"><Gamepad size={16}/>Best with a controller</p>{/if}
+              <p class="about">{listing?.about ? spoken(app.id, listing.about) : app.description ? spoken(app.id, app.description) : app.name}</p>
+              {#if app.bestWithController}<p class="controller"><Gamepad size={16}/>{t('Best with controller')}</p>{/if}
             </div>
             <div class="access">
               {#if listing && local && listing.version !== local.version}
                 <h3>{t('Update')}</h3><p>v{local.version} → v{listing.version}</p>
               {/if}
               <h3>{t('Permissions')}</h3>
-              {#each app.permissions as key}<p>{permission(key)}</p>{:else}<p>None requested</p>{/each}
+              {#each app.permissions as key}<p>{permission(key)}</p>{:else}<p>{t('None requested')}</p>{/each}
               {#if app.servers.length}
                 <h3>{t('Servers')}</h3>
                 {#each app.servers as server}<p>{server}</p>{/each}
@@ -373,7 +411,7 @@
               {#if local}
                 <div class="remove">
                   {#if confirming}
-                    <p>Remove {app.name} from {t(local.dev ? 'In development' : 'My Apps')}? {local.dev ? 'Your project folder will stay intact.' : 'Local app data may be lost.'}</p>
+                    <p>{removal(local)}</p>
                     <button class="action" disabled={!!pending} onclick={() => confirming = false}>{t('Cancel')}</button>
                     <button class="action" disabled={!!pending} onclick={() => act('remove', app.id)}>{t('Remove')}</button>
                   {:else}
@@ -409,7 +447,7 @@
                   {@render icon(app)}
                   <span class="grow">
                     <strong>{app.name}</strong>
-                    <span class="description">{app.description}</span>
+                    <span class="description">{spoken(app.id, app.description)}</span>
                   </span>
                 </button>
                 {@render actions(app)}
@@ -421,14 +459,14 @@
         {:else if !error}
           <div class="empty">
             {#if query || category}{t('No results')}
-            {:else if discover}No apps available right now.
+            {:else if discover}{t("No apps yet. They'll show here as they arrive.")}
             {:else if tab === 'My Apps'}
               <Blocks size={28}/>
-              <p>Apps you add will appear here.</p>
+              <p>{t('Apps you add will appear here.')}</p>
               <button class="action" onclick={() => switchTo('Discover')}>{t('Explore Discover')}</button>
             {:else}
               <FolderOpen size={26}/>
-              <p>Load a project folder with index.html and orien-app.json.</p>
+              <p>{t('Load a project folder with index.html and orien-app.json.')}</p>
             {/if}
           </div>
         {/if}

@@ -23,11 +23,15 @@ export interface Listing extends MiniApp {
   size: number;
 }
 
+export type Said = Record<string, string | null>;
 export type Action = 'open' | 'add' | 'remove';
 export interface AppsClient {
   library(): Promise<{ apps: Installed[]; developer: boolean }>;
   discover(): Promise<Listing[]>;
   artwork(path: string): Promise<string>;
+  /** The makers' own words in `lang`: the descriptions of `ids`, the longer text of `about`.
+   *  Null: already in that language. Left out: not translated just now. */
+  words(lang: string, ids: string[], about?: string): Promise<{ descriptions: Said; about: Said }>;
   sync(): Promise<boolean>;
   reorder(ids: string[]): Promise<void>;
   folder(): Promise<string | null>;

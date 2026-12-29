@@ -2702,5 +2702,22 @@
   "You need more ORN.": "Je hebt meer ORN nodig.",
   "Paying…": "Betalen…",
   "This app is in development. Real ORN will be sent.": "Deze app is in ontwikkeling. Er worden echte ORN verstuurd.",
-  "Paying also signs you in to this app.": "Met betalen log je ook in bij deze app."
+  "Paying also signs you in to this app.": "Met betalen log je ook in bij deze app.",
+  "Drag an app to move it.": "Sleep een app om die te verplaatsen.",
+  "Remove {0}? Your folder will stay intact.": "{0} verwijderen? Je map blijft intact.",
+  "Remove {0}? Local app data may be lost.": "{0} verwijderen? Lokale appgegevens kunnen verloren gaan.",
+  "Apps you add will appear here.": "Apps die je toevoegt, verschijnen hier.",
+  "Load a project folder with index.html and orien-app.json.": "Laad een projectmap met index.html en orien-app.json.",
+  "None requested": "Geen gevraagd",
+  "Wallet sign-in · unavailable in this build": "Inloggen met wallet · niet beschikbaar in deze versie",
+  "Couldn’t connect to Orien Network. Try again.": "Kan geen verbinding maken met Orien Network. Probeer het opnieuw.",
+  "Couldn’t reach Discover. Check your connection and try again.": "Kan Ontdekken niet bereiken. Controleer je verbinding en probeer het opnieuw.",
+  "Close the app window first.": "Sluit eerst het venster van de app.",
+  "That app is no longer installed.": "Die app is niet meer geïnstalleerd.",
+  "That app isn't available on this computer.": "Die app is niet beschikbaar op deze computer.",
+  "The app library is busy.": "De appbibliotheek is bezig.",
+  "Could not save the app order.": "De volgorde van de apps kon niet worden opgeslagen.",
+  "Choose an app folder with a valid orien-app.json.": "Kies een appmap met een geldige orien-app.json.",
+  "This folder is missing index.html.": "In deze map ontbreekt index.html.",
+  "The app's index.html is missing.": "De index.html van de app ontbreekt."
 }
