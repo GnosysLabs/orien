@@ -1,6 +1,7 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
 import { sharedOffer } from '../features/exchange/share.ts';
+import { sharedApp } from '../features/apps/share.ts';
 import { linkedPost } from '../features/community/postLink.ts';
 import type { Meme } from '../features/memes/meme.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
@@ -434,6 +435,8 @@ export function messageText(message: Message, t: (key: Label) => string): string
   const piece = sharedPiece(message.body);
   const offer = sharedOffer(message.body);
   if (offer) return offer.caption || t('Shared an Exchange offer');
+  const mini = sharedApp(message.body);
+  if (mini) return mini.caption || t('Shared an app');
   const post = linkedPost(message.body);
   if (post) return post.caption || t('Shared a post');
   return tube ? tube.caption || t('OrienTube video') : piece ? piece.caption || t('Shared a collectable') : message.body;

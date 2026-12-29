@@ -3,6 +3,7 @@ import type { CollectableRow, CommunityClient } from '../../services/community.t
 import type { Chat, Messenger, Person } from '../../services/messages.ts';
 import type { MessageTarget } from '../messages/mailbox.svelte.ts';
 import type { BoardOffer, ReadBoard } from '../exchange/share.ts';
+import type { AppSource } from '../apps/share.ts';
 import { clipUrl } from './collections.ts';
 
 export type Piece = { collection: string; n: number };
@@ -23,6 +24,10 @@ export type Sharing = {
   /** Opens the Exchange with this offer filled in, to look over before anything is bought or sold.
    *  Absent where there is no Exchange, as on phones. */
   trade?: (offer: BoardOffer) => void;
+  /** Reads Discover for the cards of shared apps (apps/share.ts). Absent: they ask the Market. */
+  apps?: AppSource;
+  /** Opens an app's page in Apps, from this chat if it's shared in one. Absent where there are no apps, as on phones. */
+  openApp?: (id: string, chat?: MessageTarget) => void;
   /** `picture` is a JPEG data URL to send with the words. */
   send?: (destination: Destination, body: string, clientId: string, picture?: string) => Promise<unknown>;
   /** Who can be sent a direct message: with no name, the people last written with. */
@@ -64,8 +69,8 @@ export function sharedPiece(body?: string | null): SharedPiece | undefined {
   return { collection, n, url: match[1], caption: body.slice(0, match.index).trimEnd() };
 }
 
-/** The words shown above a shared piece, video or offer: everything but its link, and the line
- *  that says an offer in words (the last one, whatever language `text` is translated into). */
+/** The words shown above a shared piece, video, offer or app: everything but its link, and the line
+ *  that says an offer or app in words (the last one, whatever language `text` is translated into). */
 export function captionOf(piece: { url: string; caption: string; line?: boolean } | undefined, text: string) {
   if (!piece) return text;
   if (!piece.caption) return '';

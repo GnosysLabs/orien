@@ -9,6 +9,9 @@
   import Gamepad from '@lucide/svelte/icons/gamepad-2';
   import Library from './Library.svelte';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import Share from '@lucide/svelte/icons/share-2';
+  import ShareApp from './ShareApp.svelte';
+  import { sharing } from '../collectables/share.ts';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
@@ -19,6 +22,10 @@
   } = $props();
   const { t, tr, format, settings } = display();
   const profiles = useProfiles();
+  const scope = sharing();
+  let passing = $state.raw<Listing>();
+  // Where a page opened from a shared app's card goes back to.
+  let origin: (() => void) | undefined;
   type Tab = 'My Apps' | 'Discover' | 'In development';
   type App = Installed | Listing;
   let tab = $state<Tab>('My Apps');
@@ -113,7 +120,8 @@
       developer = value.developer;
       libraryError = '';
       if (!dev && tab === 'In development') home();
-      if (detail && !selected) detail = undefined;
+      // A shared app's page waits for Discover.
+      if (detail && !selected && !(discover && fetching)) detail = undefined;
     } catch (e) { if (revision === turn) libraryError = issue(e); }
     finally { if (revision === turn) loading = false; }
   }
@@ -169,6 +177,7 @@
   onMount(() => { void refresh(); });
 
   function switchTo(next: Tab) {
+    origin = undefined;
     editing = false;
     removing = undefined;
     tab = next;
@@ -179,7 +188,14 @@
     if (next === 'Discover' && !fetched) void catalog();
   }
   export function home() { switchTo('My Apps'); }
+  /** An app's page in Discover, from a card that shares it. `leave` goes back there. */
+  export function show(id: string, leave: () => void) {
+    switchTo('Discover');
+    inspect(id);
+    origin = leave;
+  }
   function inspect(id: string) {
+    origin = undefined;
     position = scroller?.scrollTop ?? 0;
     detail = id;
     failure = '';
@@ -188,6 +204,9 @@
     if (!id.endsWith('_dev') && !fetched) void catalog();
   }
   async function back() {
+    const leave = origin;
+    origin = undefined;
+    if (leave) { leave(); return; }
     detail = undefined;
     confirming = false;
     failure = '';
@@ -381,6 +400,7 @@
                 {#if listing?.category}<span class="category ui-chip">{categoryName(listing.category)}</span>{/if}
               </p>
             </div>
+            {#if listing && !local?.dev && scope?.viewer && scope.send}<button class="action" onclick={() => passing = listing}><Share size={14}/>{t('Share')}</button>{/if}
             {@render actions(app, true)}
           </div>
           {#if listing?.screenshots?.length}
@@ -474,6 +494,8 @@
     </div>
   </div>
 </div>
+
+{#if passing}<ShareApp app={passing} close={() => passing = undefined}/>{/if}
 
 <style>
   .apps, .body { display: flex; flex-direction: column; min-height: 0; height: 100%; }

@@ -644,7 +644,7 @@ export const labels = [
   "Not on the order book right now", 'It was filled, withdrawn, or has ended.',
   'Order filled', 'Trade under way', 'Order withdrawn', 'Order expired', 'Trade not completed', 'Both sides got their coins back.', 'Joined with another order',
   "You can buy it when the seller's wallet is open again.", 'Trade on desktop',
-  "This offer can't be read just now.", "That offer isn't open right now.", 'Any offer', 'Shared an Exchange offer',
+  "This offer can't be read just now.", "That offer isn't open right now.", 'Any offer', 'Shared an Exchange offer', 'Shared an app', 'View app', 'Open on desktop',
   "Posts a sell offer on the book",
   // Sell orders lock their ORN on the network (docs/locked-sell-orders.md).
   'Your ORN are locked until they sell or you cancel. You can close the wallet.', 'Locking your ORN…', 'You can list up to {0} ORN. The rest covers fees.',

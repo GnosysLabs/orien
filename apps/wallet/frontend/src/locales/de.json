@@ -2386,6 +2386,8 @@
   "This offer can't be read just now.": "Dieses Angebot kann gerade nicht gelesen werden.",
   "That offer isn't open right now.": "Dieses Angebot ist gerade nicht offen.",
   "Any offer": "Alle Angebote",
+  "View app": "App ansehen",
+  "Open on desktop": "Am Computer öffnen",
   "Shared an Exchange offer": "Hat ein Börsenangebot geteilt",
   "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "Deine Kauforder hat {0} ORN gekauft. Das sind bisher {1} von {2} ORN.",
   "took your offer: {0} ORN for {1}": "hat dein Angebot angenommen: {0} ORN für {1}",
