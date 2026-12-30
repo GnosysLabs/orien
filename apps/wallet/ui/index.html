@@ -3577,10 +3577,12 @@
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
   .more-below.on { opacity: 1; pointer-events: auto; }
   body.pop .more-below { z-index: 52; }
-  .more-below svg { width: 16px; height: 16px; animation: more-bob 1.8s ease-in-out infinite; }
+  .look-rest, .look-rest::before, .look-rest::after { animation: none !important; }
+  .more-below svg { width: 16px; height: 16px; }
+  .more-below.on svg { animation: more-bob 1.8s ease-in-out infinite; }
   @keyframes more-bob { 0%, 100% { transform: translateY(-2px); opacity: 0.75; } 50% { transform: translateY(2px); opacity: 1; } }
   /* Back to top: the same button, pointing up, still. */
-  .more-below.up svg { animation: none; }
+  .more-below.on.up svg { animation: none; }
   body.phone .more-below { width: 44px; height: 44px; margin-left: -22px; }
   /* Check for Updates: the answer, in a card over the app. */
   #upd-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
@@ -8410,7 +8412,18 @@
   const lookRain = () => window.OrienV1 ? OrienV1.rainHtml() : "";
   const lookEffect = (look) => window.OrienV1 ? OrienV1.effectHtml(look) : "";
   const lookBubble = (look) => window.OrienV1 ? OrienV1.bubbleInfo(look) : { class: "", style: "", rain: false };
-  const hydrateLooks = (root) => { if (window.OrienV1) OrienV1.hydrate(root); };
+  const hydrateLooks = (root) => { if (window.OrienV1) OrienV1.hydrate(root); restLooks(root); };
+  // Worn frames, names and bubbles never stop moving, and a chat or feed holds
+  // dozens, most of them scrolled out of sight. Those rest until they're near.
+  const LOOKS = ".look-frame, .look-name, .look-bubble";
+  const lookSight = window.IntersectionObserver ? new IntersectionObserver((seen) => {
+    for (const s of seen) s.target.classList.toggle("look-rest", !s.isIntersecting);
+  }, { rootMargin: "200px 0px" }) : null;
+  function restLooks(root) {
+    if (!lookSight) return;
+    if (root.matches?.(LOOKS)) lookSight.observe(root);
+    for (const el of root.querySelectorAll(LOOKS)) lookSight.observe(el);
+  }
   // The old app renders by setting innerHTML in many places; one observer
   // mounts the animated pieces wherever they land.
   if (window.MutationObserver) {
@@ -15184,9 +15197,17 @@
   function repaintAmounts() { renderRecent(); if ($("all-activity").innerHTML) renderAll(); if (walletAsset !== "ORN") paintDevnetHistory(); }
   function renderRecent() {
     const [fine, tucked] = sortOutSuspicious(entries);
-    $("recent").innerHTML = entries.length
+    paintIfNew($("recent"), entries.length
       ? susHtml(tucked, (e) => row(e, relative, true)) + fine.slice(0, 20).map((e) => row(e, relative)).join("")
-      : '<div class="empty">No payments yet</div>';
+      : '<div class="empty">No payments yet</div>');
+  }
+  // Looked at every 15 seconds, and nearly always the same: rows already on
+  // screen are left alone, so nothing is laid out or translated again.
+  function paintIfNew(box, html) {
+    if (box.paintedAs === html && box.firstChild) return false;
+    box.innerHTML = html;
+    box.paintedAs = html;
+    return true;
   }
   async function loadActivity() {
     try { entries = await invoke("activity"); } catch { return; }
@@ -15263,11 +15284,39 @@
   function paintActTabs() { for (const t of document.querySelectorAll("[data-act]")) t.classList.toggle("on", t.dataset.act === actShow); }
   document.querySelectorAll("[data-act]").forEach((t) => t.onclick = () => {
     actShow = t.dataset.act; localStorage.setItem("activity-show", actShow);
-    paintActTabs(); renderAll(); $("all-activity").scrollTop = 0;
+    actDrawn = ACT_PAGE; paintActTabs(); renderAll(); $("all-activity").scrollTop = 0;
   });
   paintActTabs();
+  // A miner's list grows by a line or more every hour. Only as much as has
+  // been scrolled to is drawn: the first ACT_PAGE, then more near the end.
+  const ACT_PAGE = 80;
+  let actDrawn = ACT_PAGE, actRows = [], actTop = "";
+  // Rows as sections, one for each day.
+  function actDays(rows) {
+    const days = [];
+    for (const e of rows) {
+      const day = dayName(e.time);
+      if (!days.length || days[days.length - 1].day !== day) days.push({ day, rows: [] });
+      days[days.length - 1].rows.push(row(e, (x) => clock(x.time)));
+    }
+    return days;
+  }
+  const actSections = (days) => days.map((d) => `<section class="act-day"><div class="day" data-sticky-header="surface">${d.day}</div><div class="list">${d.rows.join("")}</div></section>`).join("");
+  const actHtml = () => actTop + actSections(actDays(actRows.slice(0, actDrawn)));
+  $("all-activity").addEventListener("scroll", (e) => {
+    const box = e.currentTarget;
+    if (actSol || actDrawn >= actRows.length || box.scrollTop + box.clientHeight * 3 < box.scrollHeight) return;
+    const days = actDays(actRows.slice(actDrawn, actDrawn + ACT_PAGE));
+    // The day it stopped in goes on in the same section.
+    if (days[0].day === dayName(actRows[actDrawn - 1].time)) box.lastElementChild.querySelector(".list").insertAdjacentHTML("beforeend", days.shift().rows.join(""));
+    box.insertAdjacentHTML("beforeend", actSections(days));
+    actDrawn += ACT_PAGE;
+    box.paintedAs = actHtml();
+  }, { passive: true });
   function renderAll() {
     let html = "", day = null, group = [];
+    // Opened afresh, it starts from the top again.
+    if ($("activity").hidden) actDrawn = ACT_PAGE;
     const flush = () => { if (group.length) html += `<section class="act-day"><div class="day" data-sticky-header="surface">${day}</div><div class="list">${group.join("")}</div></section>`; group = []; };
     // SOL has no rewards: one list, no tabs.
     $("act-tabs").hidden = actSol;
@@ -15285,16 +15334,11 @@
         html += `<button type="button" class="link" data-sol-older ${devnetAssets.olderBusy ? "disabled" : ""}>${label}</button>`;
       }
       if (devnetAssets.history?.incomplete) html += '<div class="empty">Some activity could not be refreshed.</div>';
-      $("all-activity").innerHTML = html || '<div class="empty">No Solana transactions yet</div>';
+      paintIfNew($("all-activity"), html || '<div class="empty">No Solana transactions yet</div>');
       return;
     }
-    for (const e of fine) {
-      const d = dayName(e.time);
-      if (d !== day) { flush(); day = d; }
-      group.push(row(e, (x) => clock(x.time)));
-    }
-    flush();
-    $("all-activity").innerHTML = html || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : actShow === "exchange" ? "No trades yet" : "No payments yet"}</div>`;
+    actRows = fine; actTop = html;
+    paintIfNew($("all-activity"), actHtml() || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : actShow === "exchange" ? "No trades yet" : "No payments yet"}</div>`);
   }
   $("view-all").onclick = () => { actSol = false; renderAll(); show("activity"); };
 
@@ -15387,8 +15431,23 @@
       ? `<div class="list ct-list">${rows.map((r) => r.html).join("")}</div>`
       : '<div class="empty">No contacts yet. Add someone you pay often, or add an Orien Network member from their profile.</div>';
   }
+  let contactsSeen = false;
   async function openContacts() {
-    await Promise.all([loadBook(), loadMembers(), loadBlocked()]); renderContacts(); show("contacts"); paintSyncCard("sync-contacts"); syncBook();
+    // The page opens at once with the contacts kept here. Who is blocked comes
+    // from the network: the first time the list waits for it, a little.
+    const asked = loadBlocked();
+    await Promise.all([loadBook(), loadMembers()]);
+    if (contactsSeen) renderContacts();
+    else $("contact-list").innerHTML = '<div class="empty">Loading…</div>';
+    show("contacts"); paintSyncCard("sync-contacts");
+    if (!contactsSeen) {
+      await Promise.race([asked, new Promise((done) => setTimeout(done, 800))]);
+      contactsSeen = true;
+      renderContacts();
+    }
+    await asked;
+    renderContacts();
+    syncBook();
     // Fresh profiles each time: names and pictures follow their owners'
     // changes, and saved names are brought in line so search finds them.
     for (const c of book) profiles.delete(c.address);
@@ -19163,10 +19222,10 @@
     try { const found = await cmCall("GET", "/board"); cm.you = found.you || null; cm.board = found.board || null; } catch { cm.you = null; }
     // Feed and account reads start together. Sidebar suggestions can wait.
     if (feed) await feed;
-    await cmLoadSocialRail();
     cmPaintYou();
     cmPaintRail();
     cmFitRail();
+    void cmLoadSocialRail().then(() => { cmPaintRail(); cmFitRail(); });
     // Who's signed in decides the reply box: repaint what's open with it.
     if (!$("cm-thread").hidden) cmPaintThread();
     if (!$("seller").hidden) slPaintFeed();
@@ -24043,7 +24102,7 @@
     // The room response includes the viewer and posting permissions.
     if (room.you?.id !== board.me?.id) room.you = null;
     shoutPaint(); shoutCfgFetch();
-    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
+    if (room.msgs.length) { if (outside) roomTrim(); roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
     const asked = Date.now(), read = await roomLoad();
@@ -24139,13 +24198,26 @@
       roomTake(a);
       roomChanged(a.changed);
       const fresh = (a.messages || []).filter((m) => m.id > room.newest);
-      if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
+      if (fresh.length) {
+        room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id;
+        const log = $("ch-log");
+        if (log.scrollHeight - log.scrollTop - log.clientHeight < 80) roomTrim();
+      }
       roomFreshFaces(fresh.map((m) => m.author).concat((room.here && room.here.people) || []));
       roomTalked();
       roomPaint(false);
       envOpenFetch();
       return true;
     } catch {}
+  }
+  // Every new message was kept for as long as the app stayed open, and each
+  // one more drew them all again. Following along at the bottom, only the
+  // latest stay; scrolling up reads older ones back, as it always has.
+  const ROOM_MOST = 200, ROOM_KEPT = 100;
+  function roomTrim() {
+    if (room.ahead || room.left || room.msgs.length <= ROOM_MOST) return;
+    room.msgs = room.msgs.slice(-ROOM_KEPT);
+    room.more = true;
   }
   function roomChanged(changed) {
     for (const c of changed || []) {

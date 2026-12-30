@@ -596,9 +596,30 @@ export function envelopeInfoOf(look?: Look | null) {
 }
 
 const language = () => document.documentElement.lang || 'en';
+/** The pieces on the page. The old UI repaints by innerHTML and never says
+ *  when one goes, and Svelte keeps a mounted piece, with all it drew, until
+ *  it is unmounted: Messages alone redraws one every ten seconds. */
+const placed = new Map<HTMLElement, ReturnType<typeof mount>>();
+const gone = new WeakSet<HTMLElement>();
+let sweeping = 0;
 const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
-  try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
+  try { placed.set(target, mount(Hosted, { target, props: { piece, props, language: language() } })); } catch (e) { console.warn('look piece', e); }
+  sweeping ||= window.setTimeout(sweep, 5000);
 };
+/** Lets go of pieces off the page for two looks in a row: a repaint can take
+ *  one off for a moment and put it back. One put back later is drawn again. */
+function sweep() {
+  sweeping = 0;
+  let waiting = false;
+  for (const [target, app] of placed) {
+    if (target.isConnected) { gone.delete(target); continue; }
+    if (!gone.has(target)) { gone.add(target); waiting = true; continue; }
+    placed.delete(target);
+    void unmount(app);
+    delete target.dataset.v1Mounted;
+  }
+  if (waiting) sweeping = window.setTimeout(sweep, 5000);
+}
 
 /** Mount the animated pieces in a freshly rendered piece of the 1.x UI,
  *  and fit its names (looks/fit.ts). */
