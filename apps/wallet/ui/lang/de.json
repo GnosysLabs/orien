@@ -1060,6 +1060,8 @@
   "Waiting": "Wartet",
   "Waiting for mining to get going.": "Warte darauf, dass das Mining startet.",
   "Waiting for validators": "Warte auf Validatoren",
+  "Still waiting for the network. You can leave this screen.": "Warte noch auf das Netzwerk. Du kannst diesen Bildschirm verlassen.",
+  "Payment not finished": "Zahlung nicht abgeschlossen",
   "Watch the preview as you go, then click": "Sieh dir währenddessen die Vorschau an und klicke dann auf",
   "We'll look into it, and write to you if we need to know more.": "Wir schauen uns das an und melden uns bei dir, falls wir noch etwas wissen müssen.",
   "Welcome": "Willkommen",

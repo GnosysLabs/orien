@@ -1,6 +1,7 @@
 // Wallet 1.x's bridge to pets, the Rays shop and its looks. Built as one plain
 // script (v2-addons.js) and loaded by ui/index.html before the old app's own
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
+import './packs.ts';
 import './v1-addons.css';
 import './shop-base.css';
 import '../components/super.css';
@@ -164,6 +165,8 @@ export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'languag
   const app = mount(V1Nexus, { target: host, props: { ...options, language: language(), close: closeNexus } });
   nexus = { host, app };
 }
+
+export { forgetPages } from './last-answers.ts';
 
 let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; follow(link: CrewLink): void; back(): void } } | undefined;
 export function closeCrew() {
@@ -596,9 +599,30 @@ export function envelopeInfoOf(look?: Look | null) {
 }
 
 const language = () => document.documentElement.lang || 'en';
+/** The pieces on the page. The old UI repaints by innerHTML and never says
+ *  when one goes, and Svelte keeps a mounted piece, with all it drew, until
+ *  it is unmounted: Messages alone redraws one every ten seconds. */
+const placed = new Map<HTMLElement, ReturnType<typeof mount>>();
+const gone = new WeakSet<HTMLElement>();
+let sweeping = 0;
 const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
-  try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
+  try { placed.set(target, mount(Hosted, { target, props: { piece, props, language: language() } })); } catch (e) { console.warn('look piece', e); }
+  sweeping ||= window.setTimeout(sweep, 5000);
 };
+/** Lets go of pieces off the page for two looks in a row: a repaint can take
+ *  one off for a moment and put it back. One put back later is drawn again. */
+function sweep() {
+  sweeping = 0;
+  let waiting = false;
+  for (const [target, app] of placed) {
+    if (target.isConnected) { gone.delete(target); continue; }
+    if (!gone.has(target)) { gone.add(target); waiting = true; continue; }
+    placed.delete(target);
+    void unmount(app);
+    delete target.dataset.v1Mounted;
+  }
+  if (waiting) sweeping = window.setTimeout(sweep, 5000);
+}
 
 /** Mount the animated pieces in a freshly rendered piece of the 1.x UI,
  *  and fit its names (looks/fit.ts). */
