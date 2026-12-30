@@ -1875,7 +1875,12 @@ fn a_newcomer_takes_each_old_checkpoint_from_one_validator() {
     shy.store(true, Ordering::SeqCst);
     sent.store(0, Ordering::SeqCst);
     assert_eq!(net.client().follow(), epoch as u64);
-    assert_eq!(sent.load(Ordering::SeqCst), 3 * epoch);
+    if brisk() {
+        // It doesn't wait for the last of them.
+        assert!((epoch..=3 * epoch).contains(&sent.load(Ordering::SeqCst)));
+    } else {
+        assert_eq!(sent.load(Ordering::SeqCst), 3 * epoch);
+    }
 }
 
 #[test]

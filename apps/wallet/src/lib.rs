@@ -881,9 +881,21 @@ fn head_file(genesis: &Path) -> PathBuf {
 /// Account reads (including the pre-signing read) already follow the
 /// network. Start those from the cache without an extra round trip.
 fn wallet_client(genesis_file: &Path) -> Result<Client, String> {
+    Ok(patient_client(genesis_file)?.brisk())
+}
+
+fn patient_client(genesis_file: &Path) -> Result<Client, String> {
     let genesis =
         load_genesis(genesis_file).map_err(|error| format!("could not read the network file: {error}"))?;
-    Ok(Client::cached(&genesis, head_file(genesis_file), &[]).brisk())
+    Ok(Client::cached(&genesis, head_file(genesis_file), &[]))
+}
+
+/// For the miner, which nobody waits in front of, with connections of its own.
+#[allow(dead_code)] // not in builds without mining
+fn mining_client(genesis_file: &Path) -> Result<Client, String> {
+    let client = patient_client(genesis_file)?;
+    client.follow();
+    Ok(client)
 }
 
 /// Operations that need a current committee before any account read.
@@ -1487,7 +1499,7 @@ pub fn mine_start(app: AppHandle, threads: usize) -> Result<(), String> {
     #[cfg(desktop)]
     {
         let file = genesis.clone();
-        mining::start(account, threads, move || connect(&file), genesis);
+        mining::start(account, threads, move || mining_client(&file), genesis);
     }
     Ok(())
 }
