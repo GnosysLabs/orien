@@ -1012,7 +1012,14 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
     crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }
 
-/// Settles envelopes, ends old ones and pays out, every 15 seconds.
+/// How often the network is asked for the payments of settling envelopes.
+/// With none settling it isn't asked at all.
+const LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+/// How long after one round of payouts the next begins.
+const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Opens envelopes and ends old ones on one thread and pays out on another:
+/// a payout can take a while, and no new envelope waits for it.
 pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
     std::thread::spawn(move || {
         let from = loop {
@@ -1024,28 +1031,38 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
         };
         println!("envelopes: paying from {}", hex::encode(from.as_bytes()));
         let _ = WALLET.set(hex::encode(from.as_bytes()));
+        let paying = app.clone();
+        std::thread::spawn(move || {
+            loop {
+                if let Err(error) = pay_round(&paying, &payer, &from) {
+                    eprintln!("envelopes: {error:#}");
+                }
+                std::thread::sleep(PAY_EVERY);
+            }
+        });
         let mut round: u64 = 0;
         loop {
             if let Err(error) = settle(&app, &from) {
                 eprintln!("envelopes: {error:#}");
             }
-            let epoch = app.payments().epoch().unwrap_or(0);
-            if epoch > 0
-                && let Err(error) = app.store().envelope_tidy(epoch, now())
-            {
-                eprintln!("envelopes: {error:#}");
+            // Old ones every 15 seconds, always after a look for payments:
+            // one that waited too long for its payment fails here.
+            if round % 5 == 0 {
+                let epoch = app.payments().epoch().unwrap_or(0);
+                if epoch > 0
+                    && let Err(error) = app.store().envelope_tidy(epoch, now())
+                {
+                    eprintln!("envelopes: {error:#}");
+                }
             }
             // Strays every five minutes.
-            if round % 20 == 0
+            if round % 100 == 0
                 && let Err(error) = return_strays(&app, &from)
             {
                 eprintln!("envelopes: {error:#}");
             }
-            if let Err(error) = pay_round(&app, &payer, &from) {
-                eprintln!("envelopes: {error:#}");
-            }
             round += 1;
-            std::thread::sleep(std::time::Duration::from_secs(15));
+            std::thread::sleep(LOOK_EVERY);
         }
     });
 }
@@ -1218,6 +1235,59 @@ mod tests {
         assert_eq!(outcome(share), None);
         assert_eq!(outcome(stray).as_deref(), Some("sent"));
         assert!(app.store().envelope_unpaid().unwrap().iter().any(|p| p.id == share), "still owed");
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    /// A payout here takes 20 seconds. An envelope posted meanwhile opens
+    /// all the same.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_envelope_doesnt_wait_for_payouts() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("envelope-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let from = orien_crypto::Hash32([9; 32]);
+        let program = folder.join("orien");
+        std::fs::write(
+            &program,
+            format!("#!/bin/sh\n[ \"$1\" = wallet ] && echo {} && exit 0\ntouch '{}'\nexec sleep 20\n", hex::encode(from.as_bytes()), folder.join("paying").display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let network = Arc::new(crate::wallets::Fake::default());
+        *network.epoch.lock().unwrap() = 10;
+        let sender = orien_crypto::Hash32([0xaa; 32]);
+        *network.history.lock().unwrap() = Some(vec![(from, sender, 7, to_pay(3 * UNIT), 10)]);
+        let app = Arc::new(App::new(Store::in_memory().unwrap(), crate::images::Folder::open(&folder).unwrap(), "https://orien.network", true, crate::mail::Mailer::log_only(), crate::screen::Screener::off(), network, &"0".repeat(64)).unwrap());
+        let ana = {
+            let store = app.store();
+            let ana = account(&store, "Ana", &hex::encode(sender.as_bytes()));
+            store
+                .db
+                .execute(
+                    "INSERT INTO envelope_payouts (kind, wallet, amount, at, epoch, stray_from, stray_seq) VALUES ('stray', ?1, ?2, 1, 10, ?1, 1)",
+                    params!["b".repeat(64), UNIT as i64],
+                )
+                .unwrap();
+            ana
+        };
+        watch(app.clone(), crate::earn::Payer { program, wallet: folder.join("w"), genesis: folder.join("g"), home: folder.clone() });
+        let within = |seconds: u64, done: &dyn Fn() -> bool| {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+            while std::time::Instant::now() < until && !done() {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done()
+        };
+        assert!(within(10, &|| folder.join("paying").exists()), "a payout is under way");
+        let id = app.store().envelope_post(ana, To::Room, &hex::encode(sender.as_bytes()), 7, 3 * UNIT, 3, 10, now()).unwrap();
+        assert!(within(10, &|| app.store().envelope(id).unwrap().unwrap().status == "open"));
+        assert_eq!(
+            app.store().db.query_row("SELECT outcome FROM envelope_payouts WHERE stray_seq = 1", [], |r| r.get::<_, Option<String>>(0)).unwrap().as_deref(),
+            Some("failed"),
+            "marked so while it is still being sent"
+        );
         let _ = std::fs::remove_dir_all(folder);
     }
 
