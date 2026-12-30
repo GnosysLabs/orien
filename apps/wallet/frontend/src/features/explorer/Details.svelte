@@ -6,31 +6,29 @@
   import WalletLabel from './WalletLabel.svelte';
   import WalletFace from './WalletFace.svelte';
   import type { ExplorerNames } from './names.ts';
-  import { dateTime, orn, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+  import { dateTime, entryTitle, entryValidator, isExchange, orn, type CheckpointInfo, type AddressInfo, type Target } from '../../services/explorer.ts';
 
   let { data, open, sendTo, wallets }: {
     data: CheckpointInfo | AddressInfo; wallets: ExplorerNames; open: (target: Target, remember?: boolean) => void;
     sendTo?: (address: string) => void } = $props();
   const { t, settings } = display();
-  const tabs = ['Mining rewards', 'Validator fees', 'Validators', 'Fingerprints'] as const;
+  const tabs = ['Mining rewards', 'Staking rewards', 'Validators', 'Fingerprints'] as const;
   let tab = $state<(typeof tabs)[number]>('Mining rewards');
   let limit = $state(50);
   const payments = $derived('checkpoint' in data && data.rewards?.known
     ? (tab === 'Mining rewards' ? data.rewards.miners : data.rewards.stakers) : []);
   $effect(() => {
     if ('address' in data) {
-      wallets.lookup([data.address, ...data.activity.slice(0, limit).map(item => item.counterparty)]);
+      const shown = data.activity.slice(0, limit);
+      if (shown.some(item => entryValidator(item, data.address))) wallets.lookupValidators();
+      wallets.lookup([data.address, ...shown.map(item => isExchange(item) ? null : item.counterparty)]);
     } else if (tab === 'Validators') {
       wallets.lookup(data.validators.map(v => v.account));
     } else if (tab !== 'Fingerprints') {
       wallets.lookup(payments.slice(0, limit).map(p => p.address));
     }
   });
-
-  const kinds = {
-    received: 'Received', sent: 'Sent', mined: 'Mining reward', fees: 'Validator fees',
-    claimed: 'Locked payment', refunded: 'Refunded', unstaked: 'Unstaked',
-  } as const;
 </script>
 
 {#snippet figure(value: string)}
@@ -59,7 +57,7 @@
     </button>
   </div>
   <dl class="facts">
-    <div><dt>{t('Payments')}</dt><dd>{c.payments.toLocaleString(settings.language)}</dd></div>
+    <div><dt>{t('Transactions')}</dt><dd>{c.payments.toLocaleString(settings.language)}</dd></div>
     <div><dt>{t('ORN released')}</dt>{@render figure(c.released)}</div>
     <div><dt>{t('Miners paid')}</dt><dd>{rewards?.known ? rewards.miners.length.toLocaleString(settings.language) : '—'}</dd></div>
     <div><dt>{t('Agreed by')}</dt><dd>{c.agreed.length} <small>/ {c.of}</small></dd></div>
@@ -112,21 +110,25 @@
     <div><dt>{t('ORN held')}</dt>{@render figure(data.balance)}</div>
     <div><dt>{t('ORN staked')}</dt>{@render figure(data.staked)}</div>
     <div><dt>{t('Unstaking')} · ORN</dt>{@render figure(data.returning)}</div>
-    <div><dt>{t('payments sent')}</dt><dd>{data.payments_made.toLocaleString(settings.language)}</dd></div>
+    <div><dt>{t('transactions sent')}</dt><dd>{data.payments_made.toLocaleString(settings.language)}</dd></div>
   </dl>
   <div class="sections"><strong>{t('Activity')}</strong>
     <span class="context">{data.more ? t('The latest 500') : data.activity.length}</span>
   </div>
   <div data-sticky-header="rail" class="line head movements"><span>{t('Activity')}</span><span>{t('Date')}</span><span>{t('Checkpoint')}</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
   {#each data.activity.slice(0, limit) as item}
+    {@const staked = entryValidator(item, data.address)}
+    {@const validator = staked ? wallets.validator(staked) : undefined}
+    {@const other = item.counterparty ?? (validator ? staked : null)}
     <div class="line movements">
-      <strong>{t(kinds[item.kind])}</strong>
+      <strong>{t(entryTitle(item))}</strong>
       <span>{item.time ? dateTime(item.time, settings.language) : t('This hour')}</span>
       {#if item.time}<button onclick={() => open({ kind: 'checkpoint', epoch: item.epoch })}>#{item.epoch}</button>
       {:else}<span>—</span>{/if}
-      {#if item.counterparty}
-        <button title={item.counterparty} onclick={() => open({ kind: 'address', address: item.counterparty! })}>
-          <WalletLabel address={item.counterparty} name={wallets.get(item.counterparty)} compact/>
+      {#if other}
+        <button title={other} onclick={() => open({ kind: 'address', address: other })}>
+          {#if isExchange(item)}<span class="trade"><i><ArrowLeftRight size={14}/></i>{t('Exchange')}</span>
+          {:else}<WalletLabel address={other} name={validator ?? wallets.get(other)} compact/>{/if}
         </button>
       {:else}<span>—</span>{/if}
       <b class:good={item.kind !== 'sent'}>{item.kind === 'sent' ? '−' : '+'}{orn(item.amount)}</b>
@@ -153,6 +155,8 @@
   .movements > button { min-width: 0; }
   .line.movements > :is(:nth-child(3), :nth-child(4)) { text-align: left; }
   .movements button { color: var(--ink); }
+  .trade { display: flex; align-items: center; gap: 7px; }
+  .trade i { display: grid; place-items: center; flex: 0 0 22px; color: var(--dim); }
   .movements button:hover { color: var(--accent); }
   .movements button:focus-visible { background: var(--selected); border-radius: 4px; }
   /* iPhone: no sideways scrolling. Activity takes two lines: what and how much,

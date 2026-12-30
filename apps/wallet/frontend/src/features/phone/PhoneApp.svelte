@@ -574,7 +574,7 @@
         <button class="action" onclick={() => chooseTab('Wallet')}>{t('Back')}</button>
       {/if}
     {:else if tab === 'Explorer'}
-      <Explorer bind:this={explorer} menu={navMenu} {banner} read={controls?.explore} picture={profiles.picture}
+      <Explorer bind:this={explorer} menu={navMenu} {banner} read={controls?.explore} validators={controls?.staking?.validators} picture={profiles.picture}
         contacts={settings.hidden ? undefined : snapshot.contacts} exit={() => tab = 'Wallet'}
         sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
     {:else}

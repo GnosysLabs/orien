@@ -244,9 +244,6 @@
   "Lock ORN": "ORN 잠금",
   "Lock with Touch ID": "Touch ID로 잠금",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Solana에 잠겼습니다. 지금 호가창에 매수 주문을 등록하는 중입니다. 몇 초만 이 페이지를 열어 두세요.",
-  "Locked payment": "잠금 결제",
-  "Locked payment received": "잠금 결제 받음",
-  "Locked payment returned": "잠금 결제 반환됨",
   "Locking your ORN": "ORN 잠그는 중",
   "Locking your ORN for the buyer.": "구매자를 위해 ORN을 잠그는 중입니다.",
   "Locking your ORN for them": "상대방을 위해 ORN 잠그는 중",
@@ -308,7 +305,6 @@
   "Not answering": "응답 없음",
   "Vote suspended": "투표 정지됨",
   "Not available": "사용 불가",
-  "Not in the network's history": "네트워크 기록에 없음",
   "Not now": "나중에",
   "Not recorded": "기록 없음",
   "Nothing found. Search an address (64 letters and digits, 0-9 and a-f), a checkpoint number, or the name of someone on the Market.": "검색 결과가 없습니다. 주소(0-9, a-f로 이루어진 64자), 체크포인트 번호 또는 마켓 사용자 이름을 검색해 보세요.",
@@ -456,7 +452,6 @@
   "Sent": "보냄",
   "Sent a GIF": "GIF를 보냈습니다",
   "Sent a picture": "사진을 보냈습니다",
-  "Sent from another app": "다른 앱에서 보냄",
   "Set password": "비밀번호 설정",
   "Set up": "설정",
   "Set up mining": "채굴 설정",
@@ -637,7 +632,6 @@
   "Your recovery phrase": "복구 문구",
   "Your share": "내 지분",
   "Your share of each hour's new ORN": "매시간 새로 발행되는 ORN 중 내 몫",
-  "Your share of the hour's fees": "이번 시간 수수료 중 내 몫",
   "Your share of the hour's new ORN": "이번 시간 신규 ORN 중 내 몫",
   "Your speed": "내 속도",
   "Your swaps": "내 스왑",
@@ -1791,14 +1785,6 @@
       "{0}개 발견"
     ],
     [
-      "^Locked payment from (.+)$",
-      "{0}의 잠금 결제"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "{0}(으)로의 잠금 결제"
-    ],
-    [
       "^From (.+)$",
       "보낸 곳: {0}"
     ],
@@ -1811,12 +1797,24 @@
       "{0}분 전 · 결제 {1}건 · {2}/{3} 합의"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0}분 전 · 거래 {1}건 · {2}/{3} 합의"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0}시간 전 · 결제 {1}건 · {2}/{3} 합의"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0}시간 전 · 거래 {1}건 · {2}/{3} 합의"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0}일 전 · 결제 {1}건 · {2}/{3} 합의"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0}일 전 · 거래 {1}건 · {2}/{3} 합의"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1833,20 @@
       "방금 · 결제 {0}건 · {1}/{2} 합의"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "방금 · 거래 {0}건 · {1}/{2} 합의"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "방금 · {0}/{1} 합의"
     ],
     [
       "^([0-9,]+) payments?$",
       "결제 {0}건"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "거래 {0}건"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1967,6 @@
     [
       "^Sent to (.+)$",
       "{0}에게 보냄"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "{0}에게서 잠금 결제 받음"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3320,7 @@
       "title": "활동 및 알림",
       "steps": [
         "홈 화면의 활동 옆에서 <b>모두 보기</b>를 클릭하세요.",
-        "<b>결제</b>에는 보내고 받은 내역이, <b>보상</b>에는 채굴 보상과 검증인 수수료가 표시됩니다.",
+        "<b>결제</b>에는 보내고 받은 내역이, <b>보상</b>에는 채굴, 스테이킹, 검증자 보상가 표시됩니다.",
         "어떤 알림을 받을지는 설정의 <b>알림</b>에서 선택하세요."
       ]
     },
@@ -4257,5 +4259,21 @@
   "Optional": "선택",
   "For information": "참고 정보",
   "Picture": "사진",
-  "Until you add one, your profile's name shows.": "추가하기 전까지는 프로필 이름이 표시됩니다."
+  "Until you add one, your profile's name shows.": "추가하기 전까지는 프로필 이름이 표시됩니다.",
+  "What your validator earned this hour": "이번 시간에 내 검증자가 번 보상",
+  "On another device": "다른 기기에서",
+  "Staking change": "스테이킹 변경",
+  "Sent or staked": "전송 또는 스테이킹",
+  "No details recorded": "기록된 세부 정보 없음",
+  "Red envelope sent": "세뱃돈 봉투 보냄",
+  "From a red envelope": "세뱃돈 봉투에서 받음",
+  "Lucky wheel prize": "행운의 룰렛 당첨",
+  "Referral reward": "친구 추천 보상",
+  "Rays shop purchase": "Rays 상점 구매",
+  "From the Rays shop": "Rays 상점에서 받음",
+  "Orien adoption or food": "Orien 입양 또는 먹이",
+  "Orien refund": "Orien 환불",
+  "Wallet verification": "지갑 인증",
+  "transactions sent": "보낸 거래",
+  "Transactions": "거래"
 }

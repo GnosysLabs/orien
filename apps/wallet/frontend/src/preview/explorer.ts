@@ -1,5 +1,8 @@
-import type { Checkpoint, ExplorerRead, Overview, Top } from '../services/explorer.ts';
+import type { AddressInfo, Checkpoint, ExplorerRead, Overview, Top } from '../services/explorer.ts';
+import { official } from '../services/payments.ts';
 import { stakingSamples } from './staking.ts';
+
+type Entry = AddressInfo['activity'][number];
 
 // Browser-only example data. Every address is deliberately invalid on Orien.
 export function sampleExplorer(): ExplorerRead {
@@ -51,6 +54,15 @@ export function sampleExplorer(): ExplorerRead {
     const animal = ['Falcon', 'Otter', 'Heron', 'Fox', 'Lynx'][(i * 3 + Math.floor(i / 25)) % 5];
     nicknames.set(address(i), `${adjective} ${color} ${animal}`);
   }
+  const [envelope, wheel] = ['Orien Red Envelope', 'Orien Lucky Wheel'].map(name => Object.keys(official).find(a => official[a] === name)!);
+  const one = (kind: Entry['kind'], amount: number, counterparty: string | null = null, note?: Entry['note']) =>
+    ({ kind, amount: units(amount), counterparty, ...(note && { note }) });
+  const kinds = [
+    one('mined', 51), one('fees', 18, stakingSamples[0]!), one('sent', 375, address(24)), one('received', 40, address(7)),
+    one('claimed', 1000, address(30)), one('sent', 600, address(31), 'sell'), one('refunded', 600, address(31)),
+    one('sent', 215, address(32), 'sold'), one('received', 3, envelope), one('sent', 25, envelope), one('received', 7, wheel),
+    one('unstaked', 5000, stakingSamples[0]!), one('fees', 4),
+  ];
   return async query => {
     switch (query.kind) {
       case 'names': return {
@@ -74,10 +86,8 @@ export function sampleExplorer(): ExplorerRead {
         const holder = top.holders.find(h => h.address === query.address);
         return { address: query.address, balance: holder?.holds ?? units(1520), staked: holder?.staked ?? '0',
           returning: '0', payments_made: holder?.sent ?? 1, more: false, since: 0, since_time: checkpoint(0).time,
-          activity: page(epoch, 12).map((c, i) => ({
-            epoch: c.epoch, time: c.time, kind: i === 1 ? 'sent' : 'mined',
-            counterparty: i === 1 ? address(24) : null, amount: units(i === 1 ? 375 : 20),
-          })) };
+          // One of every kind of transaction.
+          activity: page(epoch, kinds.length).map((c, i) => ({ epoch: c.epoch, time: c.time, ...kinds[i]! })) };
       }
     }
   };

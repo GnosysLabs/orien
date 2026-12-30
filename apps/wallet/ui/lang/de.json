@@ -244,9 +244,6 @@
   "Lock ORN": "ORN sperren",
   "Lock with Touch ID": "Mit Touch ID sperren",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Auf Solana gesperrt. Deine Kauforder wird jetzt ins Orderbuch eingetragen. Lass diese Seite noch einige Sekunden geöffnet.",
-  "Locked payment": "Gesperrte Zahlung",
-  "Locked payment received": "Gesperrte Zahlung erhalten",
-  "Locked payment returned": "Gesperrte Zahlung erstattet",
   "Locking your ORN": "Deine ORN werden gesperrt",
   "Locking your ORN for the buyer.": "Deine ORN werden für den Käufer gesperrt.",
   "Locking your ORN for them": "Deine ORN werden für ihn gesperrt",
@@ -308,7 +305,6 @@
   "Not answering": "Keine Antwort",
   "Vote suspended": "Stimme ausgesetzt",
   "Not available": "Nicht verfügbar",
-  "Not in the network's history": "Nicht im Netzwerkverlauf",
   "Not now": "Nicht jetzt",
   "Not recorded": "Nicht erfasst",
   "Nothing found. Search an address (64 letters and digits, 0-9 and a-f), a checkpoint number, or the name of someone on the Market.": "Nichts gefunden. Suche nach einer Adresse (64 Buchstaben und Ziffern, 0-9 und a-f), einer Checkpoint-Nummer oder dem Namen eines Anbieters auf dem Markt.",
@@ -456,7 +452,6 @@
   "Sent": "Gesendet",
   "Sent a GIF": "Hat ein GIF gesendet",
   "Sent a picture": "Hat ein Bild gesendet",
-  "Sent from another app": "Von einer anderen App gesendet",
   "Set password": "Passwort festlegen",
   "Set up": "Einrichten",
   "Set up mining": "Mining einrichten",
@@ -637,7 +632,6 @@
   "Your recovery phrase": "Deine Wiederherstellungsphrase",
   "Your share": "Dein Anteil",
   "Your share of each hour's new ORN": "Dein Anteil an den neuen ORN jeder Stunde",
-  "Your share of the hour's fees": "Dein Anteil an den Gebühren dieser Stunde",
   "Your share of the hour's new ORN": "Dein Anteil an den neuen ORN dieser Stunde",
   "Your speed": "Deine Geschwindigkeit",
   "Your swaps": "Deine Swaps",
@@ -1791,14 +1785,6 @@
       "{0} gefunden"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Gesperrte Zahlung von {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Gesperrte Zahlung an {0}"
-    ],
-    [
       "^From (.+)$",
       "Von {0}"
     ],
@@ -1811,12 +1797,24 @@
       "Vor {0} Min. · {1} Zahlungen · bestätigt von {2} von {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Vor {0} Min. · {1} Transaktionen · bestätigt von {2} von {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "Vor {0} Std. · {1} Zahlungen · bestätigt von {2} von {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Vor {0} Std. · {1} Transaktionen · bestätigt von {2} von {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "Vor {0} T. · {1} Zahlungen · bestätigt von {2} von {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Vor {0} T. · {1} Transaktionen · bestätigt von {2} von {3}"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1833,20 @@
       "gerade eben · {0} Zahlungen · bestätigt von {1} von {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "gerade eben · {0} Transaktionen · bestätigt von {1} von {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "gerade eben · bestätigt von {0} von {1}"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} Zahlungen"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} Transaktionen"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1967,6 @@
     [
       "^Sent to (.+)$",
       "Gesendet an {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Gesperrte Zahlung erhalten von {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3320,7 @@
       "title": "Aktivität und Benachrichtigungen",
       "steps": [
         "Klicke auf Start neben Aktivität auf <b>Alle anzeigen</b>.",
-        "<b>Zahlungen</b> zeigt, was du gesendet und erhalten hast; <b>Belohnungen</b> zeigt Mining-Belohnungen und Validator-Gebühren.",
+        "<b>Zahlungen</b> zeigt, was du gesendet und erhalten hast; <b>Belohnungen</b> zeigt Mining-, Staking- und Validator-Belohnungen.",
         "Wähle in den Einstellungen unter <b>Benachrichtigungen</b> aus, worüber du informiert wirst."
       ]
     },
@@ -4257,5 +4259,21 @@
   "Optional": "Optional",
   "For information": "Zur Information",
   "Picture": "Bild",
-  "Until you add one, your profile's name shows.": "Bis du einen hinzufügst, wird der Name deines Profils angezeigt."
+  "Until you add one, your profile's name shows.": "Bis du einen hinzufügst, wird der Name deines Profils angezeigt.",
+  "What your validator earned this hour": "Was dein Validator diese Stunde verdient hat",
+  "On another device": "Auf einem anderen Gerät",
+  "Staking change": "Staking geändert",
+  "Sent or staked": "Gesendet oder gestaked",
+  "No details recorded": "Keine Einzelheiten gespeichert",
+  "Red envelope sent": "Roter Umschlag gesendet",
+  "From a red envelope": "Aus einem roten Umschlag",
+  "Lucky wheel prize": "Glücksrad-Gewinn",
+  "Referral reward": "Empfehlungsbelohnung",
+  "Rays shop purchase": "Kauf im Rays-Shop",
+  "From the Rays shop": "Vom Rays-Shop",
+  "Orien adoption or food": "Orien-Adoption oder Futter",
+  "Orien refund": "Orien-Erstattung",
+  "Wallet verification": "Wallet-Bestätigung",
+  "transactions sent": "gesendete Transaktionen",
+  "Transactions": "Transaktionen"
 }

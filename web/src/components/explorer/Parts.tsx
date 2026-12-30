@@ -218,7 +218,7 @@ export function ExplorerSearch({ initial = '' }: { initial?: string }) {
                         {suggestion.kind === 'making'
                           ? `Being made now, ready in about ${Math.max(1, Math.round((suggestion.ready - Date.now() / 1000) / 60))} min`
                           : suggestion.checkpoint
-                            ? `${when(suggestion.checkpoint.time)} · ${plural(suggestion.checkpoint.payments, 'payment')} · agreed by ${suggestion.checkpoint.agreed.length} of ${suggestion.checkpoint.of}`
+                            ? `${when(suggestion.checkpoint.time)} · ${plural(suggestion.checkpoint.payments, 'transaction')} · agreed by ${suggestion.checkpoint.agreed.length} of ${suggestion.checkpoint.of}`
                             : 'Made'}
                       </span>
                     </span>

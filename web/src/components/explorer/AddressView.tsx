@@ -3,37 +3,42 @@
 import { BadgeRow } from '@/components/market/Badges'
 import { WalletNetworkGlyph } from '@/components/WalletNetworkGlyph'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pickaxe, RotateCcw, Unlock, Landmark, KeyRound } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, HandCoins, Pickaxe, Unlock } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
 import { Avatar } from '@/components/market/Avatar'
 import { profileHref } from '@/lib/market'
 import {
   type AddressInfo,
   type Entry,
+  type ValidatorName,
   type WalletProfile,
   addressHref,
   ago,
   checkpointHref,
+  entryTitle,
+  entryValidator,
   explore,
+  isExchange,
   label,
   namesFor,
   officialProfile,
   opened,
   orn,
   short,
+  validatorNames,
   when,
 } from '@/lib/explorer'
 import { Card, Loading, Problem, Stat } from './Parts'
 import { Identicon, NameMark, OfficialTag, WalletFace } from './Official'
 
-const KINDS: Record<Entry['kind'], { label: string; to?: string; icon: typeof Pickaxe; out?: boolean }> = {
-  received: { label: 'Received', to: 'from', icon: ArrowDownLeft },
-  sent: { label: 'Sent', to: 'to', icon: ArrowUpRight, out: true },
-  mined: { label: 'Mining reward', icon: Pickaxe },
-  fees: { label: 'Validator fees', icon: Landmark },
-  claimed: { label: 'Locked payment received', to: 'from', icon: KeyRound },
-  refunded: { label: 'Locked payment returned', icon: RotateCcw },
-  unstaked: { label: 'Stake returned', icon: Unlock },
+const ICONS: Record<Entry['kind'], typeof Pickaxe> = {
+  received: ArrowDownLeft,
+  sent: ArrowUpRight,
+  mined: Pickaxe,
+  fees: HandCoins,
+  claimed: ArrowLeftRight,
+  refunded: ArrowLeftRight,
+  unstaked: Unlock,
 }
 
 /** How much of a wallet's activity one page lists. */
@@ -84,12 +89,22 @@ function Who({ address, names }: { address: string; names: Record<string, Wallet
   )
 }
 
+/** The validator behind a staking entry, by its own page's name. */
+function ByValidator({ address, name }: { address: string; name: string }) {
+  return (
+    <a href={addressHref(address)} data-no-i18n className="text-ink underline decoration-line underline-offset-4 hover:decoration-pearl">
+      {name}
+    </a>
+  )
+}
+
 export function AddressView() {
   const [address, setAddress] = useState<string | null>(null)
   useEffect(() => setAddress(opened('address', 'a').trim().toLowerCase()), [])
   const [info, setInfo] = useState<AddressInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [names, setNames] = useState<Record<string, WalletProfile>>({})
+  const [validators, setValidators] = useState<Record<string, ValidatorName>>({})
   const [asked, setAsked] = useState(1)
   useEffect(() => setAsked(openedPage()), [])
   const list = useRef<HTMLDivElement>(null)
@@ -131,6 +146,17 @@ export function AddressView() {
       live = false
     }
   }, [info, start])
+
+  // The validators' own names and logos, once there is staking to show.
+  const stakes = !!info?.activity.some((e) => entryValidator(e, info.address))
+  useEffect(() => {
+    if (!stakes) return
+    let live = true
+    void validatorNames().then((found) => live && setValidators(found))
+    return () => {
+      live = false
+    }
+  }, [stakes])
 
   const turn = (to: number) => {
     setAsked(to)
@@ -195,7 +221,7 @@ export function AddressView() {
                 note={info.returning !== '0' && `${orn(info.returning, 4)} ORN on its way back`}
               />
             )}
-            <Stat label="Payments sent" value={info.payments_made.toLocaleString('en')} />
+            <Stat label="Transactions sent" value={info.payments_made.toLocaleString('en')} />
           </div>
 
           <div ref={list} className="scroll-mt-32">
@@ -207,21 +233,45 @@ export function AddressView() {
               ) : (
                 <ul className="divide-y divide-line">
                   {info.activity.slice(start, start + PER_PAGE).map((entry, index) => {
-                    const kind = KINDS[entry.kind]
-                    const Icon = kind.icon
+                    const title = entryTitle(entry)
+                    const out = entry.kind === 'sent'
+                    const trade = isExchange(entry)
+                    const Icon = trade ? ArrowLeftRight : ICONS[entry.kind]
+                    const staked = entryValidator(entry, info.address)
+                    const validator = staked ? validators[staked] : undefined
                     return (
                       <li key={start + index} className="flex items-center gap-4 px-5 py-4 sm:px-6">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised">
-                          <Icon className={`h-4 w-4 ${kind.out ? 'text-muted' : 'text-go'}`} aria-hidden />
-                        </span>
+                        {validator ? (
+                          <Avatar name={validator.name} picture={validator.picture} size={36} />
+                        ) : (
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised">
+                            <Icon className={`h-4 w-4 ${out ? 'text-muted' : 'text-go'}`} aria-hidden />
+                          </span>
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="block text-ink">
-                            {kind.label}
-                            {kind.to && entry.counterparty && (
+                            <span>{title}</span>
+                            {trade && entry.counterparty ? (
                               <>
                                 {' '}
-                                <span className="text-muted">{kind.to}</span> <Who address={entry.counterparty} names={names} />
+                                <span className="text-muted">·</span>{' '}
+                                <a href={addressHref(entry.counterparty)} title={entry.counterparty} className="text-muted hover:text-ink">
+                                  Exchange
+                                </a>
                               </>
+                            ) : validator && staked ? (
+                              <>
+                                {' '}
+                                <span className="text-muted">·</span> <ByValidator address={staked} name={validator.name} />
+                              </>
+                            ) : (
+                              entry.counterparty && (
+                                <>
+                                  {' '}
+                                  <span className="text-muted">{title === 'Received' ? 'from' : title === 'Sent' ? 'to' : '·'}</span>{' '}
+                                  <Who address={entry.counterparty} names={names} />
+                                </>
+                              )
                             )}
                           </span>
                           <span className="block text-sm text-muted">
@@ -231,8 +281,8 @@ export function AddressView() {
                             </a>
                           </span>
                         </span>
-                        <span className={`num shrink-0 text-right font-semibold ${kind.out ? 'text-ink' : 'text-go'}`}>
-                          {kind.out ? '−' : '+'}
+                        <span className={`num shrink-0 text-right font-semibold ${out ? 'text-ink' : 'text-go'}`}>
+                          {out ? '−' : '+'}
                           {orn(entry.amount)}
                         </span>
                       </li>

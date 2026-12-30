@@ -368,10 +368,7 @@
   "Lock ORN": "Заблокировать ORN",
   "Lock with Touch ID": "Блокировка по Touch ID",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Заблокировано в Solana. Добавляем ваш ордер на покупку в стакан. Не закрывайте страницу ещё несколько секунд.",
-  "Locked payment": "Заблокированный платёж",
   "Locked payment from": "Заблокированный платёж от",
-  "Locked payment received": "Получен заблокированный платёж",
-  "Locked payment returned": "Заблокированный платёж возвращён",
   "Locking ORN": "Блокировка ORN",
   "Locking your ORN": "Блокируем ваши ORN",
   "Locking your ORN for the buyer.": "Блокируем ваши ORN для покупателя.",
@@ -475,7 +472,6 @@
   "Not answering": "Не отвечает",
   "Vote suspended": "Голос приостановлен",
   "Not available": "Недоступно",
-  "Not in the network's history": "Нет в истории сети",
   "Not now": "Не сейчас",
   "Not recorded": "Не записано",
   "Not linked yet": "Ещё не привязан",
@@ -707,7 +703,6 @@
   "Sent": "Отправлено",
   "Sent a GIF": "Отправлен GIF",
   "Sent a picture": "Отправлено изображение",
-  "Sent from another app": "Отправлено из другого приложения",
   "Sent. Linking, usually within a minute.": "Отправлено. Идёт привязка, обычно в течение минуты.",
   "Set password": "Задать пароль",
   "Set the": "Настройте",
@@ -1063,7 +1058,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Ваш ордер на продажу активен в стакане. Когда кто-то купит по нему, ваш кошелёк проведёт обмен сам.",
   "Your share": "Ваша доля",
   "Your share of each hour's new ORN": "Ваша доля новых ORN за каждый час",
-  "Your share of the hour's fees": "Ваша доля комиссий за этот час",
   "Your share of the hour's new ORN": "Ваша доля новых ORN за этот час",
   "Your speed": "Ваша скорость",
   "Your swaps": "Ваши обмены",
@@ -1791,14 +1785,6 @@
       "Найдено: {0}"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Заблокированный платёж от {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Заблокированный платёж для {0}"
-    ],
-    [
       "^From (.+)$",
       "От {0}"
     ],
@@ -1811,12 +1797,24 @@
       "{0} мин назад · платежей: {1} · подтвердили {2} из {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} мин назад · транзакций: {1} · подтвердили {2} из {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} ч назад · платежей: {1} · подтвердили {2} из {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} ч назад · транзакций: {1} · подтвердили {2} из {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} дн назад · платежей: {1} · подтвердили {2} из {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} дн назад · транзакций: {1} · подтвердили {2} из {3}"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1833,20 @@
       "только что · платежей: {0} · подтвердили {1} из {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "только что · транзакций: {0} · подтвердили {1} из {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "только что · подтвердили {0} из {1}"
     ],
     [
       "^([0-9,]+) payments?$",
       "Платежей: {0}"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "Транзакций: {0}"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1967,6 @@
     [
       "^Sent to (.+)$",
       "Отправлено: {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Получен заблокированный платёж от {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3320,7 @@
       "title": "Активность и уведомления",
       "steps": [
         "На Главной нажмите <b>Смотреть все</b> рядом с Активностью.",
-        "<b>Платежи</b> показывают отправленные и полученные переводы; <b>Награды</b> показывают награды за майнинг и комиссии валидаторов.",
+        "<b>Платежи</b> показывают отправленные и полученные переводы; <b>Награды</b> показывают награды за майнинг, стейкинг и работу валидатора.",
         "Выберите, о чём получать оповещения, в Настройках, раздел <b>Уведомления</b>."
       ]
     },
@@ -4257,5 +4259,21 @@
   "Optional": "Необязательно",
   "For information": "Для сведения",
   "Picture": "Изображение",
-  "Until you add one, your profile's name shows.": "Пока вы его не добавите, показывается имя вашего профиля."
+  "Until you add one, your profile's name shows.": "Пока вы его не добавите, показывается имя вашего профиля.",
+  "What your validator earned this hour": "Что ваш валидатор заработал за этот час",
+  "On another device": "На другом устройстве",
+  "Staking change": "Изменение стейкинга",
+  "Sent or staked": "Отправлено или в стейкинге",
+  "No details recorded": "Подробности не записаны",
+  "Red envelope sent": "Красный конверт отправлен",
+  "From a red envelope": "Из красного конверта",
+  "Lucky wheel prize": "Приз колеса удачи",
+  "Referral reward": "Награда за приглашение",
+  "Rays shop purchase": "Покупка в магазине Rays",
+  "From the Rays shop": "Из магазина Rays",
+  "Orien adoption or food": "Приют или еда для Orien",
+  "Orien refund": "Возврат за Orien",
+  "Wallet verification": "Подтверждение кошелька",
+  "transactions sent": "отправлено транзакций",
+  "Transactions": "Транзакции"
 }

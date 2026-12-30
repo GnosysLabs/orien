@@ -368,10 +368,7 @@
   "Lock ORN": "Kunci ORN",
   "Lock with Touch ID": "Kunci dengan Touch ID",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Terkunci di Solana. Menambahkan pesanan beli Anda ke buku pesanan sekarang. Biarkan halaman ini terbuka beberapa detik lagi.",
-  "Locked payment": "Pembayaran terkunci",
   "Locked payment from": "Pembayaran terkunci dari",
-  "Locked payment received": "Pembayaran terkunci diterima",
-  "Locked payment returned": "Pembayaran terkunci dikembalikan",
   "Locking ORN": "Mengunci ORN",
   "Locking your ORN": "Mengunci ORN Anda",
   "Locking your ORN for the buyer.": "Mengunci ORN Anda untuk pembeli.",
@@ -475,7 +472,6 @@
   "Not answering": "Tidak menjawab",
   "Vote suspended": "Suara ditangguhkan",
   "Not available": "Tidak tersedia",
-  "Not in the network's history": "Tidak ada dalam riwayat jaringan",
   "Not now": "Tidak sekarang",
   "Not recorded": "Tidak tercatat",
   "Not linked yet": "Belum tertaut",
@@ -707,7 +703,6 @@
   "Sent": "Terkirim",
   "Sent a GIF": "Mengirim GIF",
   "Sent a picture": "Mengirim gambar",
-  "Sent from another app": "Dikirim dari aplikasi lain",
   "Sent. Linking, usually within a minute.": "Terkirim. Menautkan, biasanya dalam satu menit.",
   "Set password": "Atur kata sandi",
   "Set the": "Atur",
@@ -1063,7 +1058,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Pesanan jual Anda aktif di buku pesanan. Saat seseorang membelinya, dompet Anda menjalankan penukaran secara otomatis.",
   "Your share": "Bagian Anda",
   "Your share of each hour's new ORN": "Bagian Anda dari ORN baru setiap jam",
-  "Your share of the hour's fees": "Bagian Anda dari biaya jam ini",
   "Your share of the hour's new ORN": "Bagian Anda dari ORN baru jam ini",
   "Your speed": "Kecepatan Anda",
   "Your swaps": "Penukaran Anda",
@@ -1791,14 +1785,6 @@
       "{0} ditemukan"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Pembayaran terkunci dari {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Pembayaran terkunci ke {0}"
-    ],
-    [
       "^From (.+)$",
       "Dari {0}"
     ],
@@ -1811,12 +1797,24 @@
       "{0} mnt lalu · {1} pembayaran · disepakati {2} dari {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} mnt lalu · {1} transaksi · disepakati {2} dari {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} jam lalu · {1} pembayaran · disepakati {2} dari {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} jam lalu · {1} transaksi · disepakati {2} dari {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} hari lalu · {1} pembayaran · disepakati {2} dari {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} hari lalu · {1} transaksi · disepakati {2} dari {3}"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1833,20 @@
       "baru saja · {0} pembayaran · disepakati {1} dari {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "baru saja · {0} transaksi · disepakati {1} dari {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "baru saja · disepakati {0} dari {1}"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} pembayaran"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} transaksi"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1967,6 @@
     [
       "^Sent to (.+)$",
       "Dikirim ke {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Pembayaran terkunci diterima dari {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3320,7 @@
       "title": "Aktivitas dan notifikasi",
       "steps": [
         "Di Beranda, klik <b>Lihat semua</b> di samping Aktivitas.",
-        "<b>Pembayaran</b> menampilkan apa yang Anda kirim dan terima; <b>Imbalan</b> menampilkan imbalan penambangan dan biaya validator.",
+        "<b>Pembayaran</b> menampilkan apa yang Anda kirim dan terima; <b>Imbalan</b> menampilkan imbalan penambangan, staking, dan validator.",
         "Pilih hal yang ingin Anda terima kabarnya di Pengaturan, <b>Notifikasi</b>."
       ]
     },
@@ -4257,5 +4259,21 @@
   "Optional": "Opsional",
   "For information": "Sebagai informasi",
   "Picture": "Gambar",
-  "Until you add one, your profile's name shows.": "Sampai kamu menambahkannya, nama profilmu yang ditampilkan."
+  "Until you add one, your profile's name shows.": "Sampai kamu menambahkannya, nama profilmu yang ditampilkan.",
+  "What your validator earned this hour": "Yang diperoleh validator Anda jam ini",
+  "On another device": "Di perangkat lain",
+  "Staking change": "Perubahan staking",
+  "Sent or staked": "Dikirim atau di-stake",
+  "No details recorded": "Tidak ada detail tercatat",
+  "Red envelope sent": "Angpao dikirim",
+  "From a red envelope": "Dari angpao",
+  "Lucky wheel prize": "Hadiah roda keberuntungan",
+  "Referral reward": "Imbalan referal",
+  "Rays shop purchase": "Pembelian di Toko Rays",
+  "From the Rays shop": "Dari Toko Rays",
+  "Orien adoption or food": "Adopsi atau makanan Orien",
+  "Orien refund": "Pengembalian dana Orien",
+  "Wallet verification": "Verifikasi dompet",
+  "transactions sent": "transaksi terkirim",
+  "Transactions": "Transaksi"
 }

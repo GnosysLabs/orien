@@ -14,6 +14,7 @@ use orien_swap::sol::{MIN_LAMPORTS, SolOffer, SolReply};
 use orien_swap::swap::{Offer, Reply};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 
 /// How long each step may take before the hold lapses.
 pub const HOLD_SECONDS: u64 = 30 * 60;
@@ -49,6 +50,11 @@ pub const TRADES_SINCE: u64 = 1_797_840_000;
 /// The smallest swap, as the wallet allows on a quiet Bitcoin day. On a
 /// busy one the wallet asks for more before anyone pays.
 pub const MIN_SATS: u64 = orien_swap::swap::MIN_SATS;
+/// ORN locked in a sell order, in the explorer's answers: the wallet's own
+/// words for its activity.
+pub const SELL: &str = "sell";
+/// ORN sold into someone's buy order, likewise.
+pub const SOLD: &str = "sold";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SwapOffer {
@@ -251,6 +257,11 @@ impl Store {
             )?;
         }
         self.db.execute("CREATE INDEX IF NOT EXISTS swap_offers_replaced ON swap_offers(replaced_by) WHERE replaced_by IS NOT NULL", [])?;
+        // The explorer looks for the offers that locked ORN for an address.
+        self.db.execute(
+            "CREATE INDEX IF NOT EXISTS swap_offers_locked_for ON swap_offers(taker_address) WHERE sale IS NULL AND offer_code IS NOT NULL",
+            [],
+        )?;
         self.create_sale_tables()?;
         // What each of the seller's devices says of an open offer: whether
         // it can lock for it unattended (an offer posted before that app,
@@ -343,6 +354,50 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         sold.extend(codes.iter().filter_map(|code| SolOffer::read(code).ok()).map(|offer| format!("{}/{}", offer.lock.from, offer.lock.seq)));
         Ok((agents, sold))
+    }
+
+    /// Which of the orders `address` sent (each one's number and who it went
+    /// to) were trades, in the same order: [`SELL`], [`SOLD`] or neither. As
+    /// `own_locks`, for anyone's address, and for the public explorer: only
+    /// the word, never which Exchange order, account or price it was.
+    pub(crate) fn trades_among(&self, address: &str, sent: &[(Option<u64>, Option<&str>)]) -> Result<Vec<Option<&'static str>>> {
+        if sent.is_empty() {
+            return Ok(vec![]);
+        }
+        let sold: HashSet<i64> = self
+            .db
+            .prepare_cached(
+                "SELECT lock_seq FROM book_parts WHERE lock_from = ?1 AND lock_seq IS NOT NULL
+                 UNION SELECT lock_seq FROM funded_orders WHERE lock_from = ?1 AND lock_seq IS NOT NULL",
+            )?
+            .query_map([address], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut agent = self.db.prepare_cached("SELECT 1 FROM sell_sales WHERE agent = ?1")?;
+        // Offers from before ORN were locked when listed. Their codes say
+        // which order locked the ORN; only those for the same buyer are read.
+        let mut codes = self.db.prepare_cached("SELECT offer_code FROM swap_offers WHERE taker_address = ?1 AND sale IS NULL AND offer_code IS NOT NULL")?;
+        // By who it went to: whether that is an agent, and the orders that
+        // locked ORN for them.
+        let mut known: HashMap<&str, (bool, HashSet<u64>)> = HashMap::new();
+        let mut words = Vec::with_capacity(sent.len());
+        for (seq, to) in sent {
+            let (to_agent, old) = match to {
+                Some(to) => {
+                    if !known.contains_key(to) {
+                        let read = codes.query_map([to], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+                        let locks = read.iter().filter_map(|code| SolOffer::read(code).ok()).map(|offer| offer.lock);
+                        let old = locks.filter(|lock| lock.from.to_string() == address).map(|lock| lock.seq).collect();
+                        known.insert(to, (agent.exists([to])?, old));
+                    }
+                    let (to_agent, old) = &known[to];
+                    (*to_agent, Some(old))
+                }
+                None => (false, None),
+            };
+            let was_sold = seq.is_some_and(|seq| sold.contains(&(seq as i64)) || old.is_some_and(|old| old.contains(&seq)));
+            words.push(if was_sold { Some(SOLD) } else { to_agent.then_some(SELL) });
+        }
+        Ok(words)
     }
 
     /// The trades of the public history (`swap_history`, `funded_order_history`
@@ -1456,6 +1511,46 @@ pub fn same_price(orn_a: u64, lamports_a: u64, orn_b: u64, lamports_b: u64) -> b
     a.abs_diff(b) * 10_000 <= a.max(b)
 }
 
+/// For tests: a sell order with this agent, and sales from `address` into
+/// buy orders by its orders `sold`, the first into an order sold whole.
+#[cfg(test)]
+pub(crate) fn trades_for_tests(store: &Store, agent: &str, address: &str, sold: &[u64]) {
+    let seller = store.create_account("Seller", "seller").unwrap().id;
+    let buyer = store.create_account("Buyer", "buyer").unwrap().id;
+    store
+        .db
+        .execute(
+            "INSERT INTO sell_sales (offer, seller, wallet, payout, root, agent, listed, price_orn, price_lamports, state, created, updated)
+             VALUES (1, ?1, ?2, '', x'00', ?3, 5, 5, 5, 'over', 1, 1)",
+            params![seller, address, agent],
+        )
+        .unwrap();
+    store
+        .db
+        .execute(
+            "INSERT INTO book_orders (id, buyer, order_pubkey, secrets, buyer_orien, buyer_sol, orn_total, lamports_total, orn_left, lamports_left, expiry, state, created, updated)
+             VALUES (7, ?1, 'pk7', x'00', '', '', 9, 9, 9, 9, 1000, 'open', 1, 1)",
+            [buyer],
+        )
+        .unwrap();
+    for (index, seq) in sold.iter().enumerate() {
+        if index == 0 {
+            store.db.execute(
+                "INSERT INTO funded_orders (buyer, order_pubkey, hash, secret, buyer_orien, buyer_sol, authority_sol, orn, lamports, expiry, max_fill_window, state, seller, lock_from, lock_seq, created, updated)
+                 VALUES (?1, 'pk', 'h', x'00', '', '', '', 5, 5, 1000, 1, 'done', ?2, ?3, ?4, 1, 1)",
+                params![buyer, seller, address, *seq as i64],
+            )
+        } else {
+            store.db.execute(
+                "INSERT INTO book_parts (order_id, idx, hash, seller, seller_sol, orn, lamports, state, lock_from, lock_seq, created, updated)
+                 VALUES (7, ?1, 'h', ?2, '', 5, 5, 'done', ?3, ?4, 1, 1)",
+                params![index as i64, seller, address, *seq as i64],
+            )
+        }
+        .unwrap();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1485,6 +1580,52 @@ mod tests {
             key: "02".to_string() + &"11".repeat(32),
         };
         (offer.code(), offer.hash)
+    }
+
+    #[test]
+    fn an_addresses_trades_are_told_from_its_payments() {
+        let (store, maya, sam) = board();
+        let agent = "cc".repeat(32);
+        trades_for_tests(&store, &agent, MAYA_WALLET, &[3, 4]);
+        // An offer from before ORN were locked when listed, whose code says
+        // which order locked them.
+        let id = store.post_offer(maya, "sol", 5, MIN_LAMPORTS, Some(&"1".repeat(32)), Some(MAYA_WALLET)).unwrap().id;
+        let code = SolOffer {
+            network: "orien".into(),
+            orn: 5,
+            lamports: MIN_LAMPORTS,
+            hash: [7; 32],
+            lock: LockRef { from: MAYA_WALLET.parse().unwrap(), seq: 6 },
+            buyer: SAM_WALLET.parse().unwrap(),
+            payout: "1".repeat(32),
+            fee: String::new(),
+        };
+        store.take_swap(sam, id, SAM_WALLET).unwrap();
+        store.post_offer_code(maya, id, &code.code()).unwrap();
+
+        let sent = [
+            (Some(1), Some(SAM_WALLET)),
+            (Some(2), Some(agent.as_str())),
+            (Some(3), Some(SAM_WALLET)),
+            (Some(4), Some(SAM_WALLET)),
+            (Some(6), Some(SAM_WALLET)),
+            (None, None),
+        ];
+        assert_eq!(store.trades_among(MAYA_WALLET, &sent).unwrap(), [None, Some(SELL), Some(SOLD), Some(SOLD), Some(SOLD), None]);
+        // The same numbers from another address are its own orders.
+        assert_eq!(store.trades_among(SAM_WALLET, &[sent[0], sent[2], sent[3], sent[4]]).unwrap(), [None; 4]);
+        assert!(store.trades_among(MAYA_WALLET, &[]).unwrap().is_empty());
+
+        // The old offers are found by the index, not by reading them all.
+        let plan: String = store
+            .db
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT offer_code FROM swap_offers WHERE taker_address = ?1 AND sale IS NULL AND offer_code IS NOT NULL",
+                [SAM_WALLET],
+                |r| r.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("swap_offers_locked_for"), "{plan}");
     }
 
     #[test]
