@@ -32,6 +32,7 @@
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
   import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, items, kept, named, signDates, slotName, tabs, wear, wheelOf, type Item } from '../looks/looks.ts';
+  import { rests } from '../looks/rest.ts';
   import { playSendEffect } from '../looks/sendEffects.ts';
   import { wheelSkin } from '../looks/skins.ts';
   import Envelope from '../messages/Envelope.svelte';
@@ -535,7 +536,7 @@
         {/if}
         {#each held as item (item.id)}
           {@const gifted = sold.get(item.id)?.gift_from}
-          <button class="cell" data-id={item.id} aria-pressed={pressed(item)} onclick={() => pick(item)}>
+          <button class="cell" use:rests data-id={item.id} aria-pressed={pressed(item)} onclick={() => pick(item)}>
             <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}</span>
             <span class="label">{lookName(item.label)}</span>
             <span class="state ui-chip" class:have={worn === item.id || !!gifted || keep}>{worn === item.id ? t('Wearing')
@@ -572,7 +573,7 @@
     {@const whole = group.slot === 'stickers'}
     <div class="grid" class:whole>
       {#each group.items as item (item.id)}
-        <button class="cell" data-id={item.id} aria-pressed={pressed(item)} onclick={() => pick(item)}>
+        <button class="cell" use:rests data-id={item.id} aria-pressed={pressed(item)} onclick={() => pick(item)}>
           <span class="sample">
             {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={whole ? 52 : 48} orien={sample(item.slot)} all={whole}/>{/if}
           </span>

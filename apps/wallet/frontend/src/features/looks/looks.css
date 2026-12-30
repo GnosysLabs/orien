@@ -11,6 +11,10 @@
   19%, 22.5%, 54% { opacity: .4; }
 }
 
+/* Out of sight, what moves holds still (rest.ts). */
+[data-rest], [data-rest]::before, [data-rest]::after,
+[data-rest] *, [data-rest] *::before, [data-rest] *::after { animation-play-state: paused !important; }
+
 /* ---------- Names ---------- */
 /* Colour and gradient come inline from looks.ts; shimmer moves them. */
 .look-shimmer { background-size: 300% 100% !important; animation: look-slide 5s linear infinite; }
