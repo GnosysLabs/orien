@@ -792,7 +792,7 @@
       {:else if page === 'Staking' && controls && stakingSession}
         {#key stakingSession}
           <Staking bind:this={staking} {menu} banner={phone || !banner ? banner : pageBanner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
-            exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            exit={leavePage} {refreshWallet} account={identity === null ? null : viewer} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
             explore={showAddress} read={controls.explore} manager={controls.manager} market={exchangeSession}
             choose={(wallet, validator) => { unstakeFrom(wallet, validator); controls.choose(wallet); }} bind:unstaking

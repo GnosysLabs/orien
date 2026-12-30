@@ -38,6 +38,9 @@ export class StakingSession {
   problem = $state('');
   dirProblem = $state('');
   loading = $state(false);
+  /** What shows was read on an earlier visit, over a minute ago: to look at, never to act on, until it is read again. */
+  old = $state(false);
+  oldDir = $state(false);
   /** Whether this wallet can add to its own validator's stake, how much more helps, and what that validator says about itself. */
   more = $state.raw<Checked>();
   /** Why that isn't known. */
@@ -51,8 +54,8 @@ export class StakingSession {
   open() {
     if (this.loading) return;
     const cutoff = Date.now() - refreshInterval;
-    if (this.nowAt < cutoff) this.now = this.more = undefined;
-    if (this.dirAt < cutoff) this.dir = undefined;
+    if (this.nowAt < cutoff) { this.old = !!this.now; this.more = undefined; }
+    if (this.dirAt < cutoff) this.oldDir = !!this.dir;
     this.problem = this.dirProblem = '';
     void this.load();
   }
@@ -62,11 +65,11 @@ export class StakingSession {
     this.loading = true;
     // Each read lands on its own, so a slow one never holds the other back.
     const mine = this.stakes.now().then(
-      value => { this.now = value; this.nowAt = Date.now(); this.problem = ''; },
-      reason => { if (!this.now) this.problem = message(reason); });
+      value => { this.now = value; this.nowAt = Date.now(); this.old = false; this.problem = ''; },
+      reason => { if (!this.now || this.old) this.problem = message(reason); });
     const list = this.stakes.validators().then(
       value => {
-        this.dir = value; this.dirAt = Date.now(); this.dirProblem = '';
+        this.dir = value; this.dirAt = Date.now(); this.oldDir = false; this.dirProblem = '';
         for (const v of value.validators) remember(v.account, this.who(v.account));
       },
       reason => { this.dirProblem = message(reason); });
@@ -77,7 +80,7 @@ export class StakingSession {
   /** Asks this wallet's own validator, if it runs one, whether more can be staked on it: before anyone types an amount. */
   async askMore() {
     const mine = ++this.asked;
-    if (!this.now?.own_stake && !this.now?.own) { this.more = undefined; this.moreProblem = ''; return; }
+    if (this.old || (!this.now?.own_stake && !this.now?.own)) { this.more = undefined; this.moreProblem = ''; return; }
     try {
       const found = await this.stakes.check({ action: 'add' });
       if (mine === this.asked) { this.more = found; this.moreProblem = ''; }
