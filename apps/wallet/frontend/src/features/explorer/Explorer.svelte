@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Telescope from '@lucide/svelte/icons/telescope';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -12,6 +12,7 @@
   import { loadPage, shortAddress, searchTarget, type Target, type ExplorerRead,
     type CheckpointInfo, type AddressInfo, type Overview, type Top } from '../../services/explorer.ts';
   import type { Directory } from '../../services/staking.ts';
+  import type { LastShown } from '../../services/lastShown.ts';
   import { ExplorerNames } from './names.ts';
   import WalletFace, { setPictureLoader } from './WalletFace.svelte';
   import Dashboard from './Dashboard.svelte';
@@ -19,7 +20,9 @@
   import Loading from '../../components/Loading.svelte';
   import './explorer.css';
 
-  let { menu, banner, read, validators, picture, contacts, exit, sendTo }: {
+  let { menu, banner, read, validators, picture, contacts, exit, sendTo, last }: {
+    /** What this page showed last, for its next visit. */
+    last?: LastShown;
     validators?: () => Promise<Directory>;
     picture: (file: string) => Promise<string>;
     sendTo?: (address: string) => void;
@@ -30,7 +33,8 @@
   const unavailable: ExplorerRead = async () => { throw 'unavailable'; };
   setPictureLoader(file => picture(file));
   const wallets = new ExplorerNames(query => (read ?? unavailable)(query), () => validators?.());
-  let overview = $state.raw<Overview>();
+  const whose = untrack(() => last?.now());
+  let overview = $state.raw<Overview | undefined>(untrack(() => last?.get('explorer')));
   let top = $state.raw<Top>();
   let target = $state.raw<Target>();
   let detail = $state.raw<AddressInfo | CheckpointInfo>();
@@ -74,6 +78,7 @@
         const result = await loadPage(get, { kind: 'overview' });
         if (id !== serial) return;
         overview = result;
+        if (whose) last?.put('explorer', result, whose);
         if (tab === 'Top wallets') await fetchTop(id);
         else top = undefined;
       }

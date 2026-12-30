@@ -1,5 +1,5 @@
 import { postingProblem } from '../../services/posting.ts';
-import { chatKey, wheelWin, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Photo, type Receipt, type ThreadRow } from '../../services/messages.ts';
+import { chatKey, wheelWin, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Inbox, type Message, type Messenger, type Person, type Photo, type Receipt, type Thread, type ThreadRow } from '../../services/messages.ts';
 import type { Sticker, StickerMood } from '../pets/stickers.ts';
 
 export type Panel =
@@ -369,4 +369,24 @@ export function emojiCount(text?: string | null): number {
   if (!clean || clean.length > 60 || !graphemes) return 0;
   const parts = [...graphemes.segment(clean)].map(part => part.segment);
   return parts.length <= 3 && parts.every(part => emoji.test(part)) ? parts.length : 0;
+}
+
+/** What Messages showed when it was left: the list, and the chats read lately. */
+export interface MessagesShown {
+  inbox: Inbox;
+  threads: [string, Thread][];
+  seen: Record<string, number>;
+  translating: boolean;
+  translations: Record<string, string | null>;
+}
+const KEEP_CHATS = 12, KEEP_LINES = 100, KEEP_WORDS = 400;
+/** As much of that as is worth keeping. The group chat comes with the inbox. */
+export function keepShown(shown: MessagesShown): MessagesShown {
+  return {
+    ...shown,
+    threads: shown.threads.filter(([key, page]) => key !== 'room' && !page.ahead).slice(-KEEP_CHATS).map(([key, page]) =>
+      // A direct chat has no "older" to scroll back to: it stays whole.
+      [key, key.startsWith('group:') && page.messages.length > KEEP_LINES ? { ...page, more: true, messages: page.messages.slice(-KEEP_LINES) } : page]),
+    translations: Object.fromEntries(Object.entries(shown.translations).slice(-KEEP_WORDS)),
+  };
 }
