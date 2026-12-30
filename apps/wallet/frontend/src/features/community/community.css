@@ -32,9 +32,9 @@
 .community .photos .icon { position: absolute; right: 7px; top: 7px; background: var(--panel); color: var(--ink); }
 .community .photos img { object-fit: cover; display: block; width: 100%; height: 100%; }
 .community .photos > :only-child img { object-fit: contain; }
-/* A lone photo or GIF keeps its own shape (--ratio), up to 520 × 440, so no
-   bars sit beside it and the rounded corners are the picture's own. */
-.community .photos.single { display: block; width: min(100%, 520px, calc(440px * var(--ratio, 4/3))); aspect-ratio: var(--ratio, 4/3); }
+/* A lone photo or GIF keeps its own shape (--ratio), up to 520 × 440
+   (or --tall), so no bars sit beside it and the rounded corners are its own. */
+.community .photos.single { display: block; width: min(100%, 520px, calc(var(--tall, 440px) * var(--ratio, 4/3))); aspect-ratio: var(--ratio, 4/3); }
 .community .photos.single > * { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
 .community .photos.single img { object-fit: cover; }
 .community .group .photos { grid-template-columns: repeat(3, minmax(0,1fr)); }

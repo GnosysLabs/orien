@@ -1,7 +1,7 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import { banner, linked, video, klipy, type Post } from '../../services/community.ts';
+  import { banner, linked, shape, video, klipy, type Post } from '../../services/community.ts';
   import SharedCard from '../collectables/SharedCard.svelte';
   import { sharedPiece, captionOf } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
@@ -38,8 +38,6 @@
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
     void f.run('link', async () => { await f.call({ kind: 'open', url }); });
   }
-  // A lone photo or GIF is drawn in its own shape, so no bars sit beside it.
-  const shape = (media: { width?: number; height?: number }) => media.width && media.height ? media.width / media.height : 4 / 3;
   function site(url: string) {
     try { return new URL(url).hostname.replace(/^www\./,''); } catch { return ''; }
   }

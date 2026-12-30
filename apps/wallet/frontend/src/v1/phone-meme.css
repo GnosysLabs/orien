@@ -19,7 +19,9 @@ orien-meme .v1-meme button.link { display: inline; height: auto; padding: 6px 0;
 orien-meme .v1-meme button.link.muted { color: var(--dim); font-weight: 400; }
 orien-meme .v1-meme .action { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); background: none; color: var(--ink); font-weight: 500; }
 @media (hover: hover) { orien-meme .v1-meme .action:hover { background: var(--surface-hover); } }
-orien-meme .v1-meme.plain { width: min(100%, 240px); margin-top: 8px; }
+orien-meme .v1-meme.plain { width: min(100%, 520px); margin-top: 8px; }
+/* Smaller while you write or pick. */
+:is(.cm-quoting, #sp-post) orien-meme .v1-meme.plain { width: min(100%, 240px); }
 
 /* The maker. 1.x's own .primary is a full-width pearl button. */
 .v1-meme-host .v1-meme .action.primary { width: auto; height: auto; box-shadow: none; background: var(--ink); color: var(--ground); font-weight: 600; }

@@ -4666,7 +4666,12 @@
   .cm-quote-head .face { width: 22px; height: 22px; font-size: 10px; }
   .cm-quote-head .cm-when { font-size: calc(12.5px * var(--chat-text, 1)); }
   .cm-quote-text { margin-top: 6px; font-size: calc(14px * var(--chat-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-  .cm-quote-pic { display: block; width: 100%; max-height: 180px; margin-top: 8px; border-radius: 10px; object-fit: cover; }
+  /* The quoted post's photos or GIF, as big as on the post itself. */
+  .cm-quote .cm-media { margin-top: 10px; border-radius: 10px; }
+  .cm-quote .cm-media img { cursor: inherit; }
+  /* While you write or pick, the whole picture still shows, but leaves room for the rest. */
+  :is(.cm-quoting, #sp-post) .cm-media.n1 { width: fit-content; max-width: 100%; }
+  :is(.cm-quoting, #sp-post) .cm-media.n1 img { width: auto; max-width: 100%; max-height: 260px; }
   .cm-quote.gone { color: var(--dim); font-size: calc(13.5px * var(--chat-text, 1)); cursor: default; }
   .cm-quoting { position: relative; margin-top: 6px; }
   .cm-quoting .cm-quote { cursor: default; }
@@ -20154,7 +20159,8 @@
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 22);
     const meme = !network && memeSlot(q, "plain");
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : meme ? "" : cmBody(q) || "";
-    const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
+    // A tap opens the post, not the photo.
+    const pic = network ? "" : cmMedia({ pictures: q.pictures, gif: q.gif }).replace(/ data-big="[^"]*"/g, "");
     return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${lookName(name, lookFor(q.author))}</b>${network ? "" : lookEmblem(lookFor(q.author), 13)}<span class="cm-when">· ${ago(q.created)}</span></div>${meme || (text ? `<div class="cm-quote-text">${esc(text)}</div>` : "")}${pic}</${still ? "div" : "button"}>`;
   }
   // Any post we have, wherever it shows.
