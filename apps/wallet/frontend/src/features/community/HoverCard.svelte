@@ -80,13 +80,15 @@
     document.addEventListener('mouseover', over);
     document.addEventListener('pointerdown', dismiss, true);
     document.addEventListener('scroll', scrolled, { capture: true, passive: true });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+    document.addEventListener('keydown', key);
     return () => {
       clearTimeout(wait); clearTimeout(leave);
       hand.stop();
       document.removeEventListener('mouseover', over);
       document.removeEventListener('pointerdown', dismiss, true);
       document.removeEventListener('scroll', scrolled, true);
+      document.removeEventListener('keydown', key);
     };
   });
   $effect(() => { if (f.dialog) close(); });

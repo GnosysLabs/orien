@@ -24,7 +24,7 @@ import {
   type Point,
   type Walker,
 } from './world.ts';
-import { landscape } from './landscape.ts';
+import { leave, take, terrain } from './terrain.ts';
 import { paint, ink, bark, lite, wood, cream } from './paint.ts';
 import { prepare, spritePainter, type Coat } from './sprites.ts';
 
@@ -79,28 +79,45 @@ function description(p: Walker, home: boolean) {
   return activities[p.n.tag];
 }
 
+const periodOf = (world: World, turn: number, everyone: Walker['resident'][]) =>
+  world.timeline?.find((s) => s.turn === turn) ?? localPeriod(turn, everyone);
+/**
+ * What a scene stands on, made before it: the map, everyone's days on it, and
+ * its drawing, which can take a few seconds. Nothing if `alive` says it isn't
+ * wanted any more. With `keep`, the drawing waits a while for the next visit.
+ */
+export async function ground(world: World, touch: boolean, alive: () => boolean, keep = !touch) {
+  // Every Orien of every house walks: the houses' first ones, then housemates.
+  const everyone = walkers(world.residents);
+  const map = layout(world.district),
+    sample = journeys(map, everyone);
+  const period = periodOf(world, floor(world.time / 1000 / turnSeconds), everyone);
+  /** Drawn for another moment, or a village that has changed since. */
+  const draw = (village: World['village'], at: Period, wanted: () => boolean) =>
+    terrain(map, { ...world, village }, at.season, sample.wear(village?.trails ?? []), at.turn, touch ? 2 : 3, wanted, keep);
+  const drawn = await draw(world.village, period, alive);
+  return drawn && { everyone, map, sample, period, draw, drawn };
+}
+export type Ground = NonNullable<Awaited<ReturnType<typeof ground>>>;
+
 export function scene(
   cv: HTMLCanvasElement,
   world: World,
+  { everyone, map, sample, period: opening, draw: drawTerrain, drawn }: Ground,
   update: (selected: Selection | null) => void,
   weather?: (period: Period) => void,
   touch = false,
   onLandmark?: (key: Project) => void,
 ) {
   const g = cv.getContext('2d', { alpha: false })!;
-  // Every Orien of every house walks: the houses' first ones, then housemates.
-  const everyone = walkers(world.residents);
-  const map = layout(world.district),
-    sample = journeys(map, everyone);
   let schedule = world.timeline;
-  let period: Period;
+  let period = opening;
   function periodAt(time: number) {
     const turn = floor(time / turnSeconds);
     return (
-      schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, everyone))
+      schedule?.find((s) => s.turn === turn) ?? (period.turn === turn ? period : localPeriod(turn, everyone))
     );
   }
-  period = periodAt(world.time / 1000);
   weather?.(period);
   // Remember each turn's weather so a change can finish easing in after the
   // server's schedule has moved on. Offline, every turn can be worked out.
@@ -123,16 +140,20 @@ export function scene(
     sailsAt: number | undefined;
   let village = world.village;
   let terrainTurn = period.turn;
-  const terrain = (at = period) => {
+  let shown = take(drawn);
+  let { land, smokes, mills, sparkles, blooms, ducks, lights } = shown.land;
+  let repaints = 0;
+  // The old drawing stays until the new one is done.
+  async function repaintTerrain(at = period) {
+    const id = ++repaints;
+    const wanted = () => !disposed && id === repaints;
     terrainTurn = at.turn;
-    return landscape(map, { ...world, village }, at.season, sample.wear(village?.trails ?? []), at.turn, touch ? 2 : 3);
-  };
-  let { land, smokes, mills, sparkles, blooms, ducks, lights } = terrain();
-  function repaintTerrain(at = period) {
-    const previous = land;
-    ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain(at));
-    // Release the large backing buffer even when WebKit delays GC.
-    previous.width = previous.height = 0;
+    const next = await drawTerrain(village, at, wanted);
+    if (!next || !wanted() || next === shown) return;
+    leave(shown);
+    shown = take(next);
+    ({ land, smokes, mills, sparkles, blooms, ducks, lights } = shown.land);
+    dirty = true;
   }
   const pen = paint(g);
   const { box, line, disk, pixel } = pen;
@@ -197,7 +218,7 @@ export function scene(
         next.season !== period.season ||
         (next.turn !== terrainTurn && village && Object.values(village.homes).some((h) => next.turn - h.born <= 2))
       )
-        repaintTerrain(next);
+        void repaintTerrain(next);
       period = next;
       weather?.(period);
     }
@@ -693,7 +714,7 @@ export function scene(
         JSON.stringify(next?.homes) !== JSON.stringify(village?.homes)
       ) {
         village = next;
-        repaintTerrain();
+        void repaintTerrain();
       } else village = next;
       dirty = true;
     },
@@ -730,7 +751,7 @@ export function scene(
       cancelAnimationFrame(frame);
       observer.disconnect();
       events.abort();
-      land.width = land.height = 0;
+      leave(shown);
     },
   };
 }

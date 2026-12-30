@@ -9,7 +9,7 @@ import {
   width,
   river,
   limit,
-  size,
+  homeOfPlot,
   type Place,
   type Layout,
   type World,
@@ -20,7 +20,10 @@ const { round: rnd, abs, sin, cos, sqrt, hypot, PI } = Math;
 type Pair = [number, number];
 // Pre-render the static pixel art once per neighborhood. Drawing the same
 // terrain under each vacant plot keeps the forest stable as houses appear.
-export function landscape(
+// It takes seconds: each `yield`, of the canvas so far, is a place to stop
+// for a moment (terrain.ts). What is kept from it is keyed there by all it
+// depends on.
+export function* landscape(
   map: Layout,
   world: World,
   season: Season = 'spring',
@@ -31,7 +34,7 @@ export function landscape(
   const winter = season === 'winter',
     fall = season === 'autumn';
   const { paths, buildings, nodes, towns, ducks, homes } = map;
-  const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
+  const residents = new Map(world.residents.map((r) => [homes[homeOfPlot(r.plot)]!, r]));
   // Phones use two samples per unit to stay within mobile canvas budgets.
   const land = layer((W + 2 * border) * detail, (H + 2 * border) * detail),
     { box, line, disk } = paint(land, detail);
@@ -58,6 +61,7 @@ export function landscape(
     let x = r(W),
       y = r(H);
     disk(x, y, r(29) + 4, r(15) + 2, pick(meadow));
+    if (i % 100 === 0) yield land.canvas;
   }
   function flower(x: number, y: number, c: string) {
     if (winter) {
@@ -78,6 +82,7 @@ export function landscape(
     box(x, y - 1, 2 / 3, 1 / 3, cream);
   }
   for (let i = 0; i < 34000; i++) {
+    if (i % 200 === 0) yield land.canvas;
     let x = r(W),
       y = r(H),
       c = pick(
@@ -100,6 +105,7 @@ export function landscape(
   }
   const edge = dice(4923 + world.district);
   for (let y = -border; y < H + border; y++) {
+    if (y % 20 === 0) yield land.canvas;
     const outer = y < 0 || y >= H;
     const ripple = (outer ? edge.r(3) : r(3)) * 0.55;
     for (let row = 0; row < detail; row++) {
@@ -152,20 +158,29 @@ export function landscape(
       if (!water(x, y, w + 2)) pathFill.push([x, y, w + r(2) - 1, w - 2 + r(2)]);
     }
   }
-  paths.forEach((v) => road(...v));
-  for (const spot of pathFill) disk(...spot, '#f2cf84');
-  for (let [a, b, w] of paths)
+  for (const v of paths) {
+    road(...v);
+    yield land.canvas;
+  }
+  for (const [i, spot] of pathFill.entries()) {
+    disk(...spot, '#f2cf84');
+    if (i % 200 === 0) yield land.canvas;
+  }
+  for (let [a, b, w] of paths) {
+    yield land.canvas;
     for (let i = 0; i < hypot(a.x - b.x, a.y - b.y); i++) {
       let k = random(),
         x = a.x + (b.x - a.x) * k + r(w * 2) - w,
         y = a.y + (b.y - a.y) * k + r(w * 2) - w;
       if (!water(x, y, w + 1)) box(x, y, r(3) + 1, 1, pick(['#e8b96e', '#e3b46c', '#ffe19a']));
     }
+  }
   // Let the packed center widen with use. Leave the river and bridges
   // alone, and keep the scenery RNG independent of traffic.
   for (const [a, b, w] of paths) {
     const count = wear.get(pathKey(a, b)) ?? 0;
     if (count < 2) continue;
+    yield land.canvas;
     const radius = Math.min(w - 1, 1 + Math.floor(Math.sqrt(count)));
     const length = hypot(a.x - b.x, a.y - b.y);
     for (let i = 0; i < length; i += 2) {
@@ -257,6 +272,7 @@ export function landscape(
       // Keep the doorsteps of both bridge cottages clear of crops and fences.
       if (i === 5 || (j === 1 && (i === 2 || i === 4))) continue;
       plot(t.x + dx, t.y - 61, 45, 36, (i + j) % 2);
+      yield land.canvas;
     }
   }
   const roofs: [string, string, string, string][] = [
@@ -516,6 +532,7 @@ export function landscape(
   }
   let forest: [number, number, number][] = [];
   for (let i = 0; i < 5400; i++) {
+    if (i % 200 === 0) yield land.canvas;
     let x = r(W),
       y = r(H);
     if (
@@ -538,28 +555,30 @@ export function landscape(
         v = y + r(8);
       if (u >= 0 && u < W && v >= 0 && v < H) continue;
       if (!water(u, v, 22)) tree(u, v, r(4));
+      yield land.canvas;
     }
   ({ r, pick, random } = village);
   const born = Object.values(world.village?.homes ?? {}).map((h) => h.born);
   const age = born.length ? Math.max(0, turn - Math.min(...born)) : 96;
-  forest
-    .sort((a, b) => a[1] - b[1])
-    .forEach(([x, y, k]) => {
-      // Stagger young trees near occupied plots. Keep their footprint and
-      // random sequence stable when a sapling becomes a full canopy.
-      const home = homes.find((h) => abs(x - h.x) < 94 && abs(y - h.y) < 72);
-      const plot = home && residents.get(home)?.plot;
-      const planted = plot && world.village?.homes[plot]?.born;
-      const days = (planted ? Math.max(0, turn - planted) : age) / 8;
-      const growth = (x + y) % 4 === 0 ? limit(0.35 + days * 0.12, 0.35, 1) : 1;
-      land.save();
-      land.translate(x * detail, y * detail);
-      land.scale(growth, growth);
-      land.translate(-x * detail, -y * detail);
-      tree(x, y, k);
-      land.restore();
-    });
+  forest.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, k] of forest) {
+    // Stagger young trees near occupied plots. Keep their footprint and
+    // random sequence stable when a sapling becomes a full canopy.
+    const home = homes.find((h) => abs(x - h.x) < 94 && abs(y - h.y) < 72);
+    const plot = home && residents.get(home)?.plot;
+    const planted = plot && world.village?.homes[plot]?.born;
+    const days = (planted ? Math.max(0, turn - planted) : age) / 8;
+    const growth = (x + y) % 4 === 0 ? limit(0.35 + days * 0.12, 0.35, 1) : 1;
+    land.save();
+    land.translate(x * detail, y * detail);
+    land.scale(growth, growth);
+    land.translate(-x * detail, -y * detail);
+    tree(x, y, k);
+    land.restore();
+    yield land.canvas;
+  }
   for (let i = 0; i < 650; i++) {
+    if (i % 20 === 0) yield land.canvas;
     let x = r(W),
       y = r(H);
     if (
@@ -574,6 +593,7 @@ export function landscape(
   for (const [n, type] of buildings) {
     const resident = residents.get(n);
     if (!resident && n.tag === 'home') continue;
+    yield land.canvas;
     ({ r, pick, random } = dice(n.i * 33 + world.district));
     const built = resident && world.village?.homes[resident.plot];
     const age = built ? turn - built.born : 3;

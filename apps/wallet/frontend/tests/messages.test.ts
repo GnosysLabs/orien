@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupFaces, announcementMessage, chatKey, isOrienBot, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { groupFaces, announcementMessage, chatKey, isOrienBot, matchesMessage, KEEP_MESSAGES, mergeThread, messageText, rows, submitOnEnter, threadUnread, trimThread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { problem as postProblem } from '../src/services/community.ts';
 import { problem as chatProblem, canTranslate, chatEntries, deliver, giftTotal, mentionChoices, mentionsOf, messageWords, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
@@ -496,4 +496,26 @@ test('a group is drawn with whoever wrote last in front, then the other members,
   assert.deepEqual(names(said(mira!), [mira!], 2), ['mira']);
   assert.deepEqual(names(null, three, 3), ['mira', 'jules', 'rowan']);
   assert.deepEqual(groupFaces({ last: null, count: 3 }, rowan), []);
+});
+
+test('a read with nothing new keeps the very same list, so nothing is drawn again', () => {
+  const m = (id: number, body = 'hi'): Message => ({ id, body, created: id });
+  const open = { messages: [m(1), m(2)], more: true, version: 1 };
+  assert.equal(mergeThread(open, { messages: [], more: false, version: 2, changed: [] }).messages, open.messages);
+  assert.equal(mergeThread(open, { messages: [], more: false, version: 2, changed: [{ id: 9, removed: true }] }).messages, open.messages);
+  assert.deepEqual(mergeThread(open, { messages: [m(3)], more: false, version: 2, changed: [] }).messages.map(x => x.id), [1, 2, 3]);
+  assert.deepEqual(mergeThread(open, { messages: [], more: false, version: 2, changed: [{ id: 1, removed: true }] }).messages.map(x => x.id), [2]);
+  assert.equal(mergeThread(open, { messages: [], more: false, version: 2, changed: [m(2, 'edited')] }).messages[1]!.body, 'edited');
+});
+
+test('a chat left open lets go of its oldest messages, and can read them again', () => {
+  const chat = (n: number) => ({ messages: Array.from({ length: n }, (_, i): Message => ({ id: i + 1, body: 'hi', created: i })), more: false });
+  const short = chat(KEEP_MESSAGES * 2);
+  assert.equal(trimThread(short), short);
+  const long = trimThread(chat(KEEP_MESSAGES * 2 + 1));
+  assert.equal(long.messages.length, KEEP_MESSAGES);
+  assert.equal(long.messages.at(-1)!.id, KEEP_MESSAGES * 2 + 1);
+  assert.equal(long.more, true);
+  const far = { ...chat(KEEP_MESSAGES * 3), ahead: true };
+  assert.equal(trimThread(far), far);
 });

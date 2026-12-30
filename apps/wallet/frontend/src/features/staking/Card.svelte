@@ -124,7 +124,7 @@
     <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
   {#if acts || own}
-    <div class="acts">{#if own}<button class="action" disabled={!session.now || joins} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
+    <div class="acts">{#if own}<button class="action" disabled={!session.now || session.old || joins} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
   {@render under?.()}
 </article>

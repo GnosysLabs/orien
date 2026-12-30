@@ -2,6 +2,7 @@
   import UserLabel from './UserLabel.svelte';
   import Ray from '../../components/Ray.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
+  import { rests } from '../looks/rest.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { readingPosition } from './scroll.ts';
   import { reaches } from './leftOff.ts';
@@ -578,6 +579,12 @@
     else waiting = false;
   }
 
+  // Left open, a chat grows with every message that comes in. While the reader
+  // is at the newest, rows far above are let go; scrolling up draws them again.
+  $effect(() => {
+    if (pinned && entries.length > 200) firstId = entries.at(-100)!.id;
+  });
+
   $effect(() => {
     if (waiting && !loading) {
       waiting = false;
@@ -863,7 +870,7 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
-          <article class="look-beat" style:--look-beat={beatOf(message.id)} data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
+          <article use:rests class="look-beat" style:--look-beat={beatOf(message.id)} data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
             class:shouted={shout?.message.id === message.id} class:outgoing={!!out} class:unsent={!!out?.failed}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->

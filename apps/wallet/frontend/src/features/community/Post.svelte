@@ -16,6 +16,7 @@
   import Avatar from '../messages/Avatar.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import { frameOf, named } from '../looks/looks.ts';
+  import { rests } from '../looks/rest.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
@@ -165,7 +166,7 @@
   </div>
 {/snippet}
 
-<article bind:this={article} use:watched class:spotlit class:tall={!!frameOf(lookOf(post.author))?.reach}>
+<article bind:this={article} use:rests use:watched class:spotlit class:tall={!!frameOf(lookOf(post.author))?.reach}>
   {#if spotlit && post.spotlight}
     <div class="line sun lit"><Sun size={14}/>{countdown(post.spotlight.ends, f.now, format)}</div>
   {/if}
