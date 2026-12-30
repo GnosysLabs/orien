@@ -222,7 +222,7 @@ export function ExplorerHome() {
             <div className="hidden grid-cols-[1.2fr_1fr_0.8fr_1fr_0.8fr_auto] gap-4 border-b border-line px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted md:grid">
               <span>Checkpoint</span>
               <span>Made</span>
-              <span>Payments</span>
+              <span>Transactions</span>
               <span>New ORN</span>
               <span>Agreed by</span>
               <span className="w-4" />
@@ -238,7 +238,7 @@ export function ExplorerHome() {
                     <span className="text-sm text-muted md:order-none">{ago(checkpoint.time)}</span>
                     <span className="num text-sm text-ink">
                       {checkpoint.payments.toLocaleString('en')}
-                      <span className="text-muted md:hidden"> payments</span>
+                      <span className="text-muted md:hidden"> transactions</span>
                     </span>
                     <span className="num text-sm text-ink">
                       {orn(checkpoint.released, 0)}

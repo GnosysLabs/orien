@@ -823,7 +823,7 @@
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} tip={() => tipWallet(controls, snapshot)} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
-        <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} picture={profiles.picture}
+        <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} validators={controls?.staking?.validators} picture={profiles.picture}
           contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
           sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
       {/if}

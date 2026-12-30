@@ -315,9 +315,39 @@ async function switchTo(w) {
 }
 
 // ---- Recent: the three latest payments ----
-const TITLES = {
-  payment: "Received", claim: "Received", refund: "Refunded", fees: "Validator fees", mining: "Mining reward", unstaked: "Unstaked",
+// Each as the app calls it, and the line under it where that isn't who paid
+// or was paid. A validator goes unnamed: its own name isn't known here, and
+// its operator's profile isn't it.
+const SENT = {
+  staked: ["Staked", "Behind a validator"], unstake: ["Unstaking", "From a validator"], commission: ["Commission set", "Your validator"],
+  sell: ["Sell order", "Exchange"], sold: ["Sold ORN", "Exchange"],
+  "staked-elsewhere": ["Staked", "On another device"], "staking-elsewhere": ["Staking change", "On another device"],
 };
+const RECEIVED = {
+  claim: ["Bought ORN", "Exchange"], refund: ["Returned from sell order", "Exchange"],
+  mining: ["Mining reward", "Your share of the hour's new ORN"], unstaked: ["Stake returned", "Back from staking"],
+};
+// Payments with Orien's own wallets: the name, then what one out and one in
+// are called. As in the app.
+const OFFICIAL = {
+  "74fa1ab82c45ebeed539b03146243ddfc6f0ccb5163f45ea87d21692ba774b7a": ["Orien Verify", "Wallet verification"],
+  "a597e2f8dd3e4502ef6c8f7dc6a19e0387598ca33f124d59828a9694f56b7684": ["Orien Referrals", "", "Referral reward"],
+  "ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad": ["Orien Rays", "Rays shop purchase", "From the Rays shop"],
+  "c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b": ["Orien Red Envelope", "Red envelope sent", "From a red envelope"],
+  "88669a21c16750bfc457e38c4b0adbe45ab7b0d75c7e71613ad44832e09263d6": ["Orien Lucky Wheel", "", "Lucky wheel prize"],
+  "0e4cf809da027e9a04eb45f0c9481590b96b7d676b13f9d9e10485b0d7ec2607": ["Orien Pets", "Orien adoption or food", "Orien refund"],
+};
+// The title, the line under it, and whether that line is a person's.
+function describe(e, party) {
+  const sent = e.direction === "sent";
+  const known = sent ? SENT[e.note] : e.kind === "fees"
+    ? (e.counterparty ? ["Staking reward", "From a validator"] : ["Validator reward", "What your validator earned this hour"])
+    : RECEIVED[e.kind];
+  if (known) return [...known, false];
+  const ours = OFFICIAL[e.counterparty];
+  if (!party) return sent ? ["Sent or staked", "On another device", false] : ["Received", e.kind === "payment" ? "Payment" : "No details recorded", false];
+  return [(ours && ours[sent ? 1 : 2]) || (sent ? "Sent" : "Received"), `${sent ? "To" : "From"} ${party}`, true];
+}
 function when(time) {
   const d = new Date(time * 1000), today = new Date();
   if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -357,11 +387,11 @@ function renderRecent() {
     const sent = e.direction === "sent";
     const name = e.counterparty ? named(e.counterparty) : "";
     const info = e.counterparty && profiles.get(e.counterparty);
-    const party = e.counterparty ? (name || (info && info.name) || short(e.counterparty)) : "";
-    const title = sent ? "Sent" : TITLES[e.kind] || "Received";
-    const sub = sent ? (party ? `To ${party}` : "Sent") : (party && (e.kind === "payment" || e.kind === "claim" || !e.kind) ? `From ${party}` : "");
+    const ours = OFFICIAL[e.counterparty];
+    const party = e.counterparty ? ((ours && ours[0]) || name || (info && info.name) || short(e.counterparty)) : "";
+    const [title, sub, person] = describe(e, party);
     let icon;
-    if (info && info.picture) {
+    if (person && !ours && info && info.picture) {
       icon = make("span", "face", (name || info.name || "?").slice(0, 1).toUpperCase());
       icon.append(picture(info.picture));
     } else {
@@ -370,9 +400,11 @@ function renderRecent() {
     }
     const main = make("div", "tx-main");
     main.append(make("div", "title", title));
-    if (sub) main.append(make("div", "sub", sub));
+    main.append(make("div", "sub", sub));
     const side = make("div", "tx-side");
-    side.append(make("div", `amt ${e.direction}`, (sent ? "−" : "+") + (full ? e.amount : shortBalance(e.amount))), make("div", "sub", when(e.time)));
+    // Asking for a stake back and setting a commission cost only their fee.
+    const amount = sent && (e.note === "unstake" || e.note === "commission") ? e.fee || e.amount : e.amount;
+    side.append(make("div", `amt ${e.direction}`, (sent ? "−" : "+") + (full ? amount : shortBalance(amount))), make("div", "sub", when(e.time)));
     const row = make("div", "tx");
     row.append(icon, main, side);
     return row;

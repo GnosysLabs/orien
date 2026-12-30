@@ -125,6 +125,25 @@ export async function namesFor(addresses: string[]): Promise<Record<string, Wall
   }
 }
 
+/** A validator's own name and logo, as its page shows them. */
+export type ValidatorName = { name: string; picture: string | null }
+
+/** The validators people can stake behind, by the account that runs each. */
+export async function validatorNames(): Promise<Record<string, ValidatorName>> {
+  try {
+    const response = await fetch('/api/market/validators')
+    if (!response.ok) return {}
+    const data = await response.json()
+    const found: Record<string, ValidatorName> = {}
+    for (const { account, profile } of data.validators ?? []) {
+      if (profile?.name) found[account] = { name: profile.name, picture: profile.picture ?? null }
+    }
+    return found
+  } catch {
+    return {}
+  }
+}
+
 /** "a3f9c2…8b41". */
 export const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`
 

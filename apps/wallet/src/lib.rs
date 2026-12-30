@@ -611,6 +611,10 @@ struct Overview {
     /// or on its way back, as people read it, when it has any. Not part of
     /// the balance.
     staked: Option<String>,
+    /// The same in units, 0 when it has none. `None` when no validator showed
+    /// the account.
+    #[serde(skip)]
+    staked_units: Option<u128>,
 }
 
 /// Which wallet the app uses, kept in `settings.json`.
@@ -906,6 +910,7 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
         epoch: client.epoch(),
         staking,
         staked: staked.map(|held| money::show(held.min(i128::MAX as u128) as i128)),
+        staked_units: status.proven.as_ref().map(|_| staked.unwrap_or(0)),
     };
     Ok((view, client, address))
 }
@@ -1681,7 +1686,7 @@ async fn overview_now(app: AppHandle) -> Result<Overview, String> {
             {
                 activity::repair(&dir, &view.address, all);
             }
-            activity::observe(&dir, &view.address, balance);
+            activity::observe(&dir, &view.address, balance, view.staked_units, &fees);
         }
         *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = view.units;
         #[cfg(desktop)]
@@ -2069,7 +2074,8 @@ struct ActivityView {
     counterparty: Option<String>,
     time: u64,
     /// "staked", "unstake" or "commission" for a staking order, "sell" or
-    /// "sold" for a trade on the Exchange.
+    /// "sold" for a trade on the Exchange, "staked-elsewhere" or
+    /// "staking-elsewhere" for staking on another device.
     note: Option<String>,
 }
 

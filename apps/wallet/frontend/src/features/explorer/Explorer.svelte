@@ -11,6 +11,7 @@
   import type { Snapshot } from '../../services/wallet.ts';
   import { loadPage, shortAddress, searchTarget, type Target, type ExplorerRead,
     type CheckpointInfo, type AddressInfo, type Overview, type Top } from '../../services/explorer.ts';
+  import type { Directory } from '../../services/staking.ts';
   import { ExplorerNames } from './names.ts';
   import WalletFace, { setPictureLoader } from './WalletFace.svelte';
   import Dashboard from './Dashboard.svelte';
@@ -18,7 +19,8 @@
   import Loading from '../../components/Loading.svelte';
   import './explorer.css';
 
-  let { menu, banner, read, picture, contacts, exit, sendTo }: {
+  let { menu, banner, read, validators, picture, contacts, exit, sendTo }: {
+    validators?: () => Promise<Directory>;
     picture: (file: string) => Promise<string>;
     sendTo?: (address: string) => void;
     menu: Snippet; banner?: Snippet<[boolean?]>; read?: ExplorerRead;
@@ -27,7 +29,7 @@
   const { t } = display();
   const unavailable: ExplorerRead = async () => { throw 'unavailable'; };
   setPictureLoader(file => picture(file));
-  const wallets = new ExplorerNames(query => (read ?? unavailable)(query));
+  const wallets = new ExplorerNames(query => (read ?? unavailable)(query), () => validators?.());
   let overview = $state.raw<Overview>();
   let top = $state.raw<Top>();
   let target = $state.raw<Target>();

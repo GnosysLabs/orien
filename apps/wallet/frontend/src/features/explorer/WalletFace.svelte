@@ -21,6 +21,8 @@
 
 {#if name?.kind === 'network'}
   <Avatar name={name.owner} file={name.picture} {load} {size}/>
+{:else if name?.kind === 'validator'}
+  <Avatar name={name.text} file={name.picture} {load} {size} look={null}/>
 {:else if name?.kind === 'official'}
   <Avatar name={name.text} kind="room" {size}/>
 {:else}

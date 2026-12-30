@@ -368,10 +368,7 @@
   "Lock ORN": "ORN लॉक करें",
   "Lock with Touch ID": "Touch ID से लॉक करें",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Solana पर लॉक हो गया। अब आपका खरीद ऑर्डर ऑर्डर बुक में जोड़ा जा रहा है। कुछ और सेकंड के लिए इस पृष्ठ को खुला रखें।",
-  "Locked payment": "लॉक किया गया भुगतान",
   "Locked payment from": "लॉक किया गया भुगतान, प्रेषक",
-  "Locked payment received": "लॉक किया गया भुगतान प्राप्त हुआ",
-  "Locked payment returned": "लॉक किया गया भुगतान वापस आया",
   "Locking ORN": "ORN लॉक हो रहे हैं",
   "Locking your ORN": "आपके ORN लॉक हो रहे हैं",
   "Locking your ORN for the buyer.": "खरीदार के लिए आपके ORN लॉक किए जा रहे हैं।",
@@ -475,7 +472,6 @@
   "Not answering": "उत्तर नहीं दे रहा",
   "Vote suspended": "वोट निलंबित",
   "Not available": "उपलब्ध नहीं",
-  "Not in the network's history": "नेटवर्क के इतिहास में नहीं है",
   "Not now": "अभी नहीं",
   "Not recorded": "दर्ज नहीं",
   "Not linked yet": "अभी लिंक नहीं",
@@ -707,7 +703,6 @@
   "Sent": "भेजा गया",
   "Sent a GIF": "एक GIF भेजा",
   "Sent a picture": "एक तस्वीर भेजी",
-  "Sent from another app": "किसी अन्य ऐप से भेजा गया",
   "Sent. Linking, usually within a minute.": "भेज दिया गया। लिंक करने हो रहा है, आमतौर पर एक मिनट के भीतर।",
   "Set password": "पासवर्ड सेट करें",
   "Set the": "सेट करें",
@@ -1063,7 +1058,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "आपका बिक्री ऑर्डर बुक पर लाइव है। जब कोई इसे खरीदेगा, तो आपका वॉलेट अपने आप स्वैप चला देगा।",
   "Your share": "आपका हिस्सा",
   "Your share of each hour's new ORN": "हर घंटे के नए ORN में आपका हिस्सा",
-  "Your share of the hour's fees": "इस घंटे के शुल्क में आपका हिस्सा",
   "Your share of the hour's new ORN": "इस घंटे के नए ORN में आपका हिस्सा",
   "Your speed": "आपकी गति",
   "Your swaps": "आपके स्वैप",
@@ -1791,14 +1785,6 @@
       "{0} मिले"
     ],
     [
-      "^Locked payment from (.+)$",
-      "{0} से लॉक किया गया भुगतान"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "{0} को लॉक किया गया भुगतान"
-    ],
-    [
       "^From (.+)$",
       "{0} से"
     ],
@@ -1811,12 +1797,24 @@
       "{0} मिनट पहले · {1} भुगतान · {3} में से {2} सहमत"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} मिनट पहले · {1} लेनदेन · {3} में से {2} सहमत"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} घंटे पहले · {1} भुगतान · {3} में से {2} सहमत"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} घंटे पहले · {1} लेनदेन · {3} में से {2} सहमत"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} दिन पहले · {1} भुगतान · {3} में से {2} सहमत"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} दिन पहले · {1} लेनदेन · {3} में से {2} सहमत"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1833,20 @@
       "अभी-अभी · {0} भुगतान · {2} में से {1} सहमत"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "अभी-अभी · {0} लेनदेन · {2} में से {1} सहमत"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "अभी-अभी · {1} में से {0} सहमत"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} भुगतान"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} लेनदेन"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1967,6 @@
     [
       "^Sent to (.+)$",
       "{0} को भेजा गया"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "{0} से लॉक किया गया भुगतान प्राप्त हुआ"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3320,7 @@
       "title": "गतिविधि और सूचनाएं",
       "steps": [
         "होम पर, गतिविधि के बगल में <b>सभी देखें</b> पर क्लिक करें।",
-        "<b>भुगतान</b> दिखाता है कि आपने क्या भेजा और प्राप्त किया; <b>पुरस्कार</b> माइनिंग पुरस्कार और वैलिडेटर शुल्क दिखाता है।",
+        "<b>भुगतान</b> दिखाता है कि आपने क्या भेजा और प्राप्त किया; <b>पुरस्कार</b> माइनिंग, स्टेकिंग और वैलिडेटर पुरस्कार दिखाता है।",
         "सेटिंग्स के <b>सूचनाएं</b> में चुनें कि आपको किन चीज़ों के बारे में सूचित किया जाए।"
       ]
     },
@@ -4257,5 +4259,21 @@
   "Optional": "वैकल्पिक",
   "For information": "जानकारी के लिए",
   "Picture": "तस्वीर",
-  "Until you add one, your profile's name shows.": "जब तक आप नाम नहीं जोड़ते, आपकी प्रोफ़ाइल का नाम दिखता है।"
+  "Until you add one, your profile's name shows.": "जब तक आप नाम नहीं जोड़ते, आपकी प्रोफ़ाइल का नाम दिखता है।",
+  "What your validator earned this hour": "इस घंटे आपके वैलिडेटर की कमाई",
+  "On another device": "किसी दूसरे डिवाइस पर",
+  "Staking change": "स्टेकिंग में बदलाव",
+  "Sent or staked": "भेजा या स्टेक किया गया",
+  "No details recorded": "कोई विवरण दर्ज नहीं",
+  "Red envelope sent": "लाल लिफ़ाफ़ा भेजा",
+  "From a red envelope": "लाल लिफ़ाफ़े से",
+  "Lucky wheel prize": "लकी व्हील इनाम",
+  "Referral reward": "रेफ़रल पुरस्कार",
+  "Rays shop purchase": "Rays दुकान से ख़रीद",
+  "From the Rays shop": "Rays दुकान से मिला",
+  "Orien adoption or food": "Orien गोद लेना या खाना",
+  "Orien refund": "Orien रिफ़ंड",
+  "Wallet verification": "वॉलेट सत्यापन",
+  "transactions sent": "भेजे गए लेनदेन",
+  "Transactions": "लेनदेन"
 }

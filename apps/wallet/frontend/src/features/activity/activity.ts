@@ -1,5 +1,6 @@
 import type { Label } from '../../labels.ts';
 import type { Messenger } from '../../services/messages.ts';
+import { ownPayment } from '../../services/explorer.ts';
 import type { Known } from '../../services/lookalike.ts';
 import type { ActivityEntry, Snapshot, Unit } from '../../services/wallet.ts';
 
@@ -62,21 +63,26 @@ export function describe(entry: ActivityEntry): Description {
       case 'sell': return { title: 'Sell order', subtitle: 'Exchange' };
       case 'sold': return { title: 'Sold ORN', subtitle: 'Exchange' };
       case 'buy': return { title: 'Buy order', subtitle: 'Exchange' };
-      default: return { title: 'Sent', subtitle: entry.counterparty || entry.kind === 'payment'
-        ? 'Payment' : 'Sent from another app', party: 'to' };
+      case 'staked-elsewhere': return { title: 'Staked', subtitle: 'On another device' };
+      case 'staking-elsewhere': return { title: 'Staking change', subtitle: 'On another device' };
+      default:
+        // The balance fell and the network's history has no payment for it:
+        // nearly always staking, which history leaves out.
+        if (!entry.counterparty && entry.kind !== 'payment') return { title: 'Sent or staked', subtitle: 'On another device' };
+        return { title: ownPayment('sent', entry.counterparty) ?? 'Sent', subtitle: 'Payment', party: 'to' };
     }
   }
   if (entry.note === 'exchange') return { title: 'Received', subtitle: 'Exchange' };
   switch (entry.kind) {
-    case 'payment': return { title: 'Received', subtitle: 'Payment', party: 'from' };
+    case 'payment': return { title: ownPayment('received', entry.counterparty) ?? 'Received', subtitle: 'Payment', party: 'from' };
     case 'claim': return { title: 'Bought ORN', subtitle: 'Exchange' };
     case 'refund': return { title: 'Returned from sell order', subtitle: 'Exchange' };
     case 'fees': return entry.counterparty
       ? { title: 'Staking reward', subtitle: 'From a validator', party: 'from' }
-      : { title: 'Validator fees', subtitle: "Your share of the hour's fees" };
+      : { title: 'Validator reward', subtitle: 'What your validator earned this hour' };
     case 'mining': return { title: 'Mining reward', subtitle: "Your share of the hour's new ORN" };
-    case 'unstaked': return { title: 'Unstaked', subtitle: 'Back from staking' };
-    default: return { title: 'Received', subtitle: "Not in the network's history", party: 'from' };
+    case 'unstaked': return { title: 'Stake returned', subtitle: 'Back from staking' };
+    default: return { title: 'Received', subtitle: 'No details recorded', party: 'from' };
   }
 }
 
