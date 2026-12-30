@@ -8741,6 +8741,27 @@
   }
 
   let view = null;          // the latest overview from the validators
+  // Counts every change of the open wallet, so an answer asked for before
+  // the change is never shown for the wallet open after it.
+  let walletTurn = 0;
+  // One read at a time. Asked again while one runs, it runs once more after
+  // it, so what changed in between (a payment, another wallet) is in the
+  // answer; all who ask share that one. Only the regular looks (easy) are
+  // content with the one that is running, when it is for the open wallet.
+  function oneAtATime(read) {
+    let running = null, again = null, turn = 0;
+    const begin = () => {
+      turn = walletTurn;
+      const run = running = read(turn).finally(() => { if (running === run) running = null; });
+      return run;
+    };
+    return (easy) => {
+      if (again) return again;
+      if (!running) return begin();
+      if (easy === true && turn === walletTurn) return running;
+      return again = running.catch(() => {}).then(() => { again = null; return begin(); });
+    };
+  }
   let pending = null;       // { to, amount } while sending
   let sending = false, passwordAsked = false;
 
@@ -10554,9 +10575,11 @@
     width(low);
   }
   window.addEventListener("resize", fitBalance);
-  async function refresh() {
+  const refresh = oneAtATime(async (turn) => {
     try {
-      view = await invoke("overview_now");
+      const answer = await invoke("overview_now");
+      if (turn !== walletTurn) return;
+      view = answer;
       syncWalletConnect();
       paintBalance();
       refreshVisibleDevnet();
@@ -10578,10 +10601,11 @@
       if (!$("send").hidden) validate();
       await loadActivity();
     } catch (error) {
+      if (turn !== walletTurn) return;
       setStatus("bad", "Offline");
       if (!$("home").hidden) problem("home-problem", error);
     }
-  }
+  });
 
   // On Macs and iPhones a wallet with no lock at all, such as one made
   // before Touch ID and Face ID came to the app, gets one: once, quietly.
@@ -10609,7 +10633,7 @@
       mineResumeAsked = true;
       invoke("mine_resume").then((did) => { if (did) mineButton(true); }).catch(() => {});
     }
-    await refresh();
+    await refresh(true);
     if (waiting) { fitBalance(); covered(false); }
   }
 
@@ -10705,7 +10729,9 @@
   function walletOpened() {
     window.OrienV1?.closePortfolio?.();
     adding = null;
+    walletTurn++;
     view = null;
+    entries = [];
     syncWalletConnect();
     lastBalance = null;
     shownOffers = "";
@@ -15209,8 +15235,12 @@
     box.paintedAs = html;
     return true;
   }
-  async function loadActivity() {
-    try { entries = await invoke("activity"); } catch { return; }
+  const loadActivity = oneAtATime(async (turn) => {
+    try {
+      const answer = await invoke("activity");
+      if (turn !== walletTurn) return;
+      entries = answer;
+    } catch { return; }
     noticeIncoming();
     renderRecent();
     // Names and pictures of the people paid and paying, once known.
@@ -15230,7 +15260,7 @@
     }
     $("view-all").hidden = entries.length === 0;
     if (!$("activity").hidden) renderAll();
-  }
+  });
   // On computers, money that arrives while the app is open is announced
   // the way other apps announce things: "You received 25 ORN". Mining
   // and staking rewards have their own switches in Settings. iPhones are
@@ -15709,9 +15739,9 @@
 
   setInterval(() => {
     renderSwapAlert();
-    if (!$("home").hidden || !$("activity").hidden) refresh();
+    if (!$("home").hidden || !$("activity").hidden) refresh(true);
     // Elsewhere in the app, still listen for money arriving.
-    else if (!phone && view) loadActivity();
+    else if (!phone && view) loadActivity(true);
   }, 15000);
 
   // ---- Swaps ----
