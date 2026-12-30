@@ -942,6 +942,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().as_slice(), &[10]);
+    *signing.gone.lock().unwrap() = false;
     assert_eq!(only(&dir).lock_until, 13);
     assert_eq!(view(&only(&dir)).parts[0].state.as_deref(), Some("sent"));
     // The report went through but its answer was lost: the Market has it
@@ -960,7 +961,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     let before = chain.sent();
     *signing.claimed.lock().unwrap() = Some([0x44; 32]);
     *approving.claimed.lock().unwrap() = Some([0x44; 32]);
-    approving.locks.lock().unwrap().push(9);
+    approving.locks.lock().unwrap().push(10);
     step_all(&env, &approving, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!((chain.sent(), only(&dir).problem.clone()), (before, None));
     // Two minutes on, still not paid: the seller claims it itself, which
