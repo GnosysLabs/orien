@@ -28809,6 +28809,9 @@
   }
   // A raise on its way, as one sentence, so it reads whole in any language.
   const skRaise = (raise) => esc(`Its commission rises to ${raise.percent}% ${skWhen(raise.hours)}`);
+  // One set since the last checkpoint is only on Orien Network's list. An epoch is an hour. (As raiseOf in frontend staking.ts.)
+  const skRaiseOf = (v) => skNet(v.account)?.raise
+    || (v.raise ? { percent: v.raise.percent, hours: Math.max(1, v.raise.from_epoch - sk.dir.epoch) } : null);
   // Stake made this hour counts at once, and earns from the next checkpoint.
   const skFresh = (b) => b.fresh ? `<ul class="sk-why"><li class="ok">${SK_CLOCK}<div>${esc(skBrief(b.fresh))} ORN of this starts earning next hour.</div></li></ul>` : "";
   function skPaint() {
@@ -28868,9 +28871,10 @@
     const candidates = (sk.dir?.validators || [])
       .filter(v => v.account !== view?.address && v.account !== operator && !skBehind(v.account))
       .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-    // Full validators stay in the main list, after the ones with room.
-    const onlyFull = (v) => { const failing = skFailing(v); return failing.length > 0 && failing.every((c) => c.id === "room"); };
-    const shown = candidates.filter(v => v.stakeable || onlyFull(v));
+    // Full validators and ones whose commission is about to rise stay in the
+    // main list, after the ones open to stakes.
+    const onlyPaused = (v) => { const failing = skFailing(v); return failing.length > 0 && failing.every((c) => c.id === "room" || c.id === "steady"); };
+    const shown = candidates.filter(v => v.stakeable || onlyPaused(v));
     const open = shown.filter(v => v.stakeable && skRoom(v.account) !== 0n);
     const unavailable = candidates.filter(v => !shown.includes(v));
     toggle.hidden = !unavailable.length;
@@ -28898,7 +28902,9 @@
     const failing = skFailing(v);
     const rated = skRateSet(v.account);
     const evidence = skHealth(v);
+    const raise = skRaiseOf(v);
     const why = failing.map((c) => {
+      if (c.id === "steady" && raise) return `<li>${SK_BAD}<div>${skRaise(raise)}</div></li>`;
       const line = skCheckLine(c, v, rated);
       return `<li${line.waiting ? ' class="wait"' : ""}>${line.waiting ? SK_CLOCK : SK_BAD}<div>${line.text || esc(c.says)}</div></li>`;
     });

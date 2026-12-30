@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { describe, includesAddress, displayedAmount, filters, filtersFor, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
-import { stakingGroups } from '../src/services/staking.ts';
+import { raiseOf, stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
 import { samplePayments } from '../src/preview/payments.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
@@ -75,6 +75,18 @@ test('staking keeps held and owned validators out of the unavailable group', asy
   // Full and failing another check: still unavailable.
   full.checks.find(c => c.id === 'reachable')!.ok = false;
   assert.deepEqual(stakingGroups(now, now.address, validators).unavailable, [full.account]);
+});
+
+test('a validator whose commission is about to rise stays in the main list, last, and says when', async () => {
+  const dir = await sampleStakes().validators();
+  const rising = dir.validators.find(v => v.raise)!;
+  assert.equal(rising.stakeable, false);
+  const { accounts } = stakingGroups(undefined, 'me', dir.validators);
+  assert.ok(accounts.indexOf(rising.account) > accounts.indexOf(dir.validators[1]!.account));
+  assert.deepEqual(raiseOf(null, rising, dir), { percent: '20', epoch: 956, hours: 144 });
+  assert.equal(raiseOf(null, dir.validators[0], dir), null);
+  rising.checks.find(c => c.id === 'sync' || c.id === 'reachable')!.ok = false;
+  assert.ok(stakingGroups(undefined, 'me', dir.validators).unavailable.includes(rising.account));
 });
 
 test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {
