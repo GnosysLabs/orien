@@ -14292,6 +14292,8 @@
     quoted = null; $("fee-line").textContent = ""; $("amount").style.color = "";
     $("r-bio").checked = false; passwordAsked = false; $("send-problem").hidden = true;
     validate(); show("send"); showRecent(); if (!phone) $("to").focus();
+    // A fresh look at the account, which the payment then goes on from.
+    refresh();
     // Members saved as contacts, with their wallets, to find by name.
     loadBlocked();
     loadMembers().then(() => Promise.all(members.map((m) => fetchMember(m.id))));
