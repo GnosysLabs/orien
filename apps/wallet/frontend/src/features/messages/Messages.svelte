@@ -6,7 +6,7 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
+  import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, trimThread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
   import { Asking } from './asking.ts';
@@ -463,6 +463,7 @@
         page = { ...page, messages: page.messages.map(m => updates.get(m.id) ?? m) };
       }
       page = mergeThread(page, next, older);
+      if (!older && (key === 'room' || chat.kind === 'group') && conversation?.atNewest()) page = trimThread(page);
       if (key === 'room' && botWait && page.messages.some(m => m.author?.bot && m.reply_to?.id === botWait)) botWait = undefined;
       cache.set(key, page);
       // Far back in the chat, a read says nothing of what's landing at its end.

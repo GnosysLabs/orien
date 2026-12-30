@@ -578,6 +578,12 @@
     else waiting = false;
   }
 
+  // Left open, a chat grows with every message that comes in. While the reader
+  // is at the newest, rows far above are let go; scrolling up draws them again.
+  $effect(() => {
+    if (pinned && entries.length > 200) firstId = entries.at(-100)!.id;
+  });
+
   $effect(() => {
     if (waiting && !loading) {
       waiting = false;
