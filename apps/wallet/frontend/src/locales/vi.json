@@ -2564,7 +2564,7 @@
   "Keep Orien Wallet open until the {0} SOL arrives.": "Hãy để Orien Wallet mở cho đến khi {0} SOL đến.",
   "Your {0} ORN is locked for the buyer. The SOL usually comes within a minute. If the sale can't finish, your ORN comes back by itself, within about 3 hours.": "{0} ORN của bạn đã được khóa cho người mua. SOL thường đến trong vòng một phút. Nếu giao dịch bán không hoàn tất được, ORN của bạn sẽ tự quay lại trong khoảng 3 giờ.",
   "Your wallet can't send your {0} ORN until you approve this sale.": "Ví của bạn không thể gửi {0} ORN cho đến khi bạn chấp thuận lần bán này.",
-  "It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.": "Ví sẽ tự gửi {0} ORN của bạn, thường trong khoảng một phút, đôi khi đến 10 phút.",
+  "It sends your {0} ORN by itself, usually in about a minute.": "Ví sẽ tự gửi {0} ORN của bạn, thường trong khoảng một phút.",
   "If it can't send by about {0}, the sale stops and you keep your ORN.": "Nếu đến khoảng {0} mà ví vẫn chưa gửi được, việc bán sẽ dừng và bạn giữ lại ORN của mình.",
   "{0} of {1} ORN received": "Đã nhận {0} trên {1} ORN",
   "{0} ORN waiting": "{0} ORN đang chờ",

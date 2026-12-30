@@ -2564,7 +2564,7 @@
   "Keep Orien Wallet open until the {0} SOL arrives.": "Gardez Orien Wallet ouvert jusqu’à l’arrivée des {0} SOL.",
   "Your {0} ORN is locked for the buyer. The SOL usually comes within a minute. If the sale can't finish, your ORN comes back by itself, within about 3 hours.": "Vos {0} ORN sont verrouillés pour l’acheteur. Les SOL arrivent en général en moins d’une minute. Si la vente ne peut pas se terminer, vos ORN reviennent tout seuls, en 3 heures environ au plus.",
   "Your wallet can't send your {0} ORN until you approve this sale.": "Votre portefeuille ne peut pas envoyer vos {0} ORN tant que vous n’avez pas approuvé cette vente.",
-  "It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.": "Il envoie vos {0} ORN tout seul, en général en une minute environ, parfois jusqu’à 10.",
+  "It sends your {0} ORN by itself, usually in about a minute.": "Il envoie vos {0} ORN tout seul, en général en une minute environ.",
   "If it can't send by about {0}, the sale stops and you keep your ORN.": "S’il ne peut pas les envoyer d’ici {0} environ, la vente s’arrête et vous gardez vos ORN.",
   "{0} of {1} ORN received": "{0} sur {1} ORN reçus",
   "{0} ORN waiting": "{0} ORN en attente",

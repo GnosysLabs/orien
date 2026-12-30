@@ -2763,6 +2763,50 @@ fn a_locked_payment_is_claimed_across_the_network() {
     assert_eq!((claimed.waiting, claimed.secret), (None, Some(secret)));
 }
 
+/// A seller's wallet signs a lock three epochs on at any time of the epoch,
+/// one more than the least: signed as an epoch closes, it is final by itself
+/// in that epoch or the next, and proven to end when it said.
+#[test]
+fn a_lock_signed_as_an_epoch_closes_is_taken() {
+    use orien_ledger::lock_hash;
+    let net = TestNet::with_epochs("lock-at-the-close", 4);
+    let client = net.client();
+    let alice = net.address("alice");
+    let newcomer = Wallet::create(&net.dir.join("newcomer.wallet")).unwrap().address();
+    let mut sender = net.wallet("alice");
+    sender.accept_fee(net.genesis.fee);
+    client.follow();
+    let mut crossed = 0;
+    for i in 0..900u32 {
+        // One after another without a pause near an epoch's end, so some are
+        // signed right as it closes and final only in the next.
+        client.follow();
+        while now().saturating_sub(client.head().time) < 3 {
+            thread::sleep(Duration::from_millis(50));
+            client.follow();
+        }
+        let signed_in = client.epoch();
+        let mut secret = [7; 32];
+        secret[..4].copy_from_slice(&i.to_le_bytes());
+        let (hash, until) = (lock_hash(&secret), signed_in + 3);
+        let status = client.account(&alice, sender.next_seq());
+        let lock = sender.sign(Kind::Lock { hash, until }, status.seq, newcomer, 1, status.signer.as_ref(), &net.network).unwrap();
+        let done = client.pay(&lock, Duration::from_secs(30));
+        assert!(done.is_ok(), "lock {i}, signed in epoch {signed_in}: {}", done.err().map(|e| format!("{e:?}")).unwrap_or_default());
+        sender.confirm(status.seq).unwrap();
+        client.follow();
+        if client.epoch() > signed_in {
+            crossed += 1;
+            // Proven once the validators have moved on.
+            wait_until("the lock is proven", || client.proven_lock(&alice, lock.order.seq).is_some_and(|proven| proven.made.is_some_and(|e| (e.to, e.amount, e.hash, e.until) == (newcomer, 1, hash, until))));
+        }
+        if crossed == 3 {
+            break;
+        }
+    }
+    assert_eq!(crossed, 3, "no lock was signed as an epoch closed");
+}
+
 /// Once claims are open (from the start on a test network), anyone holding
 /// the secret claims for the payee: here Carol, for a newcomer whose wallet
 /// never signs anything. The coins reach the newcomer, and only them.

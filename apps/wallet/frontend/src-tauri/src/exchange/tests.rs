@@ -400,20 +400,15 @@ struct FakeOrien {
     gone: Mutex<bool>,
     /// A lock this wallet signed that isn't final yet.
     pending: Mutex<Option<(u64, [u8; 32])>>,
-    /// How far into its epoch Orien is.
-    into: Mutex<Option<u64>>,
 }
 
 impl FakeOrien {
     fn new(signs: bool) -> FakeOrien {
-        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None), into: Mutex::new(None) }
+        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None) }
     }
 }
 
 impl Orien for FakeOrien {
-    fn seconds_into_epoch(&self) -> Option<u64> {
-        *self.into.lock().unwrap()
-    }
     fn network(&self) -> String {
         "test".into()
     }
@@ -937,15 +932,9 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     assert_eq!((told[0].orn.as_str(), told[0].sol.as_str()), ("2.5", "0.05"));
     assert!(approving.locks.lock().unwrap().is_empty());
 
-    // Approved, but Orien's epoch is about to close: not signed now (it
-    // would reach Orien in the next epoch), a few minutes later instead.
+    // Approved: locks at the very next step, whatever the time of the epoch,
+    // once, three epochs on (one more than Orien's least), and reports it.
     let signing = FakeOrien::new(true);
-    *signing.into.lock().unwrap() = Some(3_300);
-    step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
-    assert!(signing.locks.lock().unwrap().is_empty());
-    assert_eq!(only(&dir).problem, None);
-    // Then: locks once, three epochs on (one more than Orien's least), and reports it.
-    *signing.into.lock().unwrap() = Some(60);
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
     assert_eq!(signing.locks.lock().unwrap().len(), 1);

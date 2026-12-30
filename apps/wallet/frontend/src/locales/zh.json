@@ -2564,7 +2564,7 @@
   "Keep Orien Wallet open until the {0} SOL arrives.": "在 {0} SOL 到账前，请保持 Orien Wallet 打开。",
   "Your {0} ORN is locked for the buyer. The SOL usually comes within a minute. If the sale can't finish, your ORN comes back by itself, within about 3 hours.": "你的 {0} ORN 已为买家锁定。SOL 通常一分钟内到账。如果交易无法完成，你的 ORN 会在约 3 小时内自动退回。",
   "Your wallet can't send your {0} ORN until you approve this sale.": "你批准这笔出售后，钱包才能发送你的 {0} ORN。",
-  "It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.": "它会自动发送你的 {0} ORN，通常约 1 分钟，有时最多 10 分钟。",
+  "It sends your {0} ORN by itself, usually in about a minute.": "它会自动发送你的 {0} ORN，通常约 1 分钟。",
   "If it can't send by about {0}, the sale stops and you keep your ORN.": "如果到 {0} 左右还无法发送，出售就会停止，ORN 仍归你。",
   "{0} of {1} ORN received": "已收到 {0} / {1} ORN",
   "{0} ORN waiting": "{0} ORN 等待中",

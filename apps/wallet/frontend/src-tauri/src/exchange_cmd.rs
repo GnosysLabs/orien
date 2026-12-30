@@ -227,10 +227,6 @@ impl Orien for Ledger<'_> {
     fn epoch_seconds(&self) -> u64 {
         self.epoch_seconds
     }
-    fn seconds_into_epoch(&self) -> Option<u64> {
-        self.client.follow();
-        Some(exchange::now().saturating_sub(self.client.head().time) % self.epoch_seconds.max(1))
-    }
     fn next_seq(&self) -> anyhow::Result<u64> {
         let status = self.client.account(&self.me, 0);
         if status.views.iter().all(Option::is_none) {

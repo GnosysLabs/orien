@@ -2564,7 +2564,7 @@
   "Keep Orien Wallet open until the {0} SOL arrives.": "Biarkan Orien Wallet terbuka sampai {0} SOL masuk.",
   "Your {0} ORN is locked for the buyer. The SOL usually comes within a minute. If the sale can't finish, your ORN comes back by itself, within about 3 hours.": "{0} ORN Anda dikunci untuk pembeli. SOL biasanya masuk dalam satu menit. Jika penjualan tidak bisa selesai, ORN Anda kembali dengan sendirinya, dalam sekitar 3 jam.",
   "Your wallet can't send your {0} ORN until you approve this sale.": "Dompet Anda tidak bisa mengirim {0} ORN Anda sampai Anda menyetujui penjualan ini.",
-  "It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.": "Dompet mengirim {0} ORN Anda dengan sendirinya, biasanya sekitar satu menit, kadang sampai 10 menit.",
+  "It sends your {0} ORN by itself, usually in about a minute.": "Dompet mengirim {0} ORN Anda dengan sendirinya, biasanya sekitar satu menit.",
   "If it can't send by about {0}, the sale stops and you keep your ORN.": "Jika belum bisa mengirim sampai sekitar pukul {0}, penjualan berhenti dan ORN tetap milik Anda.",
   "{0} of {1} ORN received": "{0} dari {1} ORN diterima",
   "{0} ORN waiting": "{0} ORN menunggu",
