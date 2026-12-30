@@ -318,6 +318,10 @@ export function banner(image?: { width?: number; height?: number }) {
   const { width = 0, height = 0 } = image ?? {};
   return width >= 400 && height > 0 && width / height >= 1.3 ? width + ' / ' + height : undefined;
 }
+/** The shape a lone photo or GIF is drawn in, so no bars sit beside it. */
+export function shape(media: { width?: number; height?: number }) {
+  return media.width && media.height ? media.width / media.height : 4 / 3;
+}
 export function video(body: string) {
   return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i)?.[1];
 }

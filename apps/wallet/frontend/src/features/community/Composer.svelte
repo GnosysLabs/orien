@@ -212,7 +212,7 @@
   .poll { display: grid; justify-items: start; gap: 8px; margin: 8px 0 16px; font-size: 13px; }
   .poll .line { width: 100%; }
   .poll .action[aria-pressed=true] { background: var(--selected); color: var(--accent); }
-  .quoted { position: relative; }
+  .quoted { position: relative; --tall: 300px; }
   .quoted .icon { position: absolute; right: 3px; top: 3px; }
   /* iPhone: the tool glyphs line up with the text, and Post is a compact pill. */
   :global(.phone) .compose:not(.reply) { padding-block: 14px 10px; }
