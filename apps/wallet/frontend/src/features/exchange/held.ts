@@ -100,7 +100,7 @@ export function saleLines(order: Order, now: number): Line[] {
   return [
     ...order.needsApproval ? [line("Your wallet can't send your {0} ORN until you approve this sale.", orn)]
       : [line('Keep Orien Wallet open until the {0} SOL arrives.', { sol: order.sol }),
-        line('It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.', orn)],
+        line('It sends your {0} ORN by itself, usually in about a minute.', orn)],
     ...part && now < part.sendBy ? [line("If it can't send by about {0}, the sale stops and you keep your ORN.", { at: part.sendBy })] : [],
   ];
 }

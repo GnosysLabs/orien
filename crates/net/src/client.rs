@@ -130,7 +130,7 @@ use std::io;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Mutex, RwLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -356,6 +356,54 @@ const SKIP_FOR: Duration = Duration::from_secs(20);
 
 fn hung_up() -> std::sync::MutexGuard<'static, HashMap<String, std::time::Instant>> {
     HUNG_UP.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Validators that let a question run into its whole time limit, and how many
+/// questions are out to each, shared by all clients in this process. One that
+/// takes the call and never answers cost the full limit at every one of the
+/// seven or eight steps of a payment. So once it has, it is still asked, but
+/// not waited for while the others hold a quorum (`ask_all`), until the moment
+/// it answers one.
+static SILENT: std::sync::OnceLock<Mutex<HashMap<String, usize>>> = std::sync::OnceLock::new();
+/// The most questions out to a silent validator at once.
+const MAX_UNANSWERED: usize = 8;
+
+fn silent() -> std::sync::MutexGuard<'static, HashMap<String, usize>> {
+    SILENT.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Notes how a question to `address` ended.
+fn heard<T>(address: &str, result: &io::Result<T>) {
+    match result {
+        Ok(_) => {
+            silent().remove(address);
+        }
+        // Which of the two a time limit gives depends on the system.
+        Err(error) if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => {
+            silent().entry(address.to_string()).or_default();
+        }
+        _ => {}
+    }
+}
+
+/// Asks a silent validator without holding anyone up: whatever it answers
+/// goes to `answers`, if they are still looked at, and it counts as silent no
+/// longer. False, with nothing asked, when enough questions are out to it.
+fn ask_aside(address: String, request: Request, timeout: Duration, index: usize, answers: mpsc::Sender<(usize, io::Result<Response>)>) -> bool {
+    match silent().get_mut(&address) {
+        Some(out) if *out >= MAX_UNANSWERED => return false,
+        Some(out) => *out += 1,
+        None => {}
+    }
+    thread::spawn(move || {
+        let answer = ask_afresh(&address, &request, timeout, 0).map(|(response, _)| response);
+        if let Some(out) = silent().get_mut(&address) {
+            *out = out.saturating_sub(1);
+        }
+        heard(&address, &answer);
+        let _ = answers.send((index, answer));
+    });
+    true
 }
 
 /// How far a client has followed the network: the current epoch, and what
@@ -848,7 +896,7 @@ impl Client {
     /// The account as the latest checkpoint left it, with proof. In the
     /// first epoch that is what the genesis file says.
     pub fn proven(&self, id: &AccountId) -> Option<Account> {
-        self.proven_by(&self.endpoints(), id)
+        self.proven_by(|request| self.ask_all(request), id)
     }
 
     /// `proven`, asking only the validators this client has a connection
@@ -857,13 +905,13 @@ impl Client {
     /// validator then. `None` also when none of these shows it.
     pub fn proven_nearby(&self, id: &AccountId) -> Option<Account> {
         let open: Vec<String> = self.idle.lock().unwrap().keys().cloned().collect();
-        self.proven_by(&open, id)
+        self.proven_by(|request| self.ask(&open, request), id)
     }
 
-    fn proven_by(&self, addresses: &[String], id: &AccountId) -> Option<Account> {
+    fn proven_by(&self, ask: impl Fn(&Request) -> Vec<io::Result<Response>>, id: &AccountId) -> Option<Account> {
         let head = self.head();
         let Some(root) = head.state else { return self.genesis_state.account(id).cloned() };
-        self.ask(addresses, &Request::Proof(*id)).into_iter().find_map(|answer| match answer {
+        ask(&Request::Proof(*id)).into_iter().find_map(|answer| match answer {
             Ok(Response::Proof { account: Some((account, path)), .. })
                 if account_root(id, &account, &path) == Some(root) =>
             {
@@ -1036,7 +1084,7 @@ impl Client {
         let known = proven.is_some();
         let mut named = proven.and_then(|account| account.validator);
         for seq in from..from.saturating_add(MOST) {
-            let Some(certificate) = self.staking_certificate(account, seq) else { break };
+            let Some(certificate) = self.certificate(account, seq) else { break };
             if let Kind::Stake { validator, .. } = certificate.order.kind {
                 named = Some(validator);
             }
@@ -1432,6 +1480,7 @@ impl Client {
             return Err(io::Error::new(io::ErrorKind::ConnectionReset, "this validator has been hanging up"));
         }
         let result = ask_afresh(address, request, self.timeout, if known.is_some() { 0 } else { 5 });
+        heard(address, &result);
         match &result {
             Ok(_) if known.is_some() => {
                 hung_up().remove(address);
@@ -1460,9 +1509,56 @@ impl Client {
         }
     }
 
-    /// Sends the same request to every validator at once.
+    /// Sends the same request to every validator at once, and waits for all of
+    /// them, except those that didn't answer lately (`SILENT`): once the others
+    /// answered with more than two thirds of the stake, these soon count as
+    /// not answering, as they would when the time limit is up.
     fn ask_all(&self, request: &Request) -> Vec<io::Result<Response>> {
-        self.ask(&self.endpoints(), request)
+        let addresses = self.endpoints();
+        let (aside, asked): (Vec<usize>, Vec<usize>) = {
+            let silent = silent();
+            (0..addresses.len()).partition(|index| silent.contains_key(&addresses[*index]))
+        };
+        if aside.is_empty() {
+            return self.ask(&addresses, request);
+        }
+        let started = Instant::now();
+        let deadline = started + self.timeout;
+        let (sender, late) = mpsc::channel();
+        let unasked: Vec<usize> = aside
+            .into_iter()
+            .filter(|index| !ask_aside(addresses[*index].clone(), request.clone(), self.timeout, *index, sender.clone()))
+            .collect();
+        drop(sender);
+        let mut answers: Vec<io::Result<Response>> =
+            addresses.iter().map(|_| Err(io::Error::new(io::ErrorKind::TimedOut, "this validator hasn't been answering"))).collect();
+        let wait_for = |answers: &mut Vec<io::Result<Response>>, those: Vec<usize>| {
+            let there: Vec<String> = those.iter().map(|index| addresses[*index].clone()).collect();
+            for (index, answer) in those.into_iter().zip(self.ask(&there, request)) {
+                answers[index] = answer;
+            }
+        };
+        wait_for(&mut answers, asked);
+        let committee = self.committee();
+        let enough = |answers: &[io::Result<Response>]| {
+            let answered = answers.iter().enumerate().filter(|(_, answer)| answer.is_ok());
+            committee.has_quorum(answered.map(|(index, _)| committee.stake_of(index as u16)).sum())
+        };
+        // Without a quorum every answer counts: these are waited for too.
+        if !unasked.is_empty() && !enough(&answers) {
+            wait_for(&mut answers, unasked);
+        }
+        let mut until = deadline;
+        loop {
+            // With one, they get as long again as the others took, up to half
+            // a second: one that is back is heard here, as after this
+            // computer's own connection was gone.
+            if until == deadline && enough(&answers) {
+                until = deadline.min(Instant::now() + started.elapsed().min(Duration::from_millis(500)));
+            }
+            let Ok((index, answer)) = late.recv_timeout(until.saturating_duration_since(Instant::now())) else { return answers };
+            answers[index] = answer;
+        }
     }
 
     /// Sends the same request to the validators at `addresses` at once.
@@ -1610,19 +1706,12 @@ impl Client {
     }
 
     /// A certificate from the current epoch for this payment number.
+    ///
+    /// Tries one validator first (the common hit), then all the others at
+    /// once. A lookup is often a miss (a payment not made yet, the end of an
+    /// account's orders), and one round trip per validator to learn that took
+    /// many seconds. A single empty reply never ends the search.
     pub fn certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
-        self.find_certificate(id, seq, false)
-    }
-
-    /// When reading this hour's stake, the final lookup is usually a miss.
-    /// Try one validator first (the common hit), then overlap the remaining
-    /// reads instead of waiting one round trip per validator to learn that
-    /// there is no next order. A single empty reply never ends the search.
-    pub fn staking_certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
-        self.find_certificate(id, seq, true)
-    }
-
-    fn find_certificate(&self, id: &AccountId, seq: u64, overlap_misses: bool) -> Option<Certificate> {
         let request = Request::GetCertificate { account: *id, seq };
         let committee = self.committee();
         let verified = |answer| match answer {
@@ -1635,13 +1724,20 @@ impl Client {
             }
             _ => None,
         };
-        let mut indices = 0..self.validators();
+        // Those that didn't answer lately come last, and only when the others
+        // hold no quorum: one by one, each would cost its whole time limit.
+        let addresses = self.endpoints();
+        let (aside, mut order): (Vec<usize>, Vec<usize>) = {
+            let silent = silent();
+            (0..self.validators()).partition(|index| addresses.get(*index).is_some_and(|address| silent.contains_key(address)))
+        };
+        if !committee.has_quorum(order.iter().map(|index| committee.stake_of(*index as u16)).sum()) {
+            order.extend(aside);
+        }
+        let mut indices = order.into_iter();
         let first = verified(self.call(indices.next()?, &request));
         if first.is_some() {
             return first;
-        }
-        if !overlap_misses {
-            return indices.find_map(|index| verified(self.call(index, &request)));
         }
         thread::scope(|scope| {
             let request = &request;

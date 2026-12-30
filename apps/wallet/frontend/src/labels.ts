@@ -586,7 +586,7 @@ export const labels = [
   "Keep Orien Wallet open until the {0} SOL arrives.",
   "Your {0} ORN is locked for the buyer. The SOL usually comes within a minute. If the sale can't finish, your ORN comes back by itself, within about 3 hours.",
   "Your wallet can't send your {0} ORN until you approve this sale.",
-  "It sends your {0} ORN by itself, usually in about a minute, sometimes up to 10.",
+  "It sends your {0} ORN by itself, usually in about a minute.",
   "If it can't send by about {0}, the sale stops and you keep your ORN.",
   "{0} of {1} ORN received",
   "{0} ORN waiting",

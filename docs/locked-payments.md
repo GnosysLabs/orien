@@ -145,14 +145,15 @@ and an account's orders go strictly in order. So no other payment from that
 account can be made until the number is freed. Nothing has moved: the ORN
 are still in the account.
 
-Orien Wallet guards against this:
+Orien Wallet guards against this: it sets a book sale's lock to end 3 epochs
+on, one more than the least. So a lock signed in an epoch's last seconds is
+still good for all of the next one.
 
-- It sets a book sale's lock to end 3 epochs on, one more than the least.
-- It never signs a lock in an epoch's last 10 minutes.
-
-A lock is then refused only if it reaches the validators 1 h 10 min or more
-after it was signed (1 h 10 min to 2 h, depending on where in its epoch it was
-signed): a computer asleep, or a network stalled. If one is, the
+A lock is then refused only if it reaches the validators an hour or more
+after it was signed (1 h to 2 h, depending on where in its epoch it was
+signed): a computer asleep, or a network stalled. Up to 2.9.7 the wallet also
+signed none in an epoch's last 10 minutes, which made that 1 h 10 min and
+kept sellers waiting for up to 10 minutes. If one is refused, the
 wallet says so in plain words instead of retrying. The message names this
 section.
 

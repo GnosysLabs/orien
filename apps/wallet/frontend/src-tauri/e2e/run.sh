@@ -128,7 +128,7 @@ N=\$1; PORT=\$(( $MARKET_PORT + \$1 ))
 mkdir -p "$DIR/market-\$N.data"
 HOME="$DIR/home" "$MARKET" --db "$DIR/market-\$N.data/market.db" --listen 127.0.0.1:\$PORT --origin http://127.0.0.1:\$PORT \\
   --genesis "$GENESIS" --address "$CAROL" --support "" \\
-  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market-\$N.log" 2>&1 &
+  --book-program $BOOK_ID --solana-rpc "$SOL" --solana-fallback none --solana-relayer-key "$DIR/relayer.json" >>"$DIR/market-\$N.log" 2>&1 &
 echo \$! >"$DIR/market-\$N.pid"
 for _ in \$(seq 60); do
   curl -s "http://127.0.0.1:\$PORT/api/market/swaps" >/dev/null && exit 0
