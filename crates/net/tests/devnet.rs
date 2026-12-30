@@ -2807,6 +2807,56 @@ fn a_lock_signed_as_an_epoch_closes_is_taken() {
     assert_eq!(crossed, 3, "no lock was signed as an epoch closed");
 }
 
+/// A validator that takes every call and never answers one costs its time
+/// limit once, not at every step of every payment; and it is counted again
+/// from its first answer on.
+#[test]
+fn a_silent_validator_is_waited_for_only_once() {
+    use orien_ledger::lock_hash;
+    let mut net = TestNet::start("silent");
+    let alice = net.address("alice");
+    let bob = net.address("bob");
+    // Its address still takes connections; nothing is ever read from them.
+    net.stop(1);
+    let deaf = TcpListener::bind(&net.direct[1]).unwrap();
+    let client = net.client();
+    let pay = |kind: Kind| {
+        let mut sender = net.wallet("alice");
+        sender.accept_fee(net.genesis.fee);
+        let started = Instant::now();
+        let status = client.account(&alice, sender.next_seq());
+        assert!(status.spendable.is_some());
+        let signed = sender.sign(kind, status.seq, bob, 5, status.signer.as_ref(), &net.network).unwrap();
+        assert!(matches!(client.pay(&signed, Duration::from_secs(20)), Ok(Done::Receipt(_))));
+        sender.confirm(status.seq).unwrap();
+        assert_eq!(client.proven_lock(&alice, signed.order.seq).is_some(), matches!(signed.order.kind, Kind::Lock { .. }));
+        started.elapsed()
+    };
+    let until = client.epoch() + 3;
+    let first = pay(Kind::Lock { hash: lock_hash(&[1; 32]), until });
+    assert!(first >= Duration::from_secs(5), "it was waited for once: {first:?}");
+    assert!(first < Duration::from_secs(9), "it was waited for again: {first:?}");
+    for i in 2..5 {
+        let next = pay(Kind::Lock { hash: lock_hash(&[i; 32]), until });
+        assert!(next < Duration::from_secs(1), "payment {i} still waited for it: {next:?}");
+    }
+
+    // With one more gone the rest hold no quorum, so nothing is final, and
+    // the silent one is waited for again rather than given up on.
+    net.stop(2);
+    let started = Instant::now();
+    assert_eq!(client.account(&alice, 0).spendable, None);
+    assert!(started.elapsed() >= Duration::from_secs(4));
+    net.restart(2);
+
+    // Back, it is asked as before, and its first answer makes it count.
+    drop(deaf);
+    net.restart(1);
+    wait_until("the validator that was silent counts again", || client.info().iter().all(|info| info.is_ok()));
+    net.wait_until_level();
+    assert!(client.account(&alice, 0).views.iter().all(Option::is_some));
+}
+
 /// Once claims are open (from the start on a test network), anyone holding
 /// the secret claims for the payee: here Carol, for a newcomer whose wallet
 /// never signs anything. The coins reach the newcomer, and only them.

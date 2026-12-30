@@ -934,10 +934,14 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
 
     // Approved: locks at the very next step, whatever the time of the epoch,
     // once, three epochs on (one more than Orien's least), and reports it.
+    // Another sale took its number first (two sold at once): still the same
+    // step, at the next number.
     let signing = FakeOrien::new(true);
+    *signing.next.lock().unwrap() = 10;
+    *signing.gone.lock().unwrap() = true;
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::ReportingFill);
-    assert_eq!(signing.locks.lock().unwrap().len(), 1);
+    assert_eq!(signing.locks.lock().unwrap().as_slice(), &[10]);
     assert_eq!(only(&dir).lock_until, 13);
     assert_eq!(view(&only(&dir)).parts[0].state.as_deref(), Some("sent"));
     // The report went through but its answer was lost: the Market has it

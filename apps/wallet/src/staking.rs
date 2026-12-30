@@ -140,7 +140,7 @@ pub fn fresh(client: &Client, address: &AccountId, from: u64, until: Option<u64>
     let last = until.unwrap_or(u64::MAX).min(from.saturating_add(MOST_FRESH));
     for seq in from..last {
         let certificate = if until.is_none() {
-            client.staking_certificate(address, seq)
+            client.certificate(address, seq)
         } else {
             client.certificate(address, seq)
         };

@@ -2010,13 +2010,21 @@ fn step_some(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, whic
     let (known, _) = read_entries::<KeptOrder>(&file(env.dir))?;
     let ids: Vec<String> = known.into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file) && which(o)).map(|o| o.id).collect();
     for id in ids {
-        change(env.dir, |all| {
-            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished() && which(o)) else { return Ok(()) };
-            // A failed payment from the wallet stays shown until paying works.
-            let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
-            order.problem = step_one(env, orien, order).err().or(unpaid);
-            Ok(())
-        })?;
+        let step = || {
+            change(env.dir, |all| {
+                let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished() && which(o)) else { return Ok(false) };
+                // A failed payment from the wallet stays shown until paying works.
+                let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
+                let number = order.lock_from;
+                order.problem = step_one(env, orien, order).err().or(unpaid);
+                Ok(order.problem.is_none() && order.lock_from != number)
+            })
+        };
+        // Its number went to another payment (two sales started together):
+        // the new one is saved, so its ORN go now, not a round later.
+        if step()? {
+            step()?;
+        }
     }
     Ok(load(env.dir))
 }
