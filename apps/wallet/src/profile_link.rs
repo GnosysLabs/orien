@@ -83,7 +83,7 @@ pub async fn profile_link_confirm(
             &orn,
         )?;
         let signed = {
-            let _turn = crate::TURNS.lock().unwrap_or_else(|e| e.into_inner());
+            let _turn = crate::TURNS.take();
             if peek(&path)?.0.to_string() != orn {
                 return Err("The wallet changed.".into());
             }

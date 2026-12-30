@@ -860,6 +860,11 @@ fn submit_with(
         None => prompt,
     };
     check_request()?;
+    // Every validator is asked while the person approves, so that the read
+    // before signing needn't wait for the slowest again (`Client::brisk`).
+    let (asked, next) = (profile.client(), profile.next());
+    let address = profile.address;
+    std::thread::spawn(move || asked.account(&address, next));
     #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication

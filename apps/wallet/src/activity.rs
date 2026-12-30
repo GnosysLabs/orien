@@ -411,25 +411,30 @@ fn effect(entry: &Entry) -> i128 {
 /// (or from the start, the first time), up to `epoch`, the one under way.
 /// `unknown` lists the closed epochs it has not recorded yet. `fee_of` is
 /// the fee a payment of an amount paid, for what this account sent.
-/// `trades` asks the network and the Market about this wallet's trades, and
-/// says whether both answered; it is only called when it sent an order that
-/// may be one.
-pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, ask: &dyn Fn() -> (Trades, bool)) {
-    let mut trades = Trades::default();
-    let account = load(dir).0.remove(address).unwrap_or_default();
-    let mut asked = account.trades_asked;
-    if unexplained(&account, &received, &trades, asked) {
-        let whole;
-        (trades, whole) = ask();
-        if whole {
-            asked = asked.max(asked_to(&account, &received));
-        }
-    }
+/// `trades` is what `trades_for` gave.
+pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, (trades, asked): (Trades, u64)) {
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
     account.trades_asked = asked;
     merge_history(account, epoch, unknown, received, fee_of, &trades);
     save(dir, &book);
+}
+
+/// What `heard` needs to know of this wallet's trades, and how far that goes.
+/// `ask` asks the network and the Market, and says whether both answered; it
+/// is only called when the wallet sent an order that may be a trade.
+pub fn trades_for(dir: &Path, address: &str, received: &[Received], ask: &dyn Fn() -> (Trades, bool)) -> (Trades, u64) {
+    let mut trades = Trades::default();
+    let account = load(dir).0.remove(address).unwrap_or_default();
+    let mut asked = account.trades_asked;
+    if unexplained(&account, received, &trades, asked) {
+        let whole;
+        (trades, whole) = ask();
+        if whole {
+            asked = asked.max(asked_to(&account, received));
+        }
+    }
+    (trades, asked)
 }
 
 /// Apply validator results in memory. Only the owning wallet persists the book.
@@ -674,7 +679,8 @@ mod tests {
     }
 
     fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64) {
-        super::heard(dir, address, epoch, unknown, received, fee_of, &|| (Trades::default(), true));
+        let trades = trades_for(dir, address, &received, &|| (Trades::default(), true));
+        super::heard(dir, address, epoch, unknown, received, fee_of, trades);
     }
 
     fn observe(dir: &Path, address: &str, balance: i128) {
@@ -995,7 +1001,7 @@ mod tests {
         let owner = me.to_string();
         let asked = std::cell::Cell::new(0);
         let look = |epoch, items: Vec<Received>, balance| {
-            super::heard(&dir, &owner, epoch, &[], items, &fee, &|| {
+            let trades = trades_for(&dir, &owner, &items, &|| {
                 asked.set(asked.get() + 1);
                 // Not reached the second time: the line keeps its words.
                 match asked.get() {
@@ -1003,6 +1009,7 @@ mod tests {
                     _ => (Trades { agents: [agent.to_string()].into(), ..Trades::default() }, true),
                 }
             });
+            super::heard(&dir, &owner, epoch, &[], items, &fee, trades);
             for _ in 0..3 {
                 observe(&dir, &owner, balance);
             }

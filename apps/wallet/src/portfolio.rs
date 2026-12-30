@@ -89,7 +89,7 @@ impl chains::Host for Phone {
     fn pay_orn(&self, payment: &chains::OrnPayment) -> Result<()> {
         // Serialize with Send and require fresh approval, even if a swap
         // already has a temporary unlock for its own later steps.
-        let _turn = crate::TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = crate::TURNS.take();
         self.check()?;
         payment.check()?;
         if self.password.as_ref().is_none_or(|p| p.is_empty())
@@ -160,7 +160,7 @@ pub async fn chain_request(
         // file. Serialize that write with direct profile links and ORN sends.
         #[cfg(feature = "native-walletconnect")]
         let _link_turn = matches!(&request, Request::OrienLinkApprove { .. })
-            .then(|| crate::TURNS.lock().unwrap_or_else(|e| e.into_inner()));
+            .then(|| crate::TURNS.take());
         let result = chains::run(&phone, 0, &phone.owner, request)?;
         phone.check()?;
         Ok(result)
