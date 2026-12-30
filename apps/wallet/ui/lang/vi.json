@@ -960,6 +960,8 @@
   "Waiting": "Đang chờ",
   "Waiting for mining to get going.": "Đang chờ quá trình đào khởi chạy.",
   "Waiting for validators": "Đang chờ các trình xác thực",
+  "Still waiting for the network. You can leave this screen.": "Vẫn đang chờ mạng lưới. Bạn có thể rời khỏi màn hình này.",
+  "Payment not finished": "Thanh toán chưa hoàn tất",
   "Waiting for your other device": "Đang chờ thiết bị kia của bạn",
   "Waiting for your wallets": "Đang chờ các ví của bạn",
   "Wallet": "Ví",

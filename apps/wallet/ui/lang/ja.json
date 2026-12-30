@@ -1060,6 +1060,8 @@
   "Waiting": "待機中",
   "Waiting for mining to get going.": "マイニングの開始を待っています。",
   "Waiting for validators": "バリデータを待機中",
+  "Still waiting for the network. You can leave this screen.": "ネットワークをまだ待っています。この画面を離れても大丈夫です。",
+  "Payment not finished": "支払いは完了していません",
   "Watch the preview as you go, then click": "プレビューを確認しながら調整し、終わったら次をクリックしてください：",
   "We'll look into it, and write to you if we need to know more.": "内容を確認いたします。追加情報が必要な場合はご連絡します。",
   "Welcome": "ようこそ",

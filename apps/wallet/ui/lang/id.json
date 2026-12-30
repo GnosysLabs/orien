@@ -960,6 +960,8 @@
   "Waiting": "Menunggu",
   "Waiting for mining to get going.": "Menunggu penambangan mulai berjalan.",
   "Waiting for validators": "Menunggu validator",
+  "Still waiting for the network. You can leave this screen.": "Masih menunggu jaringan. Kamu bisa meninggalkan layar ini.",
+  "Payment not finished": "Pembayaran belum selesai",
   "Waiting for your other device": "Menunggu perangkat lain Anda",
   "Waiting for your wallets": "Menunggu dompet Anda",
   "Wallet": "Dompet",

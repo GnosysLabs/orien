@@ -3491,6 +3491,7 @@
   .send-screen .check:empty { min-height: 0; margin: 0; }
   .send-screen .send-password { margin-top: 18px; }
   .send-screen .send-confirm { margin-top: 16px; }
+  .send-screen .send-wait { margin: 16px 0 0; text-align: center; }
   .send-screen .field + .field { margin-top: 14px; }
   /* iPhones: Send at the foot of the screen, above the keyboard. While
      typing the recent faces step aside; the total and balance after stay,
@@ -7273,6 +7274,7 @@
       </div>
 
       <div class="push"></div>
+      <div class="fee-line send-wait" id="send-wait" role="status" hidden>Still waiting for the network. You can leave this screen.</div>
       <div class="problem" id="send-problem" hidden></div>
       <button class="primary pearl send-confirm" id="confirm" disabled>Send</button>
     </section>
@@ -14266,6 +14268,13 @@
     }
     sendFrom = ["seller", "explorer", "member", "contact"].includes(from) ? from : "home";
     sendOverContacts = document.body.classList.contains("pop") && ["contacts", "contact", "member"].some((x) => !$(x).hidden);
+    // A payment on its way, or one that stopped while they were elsewhere,
+    // comes first, with its form as it was: never a second one beside it.
+    if (sending || sendMissed) {
+      show("send");
+      if (sendMissed) { problem("send-problem", sendMissed); sendMissed = ""; validate(); }
+      return true;
+    }
     if (update && update.required) {
       problem("home-problem", "This version of Orien Wallet no longer works with the network. Press Update at the top to keep sending.");
       return;
@@ -15011,23 +15020,47 @@
   $("r-pw").oninput = validate;
 
   // ---- Send: confirm ----
+  // Why a payment stopped, when they weren't on Send to read it.
+  let sendMissed = "";
+  // While a payment is on its way its form can't be changed, also after
+  // leaving Send and coming back.
+  function sendLock(on) {
+    sending = on;
+    for (const part of document.querySelectorAll("#send :is(.recent-to, .field)")) part.inert = on;
+  }
   $("confirm").onclick = async () => {
-    const button = $("confirm");
+    if (sending) return;
+    const button = $("confirm"), turn = walletTurn;
+    let slow;
+    const stopped = (text) => {
+      // The form stays for another try, but not for another wallet to pay.
+      if (turn !== walletTurn) { $("amount").value = ""; quoted = null; }
+      if (!$("send").hidden) return problem("send-problem", text);
+      sendMissed = text;
+      ryToast("Payment not finished", 0, null, "");
+    };
     pending = { to: $("to").value.trim().toLowerCase(), amount: $("amount").value };
-    sending = true;
+    sendLock(true);
+    $("send-problem").hidden = true;
     button.disabled = true;
     button.innerHTML = '<span class="spinner"></span>Sending';
     try {
       const password = $("r-pw-field").hidden ? null : $("r-pw").value;
       if (!password && view && view.biometric) await invoke("biometric_unlock");
+      slow = setTimeout(() => { $("send-wait").hidden = false; }, 10000);
       const sent = await invoke("send_payment", { to: pending.to, amount: String(pending.amount), password });
       if (password && $("r-bio").checked) { try { await invoke("biometric_enable", { password }); } catch {} }
       $("r-pw").value = "";
       if (sent.earlier) {
         // A payment signed earlier had to finish first; this one is not sent yet.
-        problem("send-problem",
+        stopped(
           `An earlier payment of ${sent.amount_text} ORN to ${short(sent.to)} was still waiting and is now final. ` +
           `Check this one and send it again.`);
+        refresh();
+      } else if ($("send").hidden) {
+        // They left Send: told in passing, wherever they are now.
+        ryToast(`${sent.amount_text} ORN sent`, 0, null, "");
+        feel("success");
         refresh();
       } else {
         $("d-title").textContent = `${sent.amount_text} ORN sent`;
@@ -15042,13 +15075,15 @@
       const text = String(error);
       if (text === "password: needed") {
         passwordAsked = true; $("r-pw-field").hidden = false; $("r-pw").focus();
-        problem("send-problem", "This wallet has a password. Type it to send.");
+        stopped("This wallet has a password. Type it to send.");
       } else if (text === "password: wrong") {
         $("r-pw").select();
-        problem("send-problem", "That is not this wallet's password.");
-      } else problem("send-problem", text);
+        stopped("That is not this wallet's password.");
+      } else stopped(text);
     } finally {
-      sending = false;
+      clearTimeout(slow);
+      $("send-wait").hidden = true;
+      sendLock(false);
       validate();
     }
   };
@@ -15680,7 +15715,7 @@
     const go = e.target.closest("[data-send]");
     if (!go) return;
     if (go.dataset.network === "SOL") { void sendSolTo(go.dataset.send, "member"); return; }
-    $("go-send").onclick("member");
+    if ($("go-send").onclick("member")) return;
     $("to").value = go.dataset.send; validate(); $("amount").focus();
   };
   // Send SOL to `address`, from this wallet's own Solana balance.
@@ -15733,7 +15768,7 @@
   };
   $("c-send").onclick = () => {
     const address = editing;
-    $("go-send").onclick("contact");
+    if ($("go-send").onclick("contact")) return;
     $("to").value = address; validate(); $("amount").focus();
   };
 
@@ -20882,7 +20917,7 @@
   $("sl-send").onclick = () => {
     if (!sl.sendTo) return;
     const address = sl.sendTo;
-    $("go-send").onclick("seller");
+    if ($("go-send").onclick("seller")) return;
     $("to").value = address; validate(); $("amount").focus();
   };
   // Big windows: once the card at the top has scrolled away, the posts and
@@ -28013,7 +28048,8 @@
     } else if (go.dataset.exProfile !== undefined) {
       market.sellerFrom = "explorer"; openSeller(Number(go.dataset.exProfile));
     } else if (go.dataset.exSend !== undefined) {
-      $("go-send").onclick("explorer"); $("to").value = go.dataset.exSend; validate(); $("amount").focus();
+      if ($("go-send").onclick("explorer")) return;
+      $("to").value = go.dataset.exSend; validate(); $("amount").focus();
     } else if (go.dataset.exTop !== undefined) exShow({ kind: "top" });
     // Previous and next take this checkpoint's place: Back still goes
     // where you were before the first one.
@@ -29704,7 +29740,7 @@
 
   const ryAmount = n => `${ryShort(n)} ${n === 1 ? "Ray" : "Rays"}`;
   const ryGiven = n => `${ryAmount(n)} from you`;
-  function ryToast(text, amt, who) {
+  function ryToast(text, amt, who, icon = rySun()) {
     const now = Date.now(), last = ry.last;
     const people = who ? new Set([who]) : null;
     if (people && last?.people && now - last.t < 3000) {
@@ -29715,7 +29751,7 @@
     clearTimeout(last?.timer);
     const el = document.createElement("div");
     el.className = "rays-toast";
-    el.innerHTML = `${rySun()}<span class="rays-text"></span><span data-no-i18n></span>`;
+    el.innerHTML = `${icon}<span class="rays-text"></span><span data-no-i18n></span>`;
     el.querySelector(".rays-text").textContent = text;
     el.lastElementChild.textContent = amt ? "+" + ryAmount(amt) : "";
     $("rays-toasts").replaceChildren(el);

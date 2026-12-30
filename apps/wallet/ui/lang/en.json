@@ -1059,6 +1059,8 @@
   "Waiting": "Waiting",
   "Waiting for mining to get going.": "Waiting for mining to get going.",
   "Waiting for validators": "Waiting for validators",
+  "Still waiting for the network. You can leave this screen.": "Still waiting for the network. You can leave this screen.",
+  "Payment not finished": "Payment not finished",
   "Watch the preview as you go, then click": "Watch the preview as you go, then click",
   "We'll look into it, and write to you if we need to know more.": "We'll look into it, and write to you if we need to know more.",
   "Welcome": "Welcome",

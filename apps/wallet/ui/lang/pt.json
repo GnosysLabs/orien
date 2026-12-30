@@ -960,6 +960,8 @@
   "Waiting": "Aguardando",
   "Waiting for mining to get going.": "Aguardando a mineração começar.",
   "Waiting for validators": "Aguardando validadores",
+  "Still waiting for the network. You can leave this screen.": "Ainda aguardando a rede. Você pode sair desta tela.",
+  "Payment not finished": "Pagamento não concluído",
   "Waiting for your other device": "Aguardando seu outro dispositivo",
   "Waiting for your wallets": "Aguardando suas carteiras",
   "Wallet": "Carteira",
