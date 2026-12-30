@@ -66,7 +66,9 @@
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
   let { viewer, menu, banner, picture, signIn, start, leave, away = false, reopen, current = () => true, phone = false,
-    community, memory, tip, message, profile }: {
+    community, memory, tip, message, profile, last }: {
+    /** What this account's list showed last (`tube`): drawn at once while it's read again. */
+    last?: { tube?: unknown };
     /** For creators' profiles: the same loader Community and Messages use. */
     community?: CommunityClient; memory?: FeedMemory; tip?: Tip;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void;
@@ -103,7 +105,7 @@
     if (picture) people.picture = picture;
   });
 
-  let feed = $state.raw<Feed>();
+  let feed = $state.raw<Feed | undefined>(untrack(() => start ? undefined : last?.tube as Feed | undefined));
   let active = $state<{ video: Video; src: string; description: string; grant: { library: number; token: string; expires: number; captions?: string | null } }>();
   // The video plays on in a corner while the list or another page shows. Its frame never moves
   // in the document, only its style changes: a frame that moves starts over.
@@ -173,7 +175,7 @@
   const beside = $derived(shown ? recommended(feed?.videos ?? [], shown.video) : []);
   // The big picture on top: any finished video, drawn anew each time the page opens.
   // It stays put while the list refreshes, unless that video is gone.
-  let drawn = $state('');
+  let drawn = $state(untrack(() => anyReady(feed?.videos ?? [])));
   const featured = $derived(videos.find(v => v.id === drawn) ?? videos[0]);
   $effect(() => {
     if (!viewer || !words.on) return;
@@ -220,6 +222,10 @@
     finally { if (request === shelfStamp) filling = false; }
   }
 
+  function anyReady(videos: Video[]) {
+    const ready = videos.filter(v => v.state === 'ready');
+    return ready[Math.floor(Math.random() * ready.length)]?.id ?? '';
+  }
   async function refresh() {
     if (!viewer || !live) return;
     const request = ++stamp;
@@ -228,8 +234,8 @@
       const result = await call<Feed>('feed');
       if (request !== stamp || result.viewer !== viewer) return;
       feed = result;
-      const ready = result.videos.filter(v => v.state === 'ready');
-      if (!ready.some(v => v.id === drawn)) drawn = ready[Math.floor(Math.random() * ready.length)]?.id ?? '';
+      if (last) last.tube = result;
+      if (!result.videos.some(v => v.id === drawn && v.state === 'ready')) drawn = anyReady(result.videos);
       error = '';
       if (key) void fill();
       if (tab === 'review') void loadReviews();

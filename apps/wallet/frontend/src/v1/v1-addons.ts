@@ -165,6 +165,8 @@ export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'languag
   nexus = { host, app };
 }
 
+export { forgetPages } from './last-answers.ts';
+
 let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; follow(link: CrewLink): void; back(): void } } | undefined;
 export function closeCrew() {
   if (!crew) return;

@@ -10727,6 +10727,14 @@
     $("wallet-name").innerHTML = (chipIcon ? `<span class="chip-emoji">${esc(chipIcon)}</span> ` : "") + walletLabel(open ? open.name : "Wallet", walletAsset === "ORN" ? "ORN" : "SOL");
     return walletList;
   }
+  // The last answers kept to show a page at once. Gone with the wallet or
+  // the account they were for.
+  function forgetPages() {
+    exKept.clear();
+    nt.lines = [];
+    nt.owner = null;
+    window.OrienV1?.forgetPages?.();
+  }
   // Called after the open wallet changed: everything shown is for the old one.
   function walletOpened() {
     window.OrienV1?.closePortfolio?.();
@@ -10734,6 +10742,7 @@
     walletTurn++;
     view = null;
     entries = [];
+    forgetPages();
     syncWalletConnect();
     lastBalance = null;
     shownOffers = "";
@@ -18289,6 +18298,7 @@
     try { await invoke("board_sign_out"); } catch {}
     if (phone) invoke("push_sync").catch(() => {});
     board.me = null;
+    forgetPages();
     syncInboxOwner();
     inbox.pet = inbox.petOwner = null;
     inbox.petRead = 0;
@@ -21505,7 +21515,7 @@
     return `${ntNames(l.people, l.others)} ${ntSaid(l)}`;
   }
   function paintNotices() {
-    $("nt-list").innerHTML = nt.lines.length
+    paintIfNew($("nt-list"), nt.lines.length
       ? `<div class="list">${nt.lines.map((l, i) => {
           // A validator without a name has its address's own picture, as in Staking.
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
@@ -21517,7 +21527,7 @@
           return `<button class="ib-row nt-row${l.unseen ? " unread" : ""}" data-nt="${i}">${faces}
             <div class="mw0"><div class="nt-said">${ntLine(l)}</div>${l.text ? `<div class="nt-text">${esc(l.text)}</div>` : ""}<span class="when">${esc(ago(l.time))}</span></div></button>`;
         }).join("")}</div>`
-      : '<div class="empty">Nothing yet. Replies, reactions and messages show up here.</div>';
+      : '<div class="empty">Nothing yet. Replies, reactions and messages show up here.</div>');
   }
   // The panel drops from the bell that opened it: on computers lined up with
   // it, on iPhones across the screen under the header.
@@ -21543,13 +21553,22 @@
       m.hidden = false;
     }
     $("nt-list").scrollTop = 0;
-    if (!nt.lines.length) $("nt-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { nt.lines = ntKeep((await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || []); $("nt-problem").hidden = true; }
-    catch (e) { problem("nt-problem", mkProblem(e)); }
+    // The last ones show at once while the new ones load, only to whom they're for.
+    if (nt.owner !== account) { nt.lines = []; nt.owner = account; }
+    if (nt.lines.length) paintNotices(); else paintIfNew($("nt-list"), '<div class="empty">Loading…</div>');
+    try {
+      const lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || [];
+      if (board.me?.id !== account || nt.owner !== account) return;
+      nt.lines = ntKeep(lines); $("nt-problem").hidden = true;
+    } catch (e) {
+      if (board.me?.id !== account || nt.owner !== account) return;
+      problem("nt-problem", mkProblem(e));
+    }
     paintNotices();
     // Seen: the dot goes, here and on the website.
     if (nt.lines.some((l) => l.unseen)) mk("POST", "/notices/seen", {}).then(() => {
       if (board.me?.id !== account) return;
+      if (nt.owner === account) nt.lines = nt.lines.map((l) => ({ ...l, unseen: false }));
       nt.refresh++;
       nt.unread = false;
       paintUnread();
@@ -27506,6 +27525,7 @@
       await invoke("board_delete_account", { confirm: me.name });
       if (phone) invoke("push_sync").catch(() => {});
       board.me = null;
+      forgetPages();
       syncInboxOwner();
       rySignedOut();
       board.waiting = [];
@@ -27901,6 +27921,20 @@
     else if (d && d.checkpoint && hsOver && d.checkpoint.epoch > (((hsOver.checkpoints || [])[0] || {}).epoch ?? -1)) hsOverAt = 0;
     return d;
   }
+  // The last answers of the pages looked at, in memory only and for the open
+  // wallet: a page seen before shows at once, and its new answer replaces it.
+  const exKept = new Map();
+  async function exAsk(...paths) {
+    const turn = walletTurn, got = await Promise.all(paths.map(exGet));
+    if (turn !== walletTurn) return got;
+    exKept.delete(paths[0]);
+    exKept.set(paths[0], got);
+    if (exKept.size > 12) exKept.delete(exKept.keys().next().value);
+    return got;
+  }
+  // Where the list on screen is scrolled to, when a page's new answer takes
+  // the place of its last one.
+  const exAt = (kept) => !kept && $("ex-pane") ? $("ex-pane").scrollTop : null;
   // The big window's banner: shown with a verified wallet's page, as tall as
   // its top part (name and figures) plus the panel's edge above.
   function exBannerFit() {
@@ -27936,17 +27970,18 @@
     $("ex-search").hidden = view.kind !== "home";
     // Every page fits one screen, its lists scrolling in a card of their own.
     $("explorer").classList.add("ex-one");
-    $("ex-body").innerHTML = '<div class="empty">Loading…</div>';
-    if (view.kind === "home") { exHome(); ex.timer = setInterval(() => { if (!$("explorer").hidden && ex.at === view) exHome(true); }, 30000); }
-    else if (view.kind === "checkpoint") exCheckpoint(view.epoch);
-    else if (view.kind === "address") exAddress(view.address);
-    else exTop();
+    const kept = exKept.has(view.kind === "home" ? "/overview" : view.kind === "top" ? "/top" : view.kind === "checkpoint" ? `/checkpoints/${view.epoch}` : `/address/${view.address}`);
+    const page = { home: (old) => exHome(false, old), checkpoint: (old) => exCheckpoint(view.epoch, old), address: (old) => exAddress(view.address, old), top: exTop }[view.kind] || exTop;
+    if (kept) page(true); else paintIfNew($("ex-body"), '<div class="empty">Loading…</div>');
+    page(false);
+    if (view.kind === "home") { ex.timer = setInterval(() => { if (!$("explorer").hidden && ex.at === view) exHome(true); }, 30000); }
     if ($("explorer").hidden) show("explorer");
   }
   function openExplorer(view) { ex.stack = []; ex.at = null; exShow(view || { kind: "home" }, false); }
   $("ex-back").onclick = () => { const back = ex.stack.pop(); if (back) exShow(back, false); else { clearInterval(ex.timer); goBack("explorer"); } };
   $("go-explorer").onclick = $("go-explorer-tile").onclick = () => openExplorer();
-  function exFail(e) { $("ex-body").innerHTML = ""; problem("xp-problem", e && /not found/i.test(String(e)) ? "That isn't on the network yet." : e); }
+  // With nothing newer to show, a page's last answer stays under the notice.
+  function exFail(e) { if (!$("ex-pane")) paintIfNew($("ex-body"), ""); problem("xp-problem", e && /not found/i.test(String(e)) ? "That isn't on the network yet." : e); }
   // Names: Market profiles with wallets they showed they hold, as on the website.
   let exNames = { q: "", rows: null }, exNameTimer = 0;
   async function exFindNames(q) {
@@ -28065,13 +28100,14 @@
       <div class="tx-main"><div class="title">${who.html}</div><div class="sub">${(h.share * 100).toFixed(2)}% of ORN in wallets</div></div>
       <div class="tx-side"><div class="amt">${exOrn(h.holds, 0)}</div><div class="sub">ORN</div></div></button>`;
   }
-  async function exHome(quiet) {
+  async function exHome(quiet, kept) {
+    const at = ex.at;
     let o, top;
-    try { [o, top] = await Promise.all([exGet("/overview"), exGet("/top")]); } catch (e) { if (!quiet) exFail(e); return; }
-    ex.over = { at: Date.now(), o };
+    try { [o, top] = kept ? exKept.get("/overview") : await exAsk("/overview", "/top"); } catch (e) { if (!quiet && ex.at === at) exFail(e); return; }
+    if (!kept) ex.over = { at: Date.now(), o };
     if (ex.at.kind !== "home") return;
     const holders = (top.holders || []).slice(0, 10);
-    if (await loadProfiles(holders.map((h) => h.address)) && ex.at.kind !== "home") return;
+    if (!kept && await loadProfiles(holders.map((h) => h.address)) && ex.at.kind !== "home") return;
     const left = o.epoch_started + o.epoch_seconds - Date.now() / 1000;
     const next = left <= 0 ? "any moment" : left >= 60 ? `in ${Math.floor(left / 60)} min` : `in ${Math.ceil(left)} s`;
     // One whose vote is suspended isn't counted, and is listed apart.
@@ -28084,8 +28120,8 @@
             <div class="tx-main"><div class="title">${v.known_as || v.account ? `<span data-no-i18n>${esc(v.known_as || short(v.account))}</span>` : `Validator ${v.seat + 1}`}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)} · ${exOrn(v.staked ?? v.stake, 0)} ORN` : "Launch validator"} · agreed on ${v.agreed} of the last ${v.of}</div></div>
             <div class="tx-side"><div class="amt">${!v.up ? "Not answering" : v.suspended ? "Vote suspended" : v.epoch < o.epoch ? "Catching up" : "Running"}</div><div class="sub">${v.up ? `Checkpoint ${v.epoch}` : ""}</div></div></${v.account ? "button" : "div"}>`;
     // A refresh keeps the card on its list and where it was scrolled to.
-    const keep = $("ex-pane") ? $("ex-pane").scrollTop : null;
-    $("ex-body").innerHTML = `<div class="ex-facts">
+    const keep = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-facts">
         ${exFact("ORN released", sup.released ? exOrn(sup.released, 0) : "—", sup.cap ? `Of ${exOrn(sup.cap, 0)} there will ever be` : "")}
         ${exFact("New ORN this hour", sup.per_hour ? exOrn(sup.per_hour, 0) : "—", "Shared among miners")}
         ${exFact("Next checkpoint", next, `Checkpoint ${o.epoch}`)}
@@ -28105,7 +28141,7 @@
             <div class="ex-more"><button class="pill" data-ex-top>See the top 100</button></div></div>
           <div data-ex-pane="vals"><div class="ex-pane-note">${up} of ${voting.length} running</div><div class="list">${voting.map(exValRow).join("")}</div>${suspended.length ? `<details class="ex-suspended" id="ex-suspended"${$("ex-suspended")?.open ? " open" : ""}><summary><span>Vote suspended</span><b>${suspended.length}</b></summary><div class="list">${suspended.map(exValRow).join("")}</div></details>` : ""}</div>
         </div>
-      </div>`;
+      </div>`);
     exTab(ex.tabs.home, keep);
   }
   // A page's card: one list at a time. The overview's lists keep where
@@ -28129,11 +28165,12 @@
     if (ratio > 0 && ratio <= 0.5) return `${Number((1 / ratio).toFixed(1))}× easier`;
     return `${value}% ${harder > 0 ? "harder" : "easier"}`;
   }
-  async function exCheckpoint(epoch) {
+  async function exCheckpoint(epoch, kept) {
+    const at = ex.at, path = `/checkpoints/${epoch}`;
     let d;
-    try { d = await exGet(`/checkpoints/${epoch}`); } catch (e) { exFail(/not found/i.test(String(e)) ? `Checkpoint ${epoch} hasn't been made yet.` : e); return; }
+    try { [d] = kept ? exKept.get(path) : await exAsk(path); } catch (e) { if (ex.at === at) exFail(/not found/i.test(String(e)) ? `Checkpoint ${epoch} hasn't been made yet.` : e); return; }
     const c = d.checkpoint, r = d.rewards || {}, miners = r.miners || [];
-    await loadProfiles(miners.slice(0, 100).map((m) => m.address));
+    if (!kept) await loadProfiles(miners.slice(0, 100).map((m) => m.address));
     if (ex.at.kind !== "checkpoint" || ex.at.epoch !== epoch) return;
     const math = r.math ? (r.math === "Blake3" ? "BLAKE3" : r.math) : "—";
     // A staked validator opens the wallet that staked it.
@@ -28141,7 +28178,8 @@
     const prints = `<button class="ex-hash ex-row" data-ex-copy="${c.state}" title="Copy"><div class="l">State after it: every account's balance, as one fingerprint</div><div class="h">${c.state}</div></button>
             <button class="ex-hash ex-row" data-ex-copy="${c.digest}" title="Copy"><div class="l">This checkpoint's fingerprint</div><div class="h">${c.digest}</div></button>
             ${epoch !== 0 && d.previous ? `<button class="ex-hash ex-row" data-ex-copy="${d.previous}" title="Copy"><div class="l">The checkpoint before it</div><div class="h">${d.previous}</div></button>` : ""}`;
-    $("ex-body").innerHTML = `<div class="ex-facts five">
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-facts five">
         ${exFact("Miners paid", r.known === false ? "Not recorded" : miners.length.toLocaleString(), `${exOrn(c.released, 2)} new ORN`)}
         ${exFact("Transactions", c.payments.toLocaleString(), "Made final")}
         ${exFact("Mining", math, r.harder != null ? `Next hour ${exChange(r.harder).toLowerCase()}` : "")}
@@ -28163,8 +28201,8 @@
           <div data-ex-pane="check"><div class="list">${prints}</div></div>
         </div>
       </div>
-`;
-    exTab(ex.tabs.checkpoint);
+`);
+    exTab(ex.tabs.checkpoint, top);
   }
   function exMinerRow(m, i) {
     const who = exWho(m.address);
@@ -28175,11 +28213,12 @@
   // The explorer's words for why ORN moved, as Activity knows them.
   const EX_KINDS = { received: "payment", mined: "mining", claimed: "claim", refunded: "refund" };
   const exEntry = (a) => ({ ...a, direction: a.kind === "sent" ? "sent" : "received", kind: a.kind === "sent" ? null : EX_KINDS[a.kind] || a.kind });
-  async function exAddress(address) {
+  async function exAddress(address, kept) {
+    const at = ex.at, path = `/address/${address}`;
     let d;
-    try { d = await exGet(`/address/${address}`); } catch (e) { exFail(e); return; }
+    try { [d] = kept ? exKept.get(path) : await exAsk(path); } catch (e) { if (ex.at === at) exFail(e); return; }
     const acts = d.activity || [];
-    await loadProfiles([address, ...acts.map((a) => a.counterparty).filter(Boolean)]);
+    if (!kept) await loadProfiles([address, ...acts.map((a) => a.counterparty).filter(Boolean)]);
     if (ex.at.kind !== "address" || ex.at.address !== address) return;
     const who = exWho(address);
     const mine = walletList.some((w) => w.address === address);
@@ -28187,9 +28226,10 @@
     // their profile (in place before the page shows, so it doesn't pop in).
     const prof = profileOf(address);
     const banner = prof ? prof.banner || (prof.banner_url ? prof.banner_url.split("/").pop() : "") : "";
-    if (banner) await picReady(banner);
+    if (banner && !kept) await picReady(banner);
     if (ex.at.kind !== "address" || ex.at.address !== address) return;
-    $("ex-body").innerHTML = `<div class="ex-addr-top${banner ? " banner" : ""}">${banner ? `<div class="ex-art">${picImg(banner)}</div>` : ""}<div class="ex-hero">${who.face}<div class="ex-hero-info"><div class="ex-name">${who.name || who.nick ? who.html : "Address"}</div>
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-addr-top${banner ? " banner" : ""}">${banner ? `<div class="ex-art">${picImg(banner)}</div>` : ""}<div class="ex-hero">${who.face}<div class="ex-hero-info"><div class="ex-name">${who.name || who.nick ? who.html : "Address"}</div>
         <button class="ct-addr" data-ex-copy="${address}" title="Copy the address"><span>${short(address)}</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
         ${!mine || (prof && prof.id) ? `<div class="ex-acts">${prof && prof.id ? `<button class="sl-act main" data-ex-profile="${prof.id}" title="View profile" aria-label="View profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></button>` : ""}${mine ? "" : `<button class="sl-act main" data-ex-send="${address}" title="Send ORN" aria-label="Send ORN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>`}</div>` : ""}</div></div>
       <div class="list ex-stats"><div><b title="${exOrn(d.balance, 9)} ORN">${exOrn(d.balance, 2)}</b><span>ORN held</span></div><div><b>${exOrn(d.staked, 2)}</b><span>${d.returning && d.returning !== "0" ? `staked · ${exOrn(d.returning, 4)} returning` : "staked"}</span></div><div><b>${(d.payments_made || 0).toLocaleString()}</b><span>transactions sent</span></div></div></div>
@@ -28197,8 +28237,10 @@
         <div class="ex-panel-head"><b>Activity</b>${d.more ? '<span>The latest 500</span>' : acts.length ? `<span>${acts.length.toLocaleString()} ${acts.length === 1 ? "transaction" : "transactions"}</span>` : ""}</div>
         ${acts.length ? `<div class="ex-daybar" id="ex-daybar">${acts[0].time ? dayName(acts[0].time) : "This hour"}</div>` : ""}
         <div class="ex-pane" id="ex-pane">${acts.length ? exActDays(acts, address) : `<div class="list"><div class="empty">${d.since != null ? "Nothing has happened at this address yet." : "No activity is recorded for this address."}</div></div>`}</div>
-      </div>`;
+      </div>`);
+    $("ex-pane").scrollTop = top || 0;
     exBannerFit();
+    if (kept) return;
     // Validators' own names and pictures, once their list is here.
     if (!sk.dir && acts.some((a) => a.kind === "fees" || withValidator(exEntry(a)))) loadValidators().then((found) => {
       const pane = $("ex-pane");
@@ -28255,15 +28297,18 @@
           <div class="tx-main"><div class="title">${ornTitle(e)}</div>${party ? `<div class="sub">${party}</div>` : ""}<div class="sub">${when}</div></div>
           <div class="tx-side"><div class="amt ${e.direction}">${out ? "−" : "+"}${exOrn(a.amount, 4)}</div><div class="sub">ORN</div></div></button>`;
   }
-  async function exTop() {
+  async function exTop(kept) {
+    const at = ex.at;
     let t;
-    try { t = await exGet("/top"); } catch (e) { exFail(e); return; }
-    await loadProfiles((t.holders || []).map((h) => h.address));
+    try { [t] = kept ? exKept.get("/top") : await exAsk("/top"); } catch (e) { if (ex.at === at) exFail(e); return; }
+    if (!kept) await loadProfiles((t.holders || []).map((h) => h.address));
     if (ex.at.kind !== "top") return;
-    $("ex-body").innerHTML = `<div class="ex-panel ex-panel-only">
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-panel ex-panel-only">
         <div class="ex-panel-head"><b>Ranked by ORN held</b><span>${(t.holding || 0).toLocaleString()} wallets hold ORN</span></div>
         <div class="ex-pane" id="ex-pane"><div class="list">${(t.holders || []).map(exHolderRow).join("")}</div></div>
-      </div>`;
+      </div>`);
+    $("ex-pane").scrollTop = top || 0;
   }
   // A payment in your activity opens in the explorer: the other side, or
   // for mining and the like, your own wallet's page.

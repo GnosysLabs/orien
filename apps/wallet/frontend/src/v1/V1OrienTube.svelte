@@ -9,6 +9,7 @@
   import { findPeople, sendPiece } from './collectables-client.ts';
   import { tubeClient } from './tube-client.ts';
   import type { Invoke } from './crew-client.ts';
+  import { lastAnswers } from './last-answers.ts';
   import './phone-collectables.css';
 
   // The 2.0 OrienTube as its own phone screen over the 1.x wallet.
@@ -24,6 +25,7 @@
   onDestroy(setupRobots());
   const client = untrack(() => tubeClient({ invoke, viewer, current: () => current() }));
   const memory = new FeedMemory();
+  const last = untrack(() => lastAnswers(viewer));
   setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
   let page = $state<OrienTube>();
   export function watch(id: string) { void page?.watch(id); }
@@ -36,7 +38,7 @@
 </script>
 
 <div class="v1-shop phone-collectables">
-  <OrienTube bind:this={page} phone {viewer} {current} {start} leave={start ? close : undefined} community={client} {memory}
+  <OrienTube bind:this={page} phone {viewer} {current} {start} leave={start ? close : undefined} community={client} {memory} {last}
     picture={name => client.picture(name)} {profile}
     message={target => { if ('person' in target && target.person) message(target.person); }}>
     {#snippet menu()}
