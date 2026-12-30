@@ -1,6 +1,7 @@
 // Wallet 1.x's bridge to pets, the Rays shop and its looks. Built as one plain
 // script (v2-addons.js) and loaded by ui/index.html before the old app's own
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
+import './packs.ts';
 import './v1-addons.css';
 import './shop-base.css';
 import '../components/super.css';

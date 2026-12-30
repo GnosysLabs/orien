@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import base from './vite.config.ts';
+import { lazy } from './scripts/v1-lazy.ts';
 
 // Builds the 1.x app's Rays shop/look bridge as one plain script and one
 // stylesheet, dropped into apps/wallet/ui next to the old index.html.
@@ -10,7 +11,9 @@ export default defineConfig(async env => {
   const outDir = resolve(import.meta.dirname, '../ui');
   return {
     ...shared,
+    define: { ...shared.define, __ORIEN_PACKS__: 'globalThis.__ORIEN_PACKS__' },
     plugins: [
+      lazy(),
       ...(shared.plugins ?? []),
       {
         name: 'v1-addon-names',
