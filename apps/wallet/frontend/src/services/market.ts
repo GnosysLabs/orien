@@ -72,10 +72,19 @@ export function moneyName(code: Money, locale?: string): string {
   try { return new Intl.DisplayNames(locale, { type: 'currency' }).of(upper) ?? upper; } catch { return upper; }
 }
 
+// Making a number format is slow, and the order book writes hundreds of prices on every read of it: each is made once.
+const formats = new Map<string, Intl.NumberFormat>();
+function formatOf(locale: string | undefined, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = (locale ?? '') + JSON.stringify(options);
+  let format = formats.get(key);
+  if (!format) formats.set(key, format = new Intl.NumberFormat(locale, options));
+  return format;
+}
+
 /** An amount of money, three figures under 1 and cents above. */
 export function money(value: number, code: string, locale?: string): string {
   try {
-    return new Intl.NumberFormat(locale, {
+    return formatOf(locale, {
       style: 'currency', currency: code.toUpperCase(),
       ...(Math.abs(value) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 }),
     }).format(value);
@@ -97,7 +106,7 @@ export const fiatText = (value: number) => value < 1 ? String(Number(value.toPre
 export const plainNumber = (value: number, digits = 9) => Number.isFinite(value) ? String(+value.toFixed(digits)) : '';
 /** ORN, whole or with up to two decimals, grouped. */
 export function ornText(orn: number, locale?: string, digits = 2): string {
-  return orn.toLocaleString(locale, { maximumFractionDigits: orn >= 1000 ? 0 : digits });
+  return formatOf(locale, { maximumFractionDigits: orn >= 1000 ? 0 : digits }).format(orn);
 }
 
 /** A SOL price shown in the chosen currency; in SOL when there is no rate. */
@@ -110,7 +119,7 @@ export function volumeIn(sol: number, chosen: Money, rates: Rates, locale?: stri
   const rate = rateOf(rates, chosen);
   if (!rate) return ornText(sol, locale);
   const value = sol * rate;
-  return value < 1000 ? money(value, chosen, locale) : new Intl.NumberFormat(locale, {
+  return value < 1000 ? money(value, chosen, locale) : formatOf(locale, {
     style: 'currency', currency: chosen.toUpperCase(),
     ...(value < 1e7 ? { maximumFractionDigits: 0 } : { notation: 'compact', maximumFractionDigits: 1 }),
   }).format(value);
