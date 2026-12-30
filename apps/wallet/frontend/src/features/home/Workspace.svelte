@@ -203,7 +203,7 @@
   // What the pages showed last, for the open wallet and the signed-in account only.
   const last = new LastShown(() => ({ wallet: snapshot.overview.address, account: identity === null ? null : viewer }));
   $effect(() => { last.check(); });
-  const feedMemory = new FeedMemory();
+  const feedMemory = new FeedMemory(last);
   let sharedPost = $state<number>();
   let mining = $state<Mining>();
   let miningVisit = $state(0);

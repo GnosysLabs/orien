@@ -1,5 +1,6 @@
 import type { Overview } from './explorer.ts';
 import type { CrewList, CrewPage } from './community.ts';
+import type { FeedShown } from '../features/community/feed.svelte.ts';
 import type { MessagesShown } from '../features/messages/model.ts';
 
 /** The open wallet and the signed-in account: null signed out, undefined while not known yet. */
@@ -7,6 +8,7 @@ export interface Whose { wallet: string; account: number | null | undefined }
 interface Pages {
   explorer: Overview;
   crew: { page: CrewPage | null; list: CrewList | null };
+  community: FeedShown;
   messages: MessagesShown;
 }
 
