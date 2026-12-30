@@ -396,7 +396,7 @@ impl Profile {
     }
 
     pub fn client(&self) -> Client {
-        self.mining_client(&self.root.join("mining.head"))
+        self.mining_client(&self.root.join("mining.head")).brisk()
     }
 
     // The 1.x checkpoint is read-only. Live and preview builds may also
@@ -412,18 +412,16 @@ impl Profile {
     // Other balances are requested only while opening the switcher.
     pub fn balances(self) -> Result<BTreeMap<String, String>> {
         let client = self.client();
-        let mut balances = BTreeMap::new();
+        let (mut names, mut others) = (Vec::new(), Vec::new());
         for wallet in self.wallets {
             let address = wallet.address.parse().map_err(|_| "profile")?;
-            if address == self.address {
-                continue;
-            }
-            let status = client.account(&address, wallet.next);
-            if let Some(balance) = status.spendable {
-                balances.insert(wallet.address, money::show(balance));
+            if address != self.address {
+                names.push(wallet.address);
+                others.push((address, wallet.next));
             }
         }
-        Ok(balances)
+        let read = client.accounts(&others);
+        Ok(names.into_iter().zip(read).filter_map(|(name, status)| Some((name, money::show(status.spendable?)))).collect())
     }
 
     pub fn solana_address(&self) -> Option<String> {
@@ -495,7 +493,7 @@ impl Profile {
                 .filter(|(_, v)| v.is_some())
                 .map(|(index, _)| committee.stake_of(index as u16))
                 .sum();
-            overview.answered = status.views.iter().flatten().count();
+            overview.answered = client.answering(&self.address, &status);
             overview.offline = overview.answered == 0;
             overview.quorum = committee.has_quorum(reached);
             overview.validators = client.validators();
@@ -585,13 +583,25 @@ impl Profile {
 
     // Only merge a complete reply. Never call the 1.x persistence routines.
     fn update_history(&self, client: &Client, account: &mut activity::Account, market: &Ask) -> Option<()> {
-        let mut from = account.history.unwrap_or(0);
-        let mut received = Vec::new();
-        let mut unknown = Vec::new();
+        // The hours this app has read since it opened aren't asked for again.
+        static KEPT: Mutex<BTreeMap<(PathBuf, AccountId), Past>> = Mutex::new(BTreeMap::new());
+        let kept = || KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        let key = (self.root.clone(), self.address);
+        let start = account.history.unwrap_or(0);
+        let before = kept().get(&key).filter(|past| past.start == start).cloned();
+        let last_since = before.as_ref().map(|past| past.since);
+        let mut past = before.filter(Past::good).unwrap_or(Past::from(start));
+        let (mut from, mut received, mut unknown) =
+            (past.next, std::mem::take(&mut past.entries), std::mem::take(&mut past.unknown));
         for _ in 0..200 {
             let page = client.activity(&self.address, from, MAX_ENTRIES)?;
             if page.epoch < from {
                 return None;
+            }
+            if from == start {
+                past.at = Instant::now();
+                past.since = page.since;
+                past.sure = page.since <= start || last_since == Some(page.since);
             }
             received.extend(page.entries);
             unknown.extend(page.unknown);
@@ -599,6 +609,9 @@ impl Profile {
                 Some(next) if next > from => from = next,
                 Some(_) => return None,
                 None => {
+                    // As the validators said it: the lines below date it anew.
+                    past.keep(page.epoch, &received, &unknown);
+                    kept().insert(key, past);
                     let trades = self.trades(client, account, &received, market);
                     let owner = self.address.to_string();
                     // After `trades`, which tells the hour under way by its missing times.
@@ -619,10 +632,91 @@ impl Profile {
     }
 }
 
+/// The part of a wallet's activity that no longer changes, kept while the app
+/// is open: closed hours, as the validators recorded them.
+#[derive(Clone)]
+struct Past {
+    /// The first epoch read.
+    start: u64,
+    /// Since when the validator that told it has kept a record.
+    since: u64,
+    /// Whether `since` is the best anyone has, and not one that joined later
+    /// answering while the others couldn't be reached.
+    sure: bool,
+    at: Instant,
+    /// The epoch to ask from now.
+    next: u64,
+    entries: Vec<Received>,
+    unknown: Vec<u64>,
+}
+
+impl Past {
+    /// The last closed hours are read again, as validators may still be
+    /// writing them down, and so are ones missing among the last two days.
+    const AGAIN: u64 = 2;
+    const MISSING: u64 = 48;
+
+    fn from(start: u64) -> Self {
+        Self { start, since: 0, sure: false, at: Instant::now(), next: start, entries: Vec::new(), unknown: Vec::new() }
+    }
+
+    /// Keeps what won't change of everything read from `start` up to `epoch`,
+    /// the one under way.
+    fn keep(&mut self, epoch: u64, entries: &[Received], unknown: &[u64]) {
+        let recent = epoch.saturating_sub(Self::MISSING);
+        let undated = entries.iter().filter(|item| item.time.is_none()).map(|item| item.epoch);
+        self.next = unknown
+            .iter()
+            .copied()
+            .filter(|missing| *missing >= recent)
+            .chain(undated)
+            .chain([epoch.saturating_sub(Self::AGAIN)])
+            .min()
+            .unwrap_or(epoch)
+            .max(self.start);
+        self.entries = entries.iter().filter(|item| item.epoch < self.next).cloned().collect();
+        self.unknown = unknown.iter().copied().filter(|missing| *missing < self.next).collect();
+    }
+
+    fn good(&self) -> bool {
+        self.sure || self.at.elapsed() < Duration::from_secs(600)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Reading on from what is kept gives the same as reading it all again,
+    /// also while validators are still writing down an hour.
+    #[test]
+    fn kept_activity_is_what_reading_it_all_again_gives() {
+        use orien_ledger::Income;
+        // What a validator says from an epoch on: two entries an hour, `gap`
+        // not written down.
+        let read = |from: u64, epoch: u64, gap: &[u64]| {
+            let hours = (from..=epoch).filter(|e| !gap.contains(e));
+            let entries: Vec<Received> = hours
+                .flat_map(|e| {
+                    [1, 2].map(|n| Received { epoch: e, time: (e < epoch).then_some(e * 3_600), income: Income::Payment, amount: e * 10 + n, counterparty: None, order: None })
+                })
+                .collect();
+            (entries, gap.iter().copied().filter(|e| *e >= from).collect::<Vec<_>>())
+        };
+        let mut past = Past::from(5);
+        // Epoch 7 was never written down; 99 and 100 are late.
+        for (epoch, gap) in [(99, vec![7]), (99, vec![7]), (100, vec![7, 99]), (101, vec![7, 99, 100]), (102, vec![7]), (160, vec![7])] {
+            let (fresh, missing) = read(past.next, epoch, &gap);
+            let (mut entries, mut unknown) = (past.entries.clone(), past.unknown.clone());
+            entries.extend(fresh);
+            unknown.extend(missing);
+            assert_eq!((entries.clone(), unknown.clone()), read(5, epoch, &gap), "epoch {epoch}");
+            past.keep(epoch, &entries, &unknown);
+            assert!(past.next <= epoch - 2 && past.entries.iter().all(|item| item.time.is_some()));
+        }
+        assert_eq!(past.next, 158, "only the last hours are asked for again");
+    }
 
     #[test]
     fn test_builds_never_name_the_real_wallets_files() {

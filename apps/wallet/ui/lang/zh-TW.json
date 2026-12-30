@@ -960,6 +960,8 @@
   "Waiting": "等待中",
   "Waiting for mining to get going.": "正在等待挖礦啟動。",
   "Waiting for validators": "正在等待驗證節點",
+  "Still waiting for the network. You can leave this screen.": "仍在等待網路。你可以離開此畫面。",
+  "Payment not finished": "付款尚未完成",
   "Waiting for your other device": "等待你的另一台裝置",
   "Waiting for your wallets": "正在等待你的錢包",
   "Wallet": "錢包",

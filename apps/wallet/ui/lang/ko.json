@@ -1060,6 +1060,8 @@
   "Waiting": "대기 중",
   "Waiting for mining to get going.": "채굴이 시작되기를 기다리는 중입니다.",
   "Waiting for validators": "검증인 대기 중",
+  "Still waiting for the network. You can leave this screen.": "아직 네트워크를 기다리는 중입니다. 이 화면을 나가도 됩니다.",
+  "Payment not finished": "결제가 완료되지 않음",
   "Watch the preview as you go, then click": "미리보기를 확인하면서 설정한 뒤 다음을 클릭하세요:",
   "We'll look into it, and write to you if we need to know more.": "확인해 보고 추가 정보가 필요하면 연락드리겠습니다.",
   "Welcome": "환영합니다",

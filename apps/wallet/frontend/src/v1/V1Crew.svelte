@@ -5,6 +5,7 @@
   import { setupRobots } from '../services/robots.ts';
   import Crew from '../features/crew/Crew.svelte';
   import { crewClient, type Invoke } from './crew-client.ts';
+  import { lastAnswers } from './last-answers.ts';
 
   import './phone-crew.css';
 
@@ -18,7 +19,10 @@
   onDestroy(setupRobots());
   let live = true;
   onDestroy(() => { live = false; });
-  const client = crewClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => live });
+  // Opened again: what Crew showed last, at once, and then what the Market says.
+  let opening = untrack(() => !link && lastAnswers(viewer).crew !== undefined);
+  const client = crewClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => live,
+    last: untrack(() => lastAnswers(viewer)), opening: () => opening });
   let crew = $state<ReturnType<typeof Crew>>();
   // A crew link the 1.x app was asked to open: its invite, or the crew itself.
   let pending = $state(untrack(() => link));
@@ -35,6 +39,7 @@
   });
 
   onMount(() => {
+    if (opening) setTimeout(() => { opening = false; if (live) crew?.home(); });
     // The 1.x app switched account, locked or signed out under the page.
     const timer = setInterval(() => { if (!current()) close(); }, 2000);
     return () => clearInterval(timer);

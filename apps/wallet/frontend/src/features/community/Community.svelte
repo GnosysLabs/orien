@@ -46,6 +46,10 @@
   const clearRobots = setupRobots();
   const f = setFeed(untrack(() => new FeedState(client, memory, { message, explorer: explore, tip, validator }, settings.language)));
   f.say = format;
+  // What the last visit showed is drawn at once, and read again behind it.
+  const whose = untrack(() => memory.last?.now());
+  const kept = untrack(() => memory.last?.get('community'));
+  if (kept) f.restore(kept);
   const v = $derived(f.view);
   let search = $state<Search>();
   let width = $state(900);
@@ -94,7 +98,13 @@
   onMount(() => {
     void f.refresh(initialPost);
     const timer = setInterval(() => void f.poll(), 30_000);
-    return () => { clearInterval(timer); f.dispose(); clearRobots(); };
+    return () => {
+      clearInterval(timer);
+      const shown = f.shown();
+      if (shown && whose) memory.last?.put('community', shown, { wallet: whose.wallet, account: f.you?.id ?? null });
+      f.dispose();
+      clearRobots();
+    };
   });
 </script>
 

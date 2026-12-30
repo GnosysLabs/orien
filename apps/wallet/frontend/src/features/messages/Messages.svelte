@@ -6,12 +6,12 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
+  import { newestTalk, chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, trimThread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
   import { Asking } from './asking.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit,
-    translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
+    keepShown, translationKey, translationSources, validDraft, type Effects, type Outgoing, type Panel, type TranslationSource } from './model.ts';
   import { around, leftOff, reaches } from './leftOff.ts';
   import { flush, received, type OutboxView } from './outbox.ts';
   import type { StickerMood } from '../pets/stickers.ts';
@@ -80,7 +80,12 @@
       ? name => { d.body += (d.body && !/\s$/.test(d.body) ? ' ' : '') + '@' + name + ' '; void tick().then(() => conversation?.focus()); }
       : undefined;
   });
-  let inbox = $state.raw<Inbox>();
+  // What the last visit showed is drawn at once, and read again behind it.
+  const whose = untrack(() => mailbox.last?.now());
+  const kept = untrack(() => { const shown = mailbox.last?.get('messages'); return shown?.inbox.me === mailbox.viewer ? shown : undefined; });
+  let inbox = $state.raw<Inbox | undefined>(kept?.inbox);
+  /** The inbox was read on this visit. */
+  let fresh = $state(false);
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();
   let issue = $state('');
@@ -90,7 +95,7 @@
   let loading = $state(false);
   let loadingOlder = $state(false);
   let olderFailed = $state(false);
-  let seen = $state<Record<string, number>>({});
+  let seen = $state<Record<string, number>>({ ...kept?.seen });
   // The group chat's last message read before this visit, to jump back to.
   // `found`: its line has been on screen, so a later absence can mark another.
   let left = $state<number>();
@@ -102,7 +107,7 @@
   let channel = $state<Announcements>();
   let panel = $state.raw<Panel>();
   let width = $state(window.innerWidth);
-  let translating = $state(false);
+  let translating = $state(kept?.translating ?? false);
   let sizing = $state(false);
   let sizer = $state<HTMLButtonElement>();
   // Names shrink to fit, so they measure again at the new size.
@@ -110,7 +115,7 @@
   let botWait = $state<number>();
   let botExpiry: ReturnType<typeof setTimeout>;
   let warm = false;
-  let translations = $state<Record<string, string | null>>({});
+  let translations = $state<Record<string, string | null>>({ ...kept?.translations });
   const narrow = $derived(width <= 700);
   const drafts = $derived(mailbox.drafts);
   const items = $derived(inbox ? rows(inbox, t('Orien Group Chat'), t('Adopt an Orien'), t('Orien Announcements')) : []);
@@ -137,7 +142,7 @@
       shop: openShop && (() => { effectsRead = undefined; openShop('Send effects'); }),
     };
   });
-  $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
+  $effect(() => { if (inbox && fresh) mailbox.unread = !!viewer && items.some(unread); });
   // The Super switch reads your Rays (or Free) from here when it first opens.
   $effect(() => {
     const id = viewer;
@@ -154,7 +159,8 @@
   let serverRead = 0;
   const clearRobots = setupRobots();
   const pictures = new Map<string, Promise<string>>();
-  const cache = new Map<string, Thread>();
+  // The chats read last come last.
+  const cache = new Map<string, Thread>(kept?.threads);
   const asking = new Asking();
   // Counts finished requests, and turns that came for messages still open:
   // each time, what is left is asked for.
@@ -189,6 +195,8 @@
     ++threadVersion;
     inbox = selected = page = panel = undefined;
     mailbox.account(undefined);
+    mailbox.last?.drop();
+    fresh = false;
     mailbox.target = undefined;
     seen = {};
     translating = syncingRead = false;
@@ -463,6 +471,7 @@
         page = { ...page, messages: page.messages.map(m => updates.get(m.id) ?? m) };
       }
       page = mergeThread(page, next, older);
+      if (!older && (key === 'room' || chat.kind === 'group') && conversation?.atNewest()) page = trimThread(page);
       if (key === 'room' && botWait && page.messages.some(m => m.author?.bot && m.reply_to?.id === botWait)) botWait = undefined;
       cache.set(key, page);
       // Far back in the chat, a read says nothing of what's landing at its end.
@@ -580,6 +589,7 @@
     if (['person', 'pet', 'announcements'].includes(row.chat.kind)) page = { messages: [] };
     else {
       const kept = cache.get(key);
+      if (kept) { cache.delete(key); cache.set(key, kept); }
       page = kept && !kept.ahead ? kept : key === 'room' ? inbox?.room : undefined;
       if (key === 'room') {
         // Stopped halfway through catching up last time: that's the place.
@@ -597,7 +607,7 @@
   }
 
   export async function navigate(target: MessageTarget) {
-    if (!inbox) { mailbox.target = target; return; }
+    if (!fresh) { mailbox.target = target; return; }
     const id = ++navigation;
     try {
       if (!viewer && !('room' in target)) {
@@ -637,15 +647,16 @@
   export async function refresh(force = true) {
     if (!client || disposed || busy) return;
     const id = ++inboxVersion;
-    const prior = viewer;
-    const first = !inbox;
+    // A visit starts with whoever is signed in now, even if another account was the last to look here.
+    const first = !fresh;
+    const prior = first ? null : viewer;
     busy = true;
     try {
       const next = await client.inbox(prior);
       if (disposed || id !== inboxVersion) return;
-      if (inbox && prior !== next.me && prior != null) { expired('account-changed'); return; }
+      if (prior !== next.me && prior != null) { expired('account-changed'); return; }
       if (!Array.isArray(next.conversations) || !Array.isArray(next.groups) || !Array.isArray(next.room.messages)) throw 'unavailable';
-      if (!first && prior !== next.me) {
+      if (inbox && viewer !== next.me) {
         ++session;
         seen = {};
         choose();
@@ -655,6 +666,7 @@
       }
       mailbox.account(next.me);
       inbox = next;
+      fresh = true;
       const present = new Set(items.map(row => chatKey(row.chat)));
       for (const name of new Set([...cache.keys(), ...Object.keys(drafts)])) {
         if (!name.startsWith('person:') && !present.has(name)) {
@@ -889,6 +901,8 @@
     window.addEventListener('focus', poll);
     return () => {
       disposed = true;
+      if (inbox && whose) mailbox.last?.put('messages', keepShown({ inbox, threads: [...cache], seen: $state.snapshot(seen), translating,
+        translations: $state.snapshot(translations) }), { wallet: whose.wallet, account: inbox.me });
       if (mailbox.view === view) mailbox.view = undefined;
       mailbox.gifs.leaveView();
       mailbox.target = undefined;

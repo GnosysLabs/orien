@@ -1,7 +1,8 @@
 // Crew's CommunityClient on the phone: every request goes through the 1.x
 // app's market_call, as the account the page opened for. Shared by the Crew
 // page (V1Crew) and the invite cards in 1.x chats (V1CrewInvite).
-import type { CommunityClient, CommunityRequest, CrewPage, Results } from '../services/community.ts';
+import type { CommunityClient, CommunityRequest, CrewList, CrewPage, Results } from '../services/community.ts';
+import type { LastAnswers } from './last-answers.ts';
 
 export type Invoke = <T>(name: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -77,8 +78,10 @@ function route(request: CommunityRequest): [string, string, unknown?] {
 
 /** `live` is false once the page or card is gone; `current` is false once the
  *  1.x app switched account, locked or signed out. `page` hears every crew
- *  page the Market sends (the crew's chat group lives there). */
-export function crewClient({ invoke, viewer, current, live = () => true, page }: {
+ *  page the Market sends (the crew's chat group lives there). `last` keeps the
+ *  newest page and list; while `opening`, reads are answered from it. */
+export function crewClient({ invoke, viewer, current, live = () => true, page, last, opening = () => false }: {
+  last?: LastAnswers; opening?: () => boolean;
   invoke: Invoke; viewer?: number | null; current: () => boolean; live?: () => boolean;
   page?: (page: CrewPage | null) => void;
 }): CommunityClient {
@@ -106,9 +109,16 @@ export function crewClient({ invoke, viewer, current, live = () => true, page }:
       const [method, path, body] = route(request);
       const reads = request.kind === 'crew' || request.kind === 'crews' || request.kind === 'crew_invite';
       if (!reads && (user === null || !viewer)) throw 'signed-out';
+      const whole = request.kind === 'crews' && path === '/crews';
+      if (last && opening()) {
+        const kept = request.kind === 'crew' ? last.crew : whole ? last.crews : undefined;
+        if (kept !== undefined) return kept as Results[R['kind']];
+      }
       const result = await market<Results[R['kind']]>(method, path, body ?? null);
+      if (last && whole) last.crews = result as CrewList;
       if (request.kind.startsWith('crew') && request.kind !== 'crews' && request.kind !== 'crew_invite') {
         page?.((result as CrewPage | null) ?? null);
+        if (last) last.crew = (result as CrewPage | null) ?? null;
       }
       return result;
     },

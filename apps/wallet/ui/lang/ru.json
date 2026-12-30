@@ -960,6 +960,8 @@
   "Waiting": "Ожидание",
   "Waiting for mining to get going.": "Ожидаем запуска майнинга.",
   "Waiting for validators": "Ожидание валидаторов",
+  "Still waiting for the network. You can leave this screen.": "Всё ещё ждём сеть. Этот экран можно закрыть.",
+  "Payment not finished": "Платёж не завершён",
   "Waiting for your other device": "Ожидание другого устройства",
   "Waiting for your wallets": "Ожидание ваших кошельков",
   "Wallet": "Кошелёк",

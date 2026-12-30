@@ -960,6 +960,8 @@
   "Waiting": "Bekleniyor",
   "Waiting for mining to get going.": "Madenciliğin başlaması bekleniyor.",
   "Waiting for validators": "Doğrulayıcılar bekleniyor",
+  "Still waiting for the network. You can leave this screen.": "Hâlâ ağ bekleniyor. Bu ekrandan çıkabilirsiniz.",
+  "Payment not finished": "Ödeme tamamlanmadı",
   "Waiting for your other device": "Diğer cihazınız bekleniyor",
   "Waiting for your wallets": "Cüzdanlarınız bekleniyor",
   "Wallet": "Cüzdan",

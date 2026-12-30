@@ -960,6 +960,8 @@
   "Waiting": "प्रतीक्षा में",
   "Waiting for mining to get going.": "माइनिंग शुरू होने की प्रतीक्षा है।",
   "Waiting for validators": "वैलिडेटर्स की प्रतीक्षा है",
+  "Still waiting for the network. You can leave this screen.": "अभी भी नेटवर्क की प्रतीक्षा है। आप यह स्क्रीन छोड़ सकते हैं।",
+  "Payment not finished": "भुगतान पूरा नहीं हुआ",
   "Waiting for your other device": "आपके दूसरे डिवाइस की प्रतीक्षा है",
   "Waiting for your wallets": "आपके वॉलेट्स की प्रतीक्षा है",
   "Wallet": "वॉलेट",

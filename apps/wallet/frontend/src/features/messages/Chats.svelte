@@ -12,6 +12,7 @@
   import Avatar from './Avatar.svelte';
   import UserLabel from './UserLabel.svelte';
   import { named } from '../looks/looks.ts';
+  import { rests } from '../looks/rest.ts';
   import { lookOf } from '../looks/known.svelte.ts';
   import Sign from '../looks/Sign.svelte';
 
@@ -133,7 +134,7 @@
         {@const draft = drafts[key]?.body.trim()}
         {@const look = item.peer ? lookOf({ id: item.peer, name: item.name, look: item.look }) : undefined}
         {@const official = item.chat.kind === 'direct' && isOrienBot(item.name)}
-        <div class="chat">
+        <div class="chat" use:rests>
           {#if item.peer && !item.blocked}
             <button class="face" aria-label={'@' + item.name} data-mp-name={official ? undefined : item.name} data-mp-id={official ? undefined : item.peer} onclick={() => profile({ id: item.peer!, name: item.name, picture: item.picture, bot: official || undefined })}>
               <Avatar name={item.name} file={item.picture} {look} load={picture} size={36}/>

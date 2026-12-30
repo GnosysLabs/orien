@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import Toast from '../../components/Toast.svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import Search from '@lucide/svelte/icons/search';
@@ -28,10 +28,13 @@
   import { glyphNames } from './glyphs.ts';
   import { glyphLabel, glyphMatches } from './glyph-text.ts';
   import type { Label } from '../../labels.ts';
+  import type { LastShown } from '../../services/lastShown.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem as problemText, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
 
-  let { menu, banner, client, viewer, signIn }: {
+  let { menu, banner, client, viewer, signIn, last }: {
+    /** What this page showed last, for its next visit. */
+    last?: LastShown;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: CommunityClient; viewer?: number | null;
     signIn?: () => void;
   } = $props();
@@ -40,9 +43,16 @@
   // Staking goals are settled once the week is over.
   const staking = (goal: string) => goal === 'stake_hold' || goal === 'stake_spread';
   const validators = (n: number) => n === 1 ? t('1 validator') : format('{0} validators', n);
-  let page = $state.raw<CrewPage | null>(null);
-  let list = $state.raw<CrewList | null>(null);
-  let loading = $state(true);
+  const whose = untrack(() => last?.now());
+  const kept = untrack(() => last?.get('crew'));
+  let page = $state.raw<CrewPage | null>(kept?.page ?? null);
+  let list = $state.raw<CrewList | null>(kept?.list ?? null);
+  // The whole list, kept while a search shows part of it.
+  let everyone = $state.raw<CrewList | null>(kept?.list ?? null);
+  $effect(() => { if (whose && (page || everyone)) last?.put('crew', { page, list: everyone }, whose); });
+  let loading = $state(!kept?.page?.crew && !kept?.list);
+  // Until this visit's own answer, what shows is the last visit's.
+  let old = !!kept;
   /** Whole ORN, for the big figures: decimals don't fit there. */
   // The Market sends crew amounts already in ORN ("31000", "7.99"), not in base units.
   const whole = (value?: string | number) => Math.floor(Number(value || 0)).toLocaleString();
@@ -83,16 +93,24 @@
   const code = $derived(inviteCode(pasted));
 
   async function load() {
-    if (!viewer) { loading = false; await loadList(); return; }
+    if (!viewer) { loading = false; await loadList(); old = false; return; }
     try { page = await client.request(viewer, { kind: 'crew' }); problem = ''; unavailable = false; }
     // Before the Market has crews, say so quietly instead of an error.
     catch (e) { if (page) problem = t(problemText(e)); else unavailable = true; }
     if (!page?.crew || boardView) await loadList();
-    loading = false;
+    loading = old = false;
   }
   async function loadList() {
-    try { list = await client.request(viewer ?? null, { kind: 'crews', term: term.trim() }); unavailable = false; }
-    catch { unavailable = true; }
+    const asked = term.trim();
+    try {
+      list = await client.request(viewer ?? null, { kind: 'crews', term: asked });
+      if (!asked) everyone = list;
+      unavailable = false;
+    } catch (e) {
+      unavailable = true;
+      // The page says so itself only where it has no crews to show.
+      if (old && list) problem = t(problemText(e));
+    }
   }
   onMount(() => {
     void load();

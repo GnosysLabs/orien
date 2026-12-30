@@ -8,7 +8,11 @@ import type { Snapshot } from '../../services/wallet.ts';
 export interface Named { address: string; name: string | null }
 
 /** What was read last, so opening another wallet or coming back shows the totals at once. */
-let kept: { wallets: Named[]; positions: Positions } | undefined;
+let kept: { account: Account; wallets: Named[]; positions: Positions } | undefined;
+/** The network's figures as last read, the same for everyone. */
+let network: { overview: Overview; last?: CheckpointInfo } | undefined;
+/** Whose linked wallets are read: null signed out, 'unknown' while that isn't known, undefined where the screen can't tell. */
+type Account = number | null | 'unknown' | undefined;
 
 /** What every wallet has staked and the figures the earnings calculator works from, read again with the page. */
 export class EarningsSession {
@@ -17,13 +21,19 @@ export class EarningsSession {
   /** This device's wallets, then those linked to the profile from elsewhere. */
   wallets = $state.raw<Named[]>([]);
   positions = $state.raw<Positions>();
+  /** The network's figures are an earlier visit's, until they are read again. */
+  old = $state(false);
   /** The network's figures couldn't be read. */
   failed = $state(false);
   /** The linked wallets couldn't be read, so some may be missing. */
   partial = $state(false);
   private loading = false;
   private again = false;
-  constructor(private stakes: Stakes, address: string, private read?: ExplorerRead, private manager?: Pick<WalletManager, 'list'>) {
+  constructor(private stakes: Stakes, address: string, private read?: ExplorerRead, private manager?: Pick<WalletManager, 'list'>,
+    private account: () => Account = () => undefined) {
+    if (network) { this.overview = network.overview; this.last = network.last; this.old = true; }
+    // Another account's linked wallets are never shown.
+    if (kept && (kept.account !== account() || kept.account === 'unknown')) kept = undefined;
     if (kept?.wallets.some(w => w.address === address)) { this.wallets = kept.wallets; this.positions = kept.positions; }
   }
 
@@ -62,12 +72,13 @@ export class EarningsSession {
       if (this.last?.checkpoint.epoch !== epoch) {
         this.last = await loadPage(this.read, { kind: 'checkpoint', epoch }).catch(() => undefined);
       }
-      this.overview = overview; this.failed = false;
+      this.overview = overview; this.failed = this.old = false;
+      network = { overview, last: this.last };
     } catch { this.failed = true; }
   }
 
   private async mine(snapshot: Snapshot, now: Staking | undefined) {
-    const own = snapshot.overview.address;
+    const own = snapshot.overview.address, account = this.account();
     const found = new Map<string, string | null>([[own, snapshot.walletName ?? null]]);
     for (const w of snapshot.wallets ?? []) found.set(w.address, w.name);
     try {
@@ -90,7 +101,7 @@ export class EarningsSession {
       positions = Object.fromEntries(wallets.map(w => [w.address, null]));
     }
     this.wallets = wallets; this.positions = positions;
-    if (wallets.every(w => positions[w.address])) kept = { wallets, positions };
+    if (account === this.account() && wallets.every(w => positions[w.address])) kept = { account, wallets, positions };
   }
 }
 

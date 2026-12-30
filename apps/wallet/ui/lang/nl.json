@@ -960,6 +960,8 @@
   "Waiting": "Wachten",
   "Waiting for mining to get going.": "Wachten tot het minen op gang komt.",
   "Waiting for validators": "Wachten op validators",
+  "Still waiting for the network. You can leave this screen.": "Er wordt nog op het netwerk gewacht. Je kunt dit scherm verlaten.",
+  "Payment not finished": "Betaling niet voltooid",
   "Waiting for your other device": "Wachten op je andere apparaat",
   "Waiting for your wallets": "Wachten op je wallets",
   "Wallet": "Wallet",

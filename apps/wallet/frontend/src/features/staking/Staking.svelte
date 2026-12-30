@@ -25,7 +25,9 @@
   import Skeleton from '../../components/Skeleton.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
-  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore, read, manager, market, choose, unstaking = $bindable() }: {
+  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore, read, manager, market, choose, account, unstaking = $bindable() }: {
+    /** Who is signed in: null for nobody, undefined while that isn't known. */
+    account?: number | null;
     session: StakingSession; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; openLink?: (url: string) => Promise<unknown>; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
@@ -45,9 +47,11 @@
   }
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
+  // Read on this visit or a moment before it: the only figures to act on.
+  const live = $derived(session.old ? undefined : now);
   const address = $derived(snapshot.overview.address);
   // Every wallet of this device and of the profile, not only the open one.
-  const figures = untrack(() => new EarningsSession(session.stakes, snapshot.overview.address, read, manager));
+  const figures = untrack(() => new EarningsSession(session.stakes, snapshot.overview.address, read, manager, () => account === undefined ? 'unknown' : account));
   // Read with the page: each minute, and right after staking.
   $effect(() => { void session.dir; const now = session.now; untrack(() => void figures.load(snapshot, now)); });
   const total = $derived.by(() => {
@@ -57,10 +61,12 @@
   });
   function unstake(wallet: string, validator: string) {
     if (wallet !== address) choose?.(wallet, validator);
+    // Asked again once this wallet's stakes are read.
+    else if (!live) unstaking = validator;
     else if (session.behind(validator)) ask = { action: 'unstake', validator };
   }
   $effect(() => {
-    if (!unstaking || !now) return;
+    if (!unstaking || !live) return;
     unstake(address, unstaking);
     unstaking = undefined;
   });
@@ -86,9 +92,9 @@
   // Ownership is independent of whether other wallets can delegate.
   const owner = $derived(now?.address ?? snapshot.overview.address);
   // Whether more can be staked on it is asked with each load, so nobody types an amount first and only then hears that it can't.
-  $effect(() => { session.now; untrack(() => void session.askMore()); });
+  $effect(() => { session.now; session.old; untrack(() => void session.askMore()); });
   const issue = $derived(session.more ? session.more.own?.issue ?? '' : session.moreProblem);
-  const addable = $derived(!!now?.open && !!session.more && !issue);
+  const addable = $derived(!!live?.open && !!session.more && !issue);
   const joins = $derived(joining(now, session.dir));
   // The card already says so when it is full.
   const said = $derived(issue === failing.room && session.room(owner) === 0n);
@@ -115,8 +121,9 @@
     event.preventDefault();
     if (!back()) exit();
   }
+  // Before anything is drawn, so an earlier visit's figures are never taken for this one's.
+  untrack(() => session.open());
   onMount(() => {
-    session.open();
     const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, refreshInterval);
     return () => clearInterval(timer);
   });
@@ -180,7 +187,7 @@
     </div>
 
     <div class="list">
-    {#if !now && session.problem}
+    {#if !live && session.problem}
       <p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
     {/if}
     {#if !ready}
@@ -223,9 +230,9 @@
               pick={read && offered.length > 1 && offered.includes(account) ? () => picked = account : undefined} picked={account === chosen} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
                 <!-- Always drawn so cards never change size; greyed out until usable. -->
-                <button class="action primary" disabled={!now || !!session.dirProblem || !session.listed(account)?.stakeable || session.room(account) === 0n}
+                <button class="action primary" disabled={!live || session.oldDir || !!session.dirProblem || !session.listed(account)?.stakeable || session.room(account) === 0n}
                   onclick={() => ask = { action: 'stake', validator: account }}>{held ? t('Stake more') : t('Stake')}</button>
-                <button class="action" disabled={!now || !held} onclick={() => ask = { action: 'unstake', validator: account }}>{t('Unstake')}</button>
+                <button class="action" disabled={!live || !held} onclick={() => ask = { action: 'unstake', validator: account }}>{t('Unstake')}</button>
               {/snippet}
             </Card>
           {/each}

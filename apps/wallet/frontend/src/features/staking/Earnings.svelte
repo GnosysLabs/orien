@@ -81,7 +81,7 @@
 <section class:both={rows.length} aria-label={t('Earnings calculator')}>
   <div class="part">
     <h2>{t('Earnings calculator')}</h2>
-    {#if (figures.failed || session.dirProblem) && !pool}
+    {#if (figures.failed && (!pool || figures.old)) || (session.dirProblem && (!pool || session.oldDir))}
       <p role="status">{t("Earnings can't be worked out right now. Try again in a moment.")}</p>
     {:else if validator || !session.dir}
       <div class="fields">

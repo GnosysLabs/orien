@@ -595,7 +595,7 @@
         {#key stakingSession}
           <Staking bind:this={staking} menu={navMenu} {banner} session={stakingSession} {snapshot}
             picture={controls.community?.picture ?? controls.messages?.picture}
-            exit={backFromMore} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            exit={backFromMore} {refreshWallet} account={identity === null ? null : viewer} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? showProfile : undefined}
             explore={address => { tab = 'Explorer'; morePage = undefined; void tick().then(() => explorer?.open({ kind: 'address', address })); }}
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>

@@ -471,8 +471,11 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
       return !update ? [message] : 'removed' in update ? [] : [update];
     });
     const after = previous.messages.at(-1)?.id ?? 0;
+    const added = page.messages.filter(message => message.id > after);
+    // Most reads bring nothing new. The same list then says so, and no message is worked out again.
+    const same = !added.length && kept.length === previous.messages.length && kept.every((message, i) => message === previous.messages[i]);
     return { ...page, changed: undefined, more: previous.more, ...previous.ahead && { ahead: true },
-      messages: [...kept, ...page.messages.filter(message => message.id > after)] };
+      messages: same ? previous.messages : [...kept, ...added] };
   }
   if (older) {
     const first = previous.messages[0]?.id ?? Infinity;
@@ -486,6 +489,14 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
     if (prefix.length) return { ...page, more: previous.more, messages: [...prefix, ...page.messages] };
   }
   return page;
+}
+
+/** Messages an open chat keeps once it has grown past twice this, while its reader is at the newest. */
+export const KEEP_MESSAGES = 300;
+/** A chat left open for days, less its oldest messages: they are read again when someone scrolls back to them. */
+export function trimThread(page: Thread): Thread {
+  return page.messages.length > KEEP_MESSAGES * 2 && !page.ahead
+    ? { ...page, more: true, messages: page.messages.slice(-KEEP_MESSAGES) } : page;
 }
 
 export function submitOnEnter(event: Pick<KeyboardEvent, 'key' | 'isComposing' | 'shiftKey' | 'keyCode'>) {
