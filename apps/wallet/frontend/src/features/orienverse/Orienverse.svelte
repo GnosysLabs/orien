@@ -43,7 +43,7 @@
   import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
   import { districtOf, mateKey, readWorld, type Period, type World } from './world.ts';
-  import { activities, scene, type Selection } from './scene.ts';
+  import { activities, ground, scene, type Selection } from './scene.ts';
 
   let { read, picture, viewer, legacy, act: phoneAct, chat, community, menu, banner, signIn, adopt, exit }: {
     legacy?: PhoneVillage; chat?: Messenger; community?: CommunityClient;
@@ -162,9 +162,12 @@
       const offset = data.time - (start + performance.now()) / 2;
       const same = world?.district === data.district;
       if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
+        // What shows stays until the new neighborhood is drawn.
+        const made = await ground(data, touch, () => !disposed);
+        if (!made || disposed) return;
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, s => selected = s, p => period = p, touch, act ? key => { if (key === 'lighthouse') adventure(); } : undefined);
+        current = scene(canvas, data, made, s => selected = s, p => period = p, touch, act ? key => { if (key === 'lighthouse') adventure(); } : undefined);
         current.pause(paused);
         if (previous) current.restore(previous);
       }

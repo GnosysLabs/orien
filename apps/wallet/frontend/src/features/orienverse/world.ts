@@ -56,6 +56,8 @@ export const size = 40,
   W = 1330,
   H = 920;
 export const districtOf = (plot: number) => Math.floor((plot - 1) / size);
+/** Which of its neighborhood's homes a plot is. */
+export const homeOfPlot = (plot: number) => (plot - 1) % size;
 // The desktop message bridge stringifies integers called "mine" to preserve
 // exact monetary amounts. In a world response this field is a plot ID.
 export type WorldResponse = Omit<World, 'mine'> & { mine: number | string | null };

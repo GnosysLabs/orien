@@ -1,6 +1,6 @@
 <script lang="ts">
   import { readWorld } from '../orienverse/world.ts';
-  import { scene, type Selection } from '../orienverse/scene.ts';
+  import { ground, scene, type Selection } from '../orienverse/scene.ts';
   import type { Messenger } from '../../services/messages.ts';
   import type { Destination } from '../home/panels.ts';
   import { live, visible } from './live.svelte.ts';
@@ -29,11 +29,17 @@
   const mine = $derived(data?.residents.find((r) => r.plot === data?.mine));
   $effect(() => {
     if (!canvas || !onScreen || !data || !world.data || !mine) return;
-    const current = scene(canvas, data, (s) => (selected = s), undefined, true);
-    current.sync(data.time + performance.now() - world.data.received, data.timeline);
-    current.select({ plot: mine.plot, home: false });
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) current.pause(true);
-    return () => current.destroy();
+    const place = canvas, village = data, plot = mine.plot, { received } = world.data;
+    let current: ReturnType<typeof scene> | undefined;
+    let gone = false;
+    void ground(village, true, () => !gone, true).then((made) => {
+      if (!made || gone) return;
+      current = scene(place, village, made, (s) => (selected = s), undefined, true);
+      current.sync(village.time + performance.now() - received, village.timeline);
+      current.select({ plot, home: false });
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) current.pause(true);
+    });
+    return () => { gone = true; current?.destroy(); };
   });
 </script>
 
