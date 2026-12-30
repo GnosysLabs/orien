@@ -949,7 +949,7 @@ fn a_part_is_sold_from_reserving_to_done_and_waits_for_approval_when_it_must() {
     *market.report_error.lock().unwrap() = Some("That part is no longer waiting for your ORN.".into());
     *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "filled" }] });
     step_all(&env, &signing, &owner, Path::new("test.wallet")).unwrap();
-    assert_eq!(market.reports.lock().unwrap().as_slice(), &[(9, 9)]);
+    assert_eq!(market.reports.lock().unwrap().as_slice(), &[(9, 10)]);
     assert!(only(&dir).reported);
     assert_eq!(only(&dir).problem, None);
     *market.report_error.lock().unwrap() = None;
