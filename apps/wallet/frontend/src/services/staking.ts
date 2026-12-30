@@ -41,13 +41,26 @@ export interface Listed {
 }
 export interface Directory { epoch: number; open: boolean; min_stake?: string; validators: Listed[]; /** The newest release any listed validator runs. */ newest_release?: string | null }
 
-/** Passes every check but the one for room. */
-const onlyFull = (v: Listed) => v.checks.some(c => c.id === 'room' && !c.ok) && v.checks.every(c => c.ok || c.id === 'room');
+/** Closed to new stakes for now, with nothing wrong: it is full, or its commission is about to rise. */
+const pausing = new Set(['room', 'steady']);
+const onlyPaused = (v: Listed) => v.checks.some(c => !c.ok) && v.checks.every(c => c.ok || pausing.has(c.id));
+
+/**
+ * A commission raise on its way. The network's own list is of the last
+ * checkpoint, so one set since then comes from Orien Network's. An epoch is an hour.
+ */
+export function raiseOf(net?: NetValidator | null, listed?: Listed, directory?: Directory): Raise | null {
+  if (net?.raise) return net.raise;
+  if (!listed?.raise || !directory) return null;
+  const { from_epoch: epoch, percent } = listed.raise;
+  return { percent, epoch, hours: Math.max(1, epoch - directory.epoch) };
+}
 
 /**
  * Keep the owner and existing positions out of the discovery lists. Full
- * validators stay in the main list, after the ones with room; only those
- * that fail another check are unavailable.
+ * validators and ones whose commission is about to rise stay in the main
+ * list, after the ones open to stakes; only those that fail another check
+ * are unavailable.
  */
 export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefined, wallet: string, directory: Listed[],
   room: (account: string) => bigint | undefined = () => undefined) {
@@ -56,7 +69,7 @@ export function stakingGroups(now: Pick<Staking, 'address' | 'behind'> | undefin
   const size = (v: Listed) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
   const others = directory.filter(v => !excluded.has(v.account))
     .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-  const shown = others.filter(v => v.stakeable || onlyFull(v));
+  const shown = others.filter(v => v.stakeable || onlyPaused(v));
   const open = shown.filter(v => v.stakeable && room(v.account) !== 0n);
   return {
     accounts: [...held, ...[...open, ...shown.filter(v => !open.includes(v))].map(v => v.account)],

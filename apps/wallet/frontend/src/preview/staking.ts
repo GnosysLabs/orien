@@ -39,6 +39,7 @@ export function sampleStakes(wallet = () => 'sample-main-only', operator?: Sampl
     make(2, 'Harbor Stake', 'A small team that has run validators since the first week.', 9_000n),
     make(3, 'Lowland', '', 2_000n, 'reachable'),
     make(5, 'Beacon', 'Earns the most a validator can.', 60_000n, 'room'),
+    { ...make(8, 'Vanguard', 'Leading the way, securing the network.', 13_000n, 'steady'), raise: { from_epoch: 812 + 144, percent: '20' } },
   ];
   // One on its way in, one that keeps missing.
   const late = (v: Listed, served: number, agreed: number, says: string): Listed =>
