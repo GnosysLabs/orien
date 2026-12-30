@@ -194,14 +194,20 @@
   .mining :global(svg) { color: var(--good); }
   small { font: 10.5px Menlo, monospace; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
-  @keyframes brand-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  /* This runs for as long as the app is open, on every page. Moving the light itself, three times the
+     size of the letters it shines through, is work for the graphics card; moving a background made the
+     whole page draw again 60 times a second. */
+  @keyframes brand-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-66.6667%); } }
   .wordmark { display: inline-flex; align-items: center; gap: 0.26em; font-size: 15px; }
   .brand {
-    background-image: var(--brand, linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%));
-    background-size: 300% 300%;
-    animation: brand-drift 12s ease-in-out infinite;
+    position: relative; overflow: hidden;
     -webkit-mask: var(--shape) center / contain no-repeat;
     mask: var(--shape) center / contain no-repeat;
+  }
+  .brand::before {
+    content: ''; position: absolute; left: 0; top: -100%; width: 300%; height: 300%;
+    background: var(--brand, linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%));
+    animation: brand-drift 12s ease-in-out infinite;
   }
   .mark { width: 1.08em; height: 1.08em; --shape: url('../../../../ui/mark.svg'); }
   .word { width: 3.823em; height: 1em; --shape: url('../../assets/orien-wordmark.svg'); }
@@ -211,9 +217,13 @@
   .ah-beat { position: absolute; left: calc(100% + 9px); top: 50%; margin-top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   .ah-beat.ok { background: var(--status, #a6e3c6); animation: heartbeat 3.2s ease-in-out infinite; }
   @keyframes heartbeat {
-    0%, 100% { transform: scale(0.85); opacity: 0.7; box-shadow: 0 0 0 0 color-mix(in srgb, var(--status, #a6e3c6) 0%, transparent); }
-    50% { transform: scale(1.05); opacity: 1; box-shadow: 0 0 9px 1px color-mix(in srgb, var(--status, #a6e3c6) 55%, transparent); }
+    0%, 100% { transform: scale(0.85); opacity: 0.7; }
+    50% { transform: scale(1.05); opacity: 1; }
   }
+  /* Its glow comes and goes by opacity, for the same reason as the letters' light. */
+  .ah-beat.ok::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0;
+    box-shadow: 0 0 9px 1px color-mix(in srgb, var(--status, #a6e3c6) 55%, transparent); animation: glow 3.2s ease-in-out infinite; }
+  @keyframes glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
   i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
   .emoji { flex: none; width: 21px; font-size: 18px; line-height: 21px; text-align: center; }
   .slim .wallet[aria-expanded="true"]::after { display: none; }
