@@ -216,7 +216,7 @@
     </div>
   {:else if locked && last}
     <p>You swapped stamps with {who} on {date(last.time)}. You can swap again on {date(again)}.</p>
-    <footer><button class="quiet" onclick={() => select()}>All requests</button>
+    <footer><button class="action requests" onclick={() => select()}>All requests</button>
       <button class="action primary" onclick={() => revisit(previous)}>View encounter</button></footer>
   {:else}
     <div class="notice"><Mail size={17}/><span>{pending?.incoming ? who + ' wants to swap stamps with you.' : pending ? 'Sent to ' + who : 'For ' + who}</span></div>
@@ -253,7 +253,7 @@
       <p>Expires {date(pending.expires)} · You can withdraw your request until it’s accepted.</p>
     {/if}
     <footer>
-      <button class="quiet" disabled={writing} onclick={() => select()}>All requests</button>
+      <button class="action requests" disabled={writing} onclick={() => select()}>All requests</button>
       {#if pending?.incoming}
         <button class="action" disabled={writing} onclick={() => update({action:'decline', id:pending!.id})}>Decline</button>
         <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>Accept swap</button>
@@ -312,8 +312,8 @@
     color:var(--ink); border-radius:8px; width:100%; display:block; }
   textarea::placeholder { color:var(--dim); }
   footer { justify-content:end; flex-wrap:wrap; }
-  footer button { min-height:36px; }
-  .quiet { background:none; color:var(--ink); padding:0; margin-right:auto; font:500 13px system-ui; }
+  footer button { min-height:36px; white-space:nowrap; }
+  .requests { margin-right:auto; }
   .primary { background:#f7f0d9; color:#142f38; font-weight:600; }
   .primary:enabled:hover { background:#fff9e9; color:#142f38; }
   .exchange button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
