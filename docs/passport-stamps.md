@@ -1,6 +1,6 @@
 # Orien Passport · Stamp catalogue
 
-The Live wallet shows existing profile badges and the nine Life on Orien awards. The remaining illustrated collections are previews. Stamps grant no ORN, Rays or account privileges.
+The Live wallet shows existing profile badges and private registers for Life on Orien, Orienverse and Makers & Network. Encounters & Discoveries is still an illustrated preview. Stamps grant no ORN, Rays or account privileges.
 
 ## The first experience
 
@@ -91,7 +91,9 @@ Show three rows on the proof sheet. On the personal page, use the actual award o
 
 Fed days need not be consecutive. Use the existing pet counter. Check every resident separately. Three pets with ten fed days each do not qualify for Regular. The three cottage designs form one landscape when viewed together in the catalogue.
 
-## 28–36 · Makers and the network
+## 28–36 · Makers & Network
+
+**Available in Live on pages 07–08.** Market checks poll closures, published approvals and settled Crew weeks in the Community watcher. Crew progress counts personal qualifications before the weekly Rays cap. Older weeks rely on surviving goal grants and a settlement record. Bonus tiers count toward their parent goal. For a saved Collectable, a successful ownership check can confirm The Curator even when the original date is unavailable. Future selections record the time immediately.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|

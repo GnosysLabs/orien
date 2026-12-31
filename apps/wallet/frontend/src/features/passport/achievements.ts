@@ -66,25 +66,24 @@ const orienverse = ([
     title: 'Under the Big Top', story: 'Finish a Carnival Arena season with at least 10 ranked battles. Wins and losses count, defences don’t.' },
 ] as const).map(stamp => ({ ...stamp, series: 'orienverse' as const }));
 
-// Fictional dates illustrate the detail panel only in this art preview.
 const makers = ([
-  { key: 'poll', label: 'LISTENING', caption: 'POST', ink: '#875215', shape: 'round', sampleDate: '2026-11-23',
+  { key: 'poll', label: 'LISTENING', caption: 'POST', ink: '#875215', shape: 'round',
     title: 'Listening Post', story: 'Run a Community poll. When it closes, at least five other members must have voted.' },
-  { key: 'premiere', label: 'OPENING', caption: 'NIGHT', ink: '#972845', shape: 'arch', sampleDate: '2026-11-28',
+  { key: 'premiere', label: 'OPENING', caption: 'NIGHT', ink: '#972845', shape: 'arch',
     title: 'Opening Night', story: 'Publish an approved mini app in Discover under your developer account.' },
-  { key: 'curator', label: 'THE CURATOR', caption: 'GALLERY', ink: '#156063', shape: 'scalloped', sampleDate: '2026-12-02',
-    title: 'The Curator', story: 'Feature a Collectable you own on your profile. Keep it on display until ownership is confirmed.' },
-  { key: 'clock', label: 'ROUND THE CLOCK', caption: '24 EPOCHS', ink: '#29497c', shape: 'round', sampleDate: '2026-12-07',
-    title: 'Round the Clock', story: 'Earn mining rewards in 24 different settled epochs on verified wallets. Gaps are fine.' },
-  { key: 'vein', label: 'DEEP VEIN', caption: '30 DAYS', ink: '#a34223', shape: 'hexagon', sampleDate: '2026-12-18',
-    title: 'Deep Vein', story: 'Earn mining rewards on 30 different UTC dates. Multiple rigs on one day count once.' },
-  { key: 'seasons', label: 'FOUR SEASONS', caption: 'MINING', ink: '#376534', shape: 'round', sampleDate: '2027-07-02',
-    title: 'Four Seasons', story: 'Earn mining rewards in each of four consecutive calendar quarters, measured in UTC.' },
-  { key: 'knots', label: 'OLD HANDS', caption: '4 WEEKS', ink: '#663775', shape: 'oval', sampleDate: '2027-08-02',
+  { key: 'curator', label: 'THE CURATOR', caption: 'GALLERY', ink: '#156063', shape: 'scalloped',
+    title: 'The Curator', story: 'Feature a Collectable you own on your profile.' },
+  { key: 'clock', label: 'ROUND THE CLOCK', caption: '24 EPOCHS', ink: '#29497c', shape: 'round',
+    title: 'Round the Clock', story: 'Earn mining rewards in 24 settled epochs after verifying your wallet. Gaps are fine.' },
+  { key: 'vein', label: 'DEEP VEIN', caption: '30 DAYS', ink: '#a34223', shape: 'hexagon',
+    title: 'Deep Vein', story: 'Earn mining rewards on 30 different UTC dates after verifying your wallet. Multiple rigs on one day count once.' },
+  { key: 'seasons', label: 'FOUR SEASONS', caption: 'MINING', ink: '#376534', shape: 'round',
+    title: 'Four Seasons', story: 'Earn mining rewards on verified wallets in four consecutive calendar quarters, measured in UTC.' },
+  { key: 'knots', label: 'OLD HANDS', caption: '4 WEEKS', ink: '#663775', shape: 'oval',
     title: 'Old Hands', story: 'Qualify for a Crew goal in four different completed weeks. Changing Crews keeps your progress.' },
-  { key: 'pennant', label: 'FULL HOUSE', caption: 'CREW', ink: '#a12939', shape: 'ticket', sampleDate: '2027-09-06',
+  { key: 'pennant', label: 'FULL HOUSE', caption: 'CREW', ink: '#a12939', shape: 'ticket',
     title: 'Full House', story: 'Personally qualify for three different goals with the same Crew in one week. The stamp arrives when the week settles.' },
-  { key: 'anniversary', label: 'A YEAR HERE', caption: 'YEAR ONE', ink: '#156055', shape: 'round', sampleDate: '2027-11-18',
+  { key: 'anniversary', label: 'A YEAR HERE', caption: 'YEAR ONE', ink: '#156055', shape: 'round',
     title: 'A Year Here', story: 'Return to Orien on or after the first anniversary of the day you joined.' },
 ] as const).map(stamp => ({ ...stamp, series: 'makers' as const }));
 
@@ -151,7 +150,12 @@ export type OrienverseProgress = {
   fedDays: number; projects: number; chapters: [number, number, number]; battles: number;
 };
 
-export type RegisterEntry = (LifeStamp | OrienverseStamp) & {
+export type MakerProgress = {
+  awards: Partial<Record<MakerStamp['key'], number | null>>;
+  epochs: number; days: number; quarters: number; weeks: number; goals: number;
+};
+
+export type RegisterEntry = (LifeStamp | OrienverseStamp | MakerStamp) & {
   index: number; earnedAt: number | null | undefined; progress?: string;
 };
 
@@ -178,6 +182,27 @@ export function orienverseRegister(data?: OrienverseProgress) {
     carnival: data.battles >= 10 ? 'Season end' : data.battles + ' / 10 battles',
   } : {};
   return register('Orienverse', !!data, orienverse.map((stamp, index) => ({
+    ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
+  })));
+}
+
+export function makerRegister(data?: MakerProgress, joined?: number) {
+  const progress: Partial<Record<MakerStamp['key'], string>> = data ? {
+    clock: data.epochs + ' / 24 epochs',
+    vein: data.days + ' / 30 days',
+    seasons: data.quarters + ' / 4 quarters',
+    knots: data.weeks + ' / 4 weeks',
+    pennant: data.goals + ' / 3 goals',
+  } : {};
+  if (joined) {
+    const first = new Date(joined * 1000);
+    const month = first.getUTCMonth();
+    first.setUTCFullYear(first.getUTCFullYear() + 1);
+    // Match Market's 28 February anniversary for a leap-day account.
+    if (first.getUTCMonth() !== month) first.setUTCDate(0);
+    progress.anniversary = 'From ' + stampDay(first.getTime() / 1000);
+  }
+  return register('Makers & Network', !!data, makers.map((stamp, index) => ({
     ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
   })));
 }

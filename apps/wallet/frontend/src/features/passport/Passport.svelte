@@ -18,7 +18,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
-  import { achievements, arrange, collections, lifeRegister, orienverseRegister, stampDay } from './achievements.ts';
+  import { achievements, arrange, collections, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
@@ -116,8 +116,12 @@
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
-  const registers = $derived(privateBook ? [lifeRegister(journal?.life), orienverseRegister(journal?.orienverse)] : []);
-  const catalogue = $derived(privateBook ? collections.filter(c => c.id === 'makers' || c.id === 'encounters') : collections);
+  const registers = $derived(privateBook ? [
+    lifeRegister(journal?.life),
+    orienverseRegister(journal?.orienverse),
+    makerRegister(journal?.makers, person?.created),
+  ] : []);
+  const catalogue = $derived(privateBook ? collections.filter(c => c.id === 'encounters') : collections);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
     if (visitor) return [];
