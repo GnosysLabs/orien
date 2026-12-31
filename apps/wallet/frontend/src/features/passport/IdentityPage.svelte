@@ -57,27 +57,30 @@
       <div>{t('Member since')}<b>{date ?? '—'}</b></div>
       <div>{t('Volume')}<b>I</b></div>
     </div>
-    {#if design}
-      <div class="rosette personal"><PersonalSeal {design} name={holder}/></div>
-    {:else}
-    <svg class="rosette" viewBox="0 0 100 100" stroke="currentColor" fill="none" aria-hidden="true">
-      <circle cx="50" cy="50" r="47" stroke-width="1.6"/>
-      <circle cx="50" cy="50" r="43" stroke-dasharray="1 3"/>
-      {#each Array(24) as _, i}
-        <ellipse cx="50" cy="50" rx="39" ry="18" transform="rotate({i*7.5} 50 50)" stroke-width=".8"/>
-      {/each}
-      <path d="M50 33L54 46 67 50 54 54 50 67 46 54 33 50 46 46Z" fill="currentColor"/>
-    </svg>
+    {#if !design}
+      <svg class="rosette" viewBox="0 0 100 100" stroke="currentColor" fill="none" aria-hidden="true">
+        <circle cx="50" cy="50" r="47" stroke-width="1.6"/>
+        <circle cx="50" cy="50" r="43" stroke-dasharray="1 3"/>
+        {#each Array(24) as _, i}
+          <ellipse cx="50" cy="50" rx="39" ry="18" transform="rotate({i*7.5} 50 50)" stroke-width=".8"/>
+        {/each}
+        <path d="M50 33L54 46 67 50 54 54 50 67 46 54 33 50 46 46Z" fill="currentColor"/>
+      </svg>
     {/if}
   </div>
   <div class="autograph" aria-hidden="true">
     <span class:long={holder.length > 17} dir="auto">{holder}</span>
-    <svg viewBox="0 0 108 44" stroke="currentColor" fill="none">
-      {#each Array(12) as _, i}
-        <path d="M1 {i*2+12} Q25 {i*3-14} 54 {i*1.6+13} T107 {i*1.5+13}"/>
-      {/each}
-    </svg>
+    {#if !design}
+      <svg viewBox="0 0 108 44" stroke="currentColor" fill="none">
+        {#each Array(12) as _, i}
+          <path d="M1 {i*2+12} Q25 {i*3-14} 54 {i*1.6+13} T107 {i*1.5+13}"/>
+        {/each}
+      </svg>
+    {/if}
   </div>
+  {#if design}
+    <div class="personal"><PersonalSeal {design} name={holder}/></div>
+  {/if}
   <div class="strip" aria-hidden="true">{memberLine}<br/>{issueLine}</div>
 </div>
 
@@ -111,7 +114,11 @@
   .fields b.long { font-size:4cqw; }
   .fields b.extra { font-size:3.3cqw; }
   .rosette { position:absolute; width:23%; left:23%; bottom:-9%; color:#a04b34; opacity:.73; mix-blend-mode:multiply; transform:rotate(-14deg); }
-  .personal { width:25%; left:22%; opacity:.94; transform:rotate(-10deg); }
+  .personal { position:absolute; width:25%; right:6%; bottom:20.5%; mix-blend-mode:multiply; transform:rotate(-9deg); }
+  @container (max-width:280px) {
+    .record { column-gap:5%; }
+    .fields > div:last-child { font-size:min(1em,3.45cqw); }
+  }
   .autograph { top:70%; height:11%; display:flex; align-items:center; justify-content:space-between; }
   .autograph span { font:500 7cqw/1.2 'Orien Caveat',cursive; color:#293a62; transform:rotate(-4deg);
     overflow:hidden; white-space:nowrap; max-width:64%; padding-inline:2%; }
