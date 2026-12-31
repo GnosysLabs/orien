@@ -76,6 +76,15 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await click('Index');
     await page.locator('.reader nav').waitFor();
     await inspect();
+    const sections = await page.locator('.reader nav .journal').allTextContents();
+    assert.deepEqual(sections.slice(1,5).map(row => row.split(' · ')[0]),
+      ['Life on Orien', 'Makers & Network', 'Encounters & Discoveries', 'Orienverse']);
+    await page.locator('.reader nav .journal').filter({hasText:'Orienverse'}).click();
+    await page.locator('.register').waitFor();
+    assert.match(await page.locator('.turns').innerText(), /09 \//);
+    await click('Next page');
+    await page.locator('.paper[aria-label="Orienverse"]').waitFor();
+    await click('Index');
     await page.getByRole('button',{name:/Life on Orien/}).click();
     await page.locator('.register').waitFor();
     await inspect();

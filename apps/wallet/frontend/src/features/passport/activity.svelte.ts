@@ -1,8 +1,7 @@
 import { awardByKey, type Achievement } from './achievements.ts';
 import type { CommunityClient } from '../../services/community.ts';
 
-// One instance per wallet session. The server owns outstanding awards. A
-// temporary dismissal hides only the banner, never the entry in the bell.
+// One instance per wallet session. Only viewing an award clears it from the bell.
 export class StampActivity {
   viewer = $state<number>();
   requests = $state(0);

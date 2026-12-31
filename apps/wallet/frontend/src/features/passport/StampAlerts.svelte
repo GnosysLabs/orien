@@ -14,12 +14,17 @@
   const activity = stampActivity()!;
   const open = passport()!;
   const unread = $derived(activity.forViewer(viewer));
+  // A banner is announced once per account on this device. The bell follows
+  // the server's unread list until each stamp has actually been viewed.
   const shown = new Set<string>();
-  let banner = $state('');
+  let banner = $state.raw<string[]>([]);
   let hovering = $state(false);
   let focused = $state(false);
   let hidden = $state(document.hidden);
-  const first = $derived(unread.find(s => s.key === banner));
+  const batch = $derived(unread.filter(s => banner.includes(s.key)));
+  const first = $derived(batch[0]);
+
+  function dismiss() { banner = []; }
 
   onMount(() => {
     const id = viewer;
@@ -51,17 +56,24 @@
   });
 
   $effect(() => {
-    if (paused || hidden || !unread.length) { banner = ''; return; }
-    const next = unread.find(s => !shown.has(s.key));
-    if (next) {
-      banner = next.key;
-      for (const item of unread) shown.add(item.key);
-    }
+    if (paused || hidden || !unread.length) { dismiss(); return; }
+    if (unread.every(s => shown.has(s.key))) return;
+    const key = 'passport:announced:v1:' + viewer;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      if (Array.isArray(saved)) for (const id of saved) if (typeof id === 'string') shown.add(id);
+    } catch { /* Keep session-only deduplication when storage is unavailable. */ }
+    const next = unread.filter(s => !shown.has(s.key)).map(s => s.key);
+    if (!next.length) return;
+    banner = next;
+    for (const id of next) shown.add(id);
+    try { localStorage.setItem(key, JSON.stringify([...shown])); }
+    catch { /* The in-memory set still covers this session. */ }
   });
   $effect(() => {
-    if (!banner) { hovering = focused = false; return; }
+    if (!banner.length) { hovering = focused = false; return; }
     if (hovering || focused) return;
-    const timer = setTimeout(() => banner = '', 8000);
+    const timer = setTimeout(dismiss, 8000);
     return () => clearTimeout(timer);
   });
 </script>
@@ -70,15 +82,15 @@
   <Toast edge="bottom">
     <div class="award" role="status" onmouseenter={() => hovering = true} onmouseleave={() => hovering = false}
       onfocusin={() => focused = true} onfocusout={() => focused = false}>
-      <button class="visit" onclick={() => { open(undefined, false, first?.key); banner = ''; }}>
+      <button class="visit" onclick={() => { open(undefined, false, first?.key); dismiss(); }}>
         {#key first.key}<span class="paper" aria-hidden="true"><AchievementSeal stamp={first}/></span>{/key}
         <span class="copy">
-          <small>{unread.length === 1 ? t('Passport stamp earned') : format('{0} new passport stamps', unread.length)}</small>
-          <strong>{tr(first.title)}{unread.length > 1 ? ' + ' + (unread.length - 1) : ''}</strong>
+          <small>{batch.length === 1 ? t('Passport stamp earned') : format('{0} new passport stamps', batch.length)}</small>
+          <strong>{tr(first.title)}{batch.length > 1 ? ' + ' + (batch.length - 1) : ''}</strong>
         </span>
         <ChevronRight size={17}/>
       </button>
-      <button class="icon" aria-label={t('Dismiss stamp notification')} onclick={() => banner = ''}><X size={15}/></button>
+      <button class="icon" aria-label={t('Dismiss stamp notification')} onclick={dismiss}><X size={15}/></button>
     </div>
   </Toast>
 {/if}

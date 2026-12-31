@@ -183,9 +183,9 @@
     : tr(unit) + ' · ' + value + '/' + goal;
   const registers = $derived(privateBook ? [
     lifeRegister(journal?.life),
-    orienverseRegister(journal?.orienverse, progress),
     makerRegister(journal?.makers, person?.created, progress, time => format('Available from {0}', day(time))),
     discoveryRegister(journal?.discoveries, progress),
+    orienverseRegister(journal?.orienverse, progress),
   ] : []);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {

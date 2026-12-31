@@ -161,9 +161,15 @@ async function awards(page) {
   await close(page);
   await page.getByText('2 new passport stamps').waitFor();
   await click(page, 'Dismiss stamp notification');
+  await page.reload();
   await click(page, 'Notifications');
-  await page.locator('button.entry').filter({ hasText: 'First Swap' }).click();
+  const entries = page.locator('button.entry');
+  await entries.filter({ hasText: 'Kind Words' }).waitFor();
+  await entries.filter({ hasText: 'First Swap' }).waitFor();
+  assert.equal(await page.locator('.award').count(), 0, 'A reload must not repeat the banner');
+  await entries.filter({ hasText: 'First Swap' }).click();
   await imprint(page, 'First Swap');
+  assert.match(await page.locator('.turns').innerText(), /07–08/);
   await page.locator('.new-stamp').filter({ hasText: 'Kind Words' }).click();
   await imprint(page, 'Kind Words');
   await close(page);
@@ -288,7 +294,7 @@ async function exercise() {
     await a.locator('.reader').screenshot({ path: join(proof, 'passport-exchange.png') });
   }
   await Promise.all([awards(a), awards(b)]);
-  console.log('✓ Both notification bells opened the right awards after dismissing the banners');
+  console.log('✓ Reload kept both stamps in the bell without repeating the banner, and opened the right spread');
   await declinedAndCancelled(a, b);
   await privacy();
   await Promise.all([a.close(), b.close()]);
