@@ -6,8 +6,8 @@ The [runner](../apps/wallet/frontend/tests/passport/audit.mjs) combines the [wal
 
 ## Release decisions
 
-- **Holder** currently appears in the public profile badge list. Making it private by default would require changing the existing badge policy on Market. Hiding the stamp in the wallet alone would leave the public badge visible.
-- **First Spark** uses the same verified checkpoint evidence as the longer mining milestones on this branch. Older grants are preserved. A current wallet link alone cannot reconstruct earlier ownership.
+- **Holder** stays public in the profile badge list and Passport. The stamp shows the threshold without disclosing the exact balance.
+- **First Spark** uses the same verified checkpoint evidence as the longer mining milestones. Older grants are preserved. A current wallet link alone cannot reconstruct earlier ownership.
 - **Signature** allows a legacy wallet to report a saved local seal without uploading it. That historical report is client-attested. An ordinary exchange with the default artwork grants no Signature.
 - **Existing members** may have unseen awards that arrived after the first Market migration. Rehearse an upgrade with existing receipts before the public rollout. Do not clear genuine unread awards during a restart.
 
@@ -43,7 +43,7 @@ Database triggers, Community settlement and simulated rewards check the nine gra
 | 13 | Hatch Day | `hatch` | Earliest supported hatch across the active Orien and those at home. Reopening keeps the original date. |
 | 14 | Helping Hand | `help` | A successful contribution counts. Full projects roll back. Legacy helper records without a reliable first date stay undated. |
 | 15 | Have Your Say | `voice` | Vote on someone else’s poll before closing. Self-votes and votes at the deadline fail even after a backfill. |
-| 16 | First Spark | `spark` | First positive, settled mining epoch with a timestamp on or after an unambiguous wallet proof. The branch preserves prior grants. |
+| 16 | First Spark | `spark` | First positive, settled mining epoch with a timestamp on or after an unambiguous wallet proof. Market preserves prior grants. |
 | 17 | All Together | `together` | Personal weekly Crew goal credit qualifies even at the weekly Rays cap. An invitation alone does not. |
 | 18 | Take One | `film` | An OrienTube video stays ready and visible for 24 hours. A hold restarts the timer when the video returns. |
 
@@ -69,7 +69,7 @@ Tests use UTC date boundaries, the same account across multiple wallets, a leap-
 
 | # | Stamp | Key | What the audit checks |
 |---|---|---|---|
-| 28 | Listening Post | `poll` | Poll closes with five distinct other voters. Four plus the author fails. The branch skips suspended authors. |
+| 28 | Listening Post | `poll` | Poll closes with five distinct other voters. Four plus the author fails. Market skips suspended authors. |
 | 29 | Storyteller | `story` | Original posts on five different UTC days. Each must survive 24 hours. Several posts on one day count once. |
 | 30 | The Curator | `curator` | Feature a Collectable you own. The wrong owner is rejected. Taking the feature down later keeps the achievement. |
 | 31 | Round the Clock | `clock` | 24 distinct settled mining epochs after verification. Multiple wallets in the same epoch earn one credit. |
@@ -85,7 +85,7 @@ The browser exchange uses two isolated members. Market tests add 25 partners, a 
 
 | # | Stamp | Key | What the audit checks |
 |---|---|---|---|
-| 37 | Signature | `signature` | Save a seal or report a legacy local save. Sending or accepting with the default design no longer consumes the first-save award on the branch. |
+| 37 | Signature | `signature` | Save a seal or report a legacy local save. Sending or accepting with the default design does not consume the first-save award. |
 | 38 | First Exchange | `exchange` | Both members earn credit on acceptance. Pending, rejected, cancelled and expired offers do not qualify. |
 | 39 | Kind Words | `dedication` | Receive a nonblank note in a completed exchange. The author does not earn it for writing the note. |
 | 40 | Small Circle | `circle` | Complete exchanges with five different people. Repeat partners count once. |

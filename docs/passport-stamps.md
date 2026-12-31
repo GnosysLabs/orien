@@ -27,7 +27,7 @@ Choosing an award takes the owner to its impression and earning details. The pre
 
 ## 01–09 · Existing profile stamps
 
-Keep the nine designs in Live. The first spread follows the badges returned by the profile. The following retention rules are proposed for the permanent system.
+Keep the nine designs in Live. The first spread follows the badges returned by the profile. Holder stays public. It shows the 10,000 ORN threshold without displaying the member’s balance. The historical retention rules below are proposals for the permanent system.
 
 | Stamp | What qualifies | Treatment |
 |---|---|---|
@@ -39,7 +39,7 @@ Keep the nine designs in Live. The first spread follows the badges returned by t
 | 06 Collector | Owns an Orien Collectable | Current |
 | 07 Team | Has the team designation | Current |
 | 08 Validator | Has the validator designation | Current |
-| 09 Holder | The existing 10,000 ORN badge is active | Current, private by default |
+| 09 Holder | The existing 10,000 ORN badge is active | Current, public |
 
 Current stamps stay on a separate profile page. Losing a role removes the current claim. Historical stamps survive changes of role, wallet and rank. A manually granted badge should follow the same review and correction process as its source.
 
@@ -59,7 +59,7 @@ The Community watcher checks qualifying posts, replies and published videos each
 | 13 Hatch Day | Hatch an Orien. Use the earliest supported hatch across the active pet and pets at home. | Ochre egg breaking beneath a tiny sunrise | History |
 | 14 Helping Hand | Make one accepted contribution to an Orienverse village project. | Green watering can beside the village fountain | Partial |
 | 15 Have Your Say | Vote before another member’s Community poll closes. The journal records the time and omits the choice. | Violet speaking horn and ballot | History |
-| 16 First Spark | Receive a positive mining reward in one settled epoch on a verified linked wallet. | Copper lantern illuminating a crystal seam | History |
+| 16 First Spark | Receive a positive mining reward at a settled checkpoint on or after wallet verification. Market must be able to match the wallet to one eligible account. | Copper lantern illuminating a crystal seam | History |
 | 17 All Together | Receive credit for a weekly Crew goal as a participant. Joining the Crew alone does not count. | Navy rowboat with three oars crossing a wave | Partial |
 | 18 Take One | Publish an OrienTube video that is ready and visible to members for 24 hours. | Burgundy projector casting a beam of stars | History |
 
@@ -105,7 +105,7 @@ Fed days need not be consecutive. Use the existing pet counter. Check every resi
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
-| 28 Listening Post | Run a Community poll that closes with votes from five distinct other members. Count participation only. | Five ballots falling into a brass box | History |
+| 28 Listening Post | Run a Community poll that closes with votes from five distinct other members. Count participation only. Market skips suspended authors during settlement. | Five ballots falling into a brass box | History |
 | 29 Storyteller | Publish original Community posts on five distinct UTC days. Each must remain visible for 24 hours. Replies and reposts are excluded. | Quill, inkwell and scroll | History |
 | 30 The Curator | Feature an owned Collectable on your profile. A saved selection must still be valid when checked. | Framed miniature under a gallery lamp | Partial |
 | 31 Round the Clock | Earn positive mining rewards in 24 distinct settled epochs. Gaps are fine. | A 24-hour dial divided into sun and moon | History |
@@ -123,7 +123,7 @@ For mining history, count only epochs with evidence of a verified ownership link
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
-| 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Choose Save stamp to sync the design privately across devices. | Wooden stamp and fresh impression | Partial |
+| 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Using the default design in an exchange does not qualify. Choose Save stamp to sync the design privately across devices. | Wooden stamp and fresh impression | Partial |
 | 38 First Exchange | Complete a two-way personal stamp exchange with another member. | Two envelopes crossing in flight | History |
 | 39 Kind Words | Receive a personal note with a stamp in a completed exchange. | Pen and heart-sealed letter | History |
 | 40 Small Circle | Exchange stamps with five different people. | Five friends around a star | History |
