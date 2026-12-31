@@ -43,6 +43,7 @@ function request(user, q) {
   switch (q.kind) {
     case 'passport': return send({ user, path: passport, body: q.change });
     case 'profile': return send({ user, path: 'users/' + encodeURIComponent(q.name) });
+    case 'members': return send({ user, path: 'community/members?q=' + encodeURIComponent(q.term) });
     case 'stamp_inbox': return send({ user, path: passport + '/incoming' });
     case 'notices': return send({ user, path: 'notices?room=1&reacts=1&mentions=1&social=1&videos=1&trades=1&stakes=1' });
     case 'seen': return send({ user, path: 'notices/seen', body: {} });
@@ -109,11 +110,21 @@ async function design(page, seal) {
   await imprint(page, 'Signature');
   await close(page);
 }
-async function offer(page, name) {
+async function offer(page, name, query, keyboard = false) {
   await click(page, 'My Passport');
   await click(page, 'Swap');
-  await page.getByPlaceholder('@username').fill('@' + name);
-  await click(page, 'Continue');
+  const field = page.getByPlaceholder('@username');
+  await field.fill(query);
+  const match = page.getByRole('option', { name, exact: true });
+  await match.waitFor();
+  if (keyboard) {
+    await field.press('ArrowDown');
+    assert.equal(await match.getAttribute('aria-selected'), 'true');
+    await field.press('Enter');
+  } else {
+    await match.click();
+  }
+  await page.getByText('For ' + name, { exact: true }).waitFor();
   await page.locator('textarea').fill(greeting);
   await click(page, 'Send request');
   await button(page, 'Withdraw request').waitFor();
@@ -158,7 +169,7 @@ async function awards(page) {
 }
 
 async function declinedAndCancelled(a, b) {
-  await offer(a, 'Piper');
+  await offer(a, 'Piper', 'er', true);
   await click(a, 'Withdraw request');
   await a.getByText('Request withdrawn.').waitFor();
   await click(a, 'Close swap');
@@ -238,7 +249,7 @@ async function exercise() {
   await close(a);
   console.log('✓ Created two personal stamps and saw both achievement animations');
 
-  await offer(a, 'Sage');
+  await offer(a, 'Sage', '@sa');
   const pending = await journal('Sage');
   assert.deepEqual((await journal('Fern')).requests, []);
   assert.equal(pending.requests.length, 1);

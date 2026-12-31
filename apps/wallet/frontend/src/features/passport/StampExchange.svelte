@@ -5,10 +5,13 @@
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import X from '@lucide/svelte/icons/x';
   import Mark from '../../components/Mark.svelte';
+  import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import PersonalSeal from './PersonalSeal.svelte';
   import { initial, type Design } from './personal.ts';
   import { region, type Journal, type StampChange } from './exchange.ts';
-  import { problem, type CommunityClient, type Person } from '../../services/community.ts';
+  import { problem, type CommunityClient, type Face, type Person } from '../../services/community.ts';
 
   type Member = Pick<Person, 'id' | 'name'>;
   let { viewer, name, client, personal, journal, partner, close, sync, writing, failure, revisit }: {
@@ -32,6 +35,11 @@
   const who = $derived(pending?.name ?? target?.name);
   let note = $state('');
   let username = $state('');
+  const term = $derived(username.trim().replace(/^@/, ''));
+  let suggesting = $state(false);
+  let matches = $state.raw<Face[]>([]);
+  let chosen = $state(0);
+  let searchHint = $state('');
   let looking = $state(false);
   let feedback = $state('');
   let confirmOff = $state(false);
@@ -39,12 +47,49 @@
   function select(member?: Member) {
     target = member;
     note = username = feedback = '';
+    suggesting = false;
     confirmOff = false;
   }
-  async function find(e: SubmitEvent) {
-    e.preventDefault();
+  $effect(() => {
+    matches = [];
+    chosen = 0;
+    searchHint = '';
+    if (!suggesting || looking || writing || !/^[a-zA-Z0-9_]{2,20}$/.test(term)) return;
+    const query = term;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { members } = await client.request(viewer, { kind: 'members', term: query });
+        if (!active) return;
+        const found = members.filter(person => person.name.toLowerCase() !== name.toLowerCase()).slice(0, 6);
+        matches = found;
+        if (!found.length) searchHint = 'No matching members.';
+      } catch {
+        if (active) searchHint = 'Suggestions unavailable. Enter a full username to continue.';
+      }
+    }, 150);
+    return () => { active = false; clearTimeout(timer); };
+  });
+  // The dialog handles Escape on document capture. Dismiss this list first.
+  function dismissSuggestions(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.isComposing || (!matches.length && !searchHint)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    suggesting = false;
+  }
+  function keys(event: KeyboardEvent) {
+    if (!matches.length || event.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      chosen = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+    } else if (event.key === 'Tab' && !event.shiftKey) {
+      username = matches[chosen]!.name;
+      suggesting = false;
+    } else return;
+    event.preventDefault();
+  }
+  async function find(handle: string) {
     if (looking || writing) return;
-    const handle = username.trim().replace(/^@/, '');
+    suggesting = false;
     if (!/^[a-zA-Z0-9_]{1,20}$/.test(handle)) {
       feedback = 'Enter an Orien username.';
       return;
@@ -105,6 +150,8 @@
   }
 </script>
 
+<svelte:window onkeydowncapture={dismissSuggestions}/>
+
 <div class="exchange">
   <header>
     <div>
@@ -117,12 +164,29 @@
   {#if !journal}
     {#if !failure}<p>Loading your swaps…</p>{/if}
   {:else if !target}
-    <form onsubmit={find}>
+    <form onsubmit={e => { e.preventDefault(); void find(matches[chosen]?.name ?? term); }}>
       <label for={id}>Start a swap</label>
       <div class="line">
-        <input {id} type="text" maxlength="21" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" bind:value={username} disabled={looking || writing}/>
-        <button class="action primary" disabled={looking || writing || !username.trim()}>{looking ? 'Finding…' : 'Continue'}</button>
+        <input {id} type="text" maxlength="21" placeholder="@username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded={!!matches.length} aria-controls={id + '-members'}
+          aria-activedescendant={matches.length ? id + '-member-' + chosen : undefined}
+          bind:value={username} disabled={looking || writing} onkeydown={keys} onfocus={() => suggesting = true}
+          oninput={() => { suggesting = true; feedback = ''; }} onblur={() => suggesting = false}/>
+        <button class="action primary" onpointerdown={e => e.preventDefault()} disabled={looking || writing || !term}>{looking ? 'Finding…' : 'Continue'}</button>
       </div>
+      {#if matches.length}
+        <div class="matches" id={id + '-members'} role="listbox" aria-label="Matching members">
+          {#each matches as person, i (person.name)}
+            <button type="button" role="option" tabindex="-1" id={id + '-member-' + i} aria-selected={chosen === i}
+              onpointerdown={e => e.preventDefault()} onpointerenter={() => chosen = i} onclick={() => find(person.name)}>
+              <Avatar name={person.name} file={person.picture} look={lookOf(person)} load={client.picture} size={26}/>
+              <Name name={person.name} look={lookOf(person)} sign={13}/>
+            </button>
+          {/each}
+        </div>
+      {:else if searchHint}
+        <p role="status">{searchHint}</p>
+      {/if}
     </form>
     {#each [incoming, sent] as group, i}
       {#if group.length}
@@ -220,6 +284,9 @@
   p, label span { color:var(--dim); font:12.5px/1.4 system-ui; margin:3px 0 0; overflow-wrap:anywhere; }
   header > div, .settings p { margin-right:auto; }
   .line input { background:var(--surface); padding:9px 12px; color:var(--ink); border:1px solid var(--stroke); border-radius:8px; flex:1; min-width:0; }
+  .matches { display:grid; margin-top:4px; padding:4px; background:var(--rail); border:1px solid var(--stroke); border-radius:9px; }
+  .matches button { display:flex; align-items:center; gap:9px; min-width:0; padding:7px 9px; border-radius:6px; color:var(--ink); font-size:13px; }
+  .matches button[aria-selected=true] { background:var(--selected); color:var(--accent); }
   .settings { border-top:1px solid var(--stroke); padding-top:12px; }
   .settings button { flex:none; }
   h3 { font:600 12px system-ui; color:var(--dim); }

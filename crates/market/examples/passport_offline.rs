@@ -82,7 +82,7 @@ async fn main() -> Result<()> {
             (_, "community/passport")
             | (false, "community/passport/incoming")
             | (true, "notices/seen") => true,
-            (false, p) => p.starts_with("users/") || p.starts_with("notices?"),
+            (false, p) => p.starts_with("users/") || p.starts_with("notices?") || p.starts_with("community/members?q="),
             (true, p) => p.starts_with("accounts/") && p.ends_with("/block"),
         };
         anyhow::ensure!(allowed, "unexpected test route");
