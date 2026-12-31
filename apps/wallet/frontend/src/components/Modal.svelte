@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../preferences.svelte.ts';
 
@@ -33,6 +33,8 @@
   // Took over from a dialog that just closed, or came back from leaving:
   // the backdrop is already there, so it must not fade in again.
   let steady = $state(false);
+  // A delayed handoff keeps the backdrop but needs a full entrance for the new card.
+  const staged = untrack(() => !!preparing);
   $effect(() => { if (leaving) steady = true; });
 
   function position() {
@@ -92,7 +94,7 @@
   {:else}
     <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
   {/if}
-  <div class="frame {size}" class:bare class:popover class:preparing={!!preparing} role="dialog" aria-modal="true" aria-label={label ?? title}
+  <div class="frame {size}" class:bare class:popover class:staged class:preparing={!!preparing} role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
     style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
     style:visibility={popover && !place ? 'hidden' : undefined}>
@@ -169,7 +171,7 @@
   .steady .veil:not(.clear) { animation: none; }
   .leaving { pointer-events: none; }
   @media (prefers-reduced-motion: no-preference) {
-    .steady .frame:not(.popover) { animation: swap .18s cubic-bezier(.2, .8, .2, 1) both; }
+    .steady .frame:not(.popover, .staged) { animation: swap .18s cubic-bezier(.2, .8, .2, 1) both; }
     .layer.leaving .veil:not(.clear) { animation: leave .18s ease-in both; }
     .layer.leaving .frame { animation: leave .16s ease-in both; }
   }

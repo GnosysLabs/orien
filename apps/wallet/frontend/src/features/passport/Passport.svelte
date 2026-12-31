@@ -163,8 +163,8 @@
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
-  // The first spread, detail column and any sync notice must enter together.
-  let opening = $state(untrack(() => privateBook && !exchange && !!client));
+  // A direct swap needs the journal too. It determines which form to show.
+  let opening = $state(untrack(() => !!viewer && !!client && (!visitor || exchange)));
   const portrait = $derived(identity?.src && identity.id === person?.id && identity.picture === person.picture
     ? identity.src : undefined);
   const fresh = $derived(privateBook ? activity?.forViewer(viewer) ?? [] : []);
@@ -354,7 +354,7 @@
 </script>
 
 <Modal bare size="fit" title={exchanging ? 'Swap stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
-  preparing={opening ? 'Opening passport…' : undefined}
+  preparing={opening ? (exchanging ? 'Opening swap…' : 'Opening passport…') : undefined}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
     {#if viewer && client}
