@@ -2,9 +2,11 @@
   import type { IllustratedStamp } from './achievements.ts';
   import OrienverseArt from './OrienverseArt.svelte';
   import MakerArt from './MakerArt.svelte';
+  import EncounterArt from './EncounterArt.svelte';
   let { stamp }: { stamp: IllustratedStamp } = $props();
   const id = $props.id();
   const oval = $derived(stamp.shape === 'oval');
+  const longLabel = $derived(stamp.label.length >= 12);
   // A continuous cut edge around the postage stamps, including the corners.
   const side = 'q6 5 12 0'.repeat(10);
   const end = 'q-5 6 0 12'.repeat(9);
@@ -44,7 +46,7 @@
     <path d="M-51 54V-7A51 51 0 0 1 51-7V54ZM-51 34H51" stroke-width="1.6"/>
     <path id="{id}-arch" d="M-36-7A36 36 0 0 1 36-7" stroke="none"/>
     <g class="ink">
-      <text font-size="14" letter-spacing="3"><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
+      <text font-size="14" letter-spacing={stamp.label.length > 7 ? 1.3 : 3}><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
       <text y="49" font-size="13.5" letter-spacing="1.3">{stamp.caption}</text>
     </g>
     {@render star(-39,-15,.85)}{@render star(39,-15,.85)}
@@ -68,8 +70,8 @@
       <path d="M-44-32V32M44-32V32" stroke-width="1.7" stroke-dasharray="3 3"/>
     {/if}
     <g class="ink" letter-spacing="1.45">
-      <text y="-38" font-size={stamp.key === 'arcade' ? 12.5 : 14}
-        letter-spacing={stamp.key === 'arcade' ? 1 : 1.45}>{stamp.label}</text>
+      <text y="-38" font-size={longLabel ? 12.5 : 14}
+        letter-spacing={longLabel ? 1 : 1.45}>{stamp.label}</text>
       <text y="47.5" font-size="12.5">{stamp.caption}</text>
     </g>
     {#if stamp.key === 'film'}
@@ -183,6 +185,8 @@
       <path d="M-23 2H-13M-23 6H-13M-23 10H-13" stroke="#faf4df" stroke-width="1.7"/>
       <path d="M-12 16L-21 26M-9 16L0 26M19-4L31-12M19 16L31 23M-22 26H1" stroke-width="2.6"/>
       {@render star(26,4,.86)}{@render star(17,-17,.7)}
+    {:else if stamp.series === 'encounters'}
+      <EncounterArt {stamp}/>
     {:else if stamp.series === 'makers'}
       <MakerArt {stamp}/>
     {:else}

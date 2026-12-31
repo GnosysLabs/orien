@@ -352,6 +352,11 @@
     .reader { width:100%; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
     .book { max-width:390px; margin:auto; }
   }
+  @media (max-width:460px) {
+    .toolbar { flex-wrap:wrap; }
+    .owner { flex:1; }
+    .catalogue { order:1; width:100%; height:36px; }
+  }
   @media (prefers-reduced-motion:no-preference) {
     .seal { transition:transform .16s; }
     .pressed { animation:press .42s ease-out; }

@@ -88,9 +88,32 @@ const makers = ([
     title: 'A Year Here', story: 'Return to Orien on or after the first anniversary of the day you joined.' },
 ] as const).map(stamp => ({ ...stamp, series: 'makers' as const }));
 
+// This Live-only proof includes Night Shift so the hidden design can be reviewed.
+const encounters = ([
+  { key: 'exchange', label: 'FIRST', caption: 'EXCHANGE', ink: '#a13935', shape: 'scalloped', sampleDate: '2026-11-26',
+    title: 'First Exchange', story: 'Exchange personal stamps with another member. Neither of you needs to choose a country.' },
+  { key: 'bottle', label: 'ACROSS', caption: 'THE WATER', ink: '#096263', shape: 'round', sampleDate: '2026-12-15',
+    title: 'Across the Water', story: 'Collect stamps representing five different countries from five different people.' },
+  { key: 'globe', label: 'AROUND', caption: 'THE WORLD', ink: '#27497f', shape: 'round', sampleDate: '2027-04-03',
+    title: 'Around the World', story: 'Collect stamps representing 25 different countries from 25 different people.' },
+  { key: 'friends', label: 'OLD FRIENDS', caption: '365 DAYS', ink: '#85531a', shape: 'oval', sampleDate: '2027-11-26',
+    title: 'Old Friends', story: 'Exchange stamps with the same person again at least 365 days after your first exchange. Both of you must accept.' },
+  { key: 'tokens', label: 'GAME NIGHT', caption: 'DISCOVER', ink: '#683878', shape: 'ticket', sampleDate: '2027-11-29',
+    title: 'Game Night', story: 'Get a score accepted in each of three different Discover games. Multiple leaderboards in one game count once.' },
+  { key: 'owl', label: 'LIBRARIAN', caption: 'ALEXANDRIA', ink: '#a04820', shape: 'arch', sampleDate: '2027-12-01',
+    title: 'The Librarian', story: 'Save a bookmark in each of three different books in Alexandria.' },
+  { key: 'moth', label: 'FIELD NOTES', caption: 'FARFAUNA', ink: '#356438', shape: 'scalloped', sampleDate: '2027-12-09',
+    title: 'Field Notes', story: 'Record five different creatures in the Field Log in Farfauna.' },
+  { key: 'curtain', label: 'CURTAIN CALL', caption: 'CURIOUSER', ink: '#9a2449', shape: 'ticket', sampleDate: '2027-12-18',
+    title: 'Curtain Call', story: 'Complete all four acts of Curiouser in a single save.' },
+  { key: 'telescope', label: 'NIGHT SHIFT', caption: 'ORIENVERSE', ink: '#383886', shape: 'round', sampleDate: '2027-12-21',
+    title: 'Night Shift', story: 'Visit a completed Orienverse observatory at night in the village. Find and tap the hidden seal in the sky.' },
+] as const).map(stamp => ({ ...stamp, series: 'encounters' as const }));
+
+export type EncounterStamp = typeof encounters[number];
 export type MakerStamp = typeof makers[number];
 export type OrienverseStamp = typeof orienverse[number];
-export type IllustratedStamp = typeof life[number] | OrienverseStamp | MakerStamp;
+export type IllustratedStamp = typeof life[number] | OrienverseStamp | MakerStamp | EncounterStamp;
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
 function arrange(stamps: readonly Achievement[]) {
@@ -112,6 +135,7 @@ export const collections = [
   { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
   { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
   { id: 'makers', title: 'Makers & Network', stamps: arrange(makers) },
+  { id: 'encounters', title: 'Encounters & Discoveries', stamps: arrange(encounters) },
 ] as const;
 
 export function achievements(person: Person) {
