@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import Stamp from '@lucide/svelte/icons/stamp';
+  import StampCreator from './StampCreator.svelte';
+  import { readDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
@@ -22,6 +25,20 @@
   onDestroy(setupRobots());
 
   const visitor = $derived(member && member.id !== viewer ? member.name : undefined);
+  // Desktop remounts Passport when the signed-in account changes.
+  let personal = $state.raw(untrack(() => viewer && !visitor ? readDesign(viewer) : undefined));
+  let editing = $state(false);
+  let stampButton = $state<HTMLButtonElement>();
+  function back() {
+    editing = false;
+    void tick().then(() => stampButton?.focus({ preventScroll: true }));
+  }
+  function applyStamp(design: Design) {
+    personal = design;
+    showCollection(hasProfile ? 'profile' : 'sample');
+    current = 0;
+    back();
+  }
   let loaded = $state.raw<Person>();
   let failed = $state(false);
   const person = $derived(member ?? loaded);
@@ -116,7 +133,7 @@
     function resize() { compact = query.matches; }
     resize();
     function keyboard(event: KeyboardEvent) {
-      if (event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
+      if (editing || event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         event.stopPropagation();
@@ -132,13 +149,21 @@
   });
 </script>
 
-<Modal bare size="fit" title="Passport preview" z={24} {close}>
+<Modal bare size="fit" title={editing ? 'Personal stamp' : 'Passport preview'} z={24} close={editing ? back : close}>
+  {#if editing}
+    <StampCreator {name} {viewer} saved={personal} {back} apply={applyStamp}/>
+  {:else}
   <div class="reader" style:--leather={binding.color}>
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
         <div class="sub">{preview ? 'Art preview · All 9 designs' : samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
       </div>
+      {#if !visitor && !offer}
+        <button class="action create" bind:this={stampButton} onclick={() => editing = true}>
+          <Stamp size={15}/>My stamp
+        </button>
+      {/if}
       {#if !cover && !offer}
         <select class="catalogue" aria-label="Stamp collection" value={preview?.id ?? (samples ? 'sample' : 'profile')}
           onchange={event => showCollection(event.currentTarget.value)}>
@@ -187,7 +212,7 @@
                   <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples || preview ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
                 {/if}
                 {#if !samples && start + k === 0}
-                  <IdentityPage {person} name={owner} load={client?.picture}/>
+                  <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
                 {:else if !samples}
                   {#each stamps as stamp, i}
                     <button class="seal" aria-label={stamp.title} aria-pressed={selected === i}
@@ -276,6 +301,7 @@
       {/if}
     {/if}
   </div>
+  {/if}
 </Modal>
 
 <style>
@@ -284,6 +310,8 @@
   .toolbar, .tools, .turns, .detail, .swatches, .choices { display:flex; align-items:center; }
   .toolbar,.tools { justify-content:space-between; gap:8px; }
   .toolbar { margin-bottom:14px; }
+  .create { margin-left:auto; flex:none; }
+  .create + .catalogue { margin-left:0; }
   .owner { min-width:0; }
   .catalogue { margin-left:auto; flex:none; font:500 13px system-ui; background:var(--surface); color:var(--ink);
     padding:6px 9px; border:1px solid var(--stroke); border-radius:8px; cursor:pointer; }
@@ -352,7 +380,7 @@
     .reader { width:100%; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
     .book { max-width:390px; margin:auto; }
   }
-  @media (max-width:460px) {
+  @media (max-width:690px) {
     .toolbar { flex-wrap:wrap; }
     .owner { flex:1; }
     .catalogue { order:1; width:100%; height:36px; }

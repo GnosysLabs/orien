@@ -3,9 +3,11 @@
   import { useRobot } from '../../services/robots.ts';
   import Picture from '../messages/Picture.svelte';
   import Mark from '../../components/Mark.svelte';
+  import PersonalSeal from './PersonalSeal.svelte';
+  import type { Design } from './personal.ts';
 
-  let { person, name, load }: {
-    person?: Person; name: string; load?: CommunityClient['picture'];
+  let { person, name, load, design }: {
+    person?: Person; name: string; load?: CommunityClient['picture']; design?: Design;
   } = $props();
   const robot = useRobot();
   const holder = $derived(person?.name ?? name);
@@ -50,6 +52,9 @@
       <div>Member since<b>{date ?? '—'}</b></div>
       <div>Volume<b>I</b></div>
     </div>
+    {#if design}
+      <div class="rosette personal"><PersonalSeal {design} name={holder}/></div>
+    {:else}
     <svg class="rosette" viewBox="0 0 100 100" stroke="currentColor" fill="none" aria-hidden="true">
       <circle cx="50" cy="50" r="47" stroke-width="1.6"/>
       <circle cx="50" cy="50" r="43" stroke-dasharray="1 3"/>
@@ -58,6 +63,7 @@
       {/each}
       <path d="M50 33L54 46 67 50 54 54 50 67 46 54 33 50 46 46Z" fill="currentColor"/>
     </svg>
+    {/if}
   </div>
   <div class="autograph" aria-hidden="true">
     <span class:long={holder.length > 17} dir="auto">{holder}</span>
@@ -95,6 +101,8 @@
   .fields b.long { font-size:4cqw; }
   .fields b.extra { font-size:3.3cqw; }
   .rosette { position:absolute; width:23%; left:23%; bottom:-9%; color:#a04b34; opacity:.73; mix-blend-mode:multiply; transform:rotate(-14deg); }
+  .personal { width:25%; left:22%; opacity:.94; transform:rotate(-10deg); mix-blend-mode:normal;
+    background:radial-gradient(ellipse,#faf4dfad 18%,#faf4df66 55%,transparent 71%); }
   .autograph { top:70%; height:11%; display:flex; align-items:center; justify-content:space-between; }
   .autograph span { font:500 7cqw/1.2 'Orien Caveat',cursive; color:#293a62; transform:rotate(-4deg);
     overflow:hidden; white-space:nowrap; max-width:64%; padding-inline:2%; }

@@ -1,0 +1,184 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Check from '@lucide/svelte/icons/check';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
+  import Mark from '../../components/Mark.svelte';
+  import PersonalSeal from './PersonalSeal.svelte';
+  import PersonalArt from './PersonalArt.svelte';
+  import { shapes, pictures, colours, inks, countries, initial, saveDesign, type Design } from './personal.ts';
+
+  let { name, viewer, saved, back, apply }: {
+    name: string; viewer?: number; saved?: Design; back(): void; apply(design: Design): void;
+  } = $props();
+  let draft = $state(untrack(() => ({ ...(saved ?? initial) })));
+  let error = $state(false);
+  const id = $props.id();
+  function pick<T>(values: readonly T[], current: T) {
+    const choices = values.filter(value => value !== current);
+    return choices[Math.floor(Math.random() * choices.length)]!;
+  }
+  function shuffle() {
+    draft.shape = pick(shapes, draft.shape);
+    draft.ink = pick(colours, draft.ink);
+    draft.picture = pick(pictures, draft.picture);
+  }
+  function save() {
+    const next = { ...draft, motto: draft.motto.trim() };
+    if (viewer) {
+      try { saveDesign(viewer, next); }
+      catch { error = true; return; }
+    }
+    apply(next);
+  }
+</script>
+
+<div class="studio">
+  <header>
+    <button class="icon" aria-label="Back to passport" onclick={back}><ChevronLeft size={19}/></button>
+    <h2>Personal stamp</h2>
+    <button class="action shuffle" onclick={shuffle}><Shuffle size={15}/>Shuffle</button>
+  </header>
+  <div class="desk">
+    <div class="mat">
+      <div class="paper">
+        <svg class="lines" viewBox="0 0 360 450" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          {#each Array(68) as _, i}
+            <path d="M-10 {i*7-7}q90 {34*Math.sin(i*.13)} 190 0t190 0" stroke="#3d888c" stroke-width=".6" opacity=".17"/>
+          {/each}
+          {#each Array(32) as _, i}
+            <ellipse cx="25" cy="451" rx="153" ry="70" transform="rotate({i*5.625} 25 451)" stroke="#af8133" stroke-width=".6" opacity=".23"/>
+            <ellipse cx="345" cy="0" rx="136" ry="63" transform="rotate({i*5.625} 345 0)" stroke="#af8133" stroke-width=".6" opacity=".19"/>
+          {/each}
+        </svg>
+        <div class="mast"><Mark size={21}/>Passport<span></span>Proof</div>
+        <div class="impression">
+          <PersonalSeal {name} design={draft} proof/>
+        </div>
+        <div class="signature"><span dir="auto">{name}</span></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div role="group" aria-label="Illustration">
+        <div class="caption">Illustration<span>{draft.picture}</span></div>
+        <div class="pictures">
+          {#each pictures as picture}
+            <button aria-label={picture} title={picture} aria-pressed={draft.picture === picture}
+              onclick={() => draft.picture = picture} style:color={inks[draft.ink]}>
+              <svg viewBox="-83 -83 166 166" aria-hidden="true"><PersonalArt {picture}/></svg>
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div role="group" aria-label="Stamp shape">
+        <div class="caption">Shape<span>{draft.shape}</span></div>
+        <div class="shapes">
+          {#each shapes as shape}
+            <button aria-label={shape} title={shape} aria-pressed={draft.shape === shape} onclick={() => draft.shape = shape}>
+              <svg width="33" height="30" viewBox="-20 -18 40 36" fill="none" stroke="currentColor" aria-hidden="true">
+                {#if shape === 'Round'}<circle r="14"/><circle r="10.5"/>
+                {:else if shape === 'Oval'}<ellipse rx="17" ry="12"/><ellipse rx="13.5" ry="8.5"/>
+                {:else if shape === 'Hexagon'}<path d="M-10-13H10L16 0L10 13H-10L-16 0ZM-8-10H8L12 0L8 10H-8L-12 0Z"/>
+                {:else if shape === 'Postage'}
+                  <path d="M-14-14{'q3.5 4 7 0'.repeat(4)}{'q-4 3.5 0 7'.repeat(4)}{'q-3.5-4-7 0'.repeat(4)}{'q4-3.5 0-7'.repeat(4)}Z"/>
+                  <rect x="-9" y="-9" width="18" height="18"/>
+                {:else}<rect x="-16" y="-12" width="32" height="24" rx="3"/><rect x="-12" y="-8" width="24" height="16"/>
+                {/if}
+              </svg>
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div role="group" aria-label="Ink colour">
+        <div class="caption">Ink<span>{draft.ink}</span></div>
+        <div class="inks">
+          {#each colours as ink}
+            <button aria-label={ink} title={ink} aria-pressed={draft.ink === ink}
+              style:background={inks[ink]} onclick={() => draft.ink = ink}>
+              {#if draft.ink === ink}<Check size={17}/>{/if}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div>
+        <label for="{id}-motto" class="caption">Motto<span>{draft.motto.length} / 24</span></label>
+        <input id="{id}-motto" maxlength="24" placeholder="Orien Network" autocomplete="off" bind:value={draft.motto}/>
+      </div>
+      <div>
+        <label for="{id}-region" class="caption">Country or region<span>Optional</span></label>
+        <select id="{id}-region" bind:value={draft.country}>
+          <option value="">No country</option>
+          {#each countries as country}<option value={country.code}>{country.name}</option>{/each}
+        </select>
+      </div>
+    </div>
+  </div>
+  <footer>
+    {#if error}<span role="alert">Couldn’t save on this device. Check local storage and try again.</span>
+    {:else}<span>{viewer ? 'Saved on this device only. Nothing is shared.' : 'Guest preview · Changes last until you close the passport.'}</span>{/if}
+    <button class="action" onclick={back}>Cancel</button>
+    <button class="action save" onclick={save}><Check size={16}/>{viewer ? 'Save stamp' : 'Use in preview'}</button>
+  </footer>
+</div>
+
+<style>
+  .studio { width:min(820px,100vw - 38px); padding:20px 24px; overflow-y:auto; overscroll-behavior:contain; }
+  header, footer, .caption, .inks, .mast { display:flex; align-items:center; gap:10px; }
+  header { margin-bottom:18px; }
+  h2 { font:normal 26px Georgia,serif; letter-spacing:-.5px; }
+  header .icon { margin-left:-8px; }
+  .shuffle { margin-left:auto; }
+  .desk { display:grid; grid-template-columns:1fr 1fr; gap:26px; }
+  .mat { display:flex; position:relative; border-radius:14px; padding:13px;
+    background:repeating-linear-gradient(35deg,#ffffff05 0 1px,#0001 1px 3px),linear-gradient(120deg,#244359,#122738);
+    box-shadow:inset 0 1px 2px #fff4,0 4px 12px #0003; }
+  .mat::before { content:''; position:absolute; inset:6px; border:1px dashed #c0ac77aa; border-radius:10px; }
+  .paper { width:100%; position:relative; overflow:hidden; border-radius:5px; isolation:isolate; color:#37525b;
+    background:linear-gradient(125deg,#dce3d844,transparent 45%,#dead501f),#fbf5e1; box-shadow:0 2px #bda988,0 3px #fef8eb,0 5px 5px #0006; }
+  .lines { position:absolute; width:100%; height:100%; z-index:-1; }
+  .mast { position:absolute; inset:3% 6% auto; font:600 11px ui-monospace,monospace; letter-spacing:.17em; text-transform:uppercase; }
+  .mast span { flex:1; height:3px; border-block:1px solid #43637077; }
+  .impression { position:absolute; width:83%; top:49%; left:50%; transform:translate(-50%,-50%) rotate(-9deg); mix-blend-mode:multiply; }
+  .signature { position:absolute; inset:auto 15% 5%; border-bottom:1px solid #576f7777; text-align:center; }
+  .signature span { display:block; font:500 28px 'Orien Caveat',cursive; color:#283d62; transform:rotate(-4deg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .controls { display:grid; gap:17px; min-width:0; }
+  .caption { justify-content:space-between; margin-bottom:8px; font:550 13px system-ui; }
+  .caption span, footer span { color:var(--dim); font:400 12px/1.4 system-ui; }
+  .pictures,.shapes { display:grid; gap:8px; grid-template-columns:repeat(7,1fr); }
+  .pictures button, .shapes button { display:grid; place-items:center; border-radius:8px; padding:0; border:1px solid var(--stroke); }
+  .pictures button { background:#f7f0d9; aspect-ratio:1; width:100%; }
+  .pictures svg { width:96%; }
+  .shapes { grid-template-columns:repeat(5,1fr); }
+  .shapes button { height:46px; background:var(--surface); color:var(--dim); }
+  .shapes button[aria-pressed=true] { background:#f7f0d9; color:#253e47; }
+  .inks { justify-content:space-between; padding:3px; gap:5px; }
+  .inks button { width:9%; max-width:34px; aspect-ratio:1; border:1px solid #ffffff3d; display:grid; place-items:center; padding:0;
+    border-radius:50%; box-shadow:inset 0 2px 4px #0003; color:white; }
+  button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
+  .studio button:focus-visible, .studio input:focus-visible, .studio select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button[aria-pressed=false]:hover { outline:1px solid var(--dim); outline-offset:1px; }
+  input, select { display:block; width:100%; min-width:0; background:var(--surface); border:1px solid var(--stroke);
+    border-radius:8px; height:38px; padding:0 10px; color:var(--ink); font:14px system-ui; }
+  footer { margin-top:20px; padding-top:16px; border-top:1px solid var(--stroke); }
+  footer span { margin-right:auto; }
+  footer button { min-height:36px; }
+  .save { color:#142f38; background:#f7f0d9; padding:0 18px; font-weight:600; }
+  .save:enabled:hover { color:#142f38; background:#fff9e9; }
+  @media (max-width:720px) {
+    .studio { width:min(100vw - 36px,420px); padding:14px; }
+    header { margin-bottom:12px; }
+    h2 { font-size:21px; }
+    .desk { grid-template-columns:1fr; gap:14px; }
+    .mat { height:clamp(188px,27dvh,240px); padding:10px; }
+    .impression { width:auto; height:94%; aspect-ratio:1; top:50%; }
+    .signature, .mast { display:none; }
+    .controls { gap:10px; }
+    .caption { margin-bottom:5px; }
+    .pictures, .shapes { gap:6px; }
+    .shapes button { height:40px; }
+    footer { justify-content:end; flex-wrap:wrap; padding-top:10px; margin-top:12px; }
+    footer span { width:100%; }
+  }
+  @media (max-width:560px) { .studio { width:100vw; max-width:100%; } }
+</style>
