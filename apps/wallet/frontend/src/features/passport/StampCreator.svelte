@@ -156,7 +156,8 @@
   .inks button { width:9%; max-width:34px; aspect-ratio:1; border:1px solid #ffffff3d; display:grid; place-items:center; padding:0;
     border-radius:50%; box-shadow:inset 0 2px 4px #0003; color:white; }
   button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
-  .studio button:focus-visible, .studio input:focus-visible, .studio select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .studio button:focus-visible, .studio select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .studio input:focus { outline:none; border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   button[aria-pressed=false]:hover { outline:1px solid var(--dim); outline-offset:1px; }
   input, select { display:block; width:100%; min-width:0; background:var(--surface); border:1px solid var(--stroke);
     border-radius:8px; height:38px; padding:0 10px; color:var(--ink); font:14px system-ui; }
