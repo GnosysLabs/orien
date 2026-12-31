@@ -100,10 +100,10 @@ impl Store {
                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
                 people INTEGER NOT NULL,countries INTEGER NOT NULL
              );
-             -- A design already used in an exchange predates save tracking.
+             -- Exchanges may use the default artwork. Only a saved design
+             -- establishes Signature. Preserve any existing historical grants.
              INSERT OR IGNORE INTO passport_discoveries
-                SELECT sender,'signature',NULL FROM passport_exchanges WHERE offer IS NOT NULL
-                UNION SELECT recipient,'signature',NULL FROM passport_exchanges WHERE accepted IS NOT NULL;",
+                SELECT account,'signature',NULL FROM passport_settings WHERE design IS NOT NULL;",
         )?;
         let ids = tx
             .prepare(
@@ -196,6 +196,51 @@ mod tests {
     }
 
     #[test]
+    fn complete_album_and_anniversary_use_accepted_dates() -> Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Robin", "robin")?.id;
+        let t = crate::store::now();
+        let seal = |country: &str| Design {
+            shape: "Arch".into(), picture: "Rabbit".into(), ink: "Plum".into(),
+            country: country.into(), motto: String::new(),
+        };
+        let send = |other| Change::Send { to: other, design: seal(""), note: String::new() };
+        let accept = |id, country| Change::Accept { id, design: seal(country), note: String::new() };
+        let mut first = 0;
+        for (index, code) in COUNTRIES.split_ascii_whitespace().take(25).enumerate() {
+            let name = format!("Visitor{index}");
+            let other = store.create_account(&name, &name)?.id;
+            if index == 0 { first = other; }
+            let at = t + index as u64 * DAY;
+            store.change_passport(me, &send(other), at)?;
+            let id = store.db.last_insert_rowid();
+            let pending = store.discoveries(me)?;
+            assert_eq!(pending["people"], index);
+            assert_eq!(pending["countries"], index);
+            store.change_passport(other, &accept(id, code), at + 1)?;
+            let book = store.discoveries(me)?;
+            for (key, total) in [("circle", 5), ("bottle", 5), ("album", 25), ("globe", 25)] {
+                assert_eq!(book["awards"].get(key).is_some(), index + 1 >= total, "{key}");
+            }
+        }
+        let due = t + 1 + 365 * DAY;
+        assert!(store.change_passport(me, &send(first), due - 1).is_err());
+        store.change_passport(me, &send(first), due)?;
+        let id = store.db.last_insert_rowid();
+        assert!(store.discoveries(me)?["awards"].get("friends").is_none());
+        store.change_passport(first, &accept(id, "CA"), due + 1)?;
+        store.create_passport_discoveries()?;
+        let book = store.discoveries(me)?;
+        assert_eq!(book["people"], 25);
+        assert_eq!(book["countries"], 25);
+        assert_eq!(book["awards"], json!({
+            "exchange":t+1, "circle":t+4*DAY+1, "bottle":t+4*DAY+1,
+            "album":t+24*DAY+1, "globe":t+24*DAY+1, "friends":due+1
+        }));
+        Ok(())
+    }
+
+    #[test]
     fn both_books_only_count_accepted_impressions_and_incoming_notes() -> Result<()> {
         let store = Store::in_memory()?;
         let a = store.create_account("Ana", "ana")?.id;
@@ -236,9 +281,13 @@ mod tests {
             assert_eq!(first["countries"], 0);
             assert_eq!(second["countries"], 1);
             assert_eq!(first["awards"], json!({"signature":t,"exchange":t+2}));
-            assert_eq!(second["awards"], json!({"signature":null,"exchange":t+2,"dedication":t+2}));
+            assert_eq!(second["awards"], json!({"exchange":t+2,"dedication":t+2}));
             store.create_passport_discoveries()?;
         }
+        // Accepting with a default seal cannot consume the later save notification.
+        store.change_passport(b, &Change::SaveDesign { design: design(""), revision: 0, existing: false }, t + 3)?;
+        assert_eq!(store.discoveries(b)?["awards"]["signature"], t + 3);
+        assert!(store.unread_stamps(b)?.iter().any(|stamp| stamp == "signature"));
         Ok(())
     }
 }

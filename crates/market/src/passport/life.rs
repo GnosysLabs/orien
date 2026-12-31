@@ -1,10 +1,10 @@
 //! Life on Orien. One durable award per account and design. A NULL date
 //! means the achievement is proven but its first occurrence isn't known.
 use super::DAY;
-use crate::{explorer::Mined, store::Store};
+use crate::store::Store;
 use anyhow::Result;
 use rusqlite::params;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 impl Store {
     pub(crate) fn create_passport_life(&self) -> Result<()> {
@@ -112,47 +112,34 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn record_sparks(&self, sparks: HashMap<i64, Option<u64>>) -> Result<()> {
-        let tx = self.db.unchecked_transaction()?;
-        {
-            let mut insert = tx.prepare(
-                "INSERT INTO passport_life(account,stamp,earned) SELECT id,'spark',?2 FROM accounts WHERE id=?1
-                 ON CONFLICT(account,stamp) DO UPDATE SET earned=excluded.earned
-                 WHERE excluded.earned IS NOT NULL AND (earned IS NULL OR excluded.earned<earned)",
-            )?;
-            for (id, earned) in sparks {
-                insert.execute(params![id, earned])?;
-            }
-        }
-        tx.commit()?;
-        Ok(())
-    }
-
     pub(super) fn life_stamps(&self, me: i64) -> Result<BTreeMap<String, Option<u64>>> {
         let mut q = self.db.prepare("SELECT stamp,earned FROM passport_life WHERE account=?1")?;
         Ok(q.query_map([me], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
     }
 }
 
-/// Use the same settled, mining-only rewards and verified wallet mapping
-/// as the Community leaderboard. Epochs are ordered across all linked wallets.
-pub(crate) fn first_rewards(mined: &Mined, owners: &HashMap<String, i64>) -> HashMap<i64, Option<u64>> {
-    let mut first = HashMap::new();
-    for (epoch, paid) in mined.by_epoch.range(..=mined.upto) {
-        for (address, amount) in paid {
-            if *amount > 0
-                && let Some(&account) = owners.get(address)
-            {
-                first.entry(account).or_insert_with(|| mined.times.get(epoch).copied());
-            }
-        }
-    }
-    first
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vote_at_close_or_on_your_own_poll_never_counts() -> Result<()> {
+        let store = Store::in_memory()?;
+        let a = store.create_account("Robin", "robin")?.id;
+        let b = store.create_account("Finch", "finch")?.id;
+        store
+            .db
+            .execute("INSERT INTO posts(id,author,kind,created) VALUES(1,?1,'post',1),(2,?1,'post',1)", [a])?;
+        store.db.execute("INSERT INTO polls VALUES(1,'[]',100),(2,'[]',100)", [])?;
+        store.db.execute("INSERT INTO poll_votes VALUES(1,?1,0,99),(1,?2,0,100)", params![a, b])?;
+        store.create_passport_life()?;
+        for account in [a, b] {
+            assert!(store.life_stamps(account)?.is_empty());
+        }
+        store.db.execute("INSERT INTO poll_votes VALUES(2,?1,0,99)", [b])?;
+        assert_eq!(store.life_stamps(b)?["voice"], Some(99));
+        Ok(())
+    }
 
     #[test]
     fn reposts_removed_posts_unpublished_videos_and_invitations_do_not_count() {
@@ -223,14 +210,9 @@ mod tests {
         db.execute("INSERT INTO poll_votes VALUES(2,?1,0,?2)", params![b, t]).unwrap();
         db.execute("INSERT INTO poll_votes VALUES(2,?1,0,?2)", params![a, t]).unwrap();
         store.record_crew_stamp(a, t).unwrap();
-        let mined = Mined {
-            since: 1,
-            upto: 3,
-            by_epoch: BTreeMap::from([(1, vec![("a".into(), 0)]), (2, vec![("unlinked".into(), 2)]), (3, vec![("a".into(), 1)])]),
-            times: BTreeMap::from([(1, t), (2, t + 1), (3, t + 2)]),
-            stakes: None,
-        };
-        store.record_sparks(first_rewards(&mined, &HashMap::from([("a".into(), a)]))).unwrap();
+        store
+            .save_mining_progress(std::collections::HashMap::from([(a, vec![(3, t + 2)])]))
+            .unwrap();
         db.execute("UPDATE posts SET removed=1 WHERE author=?1", [a]).unwrap();
         store.settle_life(t + 2 * DAY, Some(7)).unwrap();
         let awards = store.life_stamps(a).unwrap();

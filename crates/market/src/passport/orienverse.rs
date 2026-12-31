@@ -106,6 +106,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn local_requires_the_seventh_day_on_the_same_resident() -> Result<()> {
+        let store = Store::in_memory()?;
+        let a = store.create_account("Robin", "robin")?.id;
+        store.db.execute(
+            "INSERT INTO pets(owner,seed,traits,likes,hatched,meals,fed_days,fed_day,fed_at) VALUES(?1,1,'[]','[]',1,7,6,8,80)",
+            [a],
+        )?;
+        store.db.execute("UPDATE pets SET meals=8,fed_at=81 WHERE owner=?1", [a])?;
+        assert_eq!(store.orienverse_stamps(a, 81)?["awards"], json!({}));
+        store.db.execute("UPDATE pets SET fed_days=7,fed_day=12,fed_at=120 WHERE owner=?1", [a])?;
+        assert_eq!(store.orienverse_stamps(a, 120)?["awards"], json!({"local":120}));
+        Ok(())
+    }
+
+    #[test]
     fn residents_are_independent_and_first_dates_survive_reopening() -> Result<()> {
         let store = Store::in_memory()?;
         let a = store.create_account("Maya", "maya")?.id;

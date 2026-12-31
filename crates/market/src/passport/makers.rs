@@ -73,6 +73,7 @@ impl Store {
             "INSERT OR IGNORE INTO passport_makers
                 SELECT p.author,'poll',min(l.ends) FROM polls l JOIN posts p ON p.id=l.post
                 WHERE p.author IS NOT NULL AND p.removed=0 AND l.ends<=?1
+                  AND p.author NOT IN (SELECT account FROM suspended)
                   AND (SELECT count(DISTINCT v.account) FROM poll_votes v
                        WHERE v.post=l.post AND v.account<>p.author AND v.at<l.ends)>=5
                 GROUP BY p.author",
@@ -213,7 +214,7 @@ impl Store {
         Ok(q.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect::<rusqlite::Result<_>>()?)
     }
 
-    fn save_mining_progress(&self, rewards: HashMap<i64, Vec<(u64, u64)>>) -> Result<()> {
+    pub(super) fn save_mining_progress(&self, rewards: HashMap<i64, Vec<(u64, u64)>>) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         {
             let mut insert = tx.prepare("INSERT OR IGNORE INTO passport_mining VALUES(?1,?2,?3)")?;
@@ -221,7 +222,17 @@ impl Store {
                 "INSERT INTO passport_makers VALUES(?1,?2,?3)
                 ON CONFLICT(account,stamp) DO UPDATE SET earned=excluded.earned WHERE excluded.earned<earned",
             )?;
+            // First Spark shares the same settled, post-verification evidence
+            // as the longer milestones. Never move a previous award forward.
+            let mut spark = tx.prepare(
+                "INSERT INTO passport_life(account,stamp,earned) SELECT id,'spark',?2 FROM accounts WHERE id=?1
+                 ON CONFLICT(account,stamp) DO UPDATE SET earned=excluded.earned
+                 WHERE earned IS NULL OR excluded.earned<earned",
+            )?;
             for (account, epochs) in rewards {
+                if let Some(&(_, first)) = epochs.first() {
+                    spark.execute(params![account, first])?;
+                }
                 for (epoch, at) in epochs {
                     insert.execute(params![account, epoch, at])?;
                 }
@@ -301,6 +312,10 @@ mod tests {
         db.execute("UPDATE app_submissions SET status='approved',decided=?1", [t + 10])?;
         store.settle_makers(t + 99)?;
         assert_eq!(store.maker_stamps(a)?["awards"], json!({}));
+        db.execute("INSERT INTO suspended VALUES(?1,'test',?2)", params![a, t + 99])?;
+        store.settle_makers(t + 100)?;
+        assert_eq!(store.maker_stamps(a)?["awards"], json!({}));
+        db.execute("DELETE FROM suspended WHERE account=?1", [a])?;
         store.settle_makers(t + 100)?;
         assert_eq!(store.maker_stamps(a)?["awards"], json!({"poll":t+100}));
         for day in [0, 1, 2, 3, 4] {
@@ -342,6 +357,45 @@ mod tests {
     }
 
     #[test]
+    fn mining_needs_an_unambiguous_link_and_a_settled_timestamp() -> Result<()> {
+        let store = Store::in_memory()?;
+        let a = store.create_account("Finch", "finch")?.id;
+        let b = store.create_account("Jay", "jay")?.id;
+        // Reproduce the legacy rows that predate the uniqueness trigger.
+        // This is a fresh in-memory database, never the running Market.
+        store.db.execute("DROP TRIGGER verified_orn_insert", [])?;
+        store.db.execute(
+            "INSERT INTO verified_wallets VALUES (?1,'shared',0,0,1,2),(?2,'shared',0,0,1,2),
+             (?1,'mine',0,0,1,10),(?2,'waiting',0,0,1,NULL)",
+            params![a, b],
+        )?;
+        let links = store.mining_links()?;
+        assert_eq!(links, HashMap::from([("mine".to_string(), (a, 10))]));
+        let mut mined = Mined {
+            since: 1,
+            upto: 4,
+            stakes: None,
+            by_epoch: BTreeMap::from([
+                (1, vec![("mine".into(), 1)]),
+                (2, vec![("mine".into(), 1)]),
+                (3, vec![("shared".into(), 1), ("waiting".into(), 1)]),
+                (4, vec![("mine".into(), 0)]),
+                (5, vec![("mine".into(), 1)]),
+            ]),
+            times: BTreeMap::from([(1, 9), (3, 10), (4, 11), (5, 12)]),
+        };
+        store.save_mining_progress(eligible_epochs(&mined, &links))?;
+        assert!(store.life_stamps(a)?.is_empty());
+        assert!(store.life_stamps(b)?.is_empty());
+        mined.upto = 5;
+        store.save_mining_progress(eligible_epochs(&mined, &links))?;
+        assert_eq!(store.life_stamps(a)?["spark"], Some(12));
+        assert_eq!(store.maker_stamps(a)?["epochs"], 1);
+        assert!(store.life_stamps(b)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn settled_positive_epochs_after_proof_and_consecutive_utc_quarters() -> Result<()> {
         let store = Store::in_memory()?;
         let a = store.create_account("Maya", "maya")?.id;
@@ -362,6 +416,7 @@ mod tests {
         let links = HashMap::from([("a".into(), (a, t + DAY)), ("b".into(), (a, t + DAY))]);
         store.save_mining_progress(eligible_epochs(&mined, &links))?;
         let data = store.maker_stamps(a)?;
+        assert_eq!(store.life_stamps(a)?["spark"], Some(t + 2 * DAY));
         assert_eq!(data["days"], 29);
         assert_eq!(data["awards"], json!({"clock":t+25*DAY}));
         mined.upto = 32;
@@ -371,6 +426,7 @@ mod tests {
         assert_eq!(store.maker_stamps(a)?["awards"], json!({"clock":t+25*DAY,"vein":t+32*DAY}));
         store.save_mining_progress(HashMap::from([(a, vec![(36, t + 456 * DAY)])]))?;
         assert_eq!(store.maker_stamps(a)?["awards"]["seasons"], t + 456 * DAY);
+        assert_eq!(store.life_stamps(a)?["spark"], Some(t + 2 * DAY));
         Ok(())
     }
 }
