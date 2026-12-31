@@ -93,7 +93,7 @@
     {@render bird(-43,-28,1.1)}{@render bird(-28,-42,.7)}
     {@render star(44,-21,1.05)}{@render star(32,-35,.56)}
     {@render sea(39)}
-  {:else}
+  {:else if picture === 'Poppy'}
     <path d="M-1 7Q11 32-2 65M4 48Q-9 34-24 26M4 32L29 12" stroke-width="4"/>
     <path class="solid" d="M2 46Q-8 16-55 13Q-45 45 2 46ZM4 32Q22-7 57-6Q51 23 4 32Z"/>
     <path d="M-32 26L-12 37M19 22L41 4" stroke="#faf4df" stroke-width="2"/>
@@ -107,6 +107,103 @@
       <circle r="10" class="light"/><circle r="6" class="solid"/>
     </g>
     {@render star(48,-30,.9)}{@render star(-56,-12,.68)}{@render star(29,44,.92)}
+  {:else if picture === 'Fox'}
+    <!-- The nose rests on the white tip of a curled brush. -->
+    <path class="solid" d="M-50 24C-76-19-32-56 10-26Q42-22 51 9L35 26L-14 39Z"/>
+    <path class="solid" d="M-19-5Q-11-20-13-51Q3-49 12-36Q23-38 32-34Q40-44 54-42Q54-23 49-14L56 3L47 2L50 8L20 21L-20 1L-11 0Z"/>
+    <path class="light" d="M-8-44L5-34L-6-27ZM47-36L43-21L36-30ZM-10-6Q8-12 17 9Q30-9 46-3L18 20Z"/>
+    <path d="M-13-25Q-13-9-24 0L-16 0M-5-14Q-1-8 7-12M29-11Q35-5 40-11" stroke="#faf4df" stroke-width="3.2"/>
+    <path class="solid" d="M12 10Q18 7 23 11L17 17Z"/>
+    <path d="M-56-6C-63 53 30 80 59 11Q43 21 20 19Q-22 15-37 0" fill="currentColor" stroke-width="4"/>
+    <path d="M-53-12Q-46 14-9 18T56 11M-40 14Q-28 24-14 25M-24 32L-8 35" stroke="#faf4df"/>
+    <path class="light" d="M9 21Q30 26 54 16Q42 41 10 48L18 38L7 39L16 30Z"/>
+    {@render star(-36,-45,1.1)}{@render star(20,-56,.88)}
+    <path d="M-32 51H32M-19 58H12"/>
+  {:else if picture === 'Moon cat'}
+    <!-- A stargazer with a curling tail, seen from behind. -->
+    <path class="solid" d="M-15-61A59 59 0 1 0 59 11C14 47-43-3-15-61Z"/>
+    <path class="solid" d="M-4 35Q-12 20 5-6Q-3-10-2-24L-4-37L8-30Q16-33 24-30L35-38L32-23Q35-12 24-6C24 7 41 22 28 37Z"/>
+    <path d="M4 26C-8 39-26 20-36 32S-15 60-10 43" stroke="#faf4df" stroke-width="12"/>
+    <path d="M4 26C-8 39-26 20-36 32S-15 60-10 43" stroke-width="6.5"/>
+    <path d="M6-6Q12-1 23-6M1 18Q0 11 5 5M-47-9Q-51 11-40 22" stroke="#faf4df" stroke-width="3"/>
+    <path d="M-6-18L-14-21M-5-14L-14-12M35-19L43-22M35-14L43-13" stroke-width="2"/>
+    {@render star(12,-52,1.28)}{@render star(51,-3,.88)}{@render star(-6,-45,.54)}
+    <circle class="solid" cx="28" cy="-45" r="2.4"/>
+    <circle class="solid" cx="-12" cy="2" r="2.4"/>
+  {:else if picture === 'Whale'}
+    <path class="solid" d="M-63 0C-65-31-8-34 14-8C30 9 45 2 47-16Q28-15 21-38Q39-40 49-25Q53-41 69-41Q69-23 54-16C57 43-55 55-63 0Z"/>
+    <path d="M-62 0Q-34 14-5 5M-55 10Q-36 21-12 14M-46 20Q-28 27-14 22" stroke="#faf4df" stroke-width="3.2"/>
+    <path d="M-1 5Q5 24 28 17Q20 4 10 2" stroke="#faf4df" stroke-width="3.2" fill="currentColor"/>
+    <circle class="light" cx="-18" cy="-4" r="4.6"/>
+    <circle class="solid" cx="-17" cy="-5" r="2.2"/>
+    <path d="M-24-30Q-21-55-40-44M-20-32Q-9-58 3-48M-27-55L-28-59" stroke-width="4"/>
+    <circle class="solid" cx="-44" cy="-39" r="2.5"/>
+    {@render star(6,-32,.8)}{@render star(-57,-25,.68)}
+    {#each [0,1,2] as i}
+      <path transform="translate(0 {37+i*10}) scale({1-i*.25} 1)" d="M-56 0q7-7 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/>
+    {/each}
+  {:else if picture === 'Butterfly'}
+    <ellipse class="solid" cy="7" rx="5" ry="33"/>
+    <circle class="solid" cy="-21" r="6"/>
+    {#each [-1,1] as side}
+      <g transform="scale({side} 1)">
+        <path d="M1-23Q3-42 18-48"/>
+        <circle class="solid" cx="19" cy="-49" r="3.6"/>
+        <path class="solid" d="M5-7Q22-42 54-45Q69-44 62-18Q59-3 48 4Q66 13 51 29Q53 42 34 45L27 58L22 46Q4 42 5 13Z"/>
+        <path class="light" d="M10 0Q21-25 44-35Q38-16 10 0ZM14 4Q33-9 45-13Q43-2 35 2ZM10 11Q28 5 42 10Q39 15 26 15ZM10 16Q24 18 19 32Z"/>
+        <path d="M29 1L37-10M23-9L32-31" stroke-width="2.2"/>
+        <circle class="light" cx="33" cy="28" r="9"/>
+        <circle class="solid" cx="33" cy="28" r="5"/>
+        <circle class="light" cx="53" cy="-33" r="3.5"/>
+        <circle class="light" cx="51" cy="-22" r="2.5"/>
+        <circle class="light" cx="49" cy="15" r="2.7"/>
+        {@render star(10,50,.69)}
+      </g>
+    {/each}
+  {:else if picture === 'Hot air balloon'}
+    <path d="M-15 31C-19 15-44 7-44-23C-44-74 44-74 44-23C44 7 19 15 15 31ZM-15 32L-9 46M15 32L9 46M0 32V46" stroke-width="3.6"/>
+    <path class="solid" d="M-13 44H13L10 59H-10ZM-15 30H15V35H-15ZM0-60C-20-60-2 19-3 30H3C2 19 20-60 0-60Z"/>
+    {#each [-1,1] as side}
+      <g transform="scale({side} 1)">
+        <path class="solid" d="M3-60C48-60 49-10 25 10L13 29H7C15 7 37-45 3-60Z"/>
+        <path d="M35 29H63Q65 21 57 21Q54 8 43 17Q34 16 35 29ZM42 36H55" stroke-width="2.7"/>
+        {@render star(57,-16,1.02)}
+      </g>
+    {/each}
+    <path d="M-44-20Q-32-2-22-19Q-11-1 0-19Q11-1 22-19Q34-2 44-20" stroke="#faf4df" stroke-width="6"/>
+    <path d="M-44-20Q-32-2-22-19Q-11-1 0-19Q11-1 22-19Q34-2 44-20" stroke-width="2.3"/>
+    {@render bird(49,-38,.66)}{@render bird(-49,-41,.67)}
+  {:else if picture === 'Compass'}
+    <circle r="53" stroke-width="3.5"/>
+    <circle r="46" stroke-dasharray="2.8 5.23" stroke-width="5"/>
+    {#each [0,90,180,270] as angle}
+      <g transform="rotate({angle})">
+        <path class="solid" d="M4-15L40-40L15-4Z"/>
+        <path d="M0-71L13-11L0 0L-13-11Z" fill="#faf4df"/>
+        <path class="solid" d="M0-71L13-11L0 0Z"/>
+      </g>
+    {/each}
+    <circle r="12" fill="#faf4df"/>
+    <circle class="solid" r="6.5"/>
+    {#each [-1,1] as side}
+      {@render star(side*28,-54,.7)}{@render star(side*28,54,.7)}
+    {/each}
+  {:else if picture === 'Castle'}
+    <!-- A pennant, two turrets and a path through the gate. -->
+    <path d="M0-39V-66M-16 2V-21H16V2M-60 39Q-43 29-9 29M9 29Q43 29 60 39M-48 45H-25M25 45H48M-39 52H-22M22 52H39"/>
+    <path class="solid" d="M0-66Q9-70 26-61L12-57L0-58ZM-22-20L0-48L22-20ZM-5-3V-12A5 5 0 0 1 5-12V-3Z"/>
+    {#each [-1,1] as side}
+      <g transform="scale({side} 1)">
+        <path d="M10 1H22M24-3V30M44-3V34M59 25H50"/>
+        <path class="solid" d="M16-3L34-32L52-3ZM30 17V7A4 4 0 0 1 38 7V17ZM24 22H32V30H24ZM37 27H45V34H37Z"/>
+        <path d="M34-30V-40M27 0H41M30-15L34-21" stroke-width="2.6"/>
+        <path d="M27-10L33-20" stroke="#faf4df" stroke-width="2"/>
+        {@render star(56,-20,.91)}
+        {@render bird(37,-49,.62)}
+      </g>
+    {/each}
+    <path d="M-24 29V4H-16V10H-9V4H-3V10H3V4H9V10H16V4H24V29ZM-7 29V22A7 7 0 0 1 7 22V29Z" fill="currentColor" fill-rule="evenodd"/>
+    <path d="M-6 31C-6 43 15 44-11 62M6 31C6 41 29 46 7 62" stroke-width="3.2"/>
   {/if}
 </g>
 

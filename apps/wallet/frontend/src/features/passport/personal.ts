@@ -1,6 +1,9 @@
 // Local artwork only. A saved design never grants a stamp or initiates an exchange.
-export const shapes = ['Round', 'Oval', 'Postage', 'Hexagon', 'Rectangle'] as const;
-export const pictures = ['Lighthouse', 'Owl', 'Rabbit', 'Mountains', 'Planet', 'Sailboat', 'Poppy'] as const;
+export const shapes = ['Round', 'Arch', 'Postage', 'Hexagon', 'Rectangle', 'Octagon', 'Parallelogram'] as const;
+export const pictures = [
+  'Lighthouse', 'Owl', 'Rabbit', 'Mountains', 'Planet', 'Sailboat', 'Poppy',
+  'Fox', 'Moon cat', 'Whale', 'Butterfly', 'Hot air balloon', 'Compass', 'Castle',
+] as const;
 export const inks = {
   Atlantic: '#125c62', Indigo: '#2c4486', Plum: '#693b7b', Bordeaux: '#932644',
   Vermilion: '#ac4028', Ochre: '#895412', Forest: '#396139', Graphite: '#303944',
@@ -36,7 +39,10 @@ function key(id: number) { return 'passport:personal:v1:' + id; }
 
 export function readDesign(id: number) {
   try {
-    const value: Design | null = JSON.parse(localStorage.getItem(key(id)) ?? 'null');
+    const stored = JSON.parse(localStorage.getItem(key(id)) ?? 'null');
+    // Keep the rest of an older design intact without rewriting it until Save.
+    if (stored?.shape === 'Oval') stored.shape = 'Arch';
+    const value: Design | null = stored;
     if (value && shapes.includes(value.shape) && pictures.includes(value.picture) && colours.includes(value.ink)
       && typeof value.motto === 'string' && value.motto.length <= 24
       && (value.country === '' || codes.includes(value.country))) return value;

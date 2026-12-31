@@ -78,7 +78,9 @@
             <button aria-label={shape} title={shape} aria-pressed={draft.shape === shape} onclick={() => draft.shape = shape}>
               <svg width="33" height="30" viewBox="-20 -18 40 36" fill="none" stroke="currentColor" aria-hidden="true">
                 {#if shape === 'Round'}<circle r="14"/><circle r="10.5"/>
-                {:else if shape === 'Oval'}<ellipse rx="17" ry="12"/><ellipse rx="13.5" ry="8.5"/>
+                {:else if shape === 'Arch'}<path d="M-12 14V-2A12 12 0 0 1 12-2V14ZM-9 10V-2A9 9 0 0 1 9-2V10ZM-9 6H9"/>
+                {:else if shape === 'Octagon'}<path d="M-6-14H6L14-6V6L6 14H-6L-14 6V-6ZM-4-10H4L10-4V4L4 10H-4L-10 4V-4Z"/>
+                {:else if shape === 'Parallelogram'}<path d="M-10-12H17L10 12H-17ZM-7-8H12L7 8H-12Z"/>
                 {:else if shape === 'Hexagon'}<path d="M-10-13H10L16 0L10 13H-10L-16 0ZM-8-10H8L12 0L8 10H-8L-12 0Z"/>
                 {:else if shape === 'Postage'}
                   <path d="M-14-14{'q3.5 4 7 0'.repeat(4)}{'q-4 3.5 0 7'.repeat(4)}{'q-3.5-4-7 0'.repeat(4)}{'q4-3.5 0-7'.repeat(4)}Z"/>
@@ -149,7 +151,7 @@
   .pictures button, .shapes button { display:grid; place-items:center; border-radius:8px; padding:0; border:1px solid var(--stroke); }
   .pictures button { background:#f7f0d9; aspect-ratio:1; width:100%; }
   .pictures svg { width:96%; }
-  .shapes { grid-template-columns:repeat(5,1fr); }
+  .shapes svg { max-width:90%; }
   .shapes button { height:46px; background:var(--surface); color:var(--dim); }
   .shapes button[aria-pressed=true] { background:#f7f0d9; color:#253e47; }
   .inks { justify-content:space-between; padding:3px; gap:5px; }
@@ -170,14 +172,14 @@
     header { margin-bottom:12px; }
     h2 { font-size:21px; }
     .desk { grid-template-columns:1fr; gap:14px; }
-    .mat { height:clamp(188px,27dvh,240px); padding:10px; }
+    .mat { height:clamp(174px,23dvh,220px); padding:10px; }
     .impression { width:auto; height:94%; aspect-ratio:1; top:50%; }
     .signature, .mast { display:none; }
     .controls { gap:10px; }
     .caption { margin-bottom:5px; }
     .pictures, .shapes { gap:6px; }
     .shapes button { height:40px; }
-    footer { justify-content:end; flex-wrap:wrap; padding-top:10px; margin-top:12px; }
+    footer { justify-content:end; flex-wrap:wrap; padding-top:8px; margin-top:10px; }
     footer span { width:100%; }
   }
   @media (max-width:560px) { .studio { width:100vw; max-width:100%; } }
