@@ -308,8 +308,8 @@
   }
   function flip(_node: Element, { side, enter }: { side: number; enter: boolean }) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { duration: 0 };
-    // In a single-page book, slide the top sheet over a full page of paper.
-    // Capture direction once so the next tap can't reverse a turn in progress.
+    // Only the top sheet moves. The two animations can start a frame apart,
+    // so keep the whole page underneath visible throughout the turn.
     if (compact) {
       const top = enter === reverse;
       return {
@@ -317,7 +317,7 @@
         easing: cubicOut,
         css: (t: number) => top
           ? `z-index:2;transform:translate3d(${(t - 1) * 100}%,0,0);box-shadow:4px 0 12px #39291138`
-          : `z-index:1;transform:translate3d(${(1 - t) * 10}%,0,0)`
+          : 'z-index:1'
       };
     }
     // On a two-page spread both sides of the leaf turn around the spine.
