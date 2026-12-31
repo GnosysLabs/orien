@@ -171,7 +171,18 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await inspect();
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await click('Cancel');
+    const invitation = await send({ user:'Robin', path:'community/passport', body:{
+      action:'send', to:ids[user], design:{picture:'Fox', shape:'Arch', ink:'Plum', country:'US', motto:'Hello'}, note:'', publish:true,
+    }});
+    assert.equal(invitation.status, 200);
     await click('Swap');
+    const review = page.getByRole('button', { name:'Review request' });
+    await review.waitFor();
+    await inspect();
+    assert.ok(await review.evaluate(b => parseFloat(getComputedStyle(b).borderLeftWidth) >= 1));
+    await snap('review');
+    await review.tap();
+    await click('All requests');
     await page.locator('.exchange input').first().fill('Sag');
     await page.locator('.matches').waitFor();
     await inspect();
@@ -198,7 +209,9 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await page.evaluate(id => {
       showSeller({account:{id, name:'Sage', banner:'sample', bio:'Exploring the Orienverse.',
-        passportPages:{awards:{words:null,clock:null,signature:null,local:null},received:[]},
+        passportPages:{awards:{words:null,clock:null,signature:null,local:null},received:Array.from({length:10}, (_, i) => ({
+          day:1798713000, stamp:{name:'Guest'+i, design:{picture:'Rabbit',shape:'Arch',ink:'Plum',country:'US',motto:'Hello'}},
+        }))},
         passportStamp:{picture:'Rabbit',shape:'Arch',ink:'Plum',country:'US',motto:'Follow the White Rabbit'}}, wallets:[]});
       $('sl-effect').style.background = 'linear-gradient(140deg,#004649,#8e4ead)';
       $('sl-follow').hidden = false;
@@ -221,6 +234,17 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await click('Index');
     const publicSections = await page.locator('nav .journal').allTextContents();
     assert.equal(publicSections.filter(text => text.includes('1 / 9')).length, 4);
+    await page.locator('nav .journal').filter({hasText:'Personal swaps'}).click();
+    await page.locator('.paper .seal[aria-label="Guest0"]').waitFor();
+    assert.equal(await page.locator('.paper .seal').count(),9);
+    await click('Next page');
+    await page.locator('.paper .seal[aria-label="Guest9"]').tap();
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('.hand').count(),0);
+    await sheet.locator('.date').waitFor();
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({state:'detached'});
+    await click('Index');
     await page.locator('nav .journal').filter({hasText:'Life on Orien'}).click();
     await click('Next page');
     await page.locator('.paper .seal').first().waitFor();

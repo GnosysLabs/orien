@@ -8,7 +8,6 @@
   import StampCreator from './StampCreator.svelte';
   import StampExchange from './StampExchange.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
-  import ExchangeRecord from './ExchangeRecord.svelte';
   import { region, type Encounter, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import { inks, regionNames, readDesign, validDesign, type Design } from './personal.ts';
@@ -127,7 +126,7 @@
       void loadProfile();
     }
     exchanging = false;
-    goTo(firstEncounter + 2 * Math.floor(index / 9) + 1);
+    goTo(firstEncounter + Math.floor(index / 9));
     selected = index % 9;
     pressed = fresh;
   }
@@ -202,16 +201,10 @@
     orienverseRegister(journal?.orienverse, progress),
   ] : []);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
-  const sheets = $derived.by(() => {
-    return Array.from({length: Math.ceil(history.length / 9)}, (_, i) => {
-      const entries = history.slice(i * 9, i * 9 + 9);
-      return [
-        { kind: 'record' as const, title: 'Swap record', sheet: i, entries },
-        { kind: 'encounters' as const, title: 'Encounters', sheet: i, entries,
-          stamps: arrange(entries.map(item => item.theirs)) },
-      ];
-    }).flat();
-  });
+  const sheets = $derived(Array.from({ length: Math.ceil(history.length / 9) }, (_, sheet) => {
+    const entries = history.slice(sheet * 9, sheet * 9 + 9);
+    return { kind: 'encounters' as const, title: 'Encounters', sheet, entries, stamps: arrange(entries.map(item => item.theirs)) };
+  }));
   const indexPage = $derived(firstEncounter + sheets.length);
   const book = $derived([
     ...(hasProfile ? [
@@ -238,7 +231,7 @@
     const page = book[current] ?? book[0]!;
     return !compact && page.kind === 'member' ? book[1]! : page;
   });
-  const encounter = $derived(active.kind === 'encounters' || active.kind === 'record' ? active.entries[selected] : undefined);
+  const encounter = $derived(active.kind === 'encounters' ? active.entries[selected] : undefined);
   const impression = $derived(encounter?.theirs);
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
@@ -308,7 +301,6 @@
     if (detailTrigger) dismissDetails();
     const previous = book[current];
     const target = book[page]!;
-    // Keep the selected stamp when turning to its notes in the single-page layout.
     if ('sheet' in target) {
       if (!previous || !('sheet' in previous) || previous.sheet !== target.sheet) selected = target.entries.length - 1;
     } else if ('series' in target) {
@@ -501,7 +493,7 @@
                     {/each}
                   {/if}
                   {#if sheets.length}
-                    <button class="journal" onclick={() => visitor ? goTo(indexPage - 1) : showEncounter(history.length - 1)}>{t('Personal swaps')} · {history.length}<span></span>{number(firstEncounter)}</button>
+                    <button class="journal" onclick={() => goTo(firstEncounter)}>{t('Personal swaps')} · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
                 </nav>
               {:else if 'series' in page}
@@ -528,20 +520,6 @@
                   {:else}
                     <div class="identity"><span>{visitor ? t('No stamps yet') : t('Your first stamp will appear here.')}</span></div>
                   {/each}
-                {/if}
-              {:else if page.kind === 'record'}
-                {@const item = page.entries[selected] ?? page.entries[0]!}
-                {#if isPrivateRecord(item)}
-                  <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}
-                    inspect={phone ? button => selectStamp(leaf, selected, button) : undefined}/>
-                {:else}
-                  <nav class="received" aria-label={t('Personal swaps')}>
-                    {#each page.entries as entry, i}
-                      <button aria-pressed={selected === i} onclick={event => selectStamp(leaf, i, event.currentTarget)}>
-                        <b dir="auto">{entry.theirs.name}</b><span></span>{day(entry.time / 1000)}
-                      </button>
-                    {/each}
-                  </nav>
                 {/if}
               {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
@@ -591,7 +569,7 @@
           <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
           {#if book.length > count}<button class="icon" disabled={start + count >= book.length} aria-label={t('Next page')} onclick={() => turn(1)}><ChevronRight size={18}/></button>{/if}
         </div>
-        {#if registers.length && start === indexPage}
+        {#if registers.length && active.kind === 'index'}
           <button class="text" onclick={() => goTo(0)}>{t('Profile')}</button>
         {:else if registers.length}
           <button class="text" onclick={() => goTo(indexPage)}>{t('Index')}</button>
@@ -664,11 +642,13 @@
         <strong>{impression.name}{region(impression, regions) ? ' · ' + region(impression, regions) : ''}</strong>
         {#if encounter}
           <div class="date">{pressed ? t('Stamp received') : t('Swapped')} · {dates.format(encounter.time).toLocaleUpperCase(settings.language)}</div>
-          {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
-          {#if compact}
-            <button class="text" onclick={() => goTo(current + (active.kind === 'record' ? 1 : -1))}>
-              {active.kind === 'record' ? t('See stamps') : visitor ? t('Swap record') : t('See both notes')}
-            </button>
+          {#if isPrivateRecord(encounter)}
+            {#each [encounter.theirs, encounter.mine] as side, i}
+              {#if side.note}
+                <div class="author">{i ? t('Sent by') : t('Received from')} <bdi>{side.name}</bdi></div>
+                <p class="hand" dir="auto">{side.note}</p>
+              {/if}
+            {/each}
           {/if}
           {#if viewProfile && isPrivateRecord(encounter) && impression.key.startsWith('member:')}
             {@const profile = encounter.profile}
@@ -731,11 +711,6 @@
   .notice { font:13px/1.5 system-ui; color:var(--dim); margin:0 0 14px; }
   nav button { display:flex; align-items:center; gap:8px; padding:0; background:none; color:#1d3848; font:500 4.6cqw system-ui; }
   nav button span { flex:1; border-bottom:1px dotted #38556399; margin-top:.6em; }
-  nav.received { grid-template-rows:repeat(9,1fr); }
-  nav.received button { font-size:3.9cqw; white-space:nowrap; }
-  nav.received b { max-width:55%; overflow:hidden; text-overflow:ellipsis; }
-  nav.received button[aria-pressed=true] { color:#923217; }
-  :global(.phone) nav.received { inset:36px 5% 28px; }
   nav button:hover { color:#923217; }
   .reader nav button:focus-visible { outline-color:#345866; }
   .paper .seal { position:absolute; transform:rotate(var(--tilt)); background:none; padding:0; border:0; aspect-ratio:1; mix-blend-mode:multiply; border-radius:22%; }
@@ -757,6 +732,7 @@
   .copy { min-width:0; overflow-wrap:anywhere; }
   .copy strong { font-size:16px; font-weight:600; }
   .copy p { margin:5px 0 0; font-size:13px; color:var(--dim); line-height:1.45; }
+  .author { margin-top:12px; color:var(--dim); font-size:12px; }
   .copy p.hand { font:500 21px/1.1 'Orien Caveat',cursive; color:var(--ink); }
   nav .journal { font-weight:650; }
   .bindings { display:grid; justify-items:center; gap:14px; padding:6px 0 10px; }

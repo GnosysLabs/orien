@@ -81,7 +81,7 @@ test('All 15 wallet languages have Passport text with matching placeholders', as
   assert.ok(Object.keys(packs).length >= 15);
   for (const [code, pack] of Object.entries(packs)) {
     for (const key of new Set(passportLabels)) {
-      const value = code === 'en' ? key : pack.labels[key];
+      const value = code === 'en' ? key : pack.labels[key] ?? '';
       assert.ok(value?.trim(), code + ' · ' + key);
       assert.deepEqual(slots(value), slots(key), code + ' · ' + key);
     }

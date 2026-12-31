@@ -138,7 +138,7 @@ async function offer(page, name, query, keyboard = false) {
 async function review(page, name) {
   await focus(page);
   await click(page, '1 pending stamp request');
-  await page.locator('.exchange .row').filter({ hasText: name }).click();
+  await page.locator('.exchange .row').filter({ hasText: name }).getByRole('button', { name:'Review request' }).click();
   assert.equal(await page.locator('.dedication').textContent(), greeting);
 }
 
@@ -147,19 +147,16 @@ function invite(name) {
 }
 
 async function record(page, time, isRobin) {
-  const entries = page.locator('.record .entry');
-  const people = [['Sage', 'Japan', reply], ['Robin', 'Canada', greeting]];
-  if (!isRobin) people.reverse();
-  for (const [i, [name, region, note]] of people.entries()) {
-    const entry = entries.nth(i);
-    assert.equal(await entry.locator('strong').textContent(), name);
-    assert.equal(await entry.locator('.label span').last().textContent(), region);
-    assert.equal(await entry.locator('p').textContent(), note);
-  }
+  const details = page.locator('.detail .copy');
+  const [who, region, received, sent] = isRobin ? ['Sage', 'Japan', reply, greeting] : ['Robin', 'Canada', greeting, reply];
+  await page.locator('.seal[aria-label="' + who + '"]').waitFor();
+  assert.equal(await page.locator('.paper[aria-label="Swap record"]').count(), 0);
+  assert.equal(await details.locator('strong').textContent(), who + ' · ' + region);
+  assert.deepEqual(await details.locator('.hand').allTextContents(), [received, sent]);
   const date = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
-  assert.equal(await page.locator('.record .date').textContent(), date.format(time).toUpperCase());
+  assert.ok((await details.locator('.date').textContent()).endsWith(date.format(time).toUpperCase()));
 }
 
 async function awards(page) {
@@ -221,7 +218,7 @@ async function privacy(owner) {
   await click(guest, 'Open Robin’s passport');
   await close(guest);
   await click(guest, 'Open Robin’s passport');
-  assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 13');
+  assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 12');
   assert.equal(await guest.locator('.record .entry, .new-stamp, .journal').count(), 0);
   const { data, status } = await request('Fern', { kind: 'profile', name: 'Robin' });
   assert.equal(status, 200);
@@ -268,7 +265,6 @@ async function reopen(first, second) {
     await click(page, 'My Passport');
     await click(page, 'Index');
     await page.locator('nav .journal').filter({ hasText: 'Personal swaps' }).click();
-    if (name === 'Sage') await click(page, 'See both notes');
     await record(page, first.history[0].time, name === 'Robin');
     assert.equal(await page.locator('.award, .new-stamp, .landing').count(), 0);
     await page.close();
@@ -299,7 +295,7 @@ async function exercise() {
   await review(b, 'Robin');
   await b.locator('textarea').fill(reply);
   await click(b, 'Accept swap');
-  await b.locator('.record .entry').first().waitFor();
+  await b.locator('.seal[aria-label="Robin"]').waitFor();
   await focus(a);
   await Promise.all([imprint(a, 'Sage'), imprint(b, 'Robin')]);
   await journal('Sage', accept, 400);

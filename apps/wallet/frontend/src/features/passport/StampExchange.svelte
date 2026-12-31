@@ -210,11 +210,13 @@
         <section>
           <h3>{i ? t('Sent') : t('Received')} · {group.length}</h3>
           {#each group as r (r.id)}
-            <button class="row" disabled={writing || looking} onclick={() => select({id:r.other, name:r.name})}>
+            <div class="row">
               <span class="mini"><PersonalSeal name={r.offer.name} design={r.offer.design}/></span>
               <span><strong>{r.name}</strong><small>{format('Expires {0}', date(r.expires))}</small></span>
-              <span>{i ? t('View') : t('Review request')}</span>
-            </button>
+              <button class="action review" disabled={writing || looking} onclick={() => select({id:r.other, name:r.name})}>
+                {i ? t('View') : t('Review request')}
+              </button>
+            </div>
           {/each}
         </section>
       {/if}
@@ -306,10 +308,12 @@
   .settings { border-top:1px solid var(--stroke); padding-top:12px; }
   .settings button { flex:none; }
   h3 { font:600 12px system-ui; color:var(--dim); }
-  .row { display:flex; align-items:center; width:100%; gap:12px; text-align:left; background:none; color:var(--ink); border-bottom:1px solid var(--stroke); padding:8px 2px; }
-  .row > span:last-child { margin-left:auto; font-size:13px; }
+  .row { position:relative; display:flex; align-items:center; width:100%; gap:12px; text-align:left; background:none; color:var(--ink); border-bottom:1px solid var(--stroke); padding:8px 2px; }
+  .row > span:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+  .row .review { margin-left:auto; flex:none; max-width:43%; height:auto; min-height:34px; padding:7px 11px; white-space:normal; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
+  .row .review::after { content:''; position:absolute; inset:0; }
   .row small { color:var(--dim); }
-  .mini { display:block; width:54px; padding:3px; border-radius:6px; background:#fcf5df; }
+  .mini { display:block; flex:none; width:54px; padding:3px; border-radius:6px; background:#fcf5df; }
   .seal.empty { display:grid; place-items:center; aspect-ratio:1; border:2px dashed #28495a66; border-radius:50%; color:#28506488; }
   p[role] { color:var(--ink); }
   .notice { min-height:31px; overflow-wrap:anywhere; }
