@@ -113,7 +113,7 @@ RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 (umask 077 && head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n' >"$DIR/sale-key")
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24}"
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25}"
 rm -rf "$DIR"/market*.db* "$DIR"/market*.data "$DIR"/market*.pid "$DIR"/market*.log
 # A Market per case, so no case's buyer plans across another's offers, all
 # on the one Solana and Orien network. Each is started by a script of its
