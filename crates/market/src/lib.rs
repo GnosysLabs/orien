@@ -41,6 +41,7 @@ pub mod messages;
 pub mod moderation;
 mod spam;
 pub mod notices;
+mod passport;
 pub mod pair;
 pub mod pets;
 pub mod prices;
