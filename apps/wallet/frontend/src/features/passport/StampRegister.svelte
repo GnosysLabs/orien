@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { stampDay, type RegisterEntry } from './achievements.ts';
+  import { display } from '../../preferences.svelte.ts';
+  import { dateFormatter, type RegisterEntry } from './achievements.ts';
 
+  const { t, tr, settings } = display();
+
+  const dates = $derived(dateFormatter(settings.language));
   let { entries, count, selected, choose }: {
     entries: RegisterEntry[]; count: number; selected: number; choose(index: number): void;
   } = $props();
 </script>
 
 <div class="register">
-  <div class="tally"><span>{count === entries.length ? 'Collection complete' : 'Stamps earned'}</span>
+  <div class="tally"><span>{count === entries.length ? t('Collection complete') : t('Stamps earned')}</span>
     <strong>{count} / {entries.length}</strong>
   </div>
   {#each entries as entry}
@@ -19,8 +23,8 @@
           <path d="m5 10 5 5L19 4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
         {/if}
       </svg>
-      <span>{entry.hidden ? 'Secret stamp' : entry.title}</span>
-      <small>{entry.hidden ? 'Hint' : entry.earnedAt === undefined ? entry.progress ?? 'How to earn' : entry.earnedAt === null ? 'Earned' : stampDay(entry.earnedAt)}</small>
+      <span>{entry.hidden ? t('Secret stamp') : tr(entry.title)}</span>
+      <small>{entry.hidden ? t('Hint') : entry.earnedAt === undefined ? (entry.progress ? tr(entry.progress) : t('How to earn')) : entry.earnedAt === null ? t('Stamp earned') : dates.format(entry.earnedAt * 1000).toLocaleUpperCase(settings.language)}</small>
     </button>
   {/each}
 </div>

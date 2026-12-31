@@ -82,6 +82,7 @@ export function readPacks(): Record<string, Pack> {
         'Below them, click <b>Checkpoints</b>, <b>Top wallets</b> or <b>Validators</b>, and click any row to open it.': guide.explorer.steps[2],
         'To find something, type an address, a name or a checkpoint number in the search box.': guide.explorer.steps[3],
         ...JSON.parse(readFileSync(resolve(desktop, file), 'utf8')),
+        ...JSON.parse(readFileSync(resolve(desktop, 'passport', file), 'utf8')),
       };
       for (const key of labels) {
         const value = dictionary[key];

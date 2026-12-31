@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Stamp from '@lucide/svelte/icons/stamp';
   import Imprint from './Imprint.svelte';
@@ -9,7 +10,7 @@
   import ExchangeRecord from './ExchangeRecord.svelte';
   import { region, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import { inks, readDesign, validDesign, type Design } from './personal.ts';
+  import { inks, regionNames, readDesign, validDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
@@ -21,10 +22,12 @@
   import type { Identity } from '../account/account.svelte.ts';
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
-  import { achievements, arrange, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
+  import { dateFormatter, type ProgressText, achievements, arrange, discoveryRegister, lifeRegister, makerRegister, orienverseRegister } from './achievements.ts';
   import { bindingFor, bindings, covers, stampActivity } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
+
+  const { t, format, tr, settings } = display();
 
   let { name, viewer, identity, member, client, exchange = false, stamp: requested, viewProfile, close }: {
     identity?: Identity | null;
@@ -171,11 +174,17 @@
   const portrait = $derived(identity?.src && identity.id === person?.id && identity.picture === person.picture
     ? identity.src : undefined);
   const fresh = $derived(privateBook ? activity?.forViewer(viewer) ?? [] : []);
+  const regions = $derived(regionNames(settings.language));
+  const dates = $derived(dateFormatter(settings.language));
+  const day = (seconds: number) => dates.format(seconds * 1000).toLocaleUpperCase(settings.language);
+  const progress: ProgressText = (value, goal, unit) => settings.language === 'en'
+    ? value + ' / ' + goal + ' ' + unit.toLowerCase()
+    : tr(unit) + ' · ' + value + '/' + goal;
   const registers = $derived(privateBook ? [
     lifeRegister(journal?.life),
-    orienverseRegister(journal?.orienverse),
-    makerRegister(journal?.makers, person?.created),
-    discoveryRegister(journal?.discoveries),
+    orienverseRegister(journal?.orienverse, progress),
+    makerRegister(journal?.makers, person?.created, progress, time => format('Available from {0}', day(time))),
+    discoveryRegister(journal?.discoveries, progress),
   ] : []);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
@@ -220,9 +229,6 @@
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
   const achievement = $derived(registerEntry ?? (active.kind === 'earned' ? active.stamps[selected] : undefined));
-  const dateFormat = new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
-  });
   const owner = $derived(visitor || name);
   const binding = $derived(bindingFor((!visitor && journal?.settings?.cover) || person?.passportCover));
   const number = (n: number) => String(n + 1).padStart(2, '0');
@@ -356,69 +362,69 @@
   });
 </script>
 
-<Modal bare size="fit" title={exchanging ? 'Swap stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
-  preparing={opening ? (exchanging ? 'Opening swap…' : 'Opening passport…') : undefined}
+<Modal bare size="fit" title={exchanging ? t('Swap stamps') : editing ? t('Personal stamp') : t('Passport')} z={24}
+  preparing={opening ? (exchanging ? t('Opening swap…') : t('Opening passport…')) : undefined}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
     {#if viewer && client}
-      <StampExchange {viewer} {client} {name} {personal} {journal} {sync} {failure} {writing}
+      <StampExchange {viewer} {client} {name} {personal} {journal} {sync} failure={tr(failure)} {writing}
         partner={visitor ? member : undefined} close={dismissExchange} revisit={showEncounter}/>
     {:else}
-      <div class="reader"><p>Sign in to Orien Network to swap stamps.</p><button class="action" onclick={dismissExchange}>Close</button></div>
+      <div lang={settings.language} class="reader"><p>{t('Sign in to Orien Network to swap stamps.')}</p><button class="action" onclick={dismissExchange}>{t('Close')}</button></div>
     {/if}
   {:else if !hasProfile}
-    <div class="reader"><p>Sign in to Orien Network to open your passport.</p><button class="action" onclick={close}>Close</button></div>
+    <div lang={settings.language} class="reader"><p>{t('Sign in to Orien Network to open your passport.')}</p><button class="action" onclick={close}>{t('Close')}</button></div>
   {:else if editing}
-    <StampCreator {name} saved={personal} {back} {writing} {failure} apply={applyStamp}/>
+    <StampCreator {name} saved={personal} {back} {writing} failure={tr(failure)} apply={applyStamp}/>
   {:else}
-  <div class="reader" class:reading={!cover} style:--leather={binding.color}>
+  <div lang={settings.language} class="reader" class:reading={!cover} style:--leather={binding.color}>
     <div class="toolbar">
       <div class="owner">
-        <div class="title">{owner}’s passport</div>
+        <div class="title">{format('{0}’s passport', owner)}</div>
         {#if fresh.length && !cover}
           <button class="new-stamp" disabled={writing || !!strike} onclick={() => openAward(fresh[0]!.key)}>
-            <Stamp size={13}/>{fresh.length === 1 ? 'New stamp' : fresh.length + ' new stamps'} · {fresh[0]!.title}<ChevronRight size={13}/>
+            <Stamp size={13}/>{fresh.length === 1 ? t('New stamp') : format('{0} new stamps', fresh.length)} · {tr(fresh[0]!.title)}<ChevronRight size={13}/>
           </button>
         {:else}
-        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your swap partner' : active.kind === 'index' ? 'Stamp index' : 'Profile stamps'}</div>
+        <div class="sub">{currentSeries ? tr(currentSeries.title) + ' · ' + currentSeries.tally : failure && !visitor ? t('Passport sync unavailable') : encounter ? t('Private · Only you and your swap partner') : active.kind === 'index' ? t('Stamp index') : t('Profile stamps')}</div>
         {/if}
       </div>
       {#if !visitor}
         <div class="actions">
           <button class="action" bind:this={stampButton} disabled={!journal?.settings || writing} onclick={editStamp}>
-            <Stamp size={15}/>My stamp
+            <Stamp size={15}/>{t('My stamp')}
           </button>
           {#if viewer && client}
-            <button class="action" disabled={writing} onclick={startExchange}><ArrowLeftRight size={15}/>Swap{incoming ? ' · ' + incoming : ''}</button>
+            <button class="action" disabled={writing} onclick={startExchange}><ArrowLeftRight size={15}/>{t('Swap')}{incoming ? ' · ' + incoming : ''}</button>
           {/if}
         </div>
       {/if}
-      <button class="icon" aria-label="Close passport" onclick={close}><X size={18}/></button>
+      <button class="icon" aria-label={t('Close passport')} onclick={close}><X size={18}/></button>
     </div>
     {#if privateBook && failure}
-      <div class="notice" role="alert">{failure} <button class="text" onclick={() => openJournal()}>Refresh</button></div>
+      <div class="notice" role="alert">{tr(failure)} <button class="text" onclick={() => openJournal()}>{t('Refresh')}</button></div>
     {:else if privateBook && !cover && start === 0 && localDesign && journal?.settings && !journal.settings.design}
-      <div class="notice">Your stamp is on this device. To sync it, open My stamp and choose Save stamp.</div>
+      <div class="notice">{t('Your stamp is on this device. To sync it, open My stamp and choose Save stamp.')}</div>
     {/if}
     {#if cover}
       <div class="bindings">
         <Cover name={owner} color={binding.color} fresh={fresh.length} open={() => fresh[0] ? openAward(fresh[0].key) : cover = false}/>
         {#if privateBook}
-        <div class="swatches" aria-label="Cover colour">
+        <div class="swatches" aria-label={t('Cover colour')}>
           {#each bindings as b}
-            <button style:--tone={b.color} aria-label={b.name} title={b.name} aria-pressed={binding.color === b.color} disabled={!journal?.settings || writing} onclick={() => chooseCover(b.name)}></button>
+            <button style:--tone={b.color} aria-label={tr(b.name)} title={tr(b.name)} aria-pressed={binding.color === b.color} disabled={!journal?.settings || writing} onclick={() => chooseCover(b.name)}></button>
           {/each}
         </div>
-        <div class="sub" role="status">{writing ? 'Saving…' : 'Cover colour appears on your profile.'}</div>
+        <div class="sub" role="status">{writing ? t('Saving…') : t('Cover colour appears on your profile.')}</div>
         {/if}
-        <button class="action" onclick={() => fresh[0] ? openAward(fresh[0].key) : cover = false}><Book size={15}/>Open passport</button>
+        <button class="action" onclick={() => fresh[0] ? openAward(fresh[0].key) : cover = false}><Book size={15}/>{t('Open passport')}</button>
       </div>
     {:else}
-      <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
+      <div class="book" role="group" aria-label={t('Passport pages')} class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
         <div class="spread">
           {#each visible as page, k ('sheet' in page ? page.kind + page.sheet : 'series' in page ? page.kind + page.series.title : page.title)}
             {@const leaf = start + k}
-            <section class="paper" class:right={k === 1} aria-label={page.title} in:flip={{side:k, enter:true}} out:flip={{side:k, enter:false}}>
+            <section class="paper" class:right={k === 1} aria-label={tr(page.title)} in:flip={{side:k, enter:true}} out:flip={{side:k, enter:false}}>
               <svg class="print" viewBox="0 0 300 345" preserveAspectRatio="none" fill="none" aria-hidden="true">
                 <g stroke="#498788" stroke-opacity=".18" stroke-width=".6">
                   {#each Array(66) as _, i}
@@ -433,30 +439,30 @@
               </svg>
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
-                <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal swap' : 'Index'}</span><span>{number(leaf)}</span></div>
+                <div class="heading">{tr(page.title)}<Mark size={18}/></div>
+                <div class="folio"><span>{t('Vol. I')} &nbsp; ✦ &nbsp; {'series' in page ? tr(page.series.title) : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? t('Personal swap') : t('Index')}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} {portrait} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
               {:else if page.kind === 'index'}
-                <nav aria-label="Stamp index">
+                <nav aria-label={t('Stamp index')}>
                   {#if privateBook}
-                    <button class="journal" onclick={() => goTo(1)}>Milestones<span></span>02</button>
+                    <button class="journal" onclick={() => goTo(1)}>{t('Milestones')}<span></span>02</button>
                     {#each registers as series, i}
                       {@const leafIndex = 2 + i * 2}
-                      <button class="journal" onclick={() => goTo(leafIndex)}>{series.title} · {series.tally}<span></span>{number(leafIndex)}</button>
+                      <button class="journal" onclick={() => goTo(leafIndex)}>{tr(series.title)} · {series.tally}<span></span>{number(leafIndex)}</button>
                     {/each}
                   {/if}
                   {#if sheets.length}
-                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>Personal swaps · {history.length}<span></span>{number(firstEncounter)}</button>
+                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>{t('Personal swaps')} · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
                 </nav>
               {:else if 'series' in page}
                 {#if !page.series.loaded}
                   <div class="identity">
-                    <span>{failure || (journal ? page.series.title + ' is unavailable.' : 'Loading stamps…')}</span>
+                    <span>{tr(failure) || (journal ? format('{0} is unavailable.', tr(page.series.title)) : t('Loading stamps…'))}</span>
                     {#if (failure || journal) && (compact || page.kind === 'register')}
-                      <button class="text" onclick={() => sync()}>Try again</button>
+                      <button class="text" onclick={() => sync()}>{t('Try again')}</button>
                     {/if}
                   </div>
                 {:else if page.kind === 'register'}
@@ -465,7 +471,7 @@
                 {:else}
                   {#each page.series.stamps as stamp (stamp.key)}
                     {@const landing = strike === stamp.key && current === leaf}
-                    <button class="seal" class:landing aria-label={stamp.title} aria-pressed={selected === stamp.index}
+                    <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={selected === stamp.index}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                       onclick={() => { current = leaf; selected = stamp.index; zoom = false; }}>
                       {#if landing}
@@ -473,12 +479,12 @@
                       {:else}<AchievementSeal {stamp}/>{/if}
                     </button>
                   {:else}
-                    <div class="identity"><span>Your first stamp will appear here.</span></div>
+                    <div class="identity"><span>{t('Your first stamp will appear here.')}</span></div>
                   {/each}
                 {/if}
               {:else if page.kind === 'record'}
                 {@const item = page.entries[selected] ?? page.entries[0]!}
-                <ExchangeRecord encounter={item} date={dateFormat.format(item.time).toUpperCase()}/>
+                <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}/>
               {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
                   {@const landing = pressed && leaf === current && i === selected}
@@ -494,7 +500,7 @@
               {:else}
                 {#each page.stamps as stamp, i (stamp.key)}
                   {@const landing = strike === stamp.key && current === leaf}
-                  <button class="seal" class:landing aria-label={stamp.title} aria-pressed={stamp === achievement}
+                  <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={stamp === achievement}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                     onclick={() => { current = leaf; selected = i; zoom = false; }}>
                     {#if landing}
@@ -503,8 +509,8 @@
                   </button>
                 {:else}
                   <div class="identity">
-                    <span>{failed ? 'Profile unavailable' : person ? 'No stamps yet' : 'Loading profile…'}</span>
-                    {#if failed}<button class="text" onclick={() => loadProfile()}>Try again</button>{/if}
+                    <span>{failed ? t('Profile unavailable') : person ? t('No stamps yet') : t('Loading profile…')}</span>
+                    {#if failed}<button class="text" onclick={() => loadProfile()}>{t('Try again')}</button>{/if}
                   </div>
                 {/each}
               {/if}
@@ -515,34 +521,34 @@
           {/if}
         </div>
         {#if zoom}
-          <button class="inspect" aria-label="Close enlarged stamp" onclick={() => zoom = false}>
+          <button class="inspect" aria-label={t('Close enlarged stamp')} onclick={() => zoom = false}>
             <span>{#if impression}<PersonalSeal name={impression.name} design={impression.design} proof/>{:else if achievement}<AchievementSeal stamp={achievement}/>{/if}</span>
           </button>
         {/if}
       </div>
       <div class="tools">
-        <button class="text" onclick={() => { strike = undefined; zoom = false; cover = true; }}>Cover</button>
+        <button class="text" onclick={() => { strike = undefined; zoom = false; cover = true; }}>{t('Cover')}</button>
         <div class="turns">
-          {#if book.length > count}<button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>{/if}
+          {#if book.length > count}<button class="icon" disabled={start === 0} aria-label={t('Previous page')} onclick={() => turn(-1)}><ChevronLeft size={18}/></button>{/if}
           <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
-          {#if book.length > count}<button class="icon" disabled={start + count >= book.length} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>{/if}
+          {#if book.length > count}<button class="icon" disabled={start + count >= book.length} aria-label={t('Next page')} onclick={() => turn(1)}><ChevronRight size={18}/></button>{/if}
         </div>
         {#if privateBook && start === indexPage}
-          <button class="text" onclick={() => goTo(0)}>Profile</button>
+          <button class="text" onclick={() => goTo(0)}>{t('Profile')}</button>
         {:else if privateBook}
-          <button class="text" onclick={() => goTo(indexPage)}>Index</button>
+          <button class="text" onclick={() => goTo(indexPage)}>{t('Index')}</button>
         {/if}
       </div>
       {#if active.kind === 'member'}
-        <button class="action" onclick={() => turn(1)}>Achievements · {earned.length} {earned.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
+        <button class="action" onclick={() => turn(1)}>{t('Achievements')} · {earned.length} <ChevronRight size={16}/></button>
       {:else if active.kind === 'index' && !compact}
         <div class="detail summary">
           <Cover small name={owner} color={binding.color} open={() => goTo(0)}/>
           {#if person && registers.every(series => series.loaded)}
             {@const total = earned.length + registers.reduce((sum, series) => sum + series.stamps.length, 0)}
             <div class="copy">
-              <strong>{total} {total === 1 ? 'stamp' : 'stamps'} earned</strong>
-              {#if history.length}<p>{history.length} personal {history.length === 1 ? 'swap' : 'swaps'}</p>{/if}
+              <strong>{t('Stamps earned')} · {total}</strong>
+              {#if history.length}<p>{t('Personal swaps')} · {history.length}</p>{/if}
             </div>
           {/if}
         </div>
@@ -551,46 +557,46 @@
           {#if registerEntry?.hidden}
             <span class="mystery" aria-hidden="true">✦</span>
           {:else}
-            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
+            <button class="enlarged" aria-label={t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
           {/if}
           <div class="copy">
-            <strong>{registerEntry?.hidden ? 'Secret stamp' : achievement.title}</strong>
+            <strong>{registerEntry?.hidden ? t('Secret stamp') : tr(achievement.title)}</strong>
             {#if privateBook && (!registerEntry || registerEntry.earnedAt !== undefined)}
-              <button class="replay" title="Replay stamp" aria-label="Replay stamp" disabled={!!strike}
+              <button class="replay" title={t('Replay stamp')} aria-label={t('Replay stamp')} disabled={!!strike}
                 onclick={() => achievement && showAward(achievement.key)}><RotateCcw size={14}/></button>
             {/if}
             {#if registerEntry}
               <div class="date">
-                {#if registerEntry.hidden}Hint
-                {:else if registerEntry.earnedAt === undefined}How to earn
-                {:else if registerEntry.earnedAt === null}Earned · Original date unavailable
-                {:else}Earned <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{stampDay(registerEntry.earnedAt)}</time>
+                {#if registerEntry.hidden}{t('Hint')}
+                {:else if registerEntry.earnedAt === undefined}{t('How to earn')}
+                {:else if registerEntry.earnedAt === null}{t('Stamp earned')} · {t('Original date unavailable')}
+                {:else}{t('Stamp earned')} <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{day(registerEntry.earnedAt)}</time>
                 {/if}
               </div>
             {/if}
-            <p>{registerEntry?.hidden ? 'Look above the village observatory after nightfall.' : achievement.story}</p>
+            <p>{registerEntry?.hidden ? t('Look above the village observatory after nightfall.') : tr(achievement.story)}</p>
             {#if currentSeries && compact}
-              <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? 'See stamps' : 'See register'}</button>
+              <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? t('See stamps') : t('See register')}</button>
             {/if}
           </div>
         </div>
       {:else if impression}
         <div class="detail" aria-live="polite">
-          <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}>
+          <button class="enlarged" aria-label={t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}>
             <PersonalSeal name={impression.name} design={impression.design}/>
           </button>
           <div class="copy">
-            <strong>{impression.name}{region(impression) ? ' · ' + region(impression) : ''}</strong>
+            <strong>{impression.name}{region(impression, regions) ? ' · ' + region(impression, regions) : ''}</strong>
             {#if encounter}
-              <div class="date">{pressed ? 'Stamp received' : 'Swapped'} · {dateFormat.format(encounter.time).toUpperCase()}</div>
+              <div class="date">{pressed ? t('Stamp received') : t('Swapped')} · {dates.format(encounter.time).toLocaleUpperCase(settings.language)}</div>
               {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
               {#if compact}
                 <button class="text" onclick={() => { current += active.kind === 'record' ? 1 : -1; zoom = false; }}>
-                  {active.kind === 'record' ? 'See stamps' : 'See both notes'}
+                  {active.kind === 'record' ? t('See stamps') : t('See both notes')}
                 </button>
               {/if}
               {#if viewProfile && impression.key.startsWith('member:')}
-                <button class="text" onclick={() => viewProfile?.(encounter.profile)}>View profile</button>
+                <button class="text" onclick={() => viewProfile?.(encounter.profile)}>{t('View profile')}</button>
               {/if}
             {/if}
           </div>

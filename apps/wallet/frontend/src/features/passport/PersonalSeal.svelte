@@ -1,8 +1,12 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import PersonalArt from './PersonalArt.svelte';
-  import { inks, countries, type Design } from './personal.ts';
+  import { inks, countries, regionNames, type Design } from './personal.ts';
+
+  const { tr, settings } = display();
 
   let { design, name, proof = false }: { design: Design; name: string; proof?: boolean } = $props();
+  const regions = $derived(regionNames(settings.language));
   const id = $props.id();
   const round = $derived(design.shape === 'Round');
   const arch = $derived(design.shape === 'Arch');
@@ -28,7 +32,7 @@
 {/snippet}
 
 <svg viewBox="-126 -126 252 252" color={inks[design.ink]} fill="none" stroke="currentColor"
-  text-anchor="middle" role="img" aria-label={[name, design.picture, country, bottom].filter(Boolean).join(' · ')}>
+  text-anchor="middle" role="img" aria-label={[name, tr(design.picture), design.country && regions.of(design.country), bottom].filter(Boolean).join(' · ')}>
   {#if proof}
     <filter id="{id}-grain" color-interpolation-filters="sRGB">
       <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" result="paper"/>

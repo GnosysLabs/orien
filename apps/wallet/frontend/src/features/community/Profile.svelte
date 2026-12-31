@@ -97,7 +97,7 @@
           <button class="action glyph-action" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}><MessageCircle size={17}/></button>
         {/if}
         {#if openPassport && f.you && p.id && !profile.blocked}
-          <button class="action glyph-action" aria-label="Swap stamps" title="Swap stamps"
+          <button class="action glyph-action" aria-label={t('Swap stamps')} title={t('Swap stamps')}
             onclick={() => { f.dialog = undefined; openPassport(p, true); }}><Postage/></button>
         {/if}
       </div>
@@ -139,7 +139,7 @@
   {/if}
   {#if openPassport}
     <section class="group">
-      <h3>Passport</h3>
+      <h3>{t('Passport')}</h3>
       <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} fresh={pending?.length}
         open={() => openPassport(p, false, pending?.[0]?.key)}/>
     </section>

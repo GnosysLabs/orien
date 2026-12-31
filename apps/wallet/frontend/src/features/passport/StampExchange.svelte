@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onMount, untrack } from 'svelte';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Mail from '@lucide/svelte/icons/mail';
@@ -8,9 +9,12 @@
   import Name from '../looks/Name.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import PersonalSeal from './PersonalSeal.svelte';
-  import { initial, type Design } from './personal.ts';
+  import { initial, regionNames, type Design } from './personal.ts';
   import { region, type Journal, type StampChange } from './exchange.ts';
   import { problem, type CommunityClient, type Face, type Person } from '../../services/community.ts';
+
+  const { t, format, tr, settings } = display();
+  const regions = $derived(regionNames(settings.language));
 
   type Member = Pick<Person, 'id' | 'name'>;
   let { viewer, name, client, personal, journal, partner, close, sync, writing, failure, revisit }: {
@@ -42,7 +46,7 @@
   let looking = $state(false);
   let feedback = $state('');
   let confirmOff = $state(false);
-  const date = (time: number) => new Date(time).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
+  const date = (time: number) => new Date(time).toLocaleDateString(settings.language === 'en' ? 'en-GB' : settings.language, {day:'numeric', month:'short', year:'numeric'});
   function select(member?: Member) {
     target = member;
     note = username = feedback = '';
@@ -151,29 +155,29 @@
 
 <svelte:window onkeydowncapture={dismissSuggestions}/>
 
-<div class="exchange">
+<div lang={settings.language} class="exchange">
   <header>
     <div>
-      <h2>{pending?.incoming ? 'Stamp request' : pending ? 'Awaiting reply' : 'Swap stamps'}</h2>
-      <p>Private swap · Orien Network</p>
+      <h2>{pending?.incoming ? t('Stamp request') : pending ? t('Awaiting reply') : t('Swap stamps')}</h2>
+      <p>{t('Private swap')} · Orien Network</p>
     </div>
-    <button class="icon" disabled={writing} aria-label="Close swap" onclick={close}><X size={18}/></button>
+    <button class="icon" disabled={writing} aria-label={t('Close swap')} onclick={close}><X size={18}/></button>
   </header>
   {#if !journal}
-    {#if !failure}<p>Loading your swaps…</p>{/if}
+    {#if !failure}<p>{t('Loading your swaps…')}</p>{/if}
   {:else if !target}
     <form onsubmit={e => { e.preventDefault(); void find(matches[chosen]?.name ?? term); }}>
-      <label for={id}>Start a swap</label>
+      <label for={id}>{t('Start a swap')}</label>
       <div class="line">
-        <input {id} type="text" maxlength="21" placeholder="@username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+        <input {id} type="text" maxlength="21" placeholder={t('@username')} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
           role="combobox" aria-autocomplete="list" aria-expanded={!!matches.length} aria-controls={id + '-members'}
           aria-activedescendant={matches.length ? id + '-member-' + chosen : undefined}
           bind:value={username} disabled={looking || writing} onkeydown={keys} onfocus={() => suggesting = true}
           oninput={() => { suggesting = true; feedback = ''; }} onblur={() => suggesting = false}/>
-        <button class="action primary" onpointerdown={e => e.preventDefault()} disabled={looking || writing || !term}>{looking ? 'Finding…' : 'Continue'}</button>
+        <button class="action primary" onpointerdown={e => e.preventDefault()} disabled={looking || writing || !term}>{looking ? t('Finding…') : t('Continue')}</button>
       </div>
       {#if matches.length}
-        <div class="matches" id={id + '-members'} role="listbox" aria-label="Matching members">
+        <div class="matches" id={id + '-members'} role="listbox" aria-label={t('Matching members')}>
           {#each matches as person, i (person.name)}
             <button type="button" role="option" tabindex="-1" id={id + '-member-' + i} aria-selected={chosen === i}
               onpointerdown={e => e.preventDefault()} onpointerenter={() => chosen = i} onclick={() => find(person.name)}>
@@ -183,57 +187,57 @@
           {/each}
         </div>
       {:else if searchHint}
-        <p role="status">{searchHint}</p>
+        <p role="status">{tr(searchHint)}</p>
       {/if}
     </form>
     {#each [incoming, sent] as group, i}
       {#if group.length}
         <section>
-          <h3>{i ? 'Sent' : 'Received'} · {group.length}</h3>
+          <h3>{i ? t('Sent') : t('Received')} · {group.length}</h3>
           {#each group as r (r.id)}
             <button class="row" disabled={writing || looking} onclick={() => select({id:r.other, name:r.name})}>
               <span class="mini"><PersonalSeal name={r.offer.name} design={r.offer.design}/></span>
-              <span><strong>{r.name}</strong><small>Expires {date(r.expires)}</small></span>
-              <span>{i ? 'View' : 'Review'}</span>
+              <span><strong>{r.name}</strong><small>{format('Expires {0}', date(r.expires))}</small></span>
+              <span>{i ? t('View') : t('Review request')}</span>
             </button>
           {/each}
         </section>
       {/if}
     {/each}
     {#if !requests.length}
-      <div class="notice"><Mail size={17}/>No pending requests</div>
+      <div class="notice"><Mail size={17}/>{t('No pending requests')}</div>
     {/if}
     {#if journal.history.length}
-      <button class="action" disabled={writing || looking} onclick={() => revisit(journal!.history.length - 1)}>View encounters · {journal.history.length}</button>
+      <button class="action" disabled={writing || looking} onclick={() => revisit(journal!.history.length - 1)}>{t('View encounters')} · {journal.history.length}</button>
     {/if}
     <div class="line settings">
-      <p>{confirmOff ? 'Turning requests off will close all incoming requests.' : 'Allow incoming stamp requests'}</p>
-      {#if confirmOff}<button class="action" disabled={writing} onclick={() => confirmOff = false}>Keep on</button>{/if}
+      <p>{confirmOff ? t('Turning requests off will close all incoming requests.') : t('Allow incoming stamp requests')}</p>
+      {#if confirmOff}<button class="action" disabled={writing} onclick={() => confirmOff = false}>{t('Keep on')}</button>{/if}
       <button class="action" disabled={writing || looking} onclick={() => {
         if (journal!.enabled && incoming.length && !confirmOff) confirmOff = true;
         else void update({action:'preference', enabled:!journal!.enabled});
-      }}>{journal.enabled ? 'Turn off' : 'Turn on'}</button>
+      }}>{journal.enabled ? t('Turn off') : t('Turn on')}</button>
     </div>
   {:else if locked && last}
-    <p>You swapped stamps with {who} on {date(last.time)}. You can swap again on {date(again)}.</p>
-    <footer><button class="action requests" onclick={() => select()}>All requests</button>
-      <button class="action primary" onclick={() => revisit(previous)}>View encounter</button></footer>
+    <p>{format('You swapped stamps with {0} on {1}. You can swap again on {2}.', who!, date(last.time), date(again))}</p>
+    <footer><button class="action requests" onclick={() => select()}>{t('All requests')}</button>
+      <button class="action primary" onclick={() => revisit(previous)}>{t('View encounter')}</button></footer>
   {:else}
-    <div class="notice"><Mail size={17}/><span>{pending?.incoming ? who + ' wants to swap stamps with you.' : pending ? 'Sent to ' + who : 'For ' + who}</span></div>
+    <div class="notice"><Mail size={17}/><span>{pending?.incoming ? format('{0} wants to swap stamps with you.', who!) : pending ? format('Sent to {0}', who!) : format('For {0}', who!)}</span></div>
     <div class="postal">
       <div class="paper">
-        <div class="head">Personal swap<span></span><Mark size={20}/></div>
+        <div class="head">{t('Personal swap')}<span></span><Mark size={20}/></div>
         <div class="pair">
           {#each [first, second] as item, i}
             <div class="party">
               {#if item}
                 <div class="seal"><PersonalSeal design={item.design} name={item.name} proof/></div>
                 <strong>{item.name}</strong>
-                <small>{region(item) ?? (item === mine && !personal ? 'Default stamp' : 'Personal stamp')}</small>
+                <small>{region(item, regions) ?? (item === mine && !personal ? t('Default stamp') : t('Personal stamp'))}</small>
               {:else}
                 <div class="seal empty"><Mail size={32}/></div>
                 <strong>{who}</strong>
-                <small>Stamp on acceptance</small>
+                <small>{t('Stamp on acceptance')}</small>
               {/if}
             </div>
             {#if !i}<div class="swap"><ArrowLeftRight size={20}/></div>{/if}
@@ -244,31 +248,31 @@
     </div>
     {#if !pending || pending.incoming}
       <div>
-        <label for={id}>{pending ? 'Reply' : 'Dedication'}<span>Optional · {note.length} / 100</span></label>
-        <textarea {id} maxlength="100" rows="2" placeholder="Leave a few words for {who}…" bind:value={note} disabled={writing}></textarea>
+        <label for={id}>{pending ? t('Reply') : t('Dedication')}<span>{t('Optional')} · {note.length} / 100</span></label>
+        <textarea {id} maxlength="100" rows="2" placeholder={format('Leave a few words for {0}…', who!)} bind:value={note} disabled={writing}></textarea>
       </div>
-      <p>{pending ? 'Accept to share your stamp and reply with ' + who + '. Expires ' + date(pending.expires) + '.'
-        : 'Your stamp and note go to ' + who + '. They’ll need the updated Live wallet to accept within 7 days.'}</p>
+      <p>{pending ? format('Accept to share your stamp and reply with {0}. Expires {1}.', who!, date(pending.expires))
+        : format('Your stamp and note go to {0}. They’ll need the updated Live wallet to accept within 7 days.', who!)}</p>
     {:else}
-      <p>Expires {date(pending.expires)} · You can withdraw your request until it’s accepted.</p>
+      <p>{format('Expires {0}', date(pending.expires))} · {t('You can withdraw your request until it’s accepted.')}</p>
     {/if}
     <footer>
-      <button class="action requests" disabled={writing} onclick={() => select()}>All requests</button>
+      <button class="action requests" disabled={writing} onclick={() => select()}>{t('All requests')}</button>
       {#if pending?.incoming}
-        <button class="action" disabled={writing} onclick={() => update({action:'decline', id:pending!.id})}>Decline</button>
-        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>Accept swap</button>
+        <button class="action" disabled={writing} onclick={() => update({action:'decline', id:pending!.id})}>{t('Decline')}</button>
+        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>{t('Accept swap')}</button>
       {:else if pending}
-        <button class="action" disabled={writing} onclick={() => update({action:'cancel', id:pending!.id})}>Withdraw request</button>
-        <button class="action primary" disabled={writing} onclick={close}>Done</button>
+        <button class="action" disabled={writing} onclick={() => update({action:'cancel', id:pending!.id})}>{t('Withdraw request')}</button>
+        <button class="action primary" disabled={writing} onclick={close}>{t('Done')}</button>
       {:else}
-        <button class="action primary" disabled={writing} onclick={() => update({action:'send', to:target!.id, design:mine.design, note:note.trim()})}>Send request</button>
+        <button class="action primary" disabled={writing} onclick={() => update({action:'send', to:target!.id, design:mine.design, note:note.trim()})}>{t('Send request')}</button>
       {/if}
     </footer>
   {/if}
   {#if failure}
     <p role="alert">{failure}</p>
   {:else if writing || feedback}
-    <p role="status">{writing ? 'Saving…' : feedback}</p>
+    <p role="status">{writing ? t('Saving…') : tr(feedback)}</p>
   {/if}
 </div>
 

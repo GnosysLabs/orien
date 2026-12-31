@@ -1,11 +1,11 @@
-import { countries, type Design } from './personal.ts';
+import type { Design } from './personal.ts';
 
 export type Impression = { name: string; design: Design; note: string };
 export type Partner = Impression & { key: string };
 export type Encounter = { id: number; profile: string; mine: Impression; theirs: Partner; time: number };
 
-export function region(stamp: Impression) {
-  return countries.find(c => c.code === stamp.design.country)?.name;
+export function region(stamp: Impression, regions: Intl.DisplayNames) {
+  return stamp.design.country ? regions.of(stamp.design.country) : undefined;
 }
 
 

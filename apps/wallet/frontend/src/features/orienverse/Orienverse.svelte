@@ -483,7 +483,7 @@
     {/if}
     {#if nightMessage && !error && !quest}
       <div class="hud status quest-note" role="status">
-        <Moon size={18}/><span>{nightMessage}</span>
+        <Moon size={18}/><span>{tr(nightMessage)}</span>
         <button class="icon" aria-label={t('Close')} onclick={() => nightMessage = ''}><Close size={16}/></button>
       </div>
     {/if}

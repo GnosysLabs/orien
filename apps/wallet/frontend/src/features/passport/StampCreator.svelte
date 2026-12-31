@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { untrack } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Check from '@lucide/svelte/icons/check';
@@ -6,12 +7,15 @@
   import Mark from '../../components/Mark.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import PersonalArt from './PersonalArt.svelte';
-  import { shapes, pictures, colours, inks, countries, initial, type Design } from './personal.ts';
+  import { shapes, pictures, colours, inks, countryList, initial, type Design } from './personal.ts';
+
+  const { t, tr, settings } = display();
 
   let { name, saved, back, apply, writing, failure }: {
     name: string; saved?: Design; back(): void; apply(design: Design): Promise<void>; writing: boolean; failure: string;
   } = $props();
   let draft = $state(untrack(() => ({ ...(saved ?? initial) })));
+  const countries = $derived(countryList(settings.language));
   const id = $props.id();
   function pick<T>(values: readonly T[], current: T) {
     const choices = values.filter(value => value !== current);
@@ -27,11 +31,11 @@
   }
 </script>
 
-<div class="studio">
+<div lang={settings.language} class="studio">
   <header>
-    <button class="icon" disabled={writing} aria-label="Back to passport" onclick={back}><ChevronLeft size={19}/></button>
-    <h2>Personal stamp</h2>
-    <button class="action shuffle" disabled={writing} onclick={shuffle}><Shuffle size={15}/>Shuffle</button>
+    <button class="icon" disabled={writing} aria-label={t('Back to passport')} onclick={back}><ChevronLeft size={19}/></button>
+    <h2>{t('Personal stamp')}</h2>
+    <button class="action shuffle" disabled={writing} onclick={shuffle}><Shuffle size={15}/>{t('Shuffle')}</button>
   </header>
   <div class="desk" inert={writing}>
     <div class="mat">
@@ -45,7 +49,7 @@
             <ellipse cx="345" cy="0" rx="136" ry="63" transform="rotate({i*5.625} 345 0)" stroke="#af8133" stroke-width=".6" opacity=".19"/>
           {/each}
         </svg>
-        <div class="mast"><Mark size={21}/>Passport<span></span>Proof</div>
+        <div class="mast"><Mark size={21}/>{t('Passport')}<span></span>{t('Proof')}</div>
         <div class="impression">
           <PersonalSeal {name} design={draft} proof/>
         </div>
@@ -54,22 +58,22 @@
     </div>
 
     <div class="controls">
-      <div role="group" aria-label="Illustration">
-        <div class="caption">Illustration<span>{draft.picture}</span></div>
+      <div role="group" aria-label={t('Illustration')}>
+        <div class="caption">{t('Illustration')}<span>{tr(draft.picture)}</span></div>
         <div class="pictures">
           {#each pictures as picture}
-            <button aria-label={picture} title={picture} aria-pressed={draft.picture === picture}
+            <button aria-label={tr(picture)} title={tr(picture)} aria-pressed={draft.picture === picture}
               onclick={() => draft.picture = picture} style:color={inks[draft.ink]}>
               <svg viewBox="-83 -83 166 166" aria-hidden="true"><PersonalArt {picture}/></svg>
             </button>
           {/each}
         </div>
       </div>
-      <div role="group" aria-label="Stamp shape">
-        <div class="caption">Shape<span>{draft.shape}</span></div>
+      <div role="group" aria-label={t('Stamp shape')}>
+        <div class="caption">{t('Shape')}<span>{tr(draft.shape)}</span></div>
         <div class="shapes">
           {#each shapes as shape}
-            <button aria-label={shape} title={shape} aria-pressed={draft.shape === shape} onclick={() => draft.shape = shape}>
+            <button aria-label={tr(shape)} title={tr(shape)} aria-pressed={draft.shape === shape} onclick={() => draft.shape = shape}>
               <svg width="33" height="30" viewBox="-20 -18 40 36" fill="none" stroke="currentColor" aria-hidden="true">
                 {#if shape === 'Round'}<circle r="14"/><circle r="10.5"/>
                 {:else if shape === 'Arch'}<path d="M-12 14V-2A12 12 0 0 1 12-2V14ZM-9 10V-2A9 9 0 0 1 9-2V10ZM-9 6H9"/>
@@ -86,11 +90,11 @@
           {/each}
         </div>
       </div>
-      <div role="group" aria-label="Ink colour">
-        <div class="caption">Ink<span>{draft.ink}</span></div>
+      <div role="group" aria-label={t('Ink colour')}>
+        <div class="caption">{t('Ink')}<span>{tr(draft.ink)}</span></div>
         <div class="inks">
           {#each colours as ink}
-            <button aria-label={ink} title={ink} aria-pressed={draft.ink === ink}
+            <button aria-label={tr(ink)} title={tr(ink)} aria-pressed={draft.ink === ink}
               style:background={inks[ink]} onclick={() => draft.ink = ink}>
               {#if draft.ink === ink}<Check size={17}/>{/if}
             </button>
@@ -98,13 +102,13 @@
         </div>
       </div>
       <div>
-        <label for="{id}-motto" class="caption">Motto<span>{draft.motto.length} / 24</span></label>
+        <label for="{id}-motto" class="caption">{t('Motto')}<span>{draft.motto.length} / 24</span></label>
         <input id="{id}-motto" maxlength="24" placeholder="Orien Network" autocomplete="off" bind:value={draft.motto}/>
       </div>
       <div>
-        <label for="{id}-region" class="caption">Country or region<span>Optional</span></label>
+        <label for="{id}-region" class="caption">{t('Country or region')}<span>{t('Optional')}</span></label>
         <select id="{id}-region" bind:value={draft.country}>
-          <option value="">No country</option>
+          <option value="">{t('No country')}</option>
           {#each countries as country}<option value={country.code}>{country.name}</option>{/each}
         </select>
       </div>
@@ -112,9 +116,9 @@
   </div>
   <footer>
     {#if failure}<span role="alert">{failure}</span>
-    {:else}<span>Your stamp syncs privately across your devices. Only people you swap with can see it.</span>{/if}
-    <button class="action" disabled={writing} onclick={back}>Cancel</button>
-    <button class="action save" disabled={writing} onclick={save}><Check size={16}/>{writing ? 'Saving…' : 'Save stamp'}</button>
+    {:else}<span>{t('Your stamp syncs privately across your devices. Only people you swap with can see it.')}</span>{/if}
+    <button class="action" disabled={writing} onclick={back}>{t('Cancel')}</button>
+    <button class="action save" disabled={writing} onclick={save}><Check size={16}/>{writing ? t('Saving…') : t('Save stamp')}</button>
   </footer>
 </div>
 

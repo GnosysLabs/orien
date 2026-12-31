@@ -63,7 +63,7 @@
         {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
         {#if openPassport}
-          <button role="menuitem" onclick={() => { open = false; openPassport(); }}><span>My Passport</span><Book size={15}/></button>
+          <button role="menuitem" onclick={() => { open = false; openPassport(); }}><span>{t('My Passport')}</span><Book size={15}/></button>
         {/if}
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t(portal ? 'Link a wallet' : 'Manage wallets')}</span><Wallet size={15}/></button>

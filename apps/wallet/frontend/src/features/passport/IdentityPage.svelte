@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import type { CommunityClient, Person } from '../../services/community.ts';
   import { useRobot } from '../../services/robots.ts';
   import Picture from '../messages/Picture.svelte';
@@ -6,15 +7,17 @@
   import PersonalSeal from './PersonalSeal.svelte';
   import type { Design } from './personal.ts';
 
+  const { t, format, settings } = display();
+
   let { person, name, portrait, load, design }: {
     person?: Person; name: string; portrait?: string; load?: CommunityClient['picture']; design?: Design;
   } = $props();
   const robot = useRobot();
   const holder = $derived(person?.name ?? name);
   const joined = $derived(person?.created ? new Date(person.created * 1000) : undefined);
-  const date = $derived(joined?.toLocaleDateString('en-GB', {
+  const date = $derived(joined?.toLocaleDateString(settings.language === 'en' ? 'en-GB' : settings.language, {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
-  }).toUpperCase());
+  }).toLocaleUpperCase(settings.language));
   // Decorative lines use only public membership fields. Keep the original spelling above.
   const serial = $derived(person?.id ? 'ON' + String(person.id).padStart(7, '0') : '');
   const letters = $derived(holder.normalize('NFKD').replace(/\p{Mark}/gu, '').toUpperCase().replace(/[^A-Z0-9]+/g, '<'));
@@ -23,36 +26,36 @@
 </script>
 
 {#snippet fallback()}
-  <img src={robot(holder)} alt={holder + '’s avatar'}/>
+  <img src={robot(holder)} alt={format('{0}’s avatar', holder)}/>
 {/snippet}
 
 <div class="document">
   <div class="mast">
-    <span>Passport</span>
+    <span>{t('Passport')}</span>
     <Mark size={24}/>
     <strong>Orien Network</strong>
   </div>
   <div class="codes">
-    <div>Type<b>ID</b></div>
-    <div>Code<b>ORN</b></div>
-    <div>Passport no.<b>{serial || '—'}</b></div>
+    <div>{t('Type')}<b>ID</b></div>
+    <div>{t('Code')}<b>ORN</b></div>
+    <div>{t('Passport no.')}<b>{serial || '—'}</b></div>
   </div>
   <div class="record">
     <div class="portrait">
       {#if portrait}
-        <img src={portrait} alt={holder + '’s profile picture'}/>
+        <img src={portrait} alt={format('{0}’s profile picture', holder)}/>
       {:else if person?.picture && load}
         {#key person.picture}
-          <Picture file={person.picture} {load} label={holder + '’s profile picture'} {fallback}/>
+          <Picture file={person.picture} {load} label={format('{0}’s profile picture', holder)} {fallback}/>
         {/key}
       {:else if person}
         {@render fallback()}
       {/if}
     </div>
     <div class="fields">
-      <div>Member name<b dir="auto" class:long={holder.length > 13} class:extra={holder.length > 26}>{holder}</b></div>
-      <div>Member since<b>{date ?? '—'}</b></div>
-      <div>Volume<b>I</b></div>
+      <div>{t('Member name')}<b dir="auto" class:long={holder.length > 13} class:extra={holder.length > 26}>{holder}</b></div>
+      <div>{t('Member since')}<b>{date ?? '—'}</b></div>
+      <div>{t('Volume')}<b>I</b></div>
     </div>
     {#if design}
       <div class="rosette personal"><PersonalSeal {design} name={holder}/></div>

@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import PersonalSeal from './PersonalSeal.svelte';
+  import { regionNames } from './personal.ts';
   import { region, type Encounter } from './exchange.ts';
+
+  const { t, settings } = display();
+  const regions = $derived(regionNames(settings.language));
   let { encounter, date }: { encounter: Encounter; date: string } = $props();
 </script>
 
@@ -11,15 +16,15 @@
       <div class="author">
         <div class="stamp"><PersonalSeal name={impression.name} design={impression.design}/></div>
         <div class="label">
-          <span>{i ? 'Sent by' : 'Received from'}</span>
+          <span>{i ? t('Sent by') : t('Received from')}</span>
           <strong>{impression.name}</strong>
-          {#if region(impression)}<span>{region(impression)}</span>{/if}
+          {#if region(impression, regions)}<span>{region(impression, regions)}</span>{/if}
         </div>
       </div>
       {#if impression.note}
         <p dir="auto" class:long={impression.note.length > 54}>{impression.note}</p>
       {:else}
-        <div class="blank">No dedication</div>
+        <div class="blank">{t('No dedication')}</div>
       {/if}
     </div>
   {/each}

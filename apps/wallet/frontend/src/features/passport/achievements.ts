@@ -117,6 +117,7 @@ export type IllustratedStamp = LifeStamp | OrienverseStamp | MakerStamp | Encoun
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
 const catalogue: readonly Achievement[] = [...designs, ...life, ...orienverse, ...makers, ...encounters];
+export const achievementLabels = catalogue.flatMap(({ title, story }) => [title, story]);
 export const awardByKey = (key: string) => catalogue.find(s => s.key === key);
 
 export function arrange<T>(stamps: readonly T[]) {
@@ -169,29 +170,33 @@ export function lifeRegister(awards?: LifeAwards) {
     life.map((stamp, index) => ({ ...stamp, index, earnedAt: awards?.[stamp.key] })));
 }
 
-export function orienverseRegister(data?: OrienverseProgress) {
+// The register uses translated units. Dates on the stamp artwork keep the original postmark.
+export type ProgressText = (value: number, goal: number, unit: string) => string;
+const english: ProgressText = (value, goal, unit) => value + ' / ' + goal + ' ' + unit.toLowerCase();
+
+export function orienverseRegister(data?: OrienverseProgress, progressText = english) {
   const progress: Partial<Record<OrienverseStamp['key'], string>> = data ? {
-    local: data.fedDays + ' / 7 days',
-    regular: data.fedDays + ' / 30 days',
-    legend: data.fedDays + ' / 100 days',
-    builder: data.projects + ' / 3 types',
-    split: data.chapters[0] + ' / 10 stages',
-    rewind: data.chapters[1] + ' / 10 stages',
-    checkpoint: data.chapters[2] + ' / 10 stages',
-    carnival: data.battles >= 10 ? 'Season end' : data.battles + ' / 10 battles',
+    local: progressText(data.fedDays, 7, 'Days'),
+    regular: progressText(data.fedDays, 30, 'Days'),
+    legend: progressText(data.fedDays, 100, 'Days'),
+    builder: progressText(data.projects, 3, 'Types'),
+    split: progressText(data.chapters[0], 10, 'Stages'),
+    rewind: progressText(data.chapters[1], 10, 'Stages'),
+    checkpoint: progressText(data.chapters[2], 10, 'Stages'),
+    carnival: data.battles >= 10 ? 'Season end' : progressText(data.battles, 10, 'Battles'),
   } : {};
   return register('Orienverse', !!data, orienverse.map((stamp, index) => ({
     ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
   })));
 }
 
-export function makerRegister(data?: MakerProgress, joined?: number) {
+export function makerRegister(data?: MakerProgress, joined?: number, progressText = english, available = (day: number) => 'From ' + stampDay(day)) {
   const progress: Partial<Record<MakerStamp['key'], string>> = data ? {
-    clock: data.epochs + ' / 24 epochs',
-    vein: data.days + ' / 30 days',
-    seasons: data.quarters + ' / 4 quarters',
-    knots: data.weeks + ' / 4 weeks',
-    pennant: data.goals + ' / 3 goals',
+    clock: progressText(data.epochs, 24, 'Epochs'),
+    vein: progressText(data.days, 30, 'Days'),
+    seasons: progressText(data.quarters, 4, 'Quarters'),
+    knots: progressText(data.weeks, 4, 'Weeks'),
+    pennant: progressText(data.goals, 3, 'Goals'),
   } : {};
   if (joined) {
     const first = new Date(joined * 1000);
@@ -199,19 +204,19 @@ export function makerRegister(data?: MakerProgress, joined?: number) {
     first.setUTCFullYear(first.getUTCFullYear() + 1);
     // Match Market's 28 February anniversary for a leap-day account.
     if (first.getUTCMonth() !== month) first.setUTCDate(0);
-    progress.anniversary = 'From ' + stampDay(first.getTime() / 1000);
+    progress.anniversary = available(first.getTime() / 1000);
   }
   return register('Makers & Network', !!data, makers.map((stamp, index) => ({
     ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
   })));
 }
 
-export function discoveryRegister(data?: DiscoveryProgress) {
+export function discoveryRegister(data?: DiscoveryProgress, progressText = english) {
   const progress: Partial<Record<EncounterStamp['key'], string>> = data ? {
-    circle: data.people + ' / 5 people',
-    album: data.people + ' / 25 people',
-    bottle: data.countries + ' / 5 countries',
-    globe: data.countries + ' / 25 countries',
+    circle: progressText(data.people, 5, 'People'),
+    album: progressText(data.people, 25, 'People'),
+    bottle: progressText(data.countries, 5, 'Countries'),
+    globe: progressText(data.countries, 25, 'Countries'),
   } : {};
   return register('Encounters & Discoveries', !!data, encounters.map((stamp, index) => ({
     ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
@@ -219,7 +224,8 @@ export function discoveryRegister(data?: DiscoveryProgress) {
   })));
 }
 
-const utcDay = new Intl.DateTimeFormat('en-GB', {
+export const dateFormatter = (locale: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
   day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
 });
+const utcDay = dateFormatter('en');
 export const stampDay = (seconds: number) => utcDay.format(seconds * 1000).toUpperCase();

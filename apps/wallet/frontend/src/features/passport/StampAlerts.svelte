@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import { onMount } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
@@ -6,6 +7,8 @@
   import AchievementSeal from './AchievementSeal.svelte';
   import { passport, stampActivity } from './context.ts';
   import type { CommunityClient } from '../../services/community.ts';
+
+  const { t, format, tr } = display();
 
   let { viewer, client, paused }: { viewer: number; client: CommunityClient; paused: boolean } = $props();
   const activity = stampActivity()!;
@@ -70,12 +73,12 @@
       <button class="visit" onclick={() => { open(undefined, false, first?.key); banner = ''; }}>
         {#key first.key}<span class="paper" aria-hidden="true"><AchievementSeal stamp={first}/></span>{/key}
         <span class="copy">
-          <small>{unread.length === 1 ? 'Passport stamp earned' : unread.length + ' new passport stamps'}</small>
-          <strong>{first.title}{unread.length > 1 ? ' + ' + (unread.length - 1) : ''}</strong>
+          <small>{unread.length === 1 ? t('Passport stamp earned') : format('{0} new passport stamps', unread.length)}</small>
+          <strong>{tr(first.title)}{unread.length > 1 ? ' + ' + (unread.length - 1) : ''}</strong>
         </span>
         <ChevronRight size={17}/>
       </button>
-      <button class="icon" aria-label="Dismiss stamp notification" onclick={() => banner = ''}><X size={15}/></button>
+      <button class="icon" aria-label={t('Dismiss stamp notification')} onclick={() => banner = ''}><X size={15}/></button>
     </div>
   </Toast>
 {/if}

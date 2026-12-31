@@ -131,7 +131,7 @@ async function offer(page, name, query, keyboard = false) {
 }
 async function review(page, name) {
   await focus(page);
-  await click(page, '1 pending stamp requests');
+  await click(page, '1 pending stamp request');
   await page.locator('.exchange .row').filter({ hasText: name }).click();
   assert.equal(await page.locator('.dedication').textContent(), greeting);
 }

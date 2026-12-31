@@ -84,7 +84,7 @@
               <button class="pill round" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({ person }); }}><MessageCircle size={16}/></button>
             {/if}
             {#if page === 'community' && openPassport && viewer && person.id && !profile.blocked}
-              <button class="pill round" aria-label="Swap stamps" title="Swap stamps" onclick={() => openPassport(person, true)}><Postage size={16}/></button>
+              <button class="pill round" aria-label={t('Swap stamps')} title={t('Swap stamps')} onclick={() => openPassport(person, true)}><Postage size={16}/></button>
             {/if}
           </div>
           {#if page === 'community'}

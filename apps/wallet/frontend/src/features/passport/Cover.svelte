@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import Mark from '../../components/Mark.svelte';
+
+  const { t, format, settings } = display();
   let { name, color, open, small = false, fresh = 0 }: {
     name: string; color: string; open(): void; small?: boolean; fresh?: number;
   } = $props();
 </script>
 
-<button class="leather" class:small style:--leather={color} aria-label={"Open " + name + "’s passport" + (fresh ? ", " + fresh + (fresh === 1 ? " new stamp" : " new stamps") : "")} onclick={open}>
+<button class="leather" class:small style:--leather={color} aria-label={format('Open {0}’s passport', name) + (fresh ? ', ' + (fresh === 1 ? t('New stamp') : format('{0} new stamps', fresh)) : '')} onclick={open}>
   {#if fresh}<span class="ribbon" aria-hidden="true">✦<span>{fresh}</span></span>{/if}
-  <span class="edition">VOLUME I</span>
+  <span class="edition">{t('Volume I').toLocaleUpperCase(settings.language)}</span>
   <span class="sun">
     <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
       <circle cx="100" cy="100" r="96"/><circle cx="100" cy="100" r="92" stroke-dasharray="1 4"/>
@@ -17,7 +20,7 @@
     </svg>
     <Mark size={small ? 39 : 64}/>
   </span>
-  <span class="word">PASSPORT</span>
+  <span class="word">{t('Passport').toLocaleUpperCase(settings.language)}</span>
   <span class="holder">{name}</span>
 </button>
 

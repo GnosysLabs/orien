@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { display } from '../../preferences.svelte.ts';
   import Stamp from '@lucide/svelte/icons/stamp';
   import { stampActivity } from './context.ts';
+
+  const { t, format } = display();
   let { viewer, open }: { viewer: number; open(): void } = $props();
   const activity = stampActivity();
   const count = $derived(activity?.viewer === viewer ? activity.requests : 0);
 </script>
 
 {#if count}
-  <button class="icon" title="Stamp requests" aria-label="{count} pending stamp requests" onclick={open}>
+  <button class="icon" title={t('Stamp requests')} aria-label={count === 1 ? t('1 pending stamp request') : format('{0} pending stamp requests', count)} onclick={open}>
     <Stamp size={16}/><span>{count}</span>
   </button>
 {/if}

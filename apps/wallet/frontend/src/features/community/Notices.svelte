@@ -27,7 +27,7 @@
     stake?: (validator: string) => void;
   } = $props();
 
-  const { t, format, settings } = display();
+  const { t, tr, format, settings } = display();
   const activity = stampActivity();
   const openPassport = passport();
   const awards = $derived(activity?.forViewer(viewer) ?? []);
@@ -147,7 +147,7 @@
         {#each awards as award (award.key)}
           <button class="entry unseen" onclick={() => { close(); openPassport?.(undefined, false, award.key); }}>
             <span class="validator"><Stamp size={20}/></span>
-            <span class="body">Passport stamp earned<br/><b>{award.title}</b></span>
+            <span class="body">{t('Passport stamp earned')}<br/><b>{tr(award.title)}</b></span>
           </button>
         {/each}
         {#if issue}<p role="alert">{issue}</p>{/if}
