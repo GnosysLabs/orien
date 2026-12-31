@@ -397,6 +397,7 @@ impl Store {
         store.create_for_you_tables()?;
         store.create_social_tables()?;
         store.create_notice_tables()?;
+        store.create_passport_tables()?;
         store.create_validator_stop_tables()?;
         store.create_miners_say_table()?;
         store.create_room_tables()?;

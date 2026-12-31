@@ -872,3 +872,58 @@ fn a_long_history_is_gone_over_in_one_pass() {
     }
     assert!(said.iter().flat_map(|(_, said)| said).filter(|(kind, _, _)| kind == "top_day").count() > 35);
 }
+
+#[tokio::test]
+async fn passport_exchanges_are_private_mutual_and_bound_to_the_signed_in_member() {
+    let app = market();
+    let path = "/api/market/community/passport";
+    let sam = sign_in_for_tests(&app, "Sam");
+    let maya = sign_in_for_tests(&app, "Maya");
+    let ana = sign_in_for_tests(&app, "Ana");
+    let id = |name| store_for_tests(&app, |s| s.account_id_for_tests(name));
+    let design = json!({"shape":"Arch","picture":"Rabbit","ink":"Forest","country":"CA","motto":"Hello"});
+    let send = |to| json!({"action":"send","to":to,"design":design,"note":"Welcome"});
+    let post = |who, data| ask(&app, "POST", path, Some(who), Some(data));
+    let read = |who| ask(&app, "GET", path, Some(who), None);
+    assert_eq!(ask(&app, "GET", path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    assert!(!post(&sam, send(id("Sam"))).await.0.is_success());
+    let mut spam = send(id("Maya"));
+    spam["note"] = json!("scam");
+    assert!(!post(&sam, spam).await.0.is_success());
+    let (status, out) = post(&sam, send(id("Maya"))).await;
+    assert_eq!(status, StatusCode::OK, "{out}");
+    assert_eq!(out["requests"][0]["incoming"], false);
+    let request = &out["requests"][0]["id"];
+    assert!(!post(&maya, send(id("Sam"))).await.0.is_success());
+    assert_eq!(read(&maya).await.1["requests"][0]["offer"]["note"], "Welcome");
+    assert_eq!(read(&ana).await.1["requests"], json!([]));
+    assert_eq!(ask(&app, "GET", &format!("{path}/incoming"), Some(&maya), None).await.1["count"], 1);
+    let accept = json!({"action":"accept","id":request,"design":design,"note":"Thank you"});
+    for other in [&ana, &sam] {
+        assert!(!post(other, accept.clone()).await.0.is_success());
+    }
+    assert!(!post(&maya, json!({"action":"cancel","id":request})).await.0.is_success());
+    let (status, book) = post(&maya, accept.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{book}");
+    assert_eq!(book["history"][0]["theirs"]["name"], "Sam");
+    assert_eq!(book["history"][0]["mine"]["note"], "Thank you");
+    assert!(!post(&maya, accept).await.0.is_success());
+    let other = read(&sam).await.1;
+    assert_eq!(other["history"][0]["id"], *request);
+    assert_eq!(other["history"][0]["time"], book["history"][0]["time"]);
+    assert_eq!(other["history"][0]["theirs"]["note"], "Thank you");
+    assert_eq!(other["requests"], json!([]));
+    assert_eq!(read(&ana).await.1["history"], json!([]));
+    assert!(!post(&maya, send(id("Sam"))).await.0.is_success());
+    let pending = post(&ana, send(id("Sam"))).await.1;
+    let decline = json!({"action":"decline","id":pending["requests"][0]["id"]});
+    assert_eq!(post(&sam, decline).await.0, StatusCode::OK);
+    assert!(!post(&ana, send(id("Sam"))).await.0.is_success());
+    assert_eq!(post(&ana, send(id("Maya"))).await.0, StatusCode::OK);
+    let (a, m) = (id("Ana"), id("Maya"));
+    store_for_tests(&app, |s| s.block_account(m, a, true).unwrap());
+    assert_eq!(read(&ana).await.1["requests"], json!([]));
+    assert!(!post(&maya, send(a)).await.0.is_success());
+    assert_eq!(post(&ana, json!({"action":"preference","enabled":false})).await.1["enabled"], false);
+    assert!(!post(&sam, send(a)).await.0.is_success());
+}
