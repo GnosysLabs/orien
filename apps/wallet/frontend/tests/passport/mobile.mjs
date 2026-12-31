@@ -198,6 +198,7 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await page.evaluate(id => {
       showSeller({account:{id, name:'Sage', banner:'sample', bio:'Exploring the Orienverse.',
+        passportPages:{awards:{words:null,clock:null,signature:null,local:null},received:[]},
         passportStamp:{picture:'Rabbit',shape:'Arch',ink:'Plum',country:'US',motto:'Follow the White Rabbit'}}, wallets:[]});
       $('sl-effect').style.background = 'linear-gradient(140deg,#004649,#8e4ead)';
       $('sl-follow').hidden = false;
@@ -217,9 +218,16 @@ export async function mobile(browser, android, user, ids, send, proof) {
     assert.equal(await page.locator('.reader .document .rosette').count(),1);
     assert.match(await page.locator('.reader .document .personal svg[role="img"]').getAttribute('aria-label'), /Sage.*Rabbit.*FOLLOW THE WHITE RABBIT/);
     await snap('visitor-identity');
+    await click('Index');
+    const publicSections = await page.locator('nav .journal').allTextContents();
+    assert.equal(publicSections.filter(text => text.includes('1 / 9')).length, 4);
+    await page.locator('nav .journal').filter({hasText:'Life on Orien'}).click();
+    await click('Next page');
+    await page.locator('.paper .seal').first().waitFor();
     await click('Close passport');
     await page.locator('#sl-swap button').click();
     await page.locator('.exchange').waitFor();
+    assert.match(await page.locator('.pair .party').last().locator('svg[role="img"]').getAttribute('aria-label'), /Sage.*Rabbit/);
     if (android) await page.evaluate(() => window.deviceBack());
     else await click('Close swap');
     await page.locator('.exchange').waitFor({state:'detached'});

@@ -9,7 +9,7 @@
   import StampExchange from './StampExchange.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import ExchangeRecord from './ExchangeRecord.svelte';
-  import { region, type Journal, type StampChange } from './exchange.ts';
+  import { region, type Encounter, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import { inks, regionNames, readDesign, validDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -45,7 +45,15 @@
   const localDesign = untrack(() => viewer ? readDesign(viewer) : undefined);
   let journal = $state.raw<Journal>();
   const personal = $derived(journal?.settings?.design ?? localDesign);
-  const history = $derived(journal?.history ?? []);
+  const published = $derived(visitor ? profileMember?.passportPages : undefined);
+  function isPrivateRecord(item: Pick<Encounter, 'time' | 'theirs'>): item is Encounter {
+    return 'mine' in item && 'profile' in item;
+  }
+  const history = $derived(visitor
+    ? (published?.received ?? []).filter(({ stamp }) => validDesign(stamp.design)).map(({ stamp, day }, i) => ({
+        time: day * 1000, theirs: { ...stamp, key: 'received:' + i, note: '' },
+      }))
+    : journal?.history ?? []);
   const incoming = $derived(journal?.requests.filter(r => r.incoming).length ?? 0);
   let exchanging = $state(untrack(() => exchange));
   let pressed = $state(false);
@@ -182,7 +190,12 @@
   const progress: ProgressText = (value, goal, unit) => settings.language === 'en'
     ? value + ' / ' + goal + ' ' + unit.toLowerCase()
     : tr(unit) + ' · ' + value + '/' + goal;
-  const registers = $derived(privateBook ? [
+  const registers = $derived(published ? [
+    lifeRegister(published.awards),
+    makerRegister(published),
+    discoveryRegister(published),
+    orienverseRegister(published),
+  ] : privateBook ? [
     lifeRegister(journal?.life),
     makerRegister(journal?.makers, person?.created, progress, time => format('Available from {0}', day(time))),
     discoveryRegister(journal?.discoveries, progress),
@@ -190,7 +203,6 @@
   ] : []);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
-    if (visitor) return [];
     return Array.from({length: Math.ceil(history.length / 9)}, (_, i) => {
       const entries = history.slice(i * 9, i * 9 + 9);
       return [
@@ -211,7 +223,7 @@
       { kind: 'collection' as const, title: series.title, series },
     ]),
     ...sheets,
-    ...(privateBook ? [{ kind: 'index' as const, title: 'Stamp index' }] : []),
+    ...(registers.length ? [{ kind: 'index' as const, title: 'Stamp index' }] : []),
   ]);
   let current = $state(0);
   let selected = $state(0);
@@ -419,7 +431,7 @@
             <Stamp size={13}/>{fresh.length === 1 ? t('New stamp') : format('{0} new stamps', fresh.length)} · {tr(fresh[0]!.title)}<ChevronRight size={13}/>
           </button>
         {:else}
-        <div class="sub">{currentSeries ? tr(currentSeries.title) + ' · ' + currentSeries.tally : failure && !visitor ? t('Passport sync unavailable') : encounter ? t('Private · Only you and your swap partner') : active.kind === 'index' ? t('Stamp index') : t('Profile stamps')}</div>
+        <div class="sub">{currentSeries ? tr(currentSeries.title) + ' · ' + currentSeries.tally : failure && !visitor ? t('Passport sync unavailable') : encounter ? t('Personal swap') : active.kind === 'index' ? t('Stamp index') : t('Profile stamps')}</div>
         {/if}
       </div>
       {#if !visitor}
@@ -481,7 +493,7 @@
                 <IdentityPage {person} {portrait} name={owner} load={client?.picture} design={visitor ? publicStamp : personal ?? publicStamp}/>
               {:else if page.kind === 'index'}
                 <nav aria-label={t('Stamp index')}>
-                  {#if privateBook}
+                  {#if registers.length}
                     <button class="journal" onclick={() => goTo(1)}>{t('Milestones')}<span></span>02</button>
                     {#each registers as series, i}
                       {@const leafIndex = 2 + i * 2}
@@ -489,7 +501,7 @@
                     {/each}
                   {/if}
                   {#if sheets.length}
-                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>{t('Personal swaps')} · {history.length}<span></span>{number(firstEncounter)}</button>
+                    <button class="journal" onclick={() => visitor ? goTo(indexPage - 1) : showEncounter(history.length - 1)}>{t('Personal swaps')} · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
                 </nav>
               {:else if 'series' in page}
@@ -514,13 +526,23 @@
                       {:else}<AchievementSeal {stamp}/>{/if}
                     </button>
                   {:else}
-                    <div class="identity"><span>{t('Your first stamp will appear here.')}</span></div>
+                    <div class="identity"><span>{visitor ? t('No stamps yet') : t('Your first stamp will appear here.')}</span></div>
                   {/each}
                 {/if}
               {:else if page.kind === 'record'}
                 {@const item = page.entries[selected] ?? page.entries[0]!}
-                <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}
-                  inspect={phone ? button => selectStamp(leaf, selected, button) : undefined}/>
+                {#if isPrivateRecord(item)}
+                  <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}
+                    inspect={phone ? button => selectStamp(leaf, selected, button) : undefined}/>
+                {:else}
+                  <nav class="received" aria-label={t('Personal swaps')}>
+                    {#each page.entries as entry, i}
+                      <button aria-pressed={selected === i} onclick={event => selectStamp(leaf, i, event.currentTarget)}>
+                        <b dir="auto">{entry.theirs.name}</b><span></span>{day(entry.time / 1000)}
+                      </button>
+                    {/each}
+                  </nav>
+                {/if}
               {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
                   {@const landing = pressed && leaf === current && i === selected}
@@ -569,9 +591,9 @@
           <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
           {#if book.length > count}<button class="icon" disabled={start + count >= book.length} aria-label={t('Next page')} onclick={() => turn(1)}><ChevronRight size={18}/></button>{/if}
         </div>
-        {#if privateBook && start === indexPage}
+        {#if registers.length && start === indexPage}
           <button class="text" onclick={() => goTo(0)}>{t('Profile')}</button>
-        {:else if privateBook}
+        {:else if registers.length}
           <button class="text" onclick={() => goTo(indexPage)}>{t('Index')}</button>
         {/if}
       </div>
@@ -645,11 +667,12 @@
           {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
           {#if compact}
             <button class="text" onclick={() => goTo(current + (active.kind === 'record' ? 1 : -1))}>
-              {active.kind === 'record' ? t('See stamps') : t('See both notes')}
+              {active.kind === 'record' ? t('See stamps') : visitor ? t('Swap record') : t('See both notes')}
             </button>
           {/if}
-          {#if viewProfile && impression.key.startsWith('member:')}
-            <button class="text" onclick={() => viewProfile?.(encounter.profile)}>{t('View profile')}</button>
+          {#if viewProfile && isPrivateRecord(encounter) && impression.key.startsWith('member:')}
+            {@const profile = encounter.profile}
+            <button class="text" onclick={() => viewProfile?.(profile)}>{t('View profile')}</button>
           {/if}
         {/if}
       </div>
@@ -708,6 +731,11 @@
   .notice { font:13px/1.5 system-ui; color:var(--dim); margin:0 0 14px; }
   nav button { display:flex; align-items:center; gap:8px; padding:0; background:none; color:#1d3848; font:500 4.6cqw system-ui; }
   nav button span { flex:1; border-bottom:1px dotted #38556399; margin-top:.6em; }
+  nav.received { grid-template-rows:repeat(9,1fr); }
+  nav.received button { font-size:3.9cqw; white-space:nowrap; }
+  nav.received b { max-width:55%; overflow:hidden; text-overflow:ellipsis; }
+  nav.received button[aria-pressed=true] { color:#923217; }
+  :global(.phone) nav.received { inset:36px 5% 28px; }
   nav button:hover { color:#923217; }
   .reader nav button:focus-visible { outline-color:#345866; }
   .paper .seal { position:absolute; transform:rotate(var(--tilt)); background:none; padding:0; border:0; aspect-ratio:1; mix-blend-mode:multiply; border-radius:22%; }

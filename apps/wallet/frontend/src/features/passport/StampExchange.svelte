@@ -9,14 +9,14 @@
   import Name from '../looks/Name.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import PersonalSeal from './PersonalSeal.svelte';
-  import { initial, regionNames, type Design } from './personal.ts';
+  import { initial, regionNames, validDesign, type Design } from './personal.ts';
   import { region, type Journal, type StampChange } from './exchange.ts';
   import { problem, type CommunityClient, type Face, type Person } from '../../services/community.ts';
 
   const { t, format, tr, settings } = display();
   const regions = $derived(regionNames(settings.language));
 
-  type Member = Pick<Person, 'id' | 'name'>;
+  type Member = Pick<Person, 'id' | 'name' | 'passportStamp' | 'passportPages'>;
   let { viewer, name, client, personal, journal, partner, close, sync, writing, failure, revisit }: {
     viewer: number; name: string; client: CommunityClient; personal?: Design; journal?: Journal; partner?: Member;
     close(): void; sync(change?: StampChange): Promise<Journal | undefined>; failure: string; writing: boolean;
@@ -34,7 +34,22 @@
   const locked = $derived(again > (journal?.now ?? 0));
   const mine = $derived({ name, design: personal ?? initial, note: '' });
   const first = $derived(pending?.offer ?? mine);
-  const second = $derived(pending?.incoming ? mine : undefined);
+  // Search and full profiles already carry the seal. A mini profile or a sent
+  // request may only have a name. Ignore a late reply after switching partners.
+  let preview = $state.raw<Member>();
+  $effect(() => {
+    const member = target;
+    preview = undefined;
+    if (!member || member.passportStamp || member.passportPages || pending?.incoming || locked) return;
+    let active = true;
+    void client.request(viewer, { kind:'profile', name:member.name }).then(({ account, blocked }) => {
+      if (active && !blocked && account.id === member.id) preview = account;
+    }).catch(() => { /* The envelope remains available offline. */ });
+    return () => { active = false; };
+  });
+  const otherDesign = $derived(target?.passportStamp ?? (preview?.id === target?.id ? preview?.passportStamp : undefined));
+  const second = $derived(pending?.incoming ? mine : target && otherDesign && validDesign(otherDesign)
+    ? { name:target.name, design:otherDesign, note:'' } : undefined);
   const who = $derived(pending?.name ?? target?.name);
   let note = $state('');
   let username = $state('');
@@ -159,7 +174,7 @@
   <header>
     <div>
       <h2>{pending?.incoming ? t('Stamp request') : pending ? t('Awaiting reply') : t('Swap stamps')}</h2>
-      <p>{t('Private swap')} · Orien Network</p>
+      <p>{t('Personal swap')} · Orien Network</p>
     </div>
     <button class="icon" disabled={writing} aria-label={t('Close swap')} onclick={close}><X size={18}/></button>
   </header>
@@ -260,12 +275,12 @@
       <button class="action requests" disabled={writing} onclick={() => select()}>{t('All requests')}</button>
       {#if pending?.incoming}
         <button class="action" disabled={writing} onclick={() => update({action:'decline', id:pending!.id})}>{t('Decline')}</button>
-        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>{t('Accept swap')}</button>
+        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim(), publish:true})}>{t('Accept swap')}</button>
       {:else if pending}
         <button class="action" disabled={writing} onclick={() => update({action:'cancel', id:pending!.id})}>{t('Withdraw request')}</button>
         <button class="action primary" disabled={writing} onclick={close}>{t('Done')}</button>
       {:else}
-        <button class="action primary" disabled={writing} onclick={() => update({action:'send', to:target!.id, design:mine.design, note:note.trim()})}>{t('Send request')}</button>
+        <button class="action primary" disabled={writing} onclick={() => update({action:'send', to:target!.id, design:mine.design, note:note.trim(), publish:true})}>{t('Send request')}</button>
       {/if}
     </footer>
   {/if}

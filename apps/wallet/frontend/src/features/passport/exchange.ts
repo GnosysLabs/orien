@@ -2,6 +2,10 @@ import type { Design } from './personal.ts';
 
 export type Impression = { name: string; design: Design; note: string };
 export type Partner = Impression & { key: string };
+export type PublicPages = {
+  awards: Record<string, number | null>;
+  received: { stamp: Pick<Impression, 'name' | 'design'>; day: number }[];
+};
 export type Encounter = { id: number; profile: string; mine: Impression; theirs: Partner; time: number };
 
 export function region(stamp: Impression, regions: Intl.DisplayNames) {
@@ -22,8 +26,8 @@ export type Journal = {
   viewer: number; enabled: boolean; now: number; history: Encounter[]; requests: StampRequest[];
 };
 export type StampChange =
-  | { action: 'send'; to: number; design: Design; note: string }
-  | { action: 'accept'; id: number; design: Design; note: string }
+  | { action: 'send'; to: number; design: Design; note: string; publish: true }
+  | { action: 'accept'; id: number; design: Design; note: string; publish: true }
   | { action: 'cancel' | 'decline'; id: number }
   | { action: 'save_design'; design: Design; revision: number; existing: boolean; publish: true }
   | { action: 'cover'; cover: string; revision: number }

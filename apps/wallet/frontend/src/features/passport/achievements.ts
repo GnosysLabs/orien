@@ -174,8 +174,8 @@ export function lifeRegister(awards?: LifeAwards) {
 export type ProgressText = (value: number, goal: number, unit: string) => string;
 const english: ProgressText = (value, goal, unit) => value + ' / ' + goal + ' ' + unit.toLowerCase();
 
-export function orienverseRegister(data?: OrienverseProgress, progressText = english) {
-  const progress: Partial<Record<OrienverseStamp['key'], string>> = data ? {
+export function orienverseRegister(data?: OrienverseProgress | Pick<OrienverseProgress, 'awards'>, progressText = english) {
+  const progress: Partial<Record<OrienverseStamp['key'], string>> = data && 'fedDays' in data ? {
     local: progressText(data.fedDays, 7, 'Days'),
     regular: progressText(data.fedDays, 30, 'Days'),
     legend: progressText(data.fedDays, 100, 'Days'),
@@ -190,8 +190,8 @@ export function orienverseRegister(data?: OrienverseProgress, progressText = eng
   })));
 }
 
-export function makerRegister(data?: MakerProgress, joined?: number, progressText = english, available = (day: number) => 'From ' + stampDay(day)) {
-  const progress: Partial<Record<MakerStamp['key'], string>> = data ? {
+export function makerRegister(data?: MakerProgress | Pick<MakerProgress, 'awards'>, joined?: number, progressText = english, available = (day: number) => 'From ' + stampDay(day)) {
+  const progress: Partial<Record<MakerStamp['key'], string>> = data && 'epochs' in data ? {
     clock: progressText(data.epochs, 24, 'Epochs'),
     vein: progressText(data.days, 30, 'Days'),
     seasons: progressText(data.quarters, 4, 'Quarters'),
@@ -211,8 +211,8 @@ export function makerRegister(data?: MakerProgress, joined?: number, progressTex
   })));
 }
 
-export function discoveryRegister(data?: DiscoveryProgress, progressText = english) {
-  const progress: Partial<Record<EncounterStamp['key'], string>> = data ? {
+export function discoveryRegister(data?: DiscoveryProgress | Pick<DiscoveryProgress, 'awards'>, progressText = english) {
+  const progress: Partial<Record<EncounterStamp['key'], string>> = data && 'people' in data ? {
     circle: progressText(data.people, 5, 'People'),
     album: progressText(data.people, 25, 'People'),
     bottle: progressText(data.countries, 5, 'Countries'),

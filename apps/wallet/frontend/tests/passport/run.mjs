@@ -126,6 +126,11 @@ async function offer(page, name, query, keyboard = false) {
     await match.click();
   }
   await page.getByText('For ' + name, { exact: true }).waitFor();
+  const other = page.locator('.pair .party').last();
+  if (name === 'Sage') {
+    assert.match(await other.locator('svg[role="img"]').getAttribute('aria-label'), /Sage.*Owl.*STAY CURIOUS/);
+    if (proof) await page.locator('.postal').screenshot({path:join(proof,'both-stamps.png')});
+  } else await other.locator('.empty').waitFor();
   await page.locator('textarea').fill(greeting);
   await click(page, 'Send request');
   await button(page, 'Withdraw request').waitFor();
@@ -213,7 +218,7 @@ async function privacy(owner) {
   await click(owner, 'My Passport');
   const guest = await login('Fern');
   await click(guest, 'Visit Robin');
-  assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 02');
+  assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 13');
   assert.equal(await guest.locator('.record .entry, .new-stamp, .journal').count(), 0);
   const { data, status } = await request('Fern', { kind: 'profile', name: 'Robin' });
   assert.equal(status, 200);
@@ -229,13 +234,24 @@ async function privacy(owner) {
   assert.equal(await identity(guest), await identity(owner));
   if (proof) await guest.locator('.reader .document').screenshot({path:join(proof,'visitor-identity.png')});
   await close(owner);
+  const {awards, received} = data.account.passportPages;
+  assert.ok(Object.hasOwn(awards, 'signature') && Object.hasOwn(awards, 'exchange'));
+  assert.deepEqual(received.map(item => item.stamp), [{name:'Sage', design:sage}]);
+  await click(guest, 'Index');
+  await guest.locator('nav .journal').filter({ hasText:'Encounters & Discoveries' }).click();
+  await guest.locator('.seal[aria-label="First Swap"]').waitFor();
+  assert.equal(await button(guest, 'Replay stamp').count(), 0);
+  await click(guest, 'Index');
+  await guest.locator('nav .journal').filter({ hasText:'Personal swaps' }).click();
+  await guest.locator('.seal[aria-label="Sage"]').waitFor();
+  assert.equal(await guest.locator('.record, .hand').count(), 0);
   const visible = await guest.locator('.reader').textContent();
   for (const note of [greeting, reply]) {
     assert.ok(!JSON.stringify(data).includes(note));
     assert.ok(!visible.includes(note));
   }
   await guest.close();
-  console.log('✓ Owner and visitor see both seals, while notes and swap history stay private');
+  console.log('✓ Owner and visitor see both seals, and all public pages, while notes stay private');
 }
 
 async function reopen(first, second) {

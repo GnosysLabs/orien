@@ -151,8 +151,20 @@ pub struct StampDesign {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StampChange {
-    Send { to: Id, design: StampDesign, note: String },
-    Accept { id: Id, design: StampDesign, note: String },
+    Send {
+        to: Id,
+        design: StampDesign,
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
+    Accept {
+        id: Id,
+        design: StampDesign,
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
     Decline { id: Id },
     Cancel { id: Id },
     Preference { enabled: bool },
@@ -978,8 +990,8 @@ mod tests {
             json!({"action":"save_design","design":design,"revision":1,"existing":true,"publish":true}),
             json!({"action":"saved_seal","existing":true}),
             json!({"action":"cover","cover":"Evergreen","revision":1}),
-            json!({"action":"send","to":1,"note":"Hi","design":design}),
-            json!({"action":"accept","id":1,"note":"Welcome","design":design}),
+            json!({"action":"send","publish":true,"to":1,"note":"Hi","design":design}),
+            json!({"action":"accept","publish":true,"id":1,"note":"Welcome","design":design}),
             json!({"action":"decline","id":1}),
             json!({"action":"cancel","id":1}),
             json!({"action":"preference","enabled":false}),
