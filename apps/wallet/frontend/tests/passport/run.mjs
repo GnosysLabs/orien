@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
+import { mobile } from './mobile.mjs';
 
 const root = resolve('../../..');
 const proof = process.env.PASSPORT_PROOF;
@@ -310,6 +311,8 @@ try {
   browsers.push(await webkit.launch());
   browsers.push(await chromium.launch());
   await exercise();
+  await mobile(browsers[0], false, 'Piper', ids, send, proof);
+  await mobile(browsers[1], true, 'Ash', ids, send, proof);
   assert.deepEqual(errors, []);
 } catch (error) {
   for (const context of browsers.flatMap(browser => browser.contexts())) {

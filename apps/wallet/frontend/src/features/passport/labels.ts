@@ -171,7 +171,7 @@ export const passportLabels = [
   "Sent to {0}",
   "For {0}",
   "Accept to share your stamp and reply with {0}. Expires {1}.",
-  "Your stamp and note go to {0}. They’ll need the updated Live wallet to accept within 7 days.",
+  "Your stamp and note go to {0}. They’ll need the updated wallet to accept within 7 days.",
   "You can withdraw your request until it’s accepted.",
 
   "No matching members.",
@@ -187,7 +187,7 @@ export const passportLabels = [
   "Sign in to Orien Network to swap stamps.",
   "Sign in to Orien Network to open your passport.",
   "Sign in again to see your stamp swaps.",
-  "Open the updated Live wallet to swap stamps.",
+  "Open the updated wallet to swap stamps.",
   "This swap is already pending or on a cooldown.",
 
   "Your passport changed on another device. Choose your cover again.",

@@ -252,7 +252,7 @@
         <textarea {id} maxlength="100" rows="2" placeholder={format('Leave a few words for {0}…', who!)} bind:value={note} disabled={writing}></textarea>
       </div>
       <p>{pending ? format('Accept to share your stamp and reply with {0}. Expires {1}.', who!, date(pending.expires))
-        : format('Your stamp and note go to {0}. They’ll need the updated Live wallet to accept within 7 days.', who!)}</p>
+        : format('Your stamp and note go to {0}. They’ll need the updated wallet to accept within 7 days.', who!)}</p>
     {:else}
       <p>{format('Expires {0}', date(pending.expires))} · {t('You can withdraw your request until it’s accepted.')}</p>
     {/if}
@@ -332,4 +332,8 @@
     footer .action { padding:0 9px; }
     h2 { font-size:22px; }
   }
+
+  :global(.phone) .exchange :is(button,input,textarea) { min-width:44px; min-height:44px; }
+  :global(.phone) .settings { flex-wrap:wrap; }
+  :global(.phone) .settings p { flex:1 1 125px; }
 </style>

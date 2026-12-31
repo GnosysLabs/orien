@@ -6,6 +6,7 @@
   import { tricksAi } from '../services/posting.ts';
   import Orienverse from '../features/orienverse/Orienverse.svelte';
   import type { PhoneVillage } from '../features/orienverse/phone.ts';
+  import { passportClient } from './passport-client.ts';
   import { petActions } from './pets.ts';
 
   let { viewer, language, ios, current, invoke, signIn, adopt, close, sendId }: {
@@ -44,6 +45,7 @@
   });
   // A lost reply can leave a successful chat send looking retryable.
   let pending: { name: string; body: string; id: string } | undefined;
+  const community = untrack(() => passportClient(viewer, (cmd, args) => request(cmd, args ?? {}), () => alive && current()));
   const legacy: PhoneVillage = {
     get shareSheet() { return ios; },
     help: (district, project, day) => call('/pets/world/help', { district, project, day }),
@@ -78,7 +80,7 @@
 </script>
 
 <div class="v1-shop village">
-  <Orienverse bind:this={view} {viewer} {legacy} {act} {signIn} {adopt} exit={close}
+  <Orienverse bind:this={view} {viewer} {legacy} {community} {act} {signIn} {adopt} exit={close}
     picture={name => request('market_image', {name})}
     read={(_, district) => call('/pets/world' + (district === undefined ? '' : '?district='+district))}>
     {#snippet menu()}

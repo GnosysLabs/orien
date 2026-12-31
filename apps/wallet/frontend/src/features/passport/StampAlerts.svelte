@@ -104,4 +104,5 @@
       65% { transform:scale(1.04); }
     }
   }
+  :global(.phone) .award button { min-width:44px; min-height:44px; }
 </style>

@@ -194,13 +194,13 @@
         clear();
         current = scene(canvas, data, made, s => selected = s, p => period = p, touch, act ? key => {
           if (key === 'lighthouse') adventure();
-          if (key === 'observatory' && import.meta.env.VITE_ORIEN_LIVE === 'true') void claimNightSeal();
+          if (key === 'observatory' && (legacy || import.meta.env.VITE_ORIEN_LIVE === 'true')) void claimNightSeal();
         } : undefined);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
       current.village(data.village);
-      if (import.meta.env.VITE_ORIEN_LIVE === 'true' && !legacy) {
+      if (legacy || import.meta.env.VITE_ORIEN_LIVE === 'true') {
         current.skySeal(!!(viewer && act && community && data.skyTicket && nightWinner !== viewer));
       }
       current.sync(performance.now() + offset, data.timeline);

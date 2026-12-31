@@ -40,4 +40,8 @@
   button:focus-visible { outline:2px solid #345866; }
   svg { width:6cqw; flex:none; color:var(--ink); }
   small { white-space:nowrap; color:#395663; text-transform:uppercase; }
+
+  :global(.phone) .register { inset:42px 5% 36px; grid-template-rows:1fr repeat(9,minmax(44px,1fr)); }
+  :global(.phone) button { min-height:44px; }
+  :global(.phone) small { white-space:normal; text-align:right; max-width:48%; }
 </style>

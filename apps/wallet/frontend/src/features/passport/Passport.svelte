@@ -78,7 +78,7 @@
         journal = undefined;
         failure = 'Sign in again to see your stamp swaps.';
       } else if (/unknown variant|invalid args/i.test(String(err))) {
-        failure = 'Open the updated Live wallet to swap stamps.';
+        failure = 'Open the updated wallet to swap stamps.';
       } else if (err === 'stamp-pause') {
         failure = 'This swap is already pending or on a cooldown.';
       } else if (err === 'stamp-stale' && (change?.action === 'save_design' || change?.action === 'cover')) {
@@ -757,4 +757,14 @@
   @media (prefers-reduced-motion:no-preference) {
     .seal { transition:transform .16s; }
   }
+
+  /* A finger targets the whole control, even when the printed glyph stays small. */
+  :global(.phone) .reader button { min-width:44px; min-height:44px; }
+  :global(.phone) .new-stamp { text-align:left; margin:0; }
+  :global(.phone) .tools { grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr); }
+  :global(.phone) .tools .text { height:auto; max-width:100%; overflow-wrap:anywhere; }
+  :global(.phone) .swatches button { width:44px; height:44px; }
+  :global(.phone) .paper:has(nav) { min-height:332px; }
+  :global(.phone) .paper:has(:global(.register)) { min-height:520px; }
+  :global(.phone) .reader nav { gap:0; }
 </style>

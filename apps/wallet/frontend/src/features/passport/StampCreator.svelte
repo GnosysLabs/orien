@@ -95,7 +95,7 @@
         <div class="inks">
           {#each colours as ink}
             <button aria-label={tr(ink)} title={tr(ink)} aria-pressed={draft.ink === ink}
-              style:background={inks[ink]} onclick={() => draft.ink = ink}>
+              style:background-color={inks[ink]} onclick={() => draft.ink = ink}>
               {#if draft.ink === ink}<Check size={17}/>{/if}
             </button>
           {/each}
@@ -190,4 +190,21 @@
     footer span { flex-basis:100%; }
   }
   @media (max-width:560px) { .studio { width:100vw; max-width:100%; } }
+
+  :global(.phone) .studio :is(button,input,select) { min-width:44px; min-height:44px; }
+  :global(.phone) .studio :is(input,select) { height:44px; }
+  :global(.phone) .controls { container-type:inline-size; }
+  :global(.phone) .pictures, :global(.phone) .shapes { gap:4px; }
+  :global(.phone) .pictures svg { max-width:42px; }
+  :global(.phone) .inks { display:grid; grid-template-columns:repeat(8,1fr); gap:0; padding:0; justify-items:center; }
+  :global(.phone) .inks button { width:44px; max-width:none; padding:5px; background-clip:content-box; border:0; box-shadow:none; outline-offset:-3px; }
+  :global(.phone) .studio button[aria-pressed=true] { outline-offset:-1px; }
+  :global(.phone) .studio .inks button[aria-pressed=true] { outline-offset:-3px; }
+  @container (width < 352px) {
+    :global(.phone) .inks { grid-template-columns:repeat(4,1fr); }
+  }
+  @container (width < 332px) {
+    :global(.phone) .pictures { grid-template-columns:repeat(5,1fr); }
+    :global(.phone) .shapes { grid-template-columns:repeat(4,1fr); }
+  }
 </style>

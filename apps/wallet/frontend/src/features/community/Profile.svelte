@@ -224,6 +224,7 @@
     -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; border-radius: inherit; background: linear-gradient(135deg, var(--selected), var(--panel)); }
+  :global(.phone) .face { z-index: 4; }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
   .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; }
@@ -235,4 +236,5 @@
   .full { width: 100%; margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
+  :global(.phone) .minibar button { min-width:44px; min-height:44px; }
 </style>

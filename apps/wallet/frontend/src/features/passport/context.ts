@@ -8,7 +8,7 @@ const activityKey = Symbol('Stamp activity');
 export function stampActivity() { return getContext<StampActivity | undefined>(activityKey); }
 type Open = (member?: Person, exchange?: boolean, stamp?: string) => void;
 
-// Only the isolated Live host provides this. Shared screens elsewhere stay unchanged.
+// The Live desktop and phone hosts opt in. Other screens keep their existing profile actions.
 export function providePassport(open: Open, activity: StampActivity) {
   setContext(key, open);
   setContext(activityKey, activity);

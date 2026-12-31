@@ -137,4 +137,6 @@
   .round { width:38px; padding:0; }
   .bio { max-width:72ch; margin:16px 0 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   .bio, .creator > :global(.contacts) { margin-inline:clamp(14px,2.2cqi,26px); }
+  :global(.phone) .buttons button { min-width:44px; min-height:44px; }
+  :global(.phone) .direct { flex-wrap:wrap; }
 </style>
