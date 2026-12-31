@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
   import Book from '@lucide/svelte/icons/book-open';
   import Modal from '../../components/Modal.svelte';
   import Mark from '../../components/Mark.svelte';
+  import IdentityPage from './IdentityPage.svelte';
+  import { setupRobots } from '../../services/robots.ts';
   import Seal from './Seal.svelte';
   import { pages } from './samples.ts';
   import { achievements } from './achievements.ts';
@@ -16,6 +18,7 @@
   let { name, viewer, member, client, exchange = false, close }: {
     name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; close(): void;
   } = $props();
+  onDestroy(setupRobots());
 
   const visitor = $derived(member && member.id !== viewer ? member.name : undefined);
   let loaded = $state.raw<Person>();
@@ -58,17 +61,17 @@
   const count = $derived(compact ? 1 : 2);
   const start = $derived(current - current % count);
   const visible = $derived(samples ? pages.slice(start, start + count)
-    : ['Membership', 'Achievements'].slice(compact ? 1 : 0).map(title => ({ title, stamps: [] })));
+    : ['Membership', 'Achievements'].slice(start, start + count).map(title => ({ title, stamps: [] })));
+  const total = $derived(samples ? pages.length : 2);
   const number = (n: number) => String(n + 1).padStart(2, '0');
   let touch: Touch | undefined;
 
   function turn(direction: number) {
-    if (!samples) return;
     const next = start + count * direction;
-    if (next < 0 || next >= pages.length) return;
+    if (next < 0 || next >= total) return;
     reverse = direction < 0;
     current = next;
-    chosen = pages[next]!.stamps[0]!;
+    if (samples) chosen = pages[next]!.stamps[0]!;
     pressed = false;
     offer = false;
     zoom = false;
@@ -135,7 +138,7 @@
       </div>
     {:else}
       <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
-        {#key samples ? start : -1}
+        {#key samples ? start : -1 - start}
           <div class="spread" class:reverse>
             {#each visible as page, k}
               <section class="paper" aria-label={page.title}>
@@ -145,26 +148,24 @@
                       <path d="M-20 {12+i*5}q90 {65*Math.sin(i*.14)} 170 0t170 0"/>
                     {/each}
                   </g>
-                  <g stroke="#bc8542" stroke-opacity=".18" stroke-width=".6">
-                    {#each Array(48) as _, i}
-                      <ellipse cx="150" cy="173" rx="110" ry="62" transform="rotate({3.75*i} 150 173)"/>
+                  <g stroke="#bc8542" stroke-opacity=".2" stroke-width=".6">
+                    {#each Array(28) as _, i}
+                      <path d="M-10 {207+i*3} Q150 {75 - i*4} 310 {207+i*3}"/>
                     {/each}
                   </g>
                 </svg>
-                <div class="heading">{page.title}</div>
-                {#if !samples && !compact && k === 0}
-                  <div class="identity">
-                    <div class="medallion"><Mark size={58}/></div>
-                    <strong>{owner}</strong>
-                    {#if person?.created}
-                      <span>Member since {new Date(person.created * 1000).toLocaleDateString(undefined, {month:'long', year:'numeric'})}</span>
-                    {/if}
-                  </div>
+                <div class="watermark" aria-hidden="true"></div>
+                {#if samples || start + k > 0}
+                  <div class="heading">{page.title}<Mark size={18}/></div>
+                  <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
+                {/if}
+                {#if !samples && start + k === 0}
+                  <IdentityPage {person} name={owner} load={client?.picture}/>
                 {:else if !samples}
                   {#each earned as stamp, i}
                     <button class="seal" aria-label={stamp.title} aria-pressed={selected === i}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                      onclick={() => { selected = i; zoom = false; }}><Seal {stamp}/></button>
+                      onclick={() => { current = 1; selected = i; zoom = false; }}><Seal {stamp}/></button>
                   {:else}
                     <div class="identity">
                       <span>{failed ? 'Profile unavailable' : person ? 'No stamps yet' : 'Loading profile…'}</span>
@@ -182,7 +183,6 @@
                   </button>
                 {/each}
                 {/if}
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
               </section>
             {/each}
           </div>
@@ -195,22 +195,27 @@
       </div>
       <div class="tools">
         <button class="text" onclick={() => { zoom = false; cover = true; }}>Cover</button>
-        {#if samples}
+        {#if samples || compact}
         <div class="turns">
           <button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>
-          <span>{number(start)}{compact ? ' / 04' : ' – ' + number(start + 1)}</span>
-          <button class="icon" disabled={start + count >= pages.length} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>
+          <span>{number(start)}{compact ? ' / ' + number(total - 1) : ' – ' + number(start + 1)}</span>
+          <button class="icon" disabled={start + count >= total} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>
         </div>
-        <button class="text" onclick={previewOffer}>Try exchange</button>
         {:else}
           <div class="turns">{earned.length} {earned.length === 1 ? 'stamp' : 'stamps'}</div>
+        {/if}
+        {#if samples}
+          <button class="text" onclick={previewOffer}>Try exchange</button>
+        {:else}
           <button class="text" onclick={toggleExamples}>Sample pages</button>
         {/if}
       </div>
       {#if !samples}
-        {#if achievement}
+        {#if compact && start === 0}
+          <button class="action" onclick={() => turn(1)}>Achievements · {earned.length} {earned.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
+        {:else if achievement}
           <div class="detail" aria-live="polite">
-            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><Seal stamp={achievement}/></button>
+            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => { current = 1; zoom = !zoom; }}><Seal stamp={achievement}/></button>
             <div class="copy"><strong>{achievement.title}</strong><p>{achievement.story}</p></div>
           </div>
         {/if}
@@ -257,17 +262,20 @@
   .paper + .paper { border-radius:2px 9px 9px 2px; }
   .compact .paper { width:100%; border-radius:9px; }
   .identity { position:absolute; inset:13% 8%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
-  .identity strong { font:26px Georgia,serif; max-width:100%; overflow-wrap:anywhere; }
   .identity span { font:12px ui-monospace,monospace; }
-  .medallion { display:grid; place-items:center; width:108px; height:108px; border:4px double; border-radius:50%; margin-bottom:8px; }
   .paper::after { content:''; position:absolute; inset:0; pointer-events:none;
     background:linear-gradient(90deg,#b9944b14,transparent 5%,transparent 84%,#8061340e 91%,#5c432743 98.8%,#3c281765); }
   .paper + .paper::after,.compact .paper::after { transform:scaleX(-1); }
   .print { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+  .watermark { position:absolute; inset:0; z-index:-1;
+    background:repeating-linear-gradient(-28deg,#37757b3d 0 1px,#50817a0e 1px 3px);
+    -webkit-mask:url('../../../../ui/mark.svg') center / 96% auto no-repeat;
+    mask:url('../../../../ui/mark.svg') center / 96% auto no-repeat; }
   .heading,.folio { position:absolute; left:7%; right:7%; display:flex; align-items:center; gap:10px;
     font:600 12px/1.2 ui-monospace,monospace; letter-spacing:.14em; text-transform:uppercase; }
-  .heading { top:3.9%; }
-  .heading::after { content:''; height:3px; border-block:1px solid #697c8066; flex:1; }
+  .heading { top:5.2%; transform:translateY(-50%); }
+  .heading :global(span) { order:2; }
+  .heading::after { content:''; order:1; height:3px; border-block:1px solid #697c8066; flex:1; }
   .folio { justify-content:space-between; bottom:2.7%; font-size:10px; color:#526c71; }
   .paper .seal { position:absolute; transform:rotate(var(--tilt)); background:none; padding:0; border:0; aspect-ratio:1; mix-blend-mode:multiply; border-radius:22%; }
   .paper .seal:focus-visible { z-index:2; outline:2px dashed #345866; }
