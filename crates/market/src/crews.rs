@@ -1025,6 +1025,10 @@ impl Store {
         if done || self.rays_why_not(account)?.is_some() {
             return Ok(0);
         }
+        // The member qualified for the goal even if invites used the week's entire Rays cap.
+        if kind == Kind::CrewGoal {
+            self.record_crew_stamp(account, at)?;
+        }
         let had: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
         let amount = amount.min(WEEKLY_CAP - had);
         if amount <= 0 {
@@ -2088,8 +2092,14 @@ mod tests {
         for about in 0..5 {
             total += store.crew_rays(maya, Kind::CrewInvite, 1000 + about, crew, week, 200 * RAY, NOW).unwrap();
         }
+        let stamped = || store.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM passport_life WHERE account=?1 AND stamp='together')",
+            [maya], |r| r.get::<_, bool>(0),
+        ).unwrap();
         assert_eq!(total, WEEKLY_CAP);
+        assert!(!stamped(), "invites do not earn a goal stamp");
         assert_eq!(store.crew_rays(maya, Kind::CrewGoal, week * 10 + 1, crew, week, 300 * RAY, NOW).unwrap(), 0);
+        assert!(stamped(), "a qualifying goal counts even with no Rays left");
         assert_eq!(store.crew_rays(maya, Kind::CrewGoal, (week + 1) * 10 + 1, crew, week + 1, 300 * RAY, NOW).unwrap(), 300 * RAY);
     }
 

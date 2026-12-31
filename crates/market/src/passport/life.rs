@@ -40,11 +40,6 @@ impl Store {
              CREATE TRIGGER IF NOT EXISTS passport_hatch AFTER INSERT ON pets WHEN NEW.hatched>0 BEGIN
                  INSERT INTO passport_life VALUES(NEW.owner,'hatch',NEW.hatched) ON CONFLICT DO NOTHING;
              END;
-             CREATE TRIGGER IF NOT EXISTS passport_crew AFTER INSERT ON crew_rays
-             WHEN NEW.kind='goal' AND NEW.amount>0 BEGIN
-                 INSERT INTO passport_life SELECT id,'together',NEW.at FROM accounts WHERE id=NEW.account
-                 ON CONFLICT DO NOTHING;
-             END;
 
              -- OrienTube preserves the original publication date after a hold.
              -- For the 24-hour rule the clock starts over on reinstatement.
@@ -101,6 +96,14 @@ impl Store {
             )?;
         }
         tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn record_crew_stamp(&self, account: i64, at: u64) -> Result<()> {
+        self.db.execute(
+            "INSERT OR IGNORE INTO passport_life(account,stamp,earned) VALUES(?1,'together',?2)",
+            params![account, at],
+        )?;
         Ok(())
     }
 
@@ -210,7 +213,7 @@ mod tests {
         .unwrap();
         db.execute("INSERT INTO orien_helpers(account,day,helped_at) VALUES(?1,1,?2)", params![a, t]).unwrap();
         db.execute("INSERT INTO app_scores VALUES('game','main',?1,0,?2)", params![a, t]).unwrap();
-        db.execute("INSERT INTO crew_rays VALUES(?1,'goal',2,1,1,100,?2)", params![a, t]).unwrap();
+        store.record_crew_stamp(a, t).unwrap();
         let mined = Mined {
             since: 1,
             upto: 3,
