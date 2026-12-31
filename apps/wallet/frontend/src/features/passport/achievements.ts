@@ -131,7 +131,7 @@ function arrange(stamps: readonly Achievement[]) {
 }
 
 export const collections = [
-  { id: 'original', title: 'First 9 stamps', stamps: arrange(designs) },
+  { id: 'original', title: 'Milestones', stamps: arrange(designs) },
   { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
   { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
   { id: 'makers', title: 'Makers & Network', stamps: arrange(makers) },
