@@ -189,6 +189,12 @@ pub(super) async fn read(
     Ok(fresh(snapshot))
 }
 
+#[cfg(test)]
+pub(crate) fn night_visit_for_test(viewer: i64) -> (u64, String) {
+    let at = ((2_000_000 * life::DAY + 6) * life::TURN) as u64;
+    (at, sky_ticket(viewer, 0, at))
+}
+
 fn sky_ticket(viewer: i64, district: u32, at: u64) -> String {
     static KEY: std::sync::LazyLock<[u8; 32]> = std::sync::LazyLock::new(|| {
         let mut key = [0; 32];

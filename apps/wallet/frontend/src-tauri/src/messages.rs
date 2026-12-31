@@ -968,6 +968,21 @@ fn newest(room: &Value) -> &Value {
 mod tests {
     use super::*;
 
+    // Opt in explicitly. This never reads the wallet or an account session.
+    #[cfg(feature = "live")]
+    #[test]
+    #[ignore = "read-only deployment check against orien.network"]
+    fn passport_market_requires_login() {
+        let network = Network {
+            agent: ureq::AgentBuilder::new().redirects(0).timeout(Duration::from_secs(15)).build(),
+            cookie: None,
+        };
+        for path in ["community/passport", "community/passport/incoming"] {
+            assert_eq!(network.get(path).unwrap_err(), "signed-out", "{path}");
+        }
+    }
+
+
     #[test]
     fn a_lucky_wheel_win_is_never_the_newest_message() {
         let said = json!({"messages":[{"id":5, "mine":false, "wheel":null, "wheel_rays":null}]});

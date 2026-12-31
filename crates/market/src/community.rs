@@ -1529,11 +1529,7 @@ impl Community {
         let last = last.unwrap_or(mined.since);
         if late || mined.upto > last {
             if let Err(error) = app.track_passport_mining(&mined) {
-                eprintln!("passport: could not settle Makers mining progress: {error:#}");
-            }
-            let sparks = crate::passport::life::first_rewards(&mined, &owners);
-            if let Err(error) = app.store().record_sparks(sparks) {
-                eprintln!("passport: could not record mining stamps: {error:#}");
+                eprintln!("passport: could not settle mining stamps: {error:#}");
             }
         }
         let said = if late || mined.upto > last { happenings_from(&mined, &owners, if late { mined.since } else { last } + 1) } else { Vec::new() };

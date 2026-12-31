@@ -959,6 +959,33 @@ pub async fn community_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "live")]
+    #[test]
+    fn passport_native_requests_preserve_the_wire_format() {
+        let parse = |value| serde_json::from_value::<Request>(value).unwrap();
+        assert!(matches!(parse(json!({"kind":"passport"})), Request::Passport { change: None }));
+        assert!(matches!(parse(json!({"kind":"stamp_inbox"})), Request::StampInbox {}));
+        let design = json!({"picture":"Rabbit","shape":"Arch","ink":"Plum","country":"CA","motto":"Hello"});
+        for body in [
+            json!({"action":"save_design","design":design,"revision":0,"existing":false}),
+            json!({"action":"saved_seal","existing":true}),
+            json!({"action":"cover","cover":"Evergreen","revision":1}),
+            json!({"action":"send","to":1,"note":"Hi","design":design}),
+            json!({"action":"accept","id":1,"note":"Welcome","design":design}),
+            json!({"action":"decline","id":1}),
+            json!({"action":"cancel","id":1}),
+            json!({"action":"preference","enabled":false}),
+            json!({"action":"night_shift","district":1,"ticket":"a".repeat(64)}),
+            json!({"action":"viewed","stamp":"dedication"}),
+        ] {
+            let Request::Passport { change: Some(change) } = parse(json!({"kind":"passport","change":body}))
+            else { panic!("missing change") };
+            change.check().unwrap();
+            assert_eq!(json!(change), body);
+        }
+    }
+
     #[test]
     fn routes_and_uploads_stay_scoped() {
         assert_eq!(

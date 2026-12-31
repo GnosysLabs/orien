@@ -21,6 +21,7 @@
     "build:live": "node scripts/mac.mjs --live",
     "build:host": "vite build --mode host",
     "test:passport": "node tests/passport/run.mjs",
+    "test:passport:audit": "node tests/passport/audit.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "devDependencies": {

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-pub(crate) mod life;
+mod life;
 mod orienverse;
 mod makers;
 mod discoveries;
@@ -333,14 +333,12 @@ impl Store {
                     "INSERT INTO passport_exchanges(sender,recipient,sent,offer) VALUES(?1,?2,?3,?4)",
                     params![me, to, at, seal(design, note)],
                 )?;
-                self.discover(me, "signature", None)?;
             }
             Change::Accept { id, design, note } => {
                 let sender = self.db.query_row(
                     "UPDATE passport_exchanges SET accepted=?1,reply=?2 WHERE id=?3 RETURNING sender",
                     params![at, seal(design, note), id], |row| row.get::<_, i64>(0),
                 )?;
-                self.discover(me, "signature", None)?;
                 self.record_encounters(me)?;
                 self.record_encounters(sender)?;
             }
@@ -422,6 +420,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_a_valid_observatory_visit_awards_night_shift_once() -> Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Finch", "finch")?.id;
+        let (night, ticket) = crate::pets::world::night_visit_for_test(me);
+        let claim = Change::NightShift { district: 0, ticket };
+        assert!(store.change_passport(me, &claim, night).is_err());
+        store.db.execute("INSERT INTO orien_projects VALUES(0,'observatory',10,5)", [])?;
+        assert!(store.change_passport(me, &claim, night - 1).is_err());
+        assert!(store.unread_stamps(me)?.is_empty());
+        store.change_passport(me, &claim, night)?;
+        store.change_passport(me, &claim, night + 1)?;
+        assert_eq!(store.unread_stamps(me)?, ["telescope"]);
+        assert_eq!(store.passport(me, night + 1)?["discoveries"]["awards"], json!({"telescope":night}));
+        Ok(())
+    }
+
+    #[test]
     fn existing_stamps_are_quiet_and_only_receipts_for_earned_stamps_survive() -> Result<()> {
         let store = Store::in_memory()?;
         let me = store.create_account("Sam", "sam")?.id;
@@ -478,6 +493,10 @@ mod tests {
         store.change_passport(b, &Change::Cancel { id: second }, t + WEEK).unwrap();
         assert!(store.change_passport(a, &accept(second), t + WEEK).is_err());
         assert_eq!(store.passport(a, t + WEEK).unwrap()["history"], json!([]));
+        store.create_passport_discoveries().unwrap();
+        for id in [a, b] {
+            assert_eq!(store.discoveries(id).unwrap()["awards"], json!({}));
+        }
         store.set_messages_from(b, "nobody").unwrap();
         assert!(store.change_passport(a, &send(b), t + WEEK + DAY).is_err());
     }

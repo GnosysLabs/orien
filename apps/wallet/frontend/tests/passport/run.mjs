@@ -170,6 +170,9 @@ async function declinedAndCancelled(a, b) {
     assert.deepEqual(book.requests, []);
     const exchanged = user === 'Robin' || user === 'Sage';
     assert.equal(book.history.length, exchanged ? 1 : 0);
+    // Only Robin and Sage saved personal designs. Using a default in a
+    // request must not award Signature or consume its first-save alert.
+    assert.equal(Object.hasOwn(book.discoveries.awards, 'signature'), exchanged);
     assert.equal(!!book.discoveries.awards.exchange, exchanged);
     assert.equal(!!book.discoveries.awards.dedication, exchanged);
   }
