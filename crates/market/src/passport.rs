@@ -43,7 +43,14 @@ enum Change {
     Preference { enabled: bool },
     SavedSeal { existing: bool },
     Viewed { stamp: String },
-    SaveDesign { design: Design, revision: u64, existing: bool },
+    SaveDesign {
+        design: Design,
+        revision: u64,
+        existing: bool,
+        // Older editors promised a private save.
+        #[serde(default)]
+        publish: bool,
+    },
     Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
 }
@@ -95,8 +102,8 @@ impl Change {
             !d.motto.contains(char::is_control) && !note.chars().any(|c| c.is_control() && c != '\n'),
             "invalid stamp text"
         );
-        // Private drafts stay on Market. Screen the actual text on send/accept.
-        if matches!(self, Self::SaveDesign { .. }) {
+        // Screen the motto before publishing it, as well as on send/accept.
+        if matches!(self, Self::SaveDesign { publish: false, .. }) {
             return Ok(String::new());
         }
         Ok(format!("{}\n{}", d.motto, note).trim().to_owned())
@@ -114,6 +121,10 @@ impl Store {
                 design TEXT,
                 cover TEXT NOT NULL DEFAULT 'Midnight',
                 revision INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS passport_public_seals (
+                account INTEGER PRIMARY KEY REFERENCES passport_settings(account) ON DELETE CASCADE,
+                design TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS passport_exchanges (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,8 +147,18 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn passport_cover(&self, me: i64) -> Result<Option<String>> {
-        Ok(self.db.query_row("SELECT cover FROM passport_settings WHERE account=?1", [me], |r| r.get(0)).optional()?)
+    pub(crate) fn passport_front(&self, me: i64) -> Result<Option<(String, Option<Value>)>> {
+        // Bind publication to the exact saved artwork, even if a legacy server
+        // writes a different private design. Never read a swap as a profile seal.
+        let row: Option<(String, Option<String>)> = self.db.query_row(
+            "SELECT s.cover,p.design FROM passport_settings s LEFT JOIN passport_public_seals p
+             ON p.account=s.account AND p.design=s.design WHERE s.account=?1",
+            [me], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()?;
+        Ok(row.map(|(cover, raw)| {
+            let design = raw.and_then(|text| serde_json::from_str::<Design>(&text).ok());
+            (cover, design.map(|d| json!(d)))
+        }))
     }
 
     fn passport_settings(&self, me: i64) -> Result<Value> {
@@ -307,8 +328,18 @@ impl Store {
                 )?;
                 ensure!(changed == 1, "passport stale");
                 match change {
-                    Change::SaveDesign { design, existing, .. } => {
-                        self.db.execute("UPDATE passport_settings SET design=?2 WHERE account=?1", params![me, serde_json::to_string(design)?])?;
+                    Change::SaveDesign { design, existing, publish, .. } => {
+                        let saved = serde_json::to_string(design)?;
+                        self.db.execute("UPDATE passport_settings SET design=?2 WHERE account=?1", params![me, saved])?;
+                        if *publish {
+                            self.db.execute(
+                                "INSERT INTO passport_public_seals(account,design) VALUES(?1,?2)
+                                 ON CONFLICT(account) DO UPDATE SET design=excluded.design",
+                                params![me, saved],
+                            )?;
+                        } else {
+                            self.db.execute("DELETE FROM passport_public_seals WHERE account=?1", [me])?;
+                        }
                         self.discover(me, "signature", (!existing).then_some(at))?;
                     }
                     Change::Cover { cover, .. } => {
@@ -418,6 +449,30 @@ async fn change(State(app): State<Arc<App>>, headers: HeaderMap, Json(change): J
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_only_shows_the_explicitly_published_design() -> Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Finch", "finch")?.id;
+        let design = json!({"shape":"Arch","picture":"Rabbit","ink":"Plum","country":"US","motto":"Hello"});
+        let mut body = json!({"action":"save_design","design":design,"revision":0,"existing":false});
+        let private: Change = serde_json::from_value(body.clone())?;
+        assert!(private.words()?.is_empty());
+        store.change_passport(me, &private, now())?;
+        assert_eq!(store.passport_front(me)?.unwrap().1, None);
+        body["revision"] = json!(1);
+        body["publish"] = json!(true);
+        let public: Change = serde_json::from_value(body)?;
+        assert_eq!(public.words()?, "Hello");
+        store.change_passport(me, &public, now())?;
+        assert!(store.change_passport(me, &private, now()).is_err());
+        store.change_passport(me, &Change::Cover { cover: "Onyx".into(), revision: 2 }, now())?;
+        assert_eq!(store.passport_front(me)?, Some(("Onyx".into(), Some(design.clone()))));
+        let legacy = serde_json::from_value(json!({"action":"save_design","design":design,"revision":3,"existing":true}))?;
+        store.change_passport(me, &legacy, now())?;
+        assert_eq!(store.passport_front(me)?, Some(("Onyx".into(), None)));
+        Ok(())
+    }
 
     #[test]
     fn only_a_valid_observatory_visit_awards_night_shift_once() -> Result<()> {
