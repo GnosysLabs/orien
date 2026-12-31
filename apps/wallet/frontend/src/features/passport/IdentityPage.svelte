@@ -111,8 +111,7 @@
   .fields b.long { font-size:4cqw; }
   .fields b.extra { font-size:3.3cqw; }
   .rosette { position:absolute; width:23%; left:23%; bottom:-9%; color:#a04b34; opacity:.73; mix-blend-mode:multiply; transform:rotate(-14deg); }
-  .personal { width:25%; left:22%; opacity:.94; transform:rotate(-10deg); mix-blend-mode:normal;
-    background:radial-gradient(ellipse,#faf4dfad 18%,#faf4df66 55%,transparent 71%); }
+  .personal { width:25%; left:22%; opacity:.94; transform:rotate(-10deg); }
   .autograph { top:70%; height:11%; display:flex; align-items:center; justify-content:space-between; }
   .autograph span { font:500 7cqw/1.2 'Orien Caveat',cursive; color:#293a62; transform:rotate(-4deg);
     overflow:hidden; white-space:nowrap; max-width:64%; padding-inline:2%; }
