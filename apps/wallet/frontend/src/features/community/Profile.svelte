@@ -92,7 +92,7 @@
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
     <People person={p} counts={social}/>
     <Contacts person={p}/>
-    {#if openPassport && p.id && p.id !== f.you?.id}
+    {#if openPassport && p.id && p.id !== f.you?.id && !profile.blocked}
       <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p, true); }}>Exchange stamps · Preview</button>
     {/if}
     <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
@@ -131,6 +131,9 @@
     <section class="group">
       <h3>Passport</h3>
       <Cover small name={p.name} color={coverFor(p.id).color} open={() => openPassport(p)}/>
+      {#if p.id && p.id !== f.you?.id && !profile.blocked}
+        <button class="action full" onclick={() => openPassport(p, true)}>Exchange stamps · Preview</button>
+      {/if}
     </section>
   {:else if p.badges?.length || wallets.length || p.wallet_verified}
     <section class="group">

@@ -116,7 +116,7 @@ export type OrienverseStamp = typeof orienverse[number];
 export type IllustratedStamp = typeof life[number] | OrienverseStamp | MakerStamp | EncounterStamp;
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
-function arrange(stamps: readonly Achievement[]) {
+export function arrange<T>(stamps: readonly T[]) {
   const columns = stamps.length <= 4 ? 2 : 3;
   const width = columns === 2 ? 43 : 34;
   return stamps.map((stamp, i) => {

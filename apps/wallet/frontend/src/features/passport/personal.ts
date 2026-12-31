@@ -37,15 +37,18 @@ export const countries = codes.map(code => ({ code, name: regions.of(code) || co
 
 function key(id: number) { return 'passport:personal:v1:' + id; }
 
+export function validDesign(value: Design | null): value is Design {
+  return !!value && shapes.includes(value.shape) && pictures.includes(value.picture) && colours.includes(value.ink)
+    && typeof value.motto === 'string' && value.motto.length <= 24
+    && (value.country === '' || codes.includes(value.country));
+}
+
 export function readDesign(id: number) {
   try {
     const stored = JSON.parse(localStorage.getItem(key(id)) ?? 'null');
     // Keep the rest of an older design intact without rewriting it until Save.
     if (stored?.shape === 'Oval') stored.shape = 'Arch';
-    const value: Design | null = stored;
-    if (value && shapes.includes(value.shape) && pictures.includes(value.picture) && colours.includes(value.ink)
-      && typeof value.motto === 'string' && value.motto.length <= 24
-      && (value.country === '' || codes.includes(value.country))) return value;
+    if (validDesign(stored)) return stored;
   } catch { /* Storage can be unavailable in a private preview. */ }
   return undefined;
 }
