@@ -18,7 +18,7 @@
   // Decorative lines use only public membership fields. Keep the original spelling above.
   const serial = $derived(person?.id ? 'ON' + String(person.id).padStart(7, '0') : '');
   const letters = $derived(holder.normalize('NFKD').replace(/\p{Mark}/gu, '').toUpperCase().replace(/[^A-Z0-9]+/g, '<'));
-  const memberLine = $derived(('P<ORN' + letters).padEnd(30, '<').slice(0, 30));
+  const memberLine = $derived(('ID<ORN<' + letters).padEnd(30, '<').slice(0, 30));
   const issueLine = $derived((serial + '<<ORN<' + (joined?.toISOString().slice(0,10).replaceAll('-', '') ?? '') + '<VOL01').padEnd(30, '<').slice(0, 30));
 </script>
 
@@ -33,7 +33,7 @@
     <strong>Orien Network</strong>
   </div>
   <div class="codes">
-    <div>Type<b>P</b></div>
+    <div>Type<b>ID</b></div>
     <div>Code<b>ORN</b></div>
     <div>Passport no.<b>{serial || '—'}</b></div>
   </div>
