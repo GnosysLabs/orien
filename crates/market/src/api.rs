@@ -904,6 +904,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::collectables::routes())
         .merge(crate::social::routes())
         .merge(crate::notices::routes())
+        .merge(crate::passport::routes())
         .merge(crate::room::routes())
         .merge(crate::announcements::routes())
         .merge(crate::groups::routes())

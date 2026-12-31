@@ -1,0 +1,342 @@
+//! Private, mutual passport exchanges. Both books read the same accepted row.
+//! Names and artwork are frozen when each participant sends their own stamp.
+use crate::api::{Answer, App, Failure, refused, screened};
+use crate::store::{Store, now};
+use anyhow::{Result, ensure};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, header},
+    response::IntoResponse,
+    routing::get,
+};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+const DAY: u64 = 86400;
+const WEEK: u64 = 7 * DAY;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Design {
+    shape: String,
+    picture: String,
+    ink: String,
+    country: String,
+    motto: String,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Change {
+    Send { to: i64, design: Design, note: String },
+    Accept { id: i64, design: Design, note: String },
+    Decline { id: i64 },
+    Cancel { id: i64 },
+    Preference { enabled: bool },
+}
+
+impl Change {
+    fn words(&self) -> Result<String> {
+        let (d, note) = match self {
+            Self::Send { design, note, .. } | Self::Accept { design, note, .. } => (design, note),
+            _ => return Ok(String::new()),
+        };
+        ensure!(
+            matches!(d.shape.as_str(), "Round" | "Arch" | "Postage" | "Hexagon" | "Rectangle" | "Octagon" | "Parallelogram"),
+            "invalid shape"
+        );
+        ensure!(
+            matches!(
+                d.picture.as_str(),
+                "Lighthouse"
+                    | "Owl"
+                    | "Rabbit"
+                    | "Mountains"
+                    | "Planet"
+                    | "Sailboat"
+                    | "Poppy"
+                    | "Fox"
+                    | "Moon cat"
+                    | "Whale"
+                    | "Butterfly"
+                    | "Hot air balloon"
+                    | "Compass"
+                    | "Castle"
+            ),
+            "invalid illustration"
+        );
+        ensure!(
+            matches!(
+                d.ink.as_str(),
+                "Atlantic" | "Indigo" | "Plum" | "Bordeaux" | "Vermilion" | "Ochre" | "Forest" | "Graphite"
+            ),
+            "invalid ink"
+        );
+        ensure!(
+            d.country.is_empty() || (d.country.len() == 2 && d.country.bytes().all(|b| b.is_ascii_uppercase())),
+            "invalid region"
+        );
+        ensure!(d.motto.encode_utf16().count() <= 24 && note.encode_utf16().count() <= 100, "stamp text too long");
+        ensure!(
+            !d.motto.contains(char::is_control) && !note.chars().any(|c| c.is_control() && c != '\n'),
+            "invalid stamp text"
+        );
+        Ok(format!("{}\n{}", d.motto, note).trim().to_owned())
+    }
+}
+
+impl Store {
+    pub(crate) fn create_passport_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS passport_closed (
+                account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS passport_exchanges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sender INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                recipient INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE CHECK (recipient <> sender),
+                sent INTEGER NOT NULL,
+                offer TEXT, reply TEXT, accepted INTEGER, declined INTEGER,
+                cancelled INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS passport_sent ON passport_exchanges(sender,sent);
+            CREATE INDEX IF NOT EXISTS passport_received ON passport_exchanges(recipient,sent);
+            CREATE UNIQUE INDEX IF NOT EXISTS passport_pair ON passport_exchanges(min(sender,recipient), max(sender,recipient))
+                WHERE accepted IS NULL AND declined IS NULL AND cancelled IS NULL;
+            CREATE TRIGGER IF NOT EXISTS passport_block AFTER INSERT ON blocks BEGIN
+                UPDATE passport_exchanges SET cancelled=NEW.at, offer=NULL
+                WHERE accepted IS NULL AND declined IS NULL AND cancelled IS NULL
+                AND ((sender=NEW.blocker AND recipient=NEW.blocked) OR (sender=NEW.blocked AND recipient=NEW.blocker));
+            END;",
+        )?;
+        Ok(())
+    }
+
+    fn passport_open(&self, account: i64) -> Result<bool> {
+        Ok(self
+            .db
+            .query_row("SELECT NOT EXISTS(SELECT 1 FROM passport_closed WHERE account=?1)", [account], |r| r.get(0))?)
+    }
+
+    fn passport(&self, me: i64, at: u64) -> Result<Value> {
+        let mut history = vec![];
+        let mut requests = vec![];
+        let mut q = self.db.prepare(
+            "SELECT e.id,sender,recipient,sent,offer,reply,accepted,a.name
+             FROM passport_exchanges e JOIN accounts a ON a.id=CASE WHEN sender=?1 THEN recipient ELSE sender END
+             WHERE (sender=?1 OR recipient=?1) AND offer IS NOT NULL
+             AND (accepted IS NOT NULL OR sent>?2)
+             AND a.id NOT IN (SELECT account FROM suspended)
+             AND a.id NOT IN (SELECT blocker FROM blocks WHERE blocked=?1 UNION SELECT blocked FROM blocks WHERE blocker=?1)
+             ORDER BY accepted, e.id",
+        )?;
+        let mut rows = q.query(params![me, at - WEEK])?;
+        while let Some(row) = rows.next()? {
+            let id: i64 = row.get(0)?;
+            let sender: i64 = row.get(1)?;
+            let recipient: i64 = row.get(2)?;
+            let sent: u64 = row.get(3)?;
+            let offer: Value = serde_json::from_str(&row.get::<_, String>(4)?)?;
+            let name: String = row.get(7)?;
+            let incoming = recipient == me;
+            let other = if incoming { sender } else { recipient };
+            if let Some(time) = row.get::<_, Option<u64>>(6)? {
+                let reply: Value = serde_json::from_str(&row.get::<_, String>(5)?)?;
+                let (mine, mut theirs) = if incoming { (reply, offer) } else { (offer, reply) };
+                theirs["key"] = json!(format!("member:{other}"));
+                history.push(json!({"id":id,"time":time*1000,"mine":mine,"theirs":theirs,"profile":name}));
+            } else {
+                requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
+            }
+        }
+        Ok(json!({"viewer":me,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
+    }
+
+    // Check before screening and again under the writer lock afterwards.
+    fn may_exchange(&self, me: i64, change: &Change, at: u64) -> Result<()> {
+        match *change {
+            Change::Send { to, .. } => {
+                ensure!(
+                    self.account(to)?.is_some() && self.passport_open(to)? && self.takes_messages(me, to)?,
+                    "not taking messages"
+                );
+                let recent: bool = self.db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM passport_exchanges
+                    WHERE ((sender=?1 AND recipient=?2) OR (sender=?2 AND recipient=?1))
+                    AND (accepted>?3 OR declined>?4 OR (accepted IS NULL AND offer IS NOT NULL AND sent>?5)
+                         OR (sender=?1 AND cancelled IS NOT NULL AND sent>?6)))",
+                    params![me, to, at - 365 * DAY, at - 30 * DAY, at - WEEK, at - DAY],
+                    |r| r.get(0),
+                )?;
+                ensure!(!recent, "passport pause");
+                let count: i64 = self
+                    .db
+                    .query_row("SELECT count(*) FROM passport_exchanges WHERE sender=?1 AND sent>?2", params![me, at - DAY], |r| {
+                        r.get(0)
+                    })?;
+                ensure!(count < 20, "stamp request limit reached today");
+            }
+            Change::Accept { id, .. } | Change::Decline { id } | Change::Cancel { id } => {
+                let pair: Option<(i64, i64)> = self
+                    .db
+                    .query_row(
+                        "SELECT sender,recipient FROM passport_exchanges
+                    WHERE id=?1 AND offer IS NOT NULL AND accepted IS NULL AND sent>?2",
+                        params![id, at - WEEK],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                let (from, to) = pair.unwrap_or((0, 0));
+                ensure!(me == if matches!(change, Change::Cancel { .. }) { from } else { to }, "passport stale");
+                if matches!(change, Change::Accept { .. }) {
+                    ensure!(
+                        self.passport_open(to)? && self.takes_messages(from, to)? && !self.is_suspended(from)?,
+                        "not taking messages"
+                    );
+                }
+            }
+            Change::Preference { .. } => {}
+        }
+        Ok(())
+    }
+
+    fn change_passport(&self, me: i64, change: &Change, at: u64) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        self.may_exchange(me, change, at)?;
+        let name = self.account(me)?.ok_or_else(|| anyhow::anyhow!("missing account"))?.name;
+        let seal = |design: &Design, note: &str| json!({"design":design,"note":note.trim(),"name":name}).to_string();
+        match change {
+            Change::Send { to, design, note } => {
+                self.db.execute(
+                    "DELETE FROM passport_exchanges WHERE sender=?1 AND accepted IS NULL AND
+                    ((declined IS NULL AND sent<=?2) OR declined<=?3)",
+                    params![me, at - WEEK, at - 30 * DAY],
+                )?;
+                self.db.execute(
+                    "DELETE FROM passport_exchanges WHERE sender=?1 AND recipient=?2 AND accepted IS NULL AND declined IS NULL AND sent<=?3",
+                    params![to, me, at - WEEK],
+                )?;
+                self.db.execute(
+                    "INSERT INTO passport_exchanges(sender,recipient,sent,offer) VALUES(?1,?2,?3,?4)",
+                    params![me, to, at, seal(design, note)],
+                )?;
+            }
+            Change::Accept { id, design, note } => {
+                self.db
+                    .execute("UPDATE passport_exchanges SET accepted=?1,reply=?2 WHERE id=?3", params![at, seal(design, note), id])?;
+            }
+            Change::Decline { id } => {
+                self.db.execute("UPDATE passport_exchanges SET declined=?1,offer=NULL WHERE id=?2", params![at, id])?;
+            }
+            Change::Cancel { id } => {
+                self.db
+                    .execute("UPDATE passport_exchanges SET cancelled=?1,offer=NULL WHERE id=?2", params![at, id])?;
+            }
+            Change::Preference { enabled: true } => {
+                self.db.execute("DELETE FROM passport_closed WHERE account=?1", [me])?;
+            }
+            Change::Preference { enabled: false } => {
+                self.db.execute("INSERT OR IGNORE INTO passport_closed(account) VALUES(?1)", [me])?;
+                self.db.execute(
+                    "UPDATE passport_exchanges SET cancelled=?1,offer=NULL WHERE recipient=?2 AND accepted IS NULL AND offer IS NOT NULL",
+                    params![at, me],
+                )?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/market/community/passport", get(read).post(change))
+        .route("/api/market/community/passport/incoming", get(incoming))
+}
+
+fn private(value: Value) -> Answer {
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(value)).into_response())
+}
+
+async fn read(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    let me = app.signed_in(&headers)?;
+    private(app.reading()?.passport(me, now())?)
+}
+
+async fn incoming(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    let me = app.signed_in(&headers)?;
+    let count: i64 = app
+        .reading()?
+        .db
+        .query_row(
+            "SELECT count(*) FROM passport_exchanges
+        WHERE recipient=?1 AND sent>?2 AND accepted IS NULL AND offer IS NOT NULL
+        AND sender NOT IN (SELECT account FROM suspended)",
+            params![me, now() - WEEK],
+            |r| r.get(0),
+        )
+        .map_err(anyhow::Error::from)?;
+    private(json!({"viewer":me,"count":count}))
+}
+
+async fn change(State(app): State<Arc<App>>, headers: HeaderMap, Json(change): Json<Change>) -> Answer {
+    let me = app.signed_in(&headers)?;
+    let _writer = app.writers.lock(me).await;
+    let words = change.words().map_err(refused)?;
+    if !words.is_empty() {
+        app.reading()?.may_exchange(me, &change, now()).map_err(refused)?;
+        screened(&app, "stamp", move |s| s.message(&words)).await?;
+    }
+    if app.signed_in(&headers)? != me {
+        return Err(Failure::SignIn);
+    }
+    let store = app.store();
+    let at = now();
+    store.change_passport(me, &change, at).map_err(refused)?;
+    private(store.passport(me, at)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expired_and_cancelled_offers_cannot_be_replayed() {
+        let store = Store::in_memory().unwrap();
+        let a = store.create_account_with_email("Ana", "ana@example.com").unwrap().id;
+        let b = store.create_account_with_email("Sam", "sam@example.com").unwrap().id;
+        let design = || Design {
+            picture: "Owl".into(),
+            shape: "Round".into(),
+            ink: "Plum".into(),
+            country: String::new(),
+            motto: String::new(),
+        };
+        let send = |to| Change::Send {
+            to,
+            design: design(),
+            note: String::new(),
+        };
+        let accept = |id| Change::Accept {
+            id,
+            design: design(),
+            note: String::new(),
+        };
+        let t = now();
+        store.change_passport(a, &send(b), t).unwrap();
+        let id = store.db.last_insert_rowid();
+        assert!(store.change_passport(b, &accept(id), t + WEEK).is_err());
+        assert_eq!(store.passport(b, t + WEEK).unwrap()["requests"], json!([]));
+        store.change_passport(b, &send(a), t + WEEK).unwrap();
+        let second = store.db.last_insert_rowid();
+        assert_ne!(second, id);
+        store.change_passport(b, &Change::Cancel { id: second }, t + WEEK).unwrap();
+        assert!(store.change_passport(a, &accept(second), t + WEEK).is_err());
+        assert_eq!(store.passport(a, t + WEEK).unwrap()["history"], json!([]));
+        store.set_messages_from(b, "nobody").unwrap();
+        assert!(store.change_passport(a, &send(b), t + WEEK + DAY).is_err());
+    }
+}
