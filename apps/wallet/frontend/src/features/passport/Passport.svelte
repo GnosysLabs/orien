@@ -18,7 +18,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
-  import { achievements, arrange, collections, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
+  import { achievements, arrange, collections, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
@@ -105,8 +105,18 @@
     editing = false;
     void tick().then(() => stampButton?.focus({ preventScroll: true }));
   }
+  async function openJournal() {
+    const result = await sync();
+    // Older designs are private to the device. Only report that a saved
+    // design exists, with no invented creation date or unshared artwork.
+    if (personal && result?.discoveries && result.discoveries.awards.signature === undefined) {
+      await sync({ action: 'saved_seal', existing: true });
+    }
+  }
   function applyStamp(design: Design) {
+    const existing = !!personal;
     personal = design;
+    if (journal?.discoveries?.awards.signature === undefined) void sync({ action: 'saved_seal', existing });
     goTo(0);
     back();
   }
@@ -120,8 +130,9 @@
     lifeRegister(journal?.life),
     orienverseRegister(journal?.orienverse),
     makerRegister(journal?.makers, person?.created),
+    discoveryRegister(journal?.discoveries),
   ] : []);
-  const catalogue = $derived(privateBook ? collections.filter(c => c.id === 'encounters') : collections);
+  const catalogue = $derived(privateBook ? [] : collections);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
     if (visitor) return [];
@@ -162,7 +173,7 @@
   // On a spread, the identity and index leaves have no stamps of their own.
   const active = $derived.by(() => {
     const page = book[current]!;
-    return !compact && (page.kind === 'member' || page.kind === 'index') ? book[current + 1]! : page;
+    return !compact && current + 1 < book.length && (page.kind === 'member' || page.kind === 'index') ? book[current + 1]! : page;
   });
   const encounter = $derived(active.kind === 'encounters' || active.kind === 'record' ? active.entries[selected] : undefined);
   const example = $derived(active.kind === 'partners' ? active.stamps[selected] : undefined);
@@ -170,7 +181,6 @@
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
   const achievement = $derived(registerEntry ?? (active.kind === 'design' || active.kind === 'earned' ? active.stamps[selected] : undefined));
-  const sampleDate = $derived(active.kind === 'design' && achievement && 'sampleDate' in achievement ? achievement.sampleDate : undefined);
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
   });
@@ -231,7 +241,7 @@
     touch = undefined;
   }
   onMount(() => {
-    if (!visitor || exchanging) void sync();
+    if (!visitor || exchanging) void openJournal();
     void loadProfile();
     const query = matchMedia('(max-width: 690px)');
     function resize() { compact = query.matches; }
@@ -269,7 +279,7 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : active.kind === 'partners' ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
+        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : active.kind === 'index' && privateBook ? 'Stamp index' : active.kind === 'partners' ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
       </div>
       {#if !visitor}
         <div class="actions">
@@ -316,7 +326,7 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'partners' ? 'Sample' : page.kind === 'index' && privateBook ? 'Index' : 'Preview'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
@@ -330,9 +340,9 @@
                     {/each}
                   {/if}
                   {#if sheets.length}
-                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>Encounters · {history.length}<span></span>{number(firstEncounter)}</button>
+                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>Personal exchanges · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
-                  <h3>{privateBook ? 'Coming soon' : 'Illustrated stamps'}</h3>
+                  {#if !privateBook}<h3>Illustrated stamps</h3>{/if}
                   {#each catalogue as section, i}
                     {@const pageNumber = indexPage + 1 + i}
                     <button onclick={() => goTo(pageNumber)}>{section.title}<span></span>{number(pageNumber)}</button>
@@ -417,20 +427,23 @@
         <button class="action" onclick={() => turn(1)}>Achievements · {earned.length} {earned.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
       {:else if achievement}
         <div class="detail" aria-live="polite">
-          <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
+          {#if registerEntry?.hidden}
+            <span class="mystery" aria-hidden="true">✦</span>
+          {:else}
+            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
+          {/if}
           <div class="copy">
-            <strong>{achievement.title}</strong>
+            <strong>{registerEntry?.hidden ? 'Secret stamp' : achievement.title}</strong>
             {#if registerEntry}
               <div class="date">
-                {#if registerEntry.earnedAt === undefined}How to earn
+                {#if registerEntry.hidden}Hint
+                {:else if registerEntry.earnedAt === undefined}How to earn
                 {:else if registerEntry.earnedAt === null}Earned · Original date unavailable
                 {:else}Earned <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{stampDay(registerEntry.earnedAt)}</time>
                 {/if}
               </div>
-            {:else if sampleDate}
-              <div class="date">Earned <time datetime={sampleDate}>{dateFormat.format(new Date(sampleDate)).toUpperCase()}</time> · Sample</div>
             {/if}
-            <p>{achievement.story}</p>
+            <p>{registerEntry?.hidden ? 'Look above the village observatory after nightfall.' : achievement.story}</p>
             {#if currentSeries && compact}
               <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? 'See stamps' : 'See register'}</button>
             {/if}
@@ -523,6 +536,8 @@
   .text:last-child { justify-self:end; }
   .text:hover { text-decoration:underline; }
   .detail { gap:16px; border-top:1px solid var(--stroke); padding-top:12px; }
+  .mystery { display:grid; place-items:center; width:88px; aspect-ratio:1; color:#ffe1a2; border:3px double #bb985f;
+    background:radial-gradient(circle,#474074,#161536); border-radius:50%; font:46px Georgia,serif; }
   .enlarged { width:116px; flex:none; padding:4px; background:#fcf5df; border-radius:10px; cursor:zoom-in; }
   .inspect { z-index:4; position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit; background:#07131eab; cursor:zoom-out; }
   .inspect span { display:block; width:min(70%,300px); background:#fcf5df; border-radius:12px; padding:12px; box-shadow:0 8px 24px #0004; }

@@ -142,6 +142,28 @@
   let paused = $state(matchMedia('(prefers-reduced-motion: reduce)').matches);
   let disposed = false;
 
+  let nightBusy = false;
+  let nightWinner: number | undefined;
+  let nightMessage = $state('');
+  async function claimNightSeal() {
+    const id = viewer;
+    if (!id || !community || !world?.skyTicket || nightBusy || nightWinner === id) return;
+    nightBusy = true;
+    try {
+      const result = await community.request(id, { kind: 'passport',
+        change: { action: 'night_shift', district: world.district, ticket: world.skyTicket } });
+      if (disposed || viewer !== id || result.viewer !== id) return;
+      if (result.discoveries?.awards.telescope === undefined) throw 'unavailable';
+      nightWinner = id;
+      current?.skySeal(false);
+      nightMessage = 'Night Shift earned! Look in your passport.';
+    } catch {
+      if (disposed || viewer !== id) return;
+      nightMessage = 'Couldn’t collect the seal. Try again at night.';
+      void refresh();
+    } finally { nightBusy = false; }
+  }
+
   function clear() {
     current?.destroy();
     current = undefined;
@@ -167,11 +189,17 @@
         if (!made || disposed) return;
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, made, s => selected = s, p => period = p, touch, act ? key => { if (key === 'lighthouse') adventure(); } : undefined);
+        current = scene(canvas, data, made, s => selected = s, p => period = p, touch, act ? key => {
+          if (key === 'lighthouse') adventure();
+          if (key === 'observatory' && import.meta.env.VITE_ORIEN_LIVE === 'true') void claimNightSeal();
+        } : undefined);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
       current.village(data.village);
+      if (import.meta.env.VITE_ORIEN_LIVE === 'true' && !legacy) {
+        current.skySeal(!!(viewer && act && community && data.skyTicket && nightWinner !== viewer));
+      }
       current.sync(performance.now() + offset, data.timeline);
       world = data;
       error = undefined;
@@ -448,6 +476,12 @@
           <button class="action" disabled={busy} onclick={refresh}>{t('Try again')}</button>
         {:else if !world}{t('Loading…')}
         {:else}{t('No Oriens live here yet.')}{/if}
+      </div>
+    {/if}
+    {#if nightMessage && !error && !quest}
+      <div class="hud status quest-note" role="status">
+        <Moon size={18}/><span>{nightMessage}</span>
+        <button class="icon" aria-label={t('Close')} onclick={() => nightMessage = ''}><Close size={16}/></button>
       </div>
     {/if}
     {#if quest && !adventuring && !nesting}

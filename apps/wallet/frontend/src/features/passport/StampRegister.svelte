@@ -19,8 +19,8 @@
           <path d="m5 10 5 5L19 4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
         {/if}
       </svg>
-      <span>{entry.title}</span>
-      <small>{entry.earnedAt === undefined ? entry.progress ?? 'How to earn' : entry.earnedAt === null ? 'Earned' : stampDay(entry.earnedAt)}</small>
+      <span>{entry.hidden ? 'Secret stamp' : entry.title}</span>
+      <small>{entry.hidden ? 'Hint' : entry.earnedAt === undefined ? entry.progress ?? 'How to earn' : entry.earnedAt === null ? 'Earned' : stampDay(entry.earnedAt)}</small>
     </button>
   {/each}
 </div>

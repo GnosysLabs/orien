@@ -1,6 +1,6 @@
 # Orien Passport · Stamp catalogue
 
-The Live wallet shows existing profile badges and private registers for Life on Orien, Orienverse and Makers & Network. Encounters & Discoveries is still an illustrated preview. Stamps grant no ORN, Rays or account privileges.
+The Live wallet shows existing profile badges and private registers for Life on Orien, Orienverse, Makers & Network and Encounters & Discoveries. Stamps grant no ORN, Rays or account privileges.
 
 ## The first experience
 
@@ -109,21 +109,23 @@ Fed days need not be consecutive. Use the existing pet counter. Check every resi
 
 For mining history, count only epochs with evidence of a verified ownership link at the relevant time. Count each epoch once across eligible wallets. Avoid implying that a payment timestamp is the start of a mining session. For A Year Here, use the original account date in UTC and the last day of February in a non-leap anniversary year.
 
-## 37–45 · Encounters and discoveries
+## 37–45 · Encounters & Discoveries
+
+**Available in Live.** [Market](../crates/market/src/passport/discoveries.rs) counts completed exchanges for both participants. No mini app is required. The owner’s register shows progress toward each threshold. Countries are optional labels on personal stamps.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
-| 37 First Exchange | Complete a two-way personal stamp exchange with another member. No country required. | Two envelopes crossing in flight | New |
-| 38 Across the Water | Collect country impressions representing five distinct country choices from five different people. | A compass floating in a bottle | New |
-| 39 Around the World | Collect 25 distinct country impressions from 25 different people. | A globe wrapped in a flight path | New |
-| 40 Old Friends | Exchange again with the same person at least 365 days after the first exchange. Both must accept again. | Two postmarks joined by an olive branch | New |
-| 41 Game Night | Have accepted scores in three distinct Discover games. Multiple boards in the same game count once. | Three arcade tokens fanned out | Partial |
-| 42 The Librarian | In Alexandria, save a bookmark in each of three different books. Report the milestone without sending book titles to Passport. | An owl perched on an open book | New |
-| 43 Field Notes | In Farfauna, record five different creatures in the Field Log. | A specimen sketch in an open notebook | New |
-| 44 Curtain Call | In Curiouser, complete all four acts in a single save. | A tiny door in a paper theatre | New |
-| 45 Night Shift | Find the hidden night-sky seal at a completed Orienverse observatory during village night and tap it. | A telescope pointed at an unfamiliar constellation | New |
+| 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Only the fact of saving is synced until you offer a stamp. | Wooden stamp and fresh impression | Partial |
+| 38 First Exchange | Complete a two-way personal stamp exchange with another member. | Two envelopes crossing in flight | History |
+| 39 Kind Words | Receive a personal note with a stamp in a completed exchange. | Pen and heart-sealed letter | History |
+| 40 Small Circle | Exchange stamps with five different people. | Five friends around a star | History |
+| 41 Across the Water | Receive stamps representing five different countries from five different people. | A compass floating in a bottle | History |
+| 42 Full Album | Exchange stamps with 25 different people. | Open album with a ribbon | History |
+| 43 Around the World | Receive stamps representing 25 different countries from 25 different people. | A globe wrapped in a flight path | History |
+| 44 Old Friends | Complete another exchange with the same person at least 365 days after the first. | Two postmarks joined by an olive branch | History |
+| 45 Night Shift | Find and tap the seal above a completed Orienverse observatory during village night. | Telescope and constellation | New |
 
-Keep Night Shift out of the public catalogue until discovery. Use village time so it can be found during the player’s day. App-specific stamps require an integration with the app. They remain souvenirs, never evidence of identity or competitive rank.
+Night Shift stays out of the public catalogue. The owner sees a hint until discovery. Market checks the current village day, district, observatory and night on the server.
 
 ## Two collections that keep growing
 
@@ -133,11 +135,9 @@ Each member can design a personal seal and optionally choose a country to repres
 
 1. A member requests an exchange from a profile or chat. Show both impressions before acceptance. Let each person include a brief private dedication.
 2. Acceptance creates both impressions together, with one shared exchange ID and time. Decline, cancellation and expiry after seven days create none. Respect blocks and opt-outs. Allow one pending request per pair and a 30-day pause after a decline.
-3. Keep personal seals in Encounters and the first impression for each country in the country book. Repeat encounters can carry new notes without duplicating a country. Store the choice as it was at exchange time. A later profile edit cannot rewrite the book.
-4. Keep names, links, notes and country choices private by default. Never inspect message content, IP addresses, phone locale or GPS. Sharing a country design should not reveal the person who sent it.
+3. Keep personal seals in the exchange history with their optional country. There are no standalone country stamps. Store the choice as it was at exchange time. A later profile edit cannot rewrite the book.
+4. Keep names, links, notes and country choices private by default. Never inspect message content, IP addresses, phone locale or GPS.
 5. Count one distinct person for each distinct country toward a milestone. If one account changes its country, it cannot supply extra qualifying countries. Do not pay for exchanges or rank members by invitations sent.
-
-Pilot art ideas include a Canadian loon on a lake, Mount Fuji above layered clouds for Japan, a Portuguese caravel, Moroccan zellige and an Icelandic aurora. Ask members familiar with each place to review the art. Start with a consistent named postmark for every supported country so missing artwork never blocks a person.
 
 ### Events and history
 
@@ -167,5 +167,5 @@ These are source checks, not an audit of live accounts. Before awarding any stam
 
 1. Draw 10–18 and review all nine together in Live at normal size and zoomed. Keep examples separate from earned stamps.
 2. Validate the rule evidence and privacy defaults. Implement a private award history and test repeat login, account switching, missing evidence and duplicate events.
-3. Add Orienverse stamps and pilot mutual personal exchanges. Learn whether people enjoy collecting friends’ seals before expanding the country artwork.
-4. Add creator and network milestones, app integrations, country editions and special events as their evidence becomes available.
+3. Add Orienverse stamps and pilot mutual personal exchanges. Keep country choices optional.
+4. Add creator and network milestones and special events as their evidence becomes available.

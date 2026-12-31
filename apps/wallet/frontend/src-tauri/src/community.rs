@@ -156,11 +156,18 @@ pub enum StampChange {
     Decline { id: Id },
     Cancel { id: Id },
     Preference { enabled: bool },
+    SavedSeal { existing: bool },
+    NightShift { district: u32, ticket: String },
 }
 
 #[cfg(feature = "live")]
 impl StampChange {
     fn check(&self) -> Result<()> {
+        if let Self::NightShift { ticket, .. } = self {
+            if ticket.len() != 64 || !ticket.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid");
+            }
+        }
         if let Self::Send { design, note, .. } | Self::Accept { design, note, .. } = self {
             if design.country.len() > 2 || design.picture.len() > 20
                 || design.shape.len() > 16 || design.ink.len() > 16

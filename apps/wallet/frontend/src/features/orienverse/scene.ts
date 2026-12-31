@@ -139,6 +139,16 @@ export function scene(
   let sails = 0,
     sailsAt: number | undefined;
   let village = world.village;
+  let sealEnabled = false;
+  const starX = sites.observatory.x + 35, starY = sites.observatory.y - 62;
+  function nightSealVisible() {
+    return sealEnabled && !focus?.home && period.turn % 8 >= 6 &&
+      village?.projects.items.some(item => item.kind === 'observatory' && item.finished != null);
+  }
+  function nightHit(pt: Point) {
+    return nightSealVisible() &&
+      hypot(originX + pt.x / zoom - starX, originY + pt.y / zoom - starY) < max(12, (touch ? 23 : 16) / zoom);
+  }
   let terrainTurn = period.turn;
   let shown = take(drawn);
   let { land, smokes, mills, sparkles, blooms, ducks, lights } = shown.land;
@@ -256,7 +266,7 @@ export function scene(
     // Check under the pointer again as residents walk past. Inspecting
     // another resident temporarily leaves the camera following its target.
     const hover = pointer && target(pointer);
-    if (pointer) cv.style.cursor = hover ? 'zoom-in' : focus?.home ? 'zoom-out' : beacon(pointer) ? 'pointer' : 'grab';
+    if (pointer) cv.style.cursor = nightHit(pointer) ? 'pointer' : hover ? 'zoom-in' : focus?.home ? 'zoom-out' : beacon(pointer) ? 'pointer' : 'grab';
     const selected = hover && hover.plot !== focus?.plot ? hover : focus;
     const focused = !!focus && selected === focus;
     const picked = selected && people.find((p) => p.resident.plot === selected.plot);
@@ -444,6 +454,19 @@ export function scene(
       }
     }
     nature.air(period, sky, time, originX, originY, w, h);
+    if (!photo && nightSealVisible() && inside(starX, starY)) {
+      const x = starX, y = starY;
+      disk(x, y, 14, 14, '#ffe28440');
+      disk(x, y, 10, 10, ink);
+      disk(x, y, 9, 9, '#ffcf68');
+      disk(x, y, 8, 8, '#373164');
+      for (let i = -6; i <= 6; i++) {
+        const width = [5, 3, 2, 1, 0, 0, 0][abs(i)]!;
+        box(x - width, y + i, width * 2 + 1, 1, abs(i) < 2 ? '#fff7c6' : '#ffcf68');
+      }
+      disk(x - 4, y - 4, 1, 1, cream);
+      disk(x + 4, y + 4, 1, 1, cream);
+    }
     if (!photo && followed?.indoors && focus && !focus.home) {
       // Keep their identity visible when the door closes, even at a friend's home.
       const coat = coats.get(focus.plot);
@@ -645,7 +668,8 @@ export function scene(
     if (e.type === 'pointerup' && !drag && start) {
       const pt = point(e),
         found = target(pt);
-      if (!found && beacon(pt)) onLandmark?.('lighthouse');
+      if (nightHit(pt)) onLandmark?.('observatory');
+      else if (!found && beacon(pt)) onLandmark?.('lighthouse');
       else select(found);
     }
     pinch = undefined;
@@ -707,6 +731,10 @@ export function scene(
       const { x, y } = sites[key];
       camera = { x, y: y - 22, z: 4 };
       select(null);
+    },
+    skySeal(enabled: boolean) {
+      sealEnabled = enabled;
+      dirty = true;
     },
     village(next: World['village']) {
       if (

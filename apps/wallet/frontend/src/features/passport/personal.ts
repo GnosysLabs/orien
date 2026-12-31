@@ -1,4 +1,4 @@
-// Local artwork only. A saved design never grants a stamp or initiates an exchange.
+// Local artwork only. A save can earn Signature. Sharing the design requires a separate exchange.
 export const shapes = ['Round', 'Arch', 'Postage', 'Hexagon', 'Rectangle', 'Octagon', 'Parallelogram'] as const;
 export const pictures = [
   'Lighthouse', 'Owl', 'Rabbit', 'Mountains', 'Planet', 'Sailboat', 'Poppy',

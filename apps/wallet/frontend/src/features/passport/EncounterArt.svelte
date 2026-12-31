@@ -65,65 +65,55 @@
     </g>
   {/each}
   {@render star(0,-21,.76)}
-{:else if stamp.key === 'tokens'}
-  <!-- Three struck arcade tokens, with a star on the front one. -->
-  {#each [-1,1] as side}
-    <g transform="translate({side*21} -6) rotate({side*24})">
-      <circle r="17.5" stroke-width="2.7"/>
-      <circle r="13.5" stroke-dasharray="1 4"/>
-      <path class="ink" d="M-7-8H7V-4H11V7H6V3H-6V7H-11V-4H-7ZM-6-4V0H-2V-4ZM2-4V0H6V-4Z" fill-rule="evenodd"/>
-    </g>
-  {/each}
-  <g transform="translate(0 8)">
-    <circle r="20.5" stroke-width="2.6" fill="#faf4df"/>
-    <circle r="16.5" stroke-width="1.6"/>
-    <path class="ink" d="M0-14L4-4L14-4L6 3L9 12L0 7L-9 12L-6 3L-14-4H-4Z"/>
+{:else if stamp.key === 'signature'}
+  <!-- A turned wooden stamp lifting off its fresh impression. -->
+  <ellipse cx="5" cy="21" rx="29" ry="7.5" stroke-dasharray="2 3"/>
+  <ellipse cx="5" cy="21" rx="22" ry="4.3" stroke-width="1.5"/>
+  <g transform="translate(-4 -3) rotate(-14)">
+    <path class="ink" d="M-8 4Q-4-3-10-12C-22-33 20-35 11-13Q5-4 8 4Z"/>
+    <path d="M-7-18Q-8-24 1-24M-5-13L-3-9" stroke="#faf4df" stroke-width="2.4"/>
+    <path d="M-11 1H11V5H-11ZM-19 5H19L25 10H-25ZM-25 10V15H25V10" stroke-width="2.6"/>
+    <path class="ink" d="M-22 15H22V18H-22Z"/>
   </g>
-  {@render star(0,-22,.85)}{@render star(31,19)}{@render star(-31,19)}
-{:else if stamp.key === 'owl'}
-  <!-- An owl keeps its place in an open book. -->
-  <path class="ink" d="M-19-26L-9-21Q0-25 9-21L19-26L17-14Q23 0 12 12L0 16L-12 12Q-23 0-17-14Z"/>
-  {#each [-1,1] as side}
-    <g transform="scale({side} 1)">
-      <circle class="cut" cx="8" cy="-10" r="7.6"/>
-      <circle class="ink" cx="8" cy="-10" r="4.5"/>
-      <circle class="cut" cx="6.6" cy="-12" r="1.5"/>
-      <path d="M4 2L7 4L10 2M12-1L15-3M13 3L10 8" stroke="#faf4df" stroke-width="1.7"/>
-      <path d="M0 16Q14 7 33 10V22Q17 20 0 28ZM0 28Q16 24 36 26V13" stroke-width="2.4"/>
-      <path d="M6 18Q16 14 28 14M26 18H20" stroke-width="1.5"/>
+  {@render star(20,-15,1.25)}{@render star(29,-4,.66)}{@render star(-26,-4,.85)}
+{:else if stamp.key === 'dedication'}
+  <!-- A fountain pen and a letter closed with a heart. -->
+  <g transform="rotate(-12)">
+    <path d="M-31-15H9V23H-31ZM-24-6H-3M-24 0H-9M-24 6H-15M-24 16Q-20 7-17 15T-7 13" stroke-width="2.4"/>
+    <circle cx="4" cy="20" r="11" fill="#faf4df" stroke-width="2.6"/>
+    <path class="ink" d="M-4 29L-6 37L0 34L4 37L5 31M7 31L11 37L14 32H19L13 26Z"/>
+    {@render heart(4,20,.83)}
+  </g>
+  <g transform="translate(15 -12) rotate(33)">
+    <path class="ink" d="M-6-19Q0-25 6-19V-3H-6Z"/>
+    <path d="M-7-3H7V1H-7ZM-4 1L-7 10L0 23L7 10L4 1M0 23V12" fill="#faf4df"/>
+    <circle class="ink" cy="10" r="2.3"/>
+    <path d="M-3-16V-8" stroke="#faf4df"/>
+  </g>
+  {@render star(-13,-25,.85)}{@render star(30,6,.72)}
+{:else if stamp.key === 'circle'}
+  <!-- Five friends holding hands around a star. -->
+  {#each Array(5) as _, i}
+    <g transform="rotate({i*72})">
+      <circle class="ink" cy="-30" r="5.3"/>
+      <path class="ink" d="M-7-13Q-7-23 0-23Q7-23 7-13L0-10Z"/>
+      <path d="M-13-18Q0-26 13-18" stroke-width="3.5"/>
+      <circle class="ink" cx="13" cy="-18" r="2.8"/>
+      {@render star(21,-28,.58)}
     </g>
   {/each}
-  <path class="cut" d="M-3-4L0-6L3-4L0 1Z"/>
-  <path class="ink" d="M15 15L21 14V30L18 27L15 30Z"/>
-  {@render star(27,-5,.86)}{@render star(-27,-5,.86)}{@render star(0,-30,.6)}
-{:else if stamp.key === 'moth'}
-  <!-- Umbramoth's two eyespots, as in the Farfauna Field Log. -->
-  {#each [-1,1] as side}
-    <g transform="scale({side} 1)">
-      <path d="M0-20Q15-28 36-23V19Q16 14 0 24ZM0 27Q21 20 40 24V-17" stroke-width="2.4"/>
-      <path class="ink" d="M2-6Q11-19 28-18L26-5Q24 0 11 0Q22 2 18 12Q9 15 3 3ZM0-9Q5-8 1 13H0Z"/>
-      <circle class="cut" cx="16" cy="-8.5" r="4.3"/>
-      <circle class="ink" cx="16" cy="-8.5" r="2.1"/>
-      <circle class="cut" cx="13" cy="7" r="1.7"/>
-      <path d="M1-9Q2-14 6-16M24 6H31M23 11H30M46-5V8" stroke-width="1.6"/>
-      {@render star(48,-19,.74)}{@render star(48,19,.74)}
-    </g>
-  {/each}
-  <circle class="ink" cy="-8" r="3.4"/>
-{:else if stamp.key === 'curtain'}
-  <!-- A cut-paper stage and the little door at the end of Act IV. -->
-  <path d="M-36 20V-20H36V20M-36 20H36M-39 25H39" stroke-width="2.6"/>
-  {#each [-1,1] as side}
-    <g transform="scale({side} 1)">
-      <path class="ink" d="M0-19H35V19H22Q22 8 28 1Q19-1 14-10Q6-10 0-19Z"/>
-      <path d="M24-19Q24-10 29-5M6-19Q12-14 19-14M26 3H35M31 7L29 17" stroke="#faf4df" stroke-width="1.6"/>
-      <path d="M16 16V8M20 16V12"/>
-    </g>
-  {/each}
-  <path d="M-10 19V5A10 10 0 0 1 10 5V19Z" stroke-width="2.3"/>
-  <path class="ink" d="M-7 4Q-4-1 4 1V19H-7ZM-9-22L-13-28L-5-25L0-30L5-25L13-28L9-22Z"/>
-  <circle class="cut" cy="10" r="1.6"/>
-  {@render star(-17,2,.76)}{@render star(17,2,.76)}
+  {@render star(0,0,1.18)}
+{:else if stamp.key === 'album'}
+  <!-- A clothbound album with little impressions and a ribbon. -->
+  <path d="M0-17Q-14-25-32-20V17Q-14 13 0 22Q14 13 32 17V-20Q14-25 0-17ZM0-17V22M-37-16V22Q-17 19-4 26H4Q17 19 37 22V-16" stroke-width="2.5"/>
+  <path class="ink" d="M19-20V-6L24-11L28-8V-21Z"/>
+  <g transform="translate(-16 -6) rotate(12)">
+    <rect x="-9" y="-9" width="18" height="18" stroke-dasharray="3 2"/>
+    {@render star(0,0,.95)}
+    <path d="M-8 14H7M-6 18H3" stroke-width="1.6"/>
+  </g>
+  <circle cx="16" cy="4" r="9.5" stroke-width="2.4"/>
+  {@render heart(16,4,.78)}{@render star(10,-12,.74)}{@render star(-1,-26,.7)}
 {:else if stamp.key === 'telescope'}
   <path d="M-29-15L-18-30L-5-23L7-33L14-20" stroke-width="1.6"/>
   {#each [[-29,-15],[-5,-23],[7,-33],[14,-20]] as [x,y]}

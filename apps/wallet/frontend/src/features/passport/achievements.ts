@@ -87,26 +87,25 @@ const makers = ([
     title: 'A Year Here', story: 'Return to Orien on or after the first anniversary of the day you joined.' },
 ] as const).map(stamp => ({ ...stamp, series: 'makers' as const }));
 
-// This Live-only proof includes Night Shift so the hidden design can be reviewed.
 const encounters = ([
-  { key: 'exchange', label: 'FIRST', caption: 'EXCHANGE', ink: '#a13935', shape: 'scalloped', sampleDate: '2026-11-26',
-    title: 'First Exchange', story: 'Exchange personal stamps with another member. Neither of you needs to choose a country.' },
-  { key: 'bottle', label: 'ACROSS', caption: 'THE WATER', ink: '#096263', shape: 'round', sampleDate: '2026-12-15',
+  { key: 'signature', label: 'SIGNATURE', caption: 'MY SEAL', ink: '#974622', shape: 'arch',
+    title: 'Signature', story: 'Choose My stamp, design your personal seal and save it. You can keep your country blank.' },
+  { key: 'exchange', label: 'FIRST', caption: 'EXCHANGE', ink: '#a13935', shape: 'scalloped',
+    title: 'First Exchange', story: 'Complete a stamp exchange with another member. Either of you can send the request.' },
+  { key: 'dedication', label: 'KIND WORDS', caption: 'DEDICATION', ink: '#633b78', shape: 'round',
+    title: 'Kind Words', story: 'Receive a stamp with a personal note in a completed exchange.' },
+  { key: 'circle', label: 'SMALL CIRCLE', caption: '5 PEOPLE', ink: '#356438', shape: 'oval',
+    title: 'Small Circle', story: 'Exchange stamps with five different people. Each person counts once.' },
+  { key: 'bottle', label: 'ACROSS', caption: 'THE WATER', ink: '#096263', shape: 'round',
     title: 'Across the Water', story: 'Collect stamps representing five different countries from five different people.' },
-  { key: 'globe', label: 'AROUND', caption: 'THE WORLD', ink: '#27497f', shape: 'round', sampleDate: '2027-04-03',
+  { key: 'album', label: 'FULL ALBUM', caption: '25 PEOPLE', ink: '#985127', shape: 'ticket',
+    title: 'Full Album', story: 'Exchange stamps with 25 different people. Stamps without a country count too.' },
+  { key: 'globe', label: 'AROUND', caption: 'THE WORLD', ink: '#27497f', shape: 'round',
     title: 'Around the World', story: 'Collect stamps representing 25 different countries from 25 different people.' },
-  { key: 'friends', label: 'OLD FRIENDS', caption: '365 DAYS', ink: '#85531a', shape: 'oval', sampleDate: '2027-11-26',
-    title: 'Old Friends', story: 'Exchange stamps with the same person again at least 365 days after your first exchange. Both of you must accept.' },
-  { key: 'tokens', label: 'GAME NIGHT', caption: 'DISCOVER', ink: '#683878', shape: 'ticket', sampleDate: '2027-11-29',
-    title: 'Game Night', story: 'Get a score accepted in each of three different Discover games. Multiple leaderboards in one game count once.' },
-  { key: 'owl', label: 'LIBRARIAN', caption: 'ALEXANDRIA', ink: '#a04820', shape: 'arch', sampleDate: '2027-12-01',
-    title: 'The Librarian', story: 'Save a bookmark in each of three different books in Alexandria.' },
-  { key: 'moth', label: 'FIELD NOTES', caption: 'FARFAUNA', ink: '#356438', shape: 'scalloped', sampleDate: '2027-12-09',
-    title: 'Field Notes', story: 'Record five different creatures in the Field Log in Farfauna.' },
-  { key: 'curtain', label: 'CURTAIN CALL', caption: 'CURIOUSER', ink: '#9a2449', shape: 'ticket', sampleDate: '2027-12-18',
-    title: 'Curtain Call', story: 'Complete all four acts of Curiouser in a single save.' },
-  { key: 'telescope', label: 'NIGHT SHIFT', caption: 'ORIENVERSE', ink: '#383886', shape: 'round', sampleDate: '2027-12-21',
-    title: 'Night Shift', story: 'Visit a completed Orienverse observatory at night in the village. Find and tap the hidden seal in the sky.' },
+  { key: 'friends', label: 'OLD FRIENDS', caption: '365 DAYS', ink: '#8f3652', shape: 'oval',
+    title: 'Old Friends', story: 'Complete another exchange with the same person at least 365 days after your first.' },
+  { key: 'telescope', label: 'NIGHT SHIFT', caption: 'ORIENVERSE', ink: '#383886', shape: 'round',
+    title: 'Night Shift', story: 'You found the hidden seal above a completed observatory during village night.' },
 ] as const).map(stamp => ({ ...stamp, series: 'encounters' as const }));
 
 export type EncounterStamp = typeof encounters[number];
@@ -136,7 +135,7 @@ export const collections = [
   { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
   { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
   { id: 'makers', title: 'Makers & Network', stamps: arrange(makers) },
-  { id: 'encounters', title: 'Encounters & Discoveries', stamps: arrange(encounters) },
+  { id: 'encounters', title: 'Encounters & Discoveries', stamps: arrange(encounters.filter(s => s.key !== 'telescope')) },
 ] as const;
 
 export function achievements(person: Person) {
@@ -155,8 +154,13 @@ export type MakerProgress = {
   epochs: number; days: number; quarters: number; weeks: number; goals: number;
 };
 
-export type RegisterEntry = (LifeStamp | OrienverseStamp | MakerStamp) & {
-  index: number; earnedAt: number | null | undefined; progress?: string;
+export type DiscoveryProgress = {
+  awards: Partial<Record<EncounterStamp['key'], number | null>>;
+  people: number; countries: number;
+};
+
+export type RegisterEntry = (LifeStamp | OrienverseStamp | MakerStamp | EncounterStamp) & {
+  index: number; earnedAt: number | null | undefined; progress?: string; hidden?: boolean;
 };
 
 // Missing keys are unearned. A null timestamp is a confirmed historical award.
@@ -204,6 +208,19 @@ export function makerRegister(data?: MakerProgress, joined?: number) {
   }
   return register('Makers & Network', !!data, makers.map((stamp, index) => ({
     ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
+  })));
+}
+
+export function discoveryRegister(data?: DiscoveryProgress) {
+  const progress: Partial<Record<EncounterStamp['key'], string>> = data ? {
+    circle: data.people + ' / 5 people',
+    album: data.people + ' / 25 people',
+    bottle: data.countries + ' / 5 countries',
+    globe: data.countries + ' / 25 countries',
+  } : {};
+  return register('Encounters & Discoveries', !!data, encounters.map((stamp, index) => ({
+    ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
+    hidden: stamp.key === 'telescope' && data?.awards.telescope === undefined,
   })));
 }
 

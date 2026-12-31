@@ -34,6 +34,7 @@ export type StampRequest = {
   id: number; other: number; name: string; incoming: boolean; offer: Impression; expires: number;
 };
 export type Journal = {
+  discoveries?: import('./achievements.ts').DiscoveryProgress;
   makers?: import('./achievements.ts').MakerProgress;
   orienverse?: import('./achievements.ts').OrienverseProgress;
   life?: import('./achievements.ts').LifeAwards;
@@ -43,4 +44,6 @@ export type StampChange =
   | { action: 'send'; to: number; design: Design; note: string }
   | { action: 'accept'; id: number; design: Design; note: string }
   | { action: 'cancel' | 'decline'; id: number }
+  | { action: 'saved_seal'; existing: boolean }
+  | { action: 'night_shift'; district: number; ticket: string }
   | { action: 'preference'; enabled: boolean };
