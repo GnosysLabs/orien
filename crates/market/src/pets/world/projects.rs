@@ -105,6 +105,11 @@ fn contribute(
             params![district, project, goal, now / life::TURN],
         )? == 1
     {
+        // The helper cooldown alone cannot prove which site accepted the help.
+        tx.execute(
+            "INSERT OR IGNORE INTO passport_projects(account,project,at) VALUES(?1,?2,?3)",
+            params![viewer, project, now],
+        )?;
         tx.commit()?;
     }
     // Dropping the transaction releases the daily claim if the site was full.
@@ -206,4 +211,22 @@ fn existing_village_day_claims_are_migrated_once() {
         status(&store, a, 0, at + 1).unwrap()["retryAfter"],
         COOLDOWN - 1
     );
+}
+
+#[test]
+fn builder_counts_only_distinct_accepted_project_types() {
+    let store = Store::in_memory().unwrap();
+    let a = crate::pets::tests::hatched(&store, "maya");
+    contribute(&store, a, 0, "fountain", 6, COOLDOWN).unwrap();
+    contribute(&store, a, 0, "lighthouse", 12, COOLDOWN).unwrap();
+    contribute(&store, a, 1, "fountain", 6, 2 * COOLDOWN).unwrap();
+    contribute(&store, a, 0, "playground", 8, 3 * COOLDOWN).unwrap();
+    let award = || store.db.query_row(
+        "SELECT earned FROM passport_orienverse WHERE account=?1 AND stamp='builder'",
+        [a],
+        |row| row.get::<_, i64>(0),
+    ).optional().unwrap();
+    assert_eq!(award(), None);
+    contribute(&store, a, 0, "observatory", 10, 4 * COOLDOWN).unwrap();
+    assert_eq!(award(), Some(4 * COOLDOWN));
 }

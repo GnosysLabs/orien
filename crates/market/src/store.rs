@@ -432,6 +432,7 @@ impl Store {
         store.create_badge_table()?;
         store.create_recap_table()?;
         store.create_passport_life()?;
+        store.create_passport_orienverse()?;
         store.allow_direct_conversations()?;
         store.release_pending_rays()?;
         // Names are unique whatever their case.
