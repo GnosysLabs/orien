@@ -285,11 +285,21 @@ enum Admin {
     /// group chat messages, chat and memories go; its name is free again.
     /// Payments stay on record.
     PetReset { who: String },
+    /// The 2026 recap cards: count them, look at one, or have OrienBot send
+    /// them. Asks the validators in --genesis for the year's mining.
+    Recap {
+        #[command(subcommand)]
+        ask: orien_market::recap::Ask,
+    },
 }
 
-fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
+fn admin(store: &Store, images: &Folder, db: &std::path::Path, genesis: &std::path::Path, command: Admin) -> Result<()> {
     match command {
         Admin::Checkpoints { .. } => unreachable!("done before the database is opened"),
+        Admin::Recap { ask } => {
+            let kept = db.parent().unwrap_or(std::path::Path::new(".")).join("explorer-checkpoints.bin");
+            orien_market::recap::run(store, images, &kept, &Network::open(genesis)?, ask)?;
+        }
         Admin::Reports => {
             let reports = store.open_reports()?;
             if reports.is_empty() {
@@ -450,7 +460,7 @@ async fn main() -> Result<()> {
     }
     if let Some(command) = args.admin {
         let images = Folder::open(&args.db.parent().unwrap_or(std::path::Path::new(".")).join("images"))?;
-        return admin(&Store::open(&args.db)?, &images, command);
+        return admin(&Store::open(&args.db)?, &images, &args.db, &args.genesis, command);
     }
     let address = args.address.clone().ok_or_else(|| anyhow::anyhow!("say the marketplace's own Orien address with --address"))?;
     let secure = args.origin.starts_with("https://");
