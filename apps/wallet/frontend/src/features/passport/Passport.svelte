@@ -176,7 +176,7 @@
   let failed = $state(false);
   const person = $derived(visitor ? profileMember : loaded ?? profileMember);
   const publicStamp = $derived(validDesign(person?.passportStamp ?? null) ? person?.passportStamp : undefined);
-  const earned = $derived(person ? achievements(person) : []);
+  const earned = $derived(person ? achievements(person, visitor ? published?.achievements : journal?.achievements) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
   // A direct swap needs the journal too. It determines which form to show.

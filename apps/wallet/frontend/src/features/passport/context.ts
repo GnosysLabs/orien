@@ -3,12 +3,12 @@ import { SvelteMap } from 'svelte/reactivity';
 import { getContext, setContext } from 'svelte';
 import type { StampActivity } from './activity.svelte.ts';
 
-const key = Symbol('Live passport');
+const key = Symbol('Orien passport');
 const activityKey = Symbol('Stamp activity');
 export function stampActivity() { return getContext<StampActivity | undefined>(activityKey); }
 type Open = (member?: Person, exchange?: boolean, stamp?: string) => void;
 
-// The Live desktop and phone hosts opt in. Other screens keep their existing profile actions.
+// The desktop and phone hosts opt in. Other screens keep their existing profile actions.
 export function providePassport(open: Open, activity: StampActivity) {
   setContext(key, open);
   setContext(activityKey, activity);

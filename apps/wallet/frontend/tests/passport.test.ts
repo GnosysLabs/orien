@@ -64,3 +64,26 @@ test('a full passport retains the printed order even if badges arrive shuffled',
   assert.ok(books.every(book => book.tally === '9 / 9'));
   assert.deepEqual(books.flatMap(book => book.stamps.map(s => s.key)), registers.flat());
 });
+
+test('Both books use permanent grants over live badges, including removed roles', () => {
+  const member = { id: 1, name: 'Robin', badges: ['team'], wallet_verified: true,
+    passportPages: { achievements: ['streak', 'collector'], awards: {}, received: [] } };
+  assert.deepEqual(achievements(member).map(s => s.key), ['streak', 'collector']);
+  assert.deepEqual(achievements(member, []).map(s => s.key), []);
+  assert.deepEqual(achievements(member, ['holder']).map(s => s.key), ['holder']);
+});
+
+test('All 15 wallet languages have Passport text with matching placeholders', async () => {
+  const { passportLabels } = await import('../src/features/passport/labels.ts');
+  const { readPacks } = await import('../scripts/packs.ts');
+  const packs = readPacks();
+  const slots = (text: string) => (text.match(/\{\d+\}/g) ?? []).sort();
+  assert.ok(Object.keys(packs).length >= 15);
+  for (const [code, pack] of Object.entries(packs)) {
+    for (const key of new Set(passportLabels)) {
+      const value = code === 'en' ? key : pack.labels[key];
+      assert.ok(value?.trim(), code + ' · ' + key);
+      assert.deepEqual(slots(value), slots(key), code + ' · ' + key);
+    }
+  }
+});

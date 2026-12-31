@@ -3,6 +3,7 @@ import type { Design } from './personal.ts';
 export type Impression = { name: string; design: Design; note: string };
 export type Partner = Impression & { key: string };
 export type PublicPages = {
+  achievements?: string[];
   awards: Record<string, number | null>;
   received: { stamp: Pick<Impression, 'name' | 'design'>; day: number }[];
 };
@@ -17,6 +18,7 @@ export type StampRequest = {
   id: number; other: number; name: string; incoming: boolean; offer: Impression; expires: number;
 };
 export type Journal = {
+  achievements?: string[];
   unreadStamps?: string[];
   settings?: { design: Design | null; cover: string; revision: number };
   discoveries?: import('./achievements.ts').DiscoveryProgress;

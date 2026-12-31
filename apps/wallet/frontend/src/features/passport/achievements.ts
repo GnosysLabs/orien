@@ -14,13 +14,13 @@ const designs = [
   { key: 'referrer', label: 'REFERRER', caption: 'INVITATION', ink: '#993f39',
     title: 'Referrer', story: 'Invited a member who linked a wallet and met the mining requirement.' },
   { key: 'collector', label: 'COLLECTOR', caption: 'COLLECTION', ink: '#76447e',
-    title: 'Collector', story: 'Owns an Orien Collectable.' },
+    title: 'Collector', story: 'Owned an Orien Collectable.' },
   { key: 'team', label: 'TEAM', caption: 'ORIEN', ink: '#80411f',
     title: 'Orien team', story: 'Part of the team building Orien.' },
   { key: 'validator', label: 'VALIDATOR', caption: 'NETWORK', ink: '#234978',
-    title: 'Validator', story: 'Runs a validator on the Orien network.' },
+    title: 'Validator', story: 'Ran a validator on the Orien network.' },
   { key: 'holder', label: 'HOLDER', caption: '10,000 ORN', ink: '#725413',
-    title: 'Holder', story: 'Holds at least 10,000 ORN across linked wallets.' },
+    title: 'Holder', story: 'Held at least 10,000 ORN across linked wallets.' },
 ] as const;
 
 // Display order for the private Life on Orien register.
@@ -134,9 +134,11 @@ export function arrange<T>(stamps: readonly T[]) {
   });
 }
 
-export function achievements(person: Person) {
-  const ids = new Set(person.badges);
-  if (person.wallet_verified) ids.add('verified');
+export function achievements(person: Person, granted = person.passportPages?.achievements) {
+  // Older Market profiles have only the live badge list. A current Passport
+  // response is authoritative, including an empty list after role removal.
+  const ids = new Set(granted ?? person.badges);
+  if (!granted && person.wallet_verified) ids.add('verified');
   return arrange(designs.filter(({ key }) => ids.has(key)));
 }
 

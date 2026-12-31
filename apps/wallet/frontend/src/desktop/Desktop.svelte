@@ -674,8 +674,7 @@
   let stepping = false;
   let passportView = $state.raw<{ member?: import('../services/community.ts').Person; exchange?: boolean; stamp?: string }>();
   // A visible cover must work even if Live can't fetch another module after an update.
-  const passportEnabled = import.meta.env.VITE_ORIEN_LIVE === 'true';
-  if (passportEnabled) providePassport((member, exchange, stamp) => { passportView = { member, exchange, stamp }; }, new StampActivity());
+  providePassport((member, exchange, stamp) => { passportView = { member, exchange, stamp }; }, new StampActivity());
   $effect(() => { if (!profile) passportView = undefined; });
 </script>
 
@@ -705,7 +704,7 @@
           {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
           {@render beside?.()}
-          {#if passportEnabled && controls.community && account?.you && !passportView}
+          {#if controls.community && account?.you && !passportView}
             <StampInbox viewer={account.you.id} open={() => passportView = { exchange: true }}/>
           {/if}
           {#if account}
@@ -716,12 +715,12 @@
         </div>
       {/snippet}
     </Workspace>
-    {#if passportEnabled && controls.community && account?.you}
+    {#if controls.community && account?.you}
       {#key account.you.id}
         <StampAlerts viewer={account.you.id} client={controls.community} paused={!!passportView || veiled || typing.length > 0}/>
       {/key}
     {/if}
-    {#if passportEnabled && passportView}
+    {#if passportView}
       {#key account?.you?.id}
         <svelte:boundary>
           <Passport name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} identity={account?.you} client={controls.community}

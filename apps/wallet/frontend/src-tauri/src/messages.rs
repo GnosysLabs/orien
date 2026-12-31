@@ -969,7 +969,6 @@ mod tests {
     use super::*;
 
     // Opt in explicitly. This never reads the wallet or an account session.
-    #[cfg(feature = "live")]
     #[test]
     #[ignore = "read-only deployment check against orien.network"]
     fn passport_market_requires_login() {

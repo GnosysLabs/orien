@@ -1,6 +1,6 @@
 // pnpm test:passport:audit [--deployment]
 // Everything is local unless --deployment is specified. That option includes
-// two signed-out GETs using the Live client's native HTTP implementation.
+// two signed-out GETs using the production client's native HTTP implementation.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -13,10 +13,9 @@ run('cargo', ['test', '--locked', '-p', 'orien-market', '--lib', '--test', 'comm
 ], { cwd: resolve('../../..') });
 
 const native = resolve('src-tauri');
-run('cargo', ['test', '--release', '--locked', '--features', 'live', '--lib', 'passport_', '--',
+run('cargo', ['test', '--release', '--locked', '--lib', 'passport_', '--',
   ...(deployment ? ['--include-ignored'] : []),
 ], { cwd: native, env: {
-  ...process.env, CARGO_TARGET_DIR: resolve(native, 'target'), ORIEN_LIVE_NODE: process.execPath,
-  ORIEN_TEST_ID: 'network.orien.wallet2.live', VITE_ORIEN_LIVE: 'true',
+  ...process.env, CARGO_TARGET_DIR: resolve(native, 'target'),
 } });
 run(process.execPath, ['tests/passport/run.mjs']);

@@ -136,7 +136,6 @@ impl Post {
     }
 }
 
-#[cfg(feature = "live")]
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct StampDesign {
@@ -147,7 +146,6 @@ pub struct StampDesign {
     motto: String,
 }
 
-#[cfg(feature = "live")]
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StampChange {
@@ -181,7 +179,6 @@ pub enum StampChange {
     NightShift { district: u32, ticket: String },
 }
 
-#[cfg(feature = "live")]
 impl StampChange {
     fn check(&self) -> Result<()> {
         if let Self::NightShift { ticket, .. } = self {
@@ -213,9 +210,7 @@ impl StampChange {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
-    #[cfg(feature = "live")]
     Passport { change: Option<StampChange> },
-    #[cfg(feature = "live")]
     StampInbox {},
     Board {},
     Nexus {
@@ -610,7 +605,6 @@ impl Request {
     ) -> Result<Value> {
         use Request::*;
         match self {
-            #[cfg(feature = "live")]
             Passport { .. } | StampInbox {} if viewer.is_none() => return Err("signed-out"),
             Board {} => return network.get("community/board"),
             NexusArticles {} => return network.get("articles"),
@@ -703,11 +697,8 @@ impl Request {
             List { id, which } if matches!(which.as_str(), "followers" | "following") => {
                 return network.get(&format!("community/people/{id}/{which}"));
             }
-            #[cfg(feature = "live")]
             Passport { change: None } => return network.get("community/passport"),
-            #[cfg(feature = "live")]
             StampInbox {} => return network.get("community/passport/incoming"),
-            #[cfg(feature = "live")]
             Passport { change: Some(change) } => {
                 change.check()?;
                 ("POST", "community/passport".into(), json!(change))
@@ -978,7 +969,6 @@ pub async fn community_request(
 mod tests {
     use super::*;
 
-    #[cfg(feature = "live")]
     #[test]
     fn passport_native_requests_preserve_the_wire_format() {
         let parse = |value| serde_json::from_value::<Request>(value).unwrap();
