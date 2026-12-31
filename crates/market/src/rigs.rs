@@ -706,23 +706,36 @@ async fn remove_many(State(app): State<Arc<App>>, headers: HeaderMap, Json(reque
     Ok(Json(json!({ "removed": removed })).into_response())
 }
 
-/// The account's machines as they change, the moment they do: one line of
-/// JSON an event, `{"rig": …}` or `{"removed": id}`, and a comment every 15
-/// seconds to keep the line open.
-async fn live(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+/// How long the live line is silent at most. Shorter than nginx's 30
+/// seconds, after which it hangs up (`proxy_read_timeout`).
+const QUIET: Duration = Duration::from_secs(15);
+
+/// The lines `account` gets: its own machines' changes, and a comment
+/// whenever `quiet` passed without one, however busy others' machines are.
+fn lines(account: i64, rx: broadcast::Receiver<(i64, String)>, quiet: Duration) -> impl futures_util::Stream<Item = String> {
     use tokio::sync::broadcast::error::RecvError;
-    let account = app.signed_in(&headers)?;
-    let events = futures_util::stream::unfold(LIVE.tx.subscribe(), move |mut rx| async move {
+    futures_util::stream::unfold(rx, move |mut rx| async move {
+        // From the last line sent: others' changes don't put it off.
+        let until = tokio::time::Instant::now() + quiet;
         loop {
-            let next = match tokio::time::timeout(Duration::from_secs(15), rx.recv()).await {
+            let next = match tokio::time::timeout_at(until, rx.recv()).await {
                 Ok(Ok((to, message))) if to == account => format!("data: {message}\n\n"),
                 Ok(Ok(_)) | Ok(Err(RecvError::Lagged(_))) => continue,
                 Ok(Err(RecvError::Closed)) => return None,
                 Err(_) => ": open\n\n".to_string(),
             };
-            return Some((Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(next)), rx));
+            return Some((next, rx));
         }
-    });
+    })
+}
+
+/// The account's machines as they change, the moment they do: one line of
+/// JSON an event, `{"rig": …}` or `{"removed": id}`, and a comment every 15
+/// seconds to keep the line open.
+async fn live(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+    use futures_util::StreamExt;
+    let account = app.signed_in(&headers)?;
+    let events = lines(account, LIVE.tx.subscribe(), QUIET).map(|line| Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(line)));
     Ok((
         [
             (axum::http::header::CONTENT_TYPE, "text/event-stream"),
@@ -792,6 +805,29 @@ mod tests {
         store.remove_rig(maya, &id).unwrap();
         assert!(store.rigs(maya).unwrap().is_empty());
         assert!(store.rig_report(&id, &newer, &report(1.0)).is_err(), "a removed rig can't report");
+    }
+
+    /// Others' machines report many times a second: the line of someone whose
+    /// own are quiet still gets its comment in time, or nginx hangs up.
+    #[tokio::test]
+    async fn a_quiet_live_line_is_kept_open_while_others_report() {
+        use futures_util::StreamExt;
+        let (tx, rx) = broadcast::channel(16);
+        let others = tx.clone();
+        let busy = tokio::spawn(async move {
+            loop {
+                let _ = others.send((2, "theirs".to_string()));
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        let mut mine = Box::pin(lines(1, rx, Duration::from_millis(100)));
+        for _ in 0..3 {
+            let line = tokio::time::timeout(Duration::from_secs(2), mine.next()).await.expect("a line in time");
+            assert_eq!(line.as_deref(), Some(": open\n\n"), "and nothing of theirs");
+        }
+        tx.send((1, "mine".to_string())).unwrap();
+        assert_eq!(mine.next().await.as_deref(), Some("data: mine\n\n"));
+        busy.abort();
     }
 
     #[test]
