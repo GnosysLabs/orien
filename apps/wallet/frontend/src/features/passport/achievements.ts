@@ -23,7 +23,30 @@ const designs = [
     title: 'Holder', story: 'Holds at least 10,000 ORN across linked wallets.' },
 ] as const;
 
-export type Achievement = typeof designs[number];
+// Preview only. Keep proposed awards outside the list matched against profile badges.
+const life = [
+  { key: 'words', label: 'FIRST WORDS', caption: 'COMMUNITY', ink: '#026763', shape: 'round',
+    title: 'First Words', story: 'Publish an original Community post and keep it visible for 24 hours. Replies and reposts don’t count.' },
+  { key: 'reply', label: 'THE REPLY', caption: 'DIALOGUE', ink: '#ac4129', shape: 'oval',
+    title: 'The Reply', story: 'Reply to another member’s original post and get a direct reply from the author. Both replies need to stay visible for 24 hours.' },
+  { key: 'snapshot', label: 'SNAPSHOT', caption: 'PHOTOGRAPH', ink: '#344887', shape: 'scalloped',
+    title: 'Through the Lens', story: 'Publish an original photo post in Community and keep it visible for 24 hours.' },
+  { key: 'hatch', label: 'HATCH DAY', caption: 'ORIENVERSE', ink: '#925a0c', shape: 'oval',
+    title: 'Hatch Day', story: 'Hatch your first Orien. Both active Oriens and those living at home count.' },
+  { key: 'help', label: 'HELPING HAND', caption: 'VILLAGE', ink: '#25663c', shape: 'round',
+    title: 'Helping Hand', story: 'Make a successful contribution to a village project in the Orienverse.' },
+  { key: 'arcade', label: 'ON THE BOARD', caption: 'ARCADE', ink: '#65398a', shape: 'ticket',
+    title: 'On the Board', story: 'Get a score accepted on a Discover app’s leaderboard. Any rank counts.' },
+  { key: 'spark', label: 'FIRST SPARK', caption: 'MINING', ink: '#9f4724', shape: 'hexagon',
+    title: 'First Spark', story: 'Receive a mining reward at a settled checkpoint on a verified linked wallet.' },
+  { key: 'together', label: 'ALL TOGETHER', caption: 'CREW', ink: '#1c4c76', shape: 'oval',
+    title: 'All Together', story: 'Participate in a weekly Crew goal and earn credit for completing it.' },
+  { key: 'film', label: 'TAKE ONE', caption: 'ORIENTUBE', ink: '#922740', shape: 'ticket',
+    title: 'Take One', story: 'Publish an OrienTube video that stays ready and visible to members for 24 hours.' },
+] as const;
+
+export type LifeStamp = typeof life[number];
+export type Achievement = typeof designs[number] | LifeStamp;
 
 function arrange(stamps: readonly Achievement[]) {
   const columns = stamps.length <= 4 ? 2 : 3;
@@ -40,6 +63,7 @@ function arrange(stamps: readonly Achievement[]) {
 }
 
 export const catalogue = arrange(designs);
+export const lifeOnOrien = arrange(life);
 
 export function achievements(person: Person) {
   const ids = new Set(person.badges);

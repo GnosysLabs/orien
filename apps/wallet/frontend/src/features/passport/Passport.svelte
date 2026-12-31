@@ -11,7 +11,7 @@
   import Seal from './Seal.svelte';
   import AchievementSeal from './AchievementSeal.svelte';
   import { pages } from './samples.ts';
-  import { achievements, catalogue } from './achievements.ts';
+  import { achievements, catalogue, lifeOnOrien } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import type { CommunityClient, Person } from '../../services/community.ts';
@@ -26,13 +26,14 @@
   let failed = $state(false);
   const person = $derived(member ?? loaded);
   const earned = $derived(person ? achievements(person) : []);
-  let previewAll = $state(false);
-  const stamps = $derived(previewAll ? catalogue : earned);
+  let preview = $state<'original' | 'life'>();
+  const stamps = $derived(preview === 'life' ? lifeOnOrien : preview === 'original' ? catalogue : earned);
+  const pageTitle = $derived(preview === 'life' ? 'Life on Orien' : preview === 'original' ? 'Stamp collection' : 'Achievements');
   let selected = $state(0);
   const achievement = $derived(stamps[selected]);
   let examples = $state(false);
   const hasProfile = $derived(!!member || !!viewer);
-  const samples = $derived(!previewAll && (examples || !hasProfile));
+  const samples = $derived(!preview && (examples || !hasProfile));
   let received = $state(false);
   const bindingId = $derived((received ? viewer : member?.id ?? viewer) ?? 0);
   const binding = $derived(coverFor(bindingId));
@@ -46,17 +47,18 @@
     } catch { failed = true; }
   }
   function toggleExamples() {
-    previewAll = false;
+    preview = undefined;
     examples = !examples;
     received = offer = zoom = pressed = false;
     current = selected = 0;
     chosen = japan;
   }
-  function toggleCatalogue() {
-    previewAll = !previewAll;
-    examples = received = offer = zoom = pressed = cover = false;
+  function showCollection(value: string) {
+    preview = value === 'life' || value === 'original' ? value : undefined;
+    examples = value === 'sample';
+    received = offer = zoom = pressed = cover = false;
     selected = 0;
-    current = previewAll || hasProfile ? 1 : 0;
+    current = samples ? 0 : 1;
     chosen = japan;
   }
   let cover = $state(false);
@@ -72,7 +74,7 @@
   const count = $derived(compact ? 1 : 2);
   const start = $derived(current - current % count);
   const visible = $derived(samples ? pages.slice(start, start + count)
-    : ['Membership', 'Achievements'].slice(start, start + count).map(title => ({ title, stamps: [] })));
+    : ['Membership', pageTitle].slice(start, start + count).map(title => ({ title, stamps: [] })));
   const total = $derived(samples ? pages.length : 2);
   const number = (n: number) => String(n + 1).padStart(2, '0');
   let touch: Touch | undefined;
@@ -110,7 +112,7 @@
     function resize() { compact = query.matches; }
     resize();
     function keyboard(event: KeyboardEvent) {
-      if (event.metaKey || event.altKey || event.ctrlKey || cover) return;
+      if (event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         event.stopPropagation();
@@ -131,12 +133,16 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{previewAll ? 'Art preview · All 9 designs' : samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
+        <div class="sub">{preview ? 'Art preview · All 9 designs' : samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
       </div>
-      {#if !cover && !offer && (previewAll || earned.length < catalogue.length)}
-        <button class="action catalogue" aria-pressed={previewAll} onclick={toggleCatalogue}>
-          {previewAll ? 'Exit preview' : 'Preview all 9'}
-        </button>
+      {#if !cover && !offer}
+        <select class="catalogue" aria-label="Stamp collection" value={preview ?? (samples ? 'sample' : 'profile')}
+          onchange={event => showCollection(event.currentTarget.value)}>
+          {#if hasProfile}<option value="profile">Profile stamps</option>{/if}
+          <option value="original">First 9 stamps</option>
+          <option value="life">Life on Orien</option>
+          <option value="sample">Sample pages</option>
+        </select>
       {/if}
       <button class="icon" aria-label="Close passport" onclick={close}><X size={18}/></button>
     </div>
@@ -154,7 +160,7 @@
       </div>
     {:else}
       <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
-        {#key samples ? start : -1 - start}
+        {#key (preview ?? (samples ? 'sample' : 'profile')) + start}
           <div class="spread" class:reverse>
             {#each visible as page, k}
               <section class="paper" aria-label={page.title}>
@@ -172,8 +178,8 @@
                 </svg>
                 <div class="watermark" aria-hidden="true"></div>
                 {#if samples || start + k > 0}
-                  <div class="heading">{previewAll ? 'Stamp collection' : page.title}<Mark size={18}/></div>
-                  <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples || previewAll ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
+                  <div class="heading">{page.title}<Mark size={18}/></div>
+                  <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples || preview ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
                 {/if}
                 {#if !samples && start + k === 0}
                   <IdentityPage {person} name={owner} load={client?.picture}/>
@@ -222,13 +228,15 @@
         {/if}
         {#if samples}
           <button class="text" onclick={previewOffer}>Try exchange</button>
+        {:else if preview}
+          <button class="text" onclick={() => showCollection(hasProfile ? 'profile' : 'sample')}>Exit preview</button>
         {:else}
           <button class="text" onclick={toggleExamples}>Sample pages</button>
         {/if}
       </div>
       {#if !samples}
         {#if compact && start === 0}
-          <button class="action" onclick={() => turn(1)}>{previewAll ? 'Stamp collection' : 'Achievements'} · {stamps.length} {stamps.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
+          <button class="action" onclick={() => turn(1)}>{pageTitle} · {stamps.length} {stamps.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
         {:else if achievement}
           <div class="detail" aria-live="polite">
             <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => { current = 1; zoom = !zoom; }}><AchievementSeal stamp={achievement}/></button>
@@ -266,7 +274,8 @@
   .toolbar,.tools { justify-content:space-between; gap:8px; }
   .toolbar { margin-bottom:14px; }
   .owner { min-width:0; }
-  .catalogue { margin-left:auto; flex:none; white-space:nowrap; }
+  .catalogue { margin-left:auto; flex:none; font:500 13px system-ui; background:var(--surface); color:var(--ink);
+    padding:6px 9px; border:1px solid var(--stroke); border-radius:8px; cursor:pointer; }
   .title { font:24px/1.2 Georgia,serif; letter-spacing:-.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .sub,.date { color:var(--dim); font-size:12px; margin-top:3px; }
   .date,.turns { font:12px ui-monospace,monospace; letter-spacing:.06em; }
@@ -318,6 +327,8 @@
   .swatches button { width:32px; height:32px; background:var(--tone); border:1px solid #ffffff50; border-radius:50%; }
   .swatches button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
   @media (max-width:690px) {
+    .title { font-size:19px; white-space:normal; }
+    .catalogue { font-size:12px; min-height:34px; }
     .reader { width:min(100vw - 36px,435px); padding:15px 12px 22px; }
     .turns { gap:0; font-size:11px; }
     .text { font-size:12px; padding:0; }
