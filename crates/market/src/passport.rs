@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub(crate) mod life;
+mod orienverse;
 
 const DAY: u64 = 86400;
 const WEEK: u64 = 7 * DAY;
@@ -154,7 +155,7 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
+        Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
     // Check before screening and again under the writer lock afterwards.
