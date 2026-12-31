@@ -886,6 +886,11 @@ async fn passport_exchanges_are_private_mutual_and_bound_to_the_signed_in_member
     let post = |who, data| ask(&app, "POST", path, Some(who), Some(data));
     let read = |who| ask(&app, "GET", path, Some(who), None);
     assert_eq!(ask(&app, "GET", path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    // sign_in_for_tests links a verified wallet for each new account.
+    for who in [&sam, &maya] {
+        assert_eq!(read(who).await.1["unreadStamps"], json!(["verified"]));
+        assert_eq!(post(who, json!({"action":"viewed","stamp":"verified"})).await.1["unreadStamps"], json!([]));
+    }
     let save = json!({"action":"save_design","revision":0,"existing":false,"design":design});
     assert_eq!(post(&sam, save.clone()).await.0, StatusCode::OK);
     assert!(!post(&sam, save).await.0.is_success());
