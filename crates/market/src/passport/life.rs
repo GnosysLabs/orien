@@ -16,9 +16,12 @@ impl Store {
                  earned INTEGER,
                  PRIMARY KEY(account, stamp)
              ) WITHOUT ROWID;
-             -- Best scores and latest contributions prove eligibility only.
+             -- Retain historical app awards, but stop issuing them.
+             DROP TRIGGER IF EXISTS passport_score;
              INSERT OR IGNORE INTO passport_life
-                 SELECT DISTINCT account,'arcade',NULL FROM app_scores;
+                 SELECT v.account,'voice',min(v.at) FROM poll_votes v
+                 JOIN posts p ON p.id=v.post JOIN polls l ON l.post=v.post
+                 WHERE p.removed=0 AND v.account<>p.author AND v.at<l.ends GROUP BY v.account;
              INSERT OR IGNORE INTO passport_life
                  SELECT account,'help',NULL FROM orien_helpers;
              INSERT OR IGNORE INTO passport_life
@@ -34,8 +37,10 @@ impl Store {
              CREATE TRIGGER IF NOT EXISTS passport_help AFTER INSERT ON orien_helpers BEGIN
                  INSERT INTO passport_life VALUES(NEW.account,'help',NEW.helped_at) ON CONFLICT DO NOTHING;
              END;
-             CREATE TRIGGER IF NOT EXISTS passport_score AFTER INSERT ON app_scores BEGIN
-                 INSERT INTO passport_life VALUES(NEW.account,'arcade',NEW.at) ON CONFLICT DO NOTHING;
+             CREATE TRIGGER IF NOT EXISTS passport_voice AFTER INSERT ON poll_votes
+             WHEN EXISTS (SELECT 1 FROM posts p JOIN polls l ON l.post=p.id
+                          WHERE p.id=NEW.post AND p.removed=0 AND p.author<>NEW.account AND NEW.at<l.ends) BEGIN
+                 INSERT INTO passport_life VALUES(NEW.account,'voice',NEW.at) ON CONFLICT DO NOTHING;
              END;
              CREATE TRIGGER IF NOT EXISTS passport_hatch AFTER INSERT ON pets WHEN NEW.hatched>0 BEGIN
                  INSERT INTO passport_life VALUES(NEW.owner,'hatch',NEW.hatched) ON CONFLICT DO NOTHING;
@@ -213,6 +218,10 @@ mod tests {
         .unwrap();
         db.execute("INSERT INTO orien_helpers(account,day,helped_at) VALUES(?1,1,?2)", params![a, t]).unwrap();
         db.execute("INSERT INTO app_scores VALUES('game','main',?1,0,?2)", params![a, t]).unwrap();
+        assert!(!store.life_stamps(a).unwrap().contains_key("arcade"));
+        db.execute("INSERT INTO polls VALUES(2,'[]',?1)", [t + 100]).unwrap();
+        db.execute("INSERT INTO poll_votes VALUES(2,?1,0,?2)", params![b, t]).unwrap();
+        db.execute("INSERT INTO poll_votes VALUES(2,?1,0,?2)", params![a, t]).unwrap();
         store.record_crew_stamp(a, t).unwrap();
         let mined = Mined {
             since: 1,
@@ -232,7 +241,7 @@ mod tests {
             ("reply", t + DAY + 2),
             ("film", t + DAY + 3),
             ("hatch", t),
-            ("arcade", t),
+            ("voice", t),
             ("help", t),
             ("together", t),
             ("spark", t + 2),
@@ -244,7 +253,7 @@ mod tests {
         store.create_passport_life().unwrap();
         let legacy = store.life_stamps(a).unwrap();
         assert_eq!(legacy["help"], None);
-        assert_eq!(legacy["arcade"], None);
+        assert_eq!(legacy["voice"], Some(t));
         assert_eq!(legacy["hatch"], Some(t));
     }
 }

@@ -42,12 +42,15 @@ enum Change {
     Cancel { id: i64 },
     Preference { enabled: bool },
     SavedSeal { existing: bool },
+    SaveDesign { design: Design, revision: u64, existing: bool },
+    Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
 }
 
 impl Change {
     fn words(&self) -> Result<String> {
-        let (d, note) = match self {
+        let (d, note): (&Design, &str) = match self {
+            Self::SaveDesign { design, .. } => (design, ""),
             Self::Send { design, note, .. } | Self::Accept { design, note, .. } => (design, note),
             _ => return Ok(String::new()),
         };
@@ -83,7 +86,7 @@ impl Change {
             "invalid ink"
         );
         ensure!(
-            d.country.is_empty() || (d.country.len() == 2 && d.country.bytes().all(|b| b.is_ascii_uppercase())),
+            d.country.is_empty() || (d.country.len() == 2 && discoveries::COUNTRIES.split_ascii_whitespace().any(|c| c == d.country)),
             "invalid region"
         );
         ensure!(d.motto.encode_utf16().count() <= 24 && note.encode_utf16().count() <= 100, "stamp text too long");
@@ -91,6 +94,10 @@ impl Change {
             !d.motto.contains(char::is_control) && !note.chars().any(|c| c.is_control() && c != '\n'),
             "invalid stamp text"
         );
+        // Private drafts stay on Market. Screen the actual text on send/accept.
+        if matches!(self, Self::SaveDesign { .. }) {
+            return Ok(String::new());
+        }
         Ok(format!("{}\n{}", d.motto, note).trim().to_owned())
     }
 }
@@ -100,6 +107,12 @@ impl Store {
         self.db.execute_batch(
             "CREATE TABLE IF NOT EXISTS passport_closed (
                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS passport_settings (
+                account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                design TEXT,
+                cover TEXT NOT NULL DEFAULT 'Midnight',
+                revision INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS passport_exchanges (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,6 +133,19 @@ impl Store {
             END;",
         )?;
         Ok(())
+    }
+
+    pub(crate) fn passport_cover(&self, me: i64) -> Result<Option<String>> {
+        Ok(self.db.query_row("SELECT cover FROM passport_settings WHERE account=?1", [me], |r| r.get(0)).optional()?)
+    }
+
+    fn passport_settings(&self, me: i64) -> Result<Value> {
+        let (cover, design, revision): (String, Option<String>, u64) = self.db.query_row(
+            "SELECT cover,design,revision FROM passport_settings WHERE account=?1", [me],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ).optional()?.unwrap_or_else(|| ("Midnight".into(), None, 0));
+        let design = design.as_deref().map(serde_json::from_str::<Design>).transpose()?;
+        Ok(json!({"cover":cover,"design":design,"revision":revision}))
     }
 
     fn passport_open(&self, account: i64) -> Result<bool> {
@@ -159,7 +185,7 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
+        Ok(json!({"viewer":me,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
             "makers":self.maker_stamps(me)?,"discoveries":self.discoveries(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
@@ -207,7 +233,10 @@ impl Store {
                 }
             }
             Change::NightShift { district, ref ticket } => crate::pets::world::night_seal(self, me, district, ticket, at)?,
-            Change::SavedSeal { .. } | Change::Preference { .. } => {}
+            Change::Cover { ref cover, .. } => {
+                ensure!(matches!(cover.as_str(), "Midnight" | "Bordeaux" | "Evergreen" | "Onyx"), "invalid cover");
+            }
+            Change::SaveDesign { .. } | Change::SavedSeal { .. } | Change::Preference { .. } => {}
         }
         Ok(())
     }
@@ -218,6 +247,24 @@ impl Store {
         let name = self.account(me)?.ok_or_else(|| anyhow::anyhow!("missing account"))?.name;
         let seal = |design: &Design, note: &str| json!({"design":design,"note":note.trim(),"name":name}).to_string();
         match change {
+            Change::SaveDesign { revision, .. } | Change::Cover { revision, .. } => {
+                self.db.execute("INSERT OR IGNORE INTO passport_settings(account) VALUES(?1)", [me])?;
+                let changed = self.db.execute(
+                    "UPDATE passport_settings SET revision=revision+1 WHERE account=?1 AND revision=?2",
+                    params![me, revision],
+                )?;
+                ensure!(changed == 1, "passport stale");
+                match change {
+                    Change::SaveDesign { design, existing, .. } => {
+                        self.db.execute("UPDATE passport_settings SET design=?2 WHERE account=?1", params![me, serde_json::to_string(design)?])?;
+                        self.discover(me, "signature", (!existing).then_some(at))?;
+                    }
+                    Change::Cover { cover, .. } => {
+                        self.db.execute("UPDATE passport_settings SET cover=?2 WHERE account=?1", params![me, cover])?;
+                    }
+                    _ => unreachable!(),
+                }
+            }
             Change::SavedSeal { existing } => self.discover(me, "signature", (!existing).then_some(at))?,
             Change::NightShift { .. } => self.discover(me, "telescope", Some(at))?,
             Change::Send { to, design, note } => {
