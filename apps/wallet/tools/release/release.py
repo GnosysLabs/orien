@@ -136,6 +136,15 @@ class Gate:
 
 def iphone(req, notes, gate):
     """The iPhone part, from its own GitHub run to TestFlight."""
+    try:
+        iphone_steps(req, notes, gate)
+    except Exception as error:
+        # Said at once: the release goes on with the others meanwhile.
+        print("The iPhone part failed:",error,flush=True)
+        raise
+
+
+def iphone_steps(req, notes, gate):
     artifacts.await_success(req, gate.stopped)
     artifacts.collect(req, Path(req["folder"]))
     pack_iphone(req)
@@ -143,7 +152,6 @@ def iphone(req, notes, gate):
         gate.decided.wait()
         require(gate.open, "The release stopped, so nothing went to TestFlight")
         testflight(req, notes)
-        print("TestFlight build",req["ios_build"],"is with Beta Testers",flush=True)
 
 
 def finish_iphone(folder, version_wanted):
@@ -188,6 +196,7 @@ def testflight(req, notes):
     state = apple_cli("--check","--build",number)
     (folder/"testflight-state.log").write_text(state)
     require("IN_BETA_TESTING" in state and "'Beta Testers': has this build" in state, "TestFlight pending Apple review")
+    print("TestFlight build",number,"is with Beta Testers",flush=True)
 
 
 def verify_live(req):
