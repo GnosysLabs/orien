@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Stamp from '@lucide/svelte/icons/stamp';
+  import Imprint from './Imprint.svelte';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import StampCreator from './StampCreator.svelte';
   import StampExchange from './StampExchange.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import ExchangeRecord from './ExchangeRecord.svelte';
   import { region, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import { readDesign, validDesign, type Design } from './personal.ts';
+  import { inks, readDesign, validDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
@@ -19,16 +21,18 @@
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
   import { achievements, arrange, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
-  import { bindingFor, bindings, covers } from './context.ts';
+  import { bindingFor, bindings, covers, stampActivity } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
 
-  let { name, viewer, member, client, exchange = false, viewProfile, close }: {
-    name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; viewProfile?(name: string): void; close(): void;
+  let { name, viewer, member, client, exchange = false, stamp: requested, viewProfile, close }: {
+    name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; stamp?: string; viewProfile?(name: string): void; close(): void;
   } = $props();
   onDestroy(setupRobots());
 
   // The host remounts this view on account changes. Never render my history in another member's book.
+  const activity = stampActivity();
+  let strike = $state<string>();
   let ownBook = $state(false);
   const profileMember = $derived(ownBook ? undefined : member);
   const visitor = $derived(profileMember && profileMember.id !== viewer ? profileMember.name : undefined);
@@ -56,6 +60,7 @@
         if (profileMember?.id === viewer) covers.set(viewer, bindingFor(result.settings.cover));
       }
       journal = result;
+      activity?.receive({ ...result, count: result.requests.filter(r => r.incoming).length });
       if (current >= book.length) goTo(0);
       return result;
     } catch (err) {
@@ -94,6 +99,7 @@
     }
   }
   function startExchange() {
+    strike = undefined;
     zoom = false;
     exchanging = true;
     void sync();
@@ -119,6 +125,7 @@
     if (writing || !journal?.settings) return;
     editorRevision = journal.settings.revision;
     failure = '';
+    strike = undefined;
     editing = true;
   }
   let stampButton = $state<HTMLButtonElement>();
@@ -140,7 +147,8 @@
     if (!journal?.settings || writing) return;
     const result = await sync({ action: 'save_design', design, revision: editorRevision, existing: !!personal });
     if (!result?.settings?.design) return;
-    goTo(0);
+    if (result.unreadStamps?.includes('signature')) showAward('signature');
+    else goTo(0);
     back();
   }
   function chooseCover(cover: string) {
@@ -149,10 +157,11 @@
   }
   let loaded = $state.raw<Person>();
   let failed = $state(false);
-  const person = $derived(profileMember ?? loaded);
+  const person = $derived(visitor ? profileMember : loaded ?? profileMember);
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
+  const fresh = $derived(privateBook ? activity?.forViewer(viewer) ?? [] : []);
   const registers = $derived(privateBook ? [
     lifeRegister(journal?.life),
     orienverseRegister(journal?.orienverse),
@@ -209,8 +218,8 @@
   const binding = $derived(bindingFor((!visitor && journal?.settings?.cover) || person?.passportCover));
   const number = (n: number) => String(n + 1).padStart(2, '0');
   let touch: Touch | undefined;
-  async function loadProfile() {
-    if (!viewer || !client || profileMember) return;
+  async function loadProfile(refresh = false) {
+    if (!viewer || !client || visitor || (profileMember && !refresh)) return;
     failed = false;
     try {
       const profile = await client.request(viewer, { kind: 'profile', name });
@@ -218,7 +227,36 @@
       loaded = profile.account;
     } catch { failed = true; }
   }
-  function goTo(page: number) {
+  function locationOf(key: string) {
+    for (const [page, leaf] of book.entries()) {
+      if (leaf.kind === 'earned') {
+        const index = leaf.stamps.findIndex(item => item.key === key);
+        if (index >= 0) return { page, index };
+      } else if (leaf.kind === 'collection') {
+        const entry = leaf.series.stamps.find(item => item.key === key);
+        if (entry) return { page, index: entry.index };
+      }
+    }
+  }
+  function showAward(key: string) {
+    if (!privateBook) return;
+    const spot = locationOf(key);
+    if (!spot) return;
+    goTo(spot.page, { key, ...spot });
+  }
+  async function openAward(key: string) {
+    if (!locationOf(key)) {
+      // A new stamp can arrive while the book is already open.
+      await Promise.all([sync(), loadProfile(true)]);
+    }
+    showAward(key);
+  }
+  function finishAward(key: string) {
+    if (strike !== key) return;
+    strike = undefined;
+    if (viewer && client && privateBook && !editing && !exchanging && !cover && !zoom && !document.hidden) void activity?.viewed(client, viewer, key);
+  }
+  function goTo(page: number, award?: { key: string; page: number; index: number }) {
     if (page < 0 || page >= book.length) return;
     const previous = book[current];
     const target = book[page]!;
@@ -231,6 +269,23 @@
     reverse = page < current;
     current = page;
     pressed = zoom = cover = false;
+    strike = undefined;
+    // A manual turn can reveal a new seal on either leaf of a spread.
+    // Keep the original turn direction even when selecting the right leaf.
+    if (privateBook && !award) {
+      for (const { key } of fresh) {
+        const spot = locationOf(key);
+        if (spot && spot.page >= start && spot.page < start + count) {
+          award = { key, ...spot };
+          break;
+        }
+      }
+    }
+    if (award) {
+      current = award.page;
+      selected = award.index;
+      strike = award.key;
+    }
   }
   function turn(direction: number) {
     goTo(start + count * direction);
@@ -261,8 +316,10 @@
     touch = undefined;
   }
   onMount(() => {
-    if (!visitor || exchanging) void openJournal();
-    void loadProfile();
+    const award = requested;
+    void Promise.all([!visitor || exchanging ? openJournal() : undefined, loadProfile(!!award)]).then(() => {
+      if (!visitor && !exchanging && !editing && award && journal && current === 0) showAward(award);
+    });
     const query = matchMedia('(max-width: 690px)');
     function resize() { compact = query.matches; }
     resize();
@@ -307,7 +364,13 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
+        {#if fresh.length && !cover}
+          <button class="new-stamp" disabled={writing || !!strike} onclick={() => openAward(fresh[0]!.key)}>
+            <Stamp size={13}/>{fresh.length === 1 ? 'New stamp' : fresh.length + ' new stamps'} · {fresh[0]!.title}<ChevronRight size={13}/>
+          </button>
+        {:else}
         <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : active.kind === 'index' ? 'Stamp index' : 'Profile stamps'}</div>
+        {/if}
       </div>
       {#if !visitor}
         <div class="actions">
@@ -328,7 +391,7 @@
     {/if}
     {#if cover}
       <div class="bindings">
-        <Cover name={owner} color={binding.color} open={() => cover = false}/>
+        <Cover name={owner} color={binding.color} fresh={fresh.length} open={() => fresh[0] ? openAward(fresh[0].key) : cover = false}/>
         {#if privateBook}
         <div class="swatches" aria-label="Cover colour">
           {#each bindings as b}
@@ -337,7 +400,7 @@
         </div>
         <div class="sub" role="status">{writing ? 'Saving…' : 'Cover colour appears on your profile.'}</div>
         {/if}
-        <button class="action" onclick={() => cover = false}><Book size={15}/>Open passport</button>
+        <button class="action" onclick={() => fresh[0] ? openAward(fresh[0].key) : cover = false}><Book size={15}/>Open passport</button>
       </div>
     {:else}
       <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
@@ -390,10 +453,13 @@
                     choose={index => { selected = index; zoom = false; }}/>
                 {:else}
                   {#each page.series.stamps as stamp (stamp.key)}
-                    <button class="seal" aria-label={stamp.title} aria-pressed={selected === stamp.index}
+                    {@const landing = strike === stamp.key && current === leaf}
+                    <button class="seal" class:landing aria-label={stamp.title} aria-pressed={selected === stamp.index}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                       onclick={() => { current = leaf; selected = stamp.index; zoom = false; }}>
-                      <AchievementSeal {stamp}/>
+                      {#if landing}
+                        <Imprint ink={stamp.ink} finish={() => finishAward(stamp.key)}><AchievementSeal {stamp}/></Imprint>
+                      {:else}<AchievementSeal {stamp}/>{/if}
                     </button>
                   {:else}
                     <div class="identity"><span>Your first stamp will appear here.</span></div>
@@ -404,22 +470,30 @@
                 <ExchangeRecord encounter={item} date={dateFormat.format(item.time).toUpperCase()}/>
               {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
-                  <button class="seal" class:pressed={pressed && leaf === current && i === selected}
+                  {@const landing = pressed && leaf === current && i === selected}
+                  <button class="seal" class:landing
                     aria-label={stamp.name} aria-pressed={impression?.key === stamp.key && selected === i}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                     onclick={() => { current = leaf; selected = i; pressed = zoom = false; }}>
-                    <PersonalSeal name={stamp.name} design={stamp.design}/>
+                    {#if landing}
+                      <Imprint ink={inks[stamp.design.ink]} finish={() => pressed = false}><PersonalSeal name={stamp.name} design={stamp.design}/></Imprint>
+                    {:else}<PersonalSeal name={stamp.name} design={stamp.design}/>{/if}
                   </button>
                 {/each}
               {:else}
-                {#each page.stamps as stamp, i}
-                  <button class="seal" aria-label={stamp.title} aria-pressed={stamp === achievement}
+                {#each page.stamps as stamp, i (stamp.key)}
+                  {@const landing = strike === stamp.key && current === leaf}
+                  <button class="seal" class:landing aria-label={stamp.title} aria-pressed={stamp === achievement}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                    onclick={() => { current = leaf; selected = i; zoom = false; }}><AchievementSeal {stamp}/></button>
+                    onclick={() => { current = leaf; selected = i; zoom = false; }}>
+                    {#if landing}
+                      <Imprint ink={stamp.ink} finish={() => finishAward(stamp.key)}><AchievementSeal {stamp}/></Imprint>
+                    {:else}<AchievementSeal {stamp}/>{/if}
+                  </button>
                 {:else}
                   <div class="identity">
                     <span>{failed ? 'Profile unavailable' : person ? 'No stamps yet' : 'Loading profile…'}</span>
-                    {#if failed}<button class="text" onclick={loadProfile}>Try again</button>{/if}
+                    {#if failed}<button class="text" onclick={() => loadProfile()}>Try again</button>{/if}
                   </div>
                 {/each}
               {/if}
@@ -436,7 +510,7 @@
         {/if}
       </div>
       <div class="tools">
-        <button class="text" onclick={() => { zoom = false; cover = true; }}>Cover</button>
+        <button class="text" onclick={() => { strike = undefined; zoom = false; cover = true; }}>Cover</button>
         <div class="turns">
           {#if book.length > count}<button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>{/if}
           <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
@@ -459,6 +533,10 @@
           {/if}
           <div class="copy">
             <strong>{registerEntry?.hidden ? 'Secret stamp' : achievement.title}</strong>
+            {#if privateBook && (!registerEntry || registerEntry.earnedAt !== undefined)}
+              <button class="replay" title="Replay stamp" aria-label="Replay stamp" disabled={!!strike}
+                onclick={() => achievement && showAward(achievement.key)}><RotateCcw size={14}/></button>
+            {/if}
             {#if registerEntry}
               <div class="date">
                 {#if registerEntry.hidden}Hint
@@ -507,6 +585,13 @@
   .toolbar, .tools, .turns, .detail, .swatches, .actions { display:flex; align-items:center; }
   .toolbar,.tools { justify-content:space-between; gap:8px; }
   .toolbar { margin-bottom:14px; }
+  .new-stamp { display:flex; align-items:center; gap:5px; padding:0; margin-top:3px; background:none;
+    color:var(--accent); font:600 12px/1.3 system-ui; text-align:left; }
+  .new-stamp:hover { text-decoration:underline; }
+  .replay { display:inline-grid; place-items:center; vertical-align:middle; width:28px; height:26px; background:none; color:var(--dim); }
+  .replay:hover { color:var(--ink); }
+  .paper .seal.landing { z-index:3; pointer-events:none; mix-blend-mode:normal; }
+  @media (prefers-reduced-motion:reduce) { .replay { display:none; } }
   .actions { margin-left:auto; gap:8px; }
   .owner { min-width:0; }
   .title { font:24px/1.2 Georgia,serif; letter-spacing:-.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -593,7 +678,5 @@
   }
   @media (prefers-reduced-motion:no-preference) {
     .seal { transition:transform .16s; }
-    .pressed { animation:press .58s .15s ease-out backwards; }
-    @keyframes press { 0% { opacity:0; transform:scale(2) rotate(5deg); } 42% { opacity:1; transform:scale(.9) rotate(var(--tilt)); } 62% { transform:scale(1.04) rotate(var(--tilt)); } }
   }
 </style>

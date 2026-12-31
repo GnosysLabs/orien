@@ -1,11 +1,12 @@
 <script lang="ts">
   import Mark from '../../components/Mark.svelte';
-  let { name, color, open, small = false }: {
-    name: string; color: string; open(): void; small?: boolean;
+  let { name, color, open, small = false, fresh = 0 }: {
+    name: string; color: string; open(): void; small?: boolean; fresh?: number;
   } = $props();
 </script>
 
-<button class="leather" class:small style:--leather={color} aria-label="Open {name}’s passport" onclick={open}>
+<button class="leather" class:small style:--leather={color} aria-label={"Open " + name + "’s passport" + (fresh ? ", " + fresh + (fresh === 1 ? " new stamp" : " new stamps") : "")} onclick={open}>
+  {#if fresh}<span class="ribbon" aria-hidden="true">✦<span>{fresh}</span></span>{/if}
   <span class="edition">VOLUME I</span>
   <span class="sun">
     <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
@@ -25,6 +26,9 @@
   .leather::before { content:''; position:absolute; inset:5px; border:1px dashed #c7a97593; border-radius:inherit; pointer-events:none; }
   .leather { display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; width:min(320px, 85%); aspect-ratio:.76;
     color:#f1d297; border-radius:6px 18px 18px 6px; box-shadow:inset 10px 0 14px #0004, inset 15px 0 1px -12px #ffffff38,0 8px 15px #0003; }
+  .ribbon { position:absolute; right:9%; top:-3px; width:12%; min-width:24px; padding:5px 0 12px; display:grid; gap:2px;
+    background:linear-gradient(90deg,#b58a45,#f8d996 35%,#ebc67e); color:#362814; font:700 12px/1 ui-monospace,monospace;
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 85%,0 100%); }
   .sun { display:grid; place-items:center; width:56%; }
   .sun > *,.sun > :global(span) { grid-area:1/1; }
   .sun svg { width:100%; }

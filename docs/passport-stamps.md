@@ -10,6 +10,14 @@ Keep nine impressions per full page. Let the book fill in the order things happe
 
 For **The Reply**, the hint could read “Join a conversation on someone else’s post. Come back when they reply.” The finished stamp shows two swallows facing one another. Its private detail can link back to the thread while the post remains available.
 
+## New stamps in Live
+
+Market marks existing awards as seen once when installing notifications. Dated private grants and current profile badges can then appear in the signed-in member’s inbox. Undated historical grants remain quiet. The lightweight request count also returns the unread design keys, without personal notes, exchange artwork or partners.
+
+The Live wallet checks the inbox every 30 seconds while visible and on return. A brief banner groups new awards. The notification bell lists each unseen stamp and the owner’s cover shows a gold ribbon with a count. Opening the bell or dismissing the banner leaves the awards unread.
+
+Choosing an award takes the owner to its impression and earning details. The press lands after the page turn. Reduced motion displays the ink immediately. Leaving before the impression finishes keeps it unread. Viewing an earned stamp clears that notice across devices on the next sync. Replay on an earned stamp is local and never grants a second award.
+
 ## How to read the catalogue
 
 - **History** means retained records can potentially establish the condition. Check actual coverage before rollout. Record a date only when the qualifying event itself is known.

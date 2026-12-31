@@ -17,6 +17,8 @@
   import type { WalletManager, Invitation } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import StampAlerts from '../features/passport/StampAlerts.svelte';
+  import { StampActivity } from '../features/passport/activity.svelte.ts';
   import StampInbox from '../features/passport/StampInbox.svelte';
   import { providePassport } from '../features/passport/context.ts';
   import { Account } from '../features/account/account.svelte.ts';
@@ -668,10 +670,10 @@
     };
   });
   let stepping = false;
-  let passportView = $state.raw<{ member?: import('../services/community.ts').Person; exchange?: boolean }>();
+  let passportView = $state.raw<{ member?: import('../services/community.ts').Person; exchange?: boolean; stamp?: string }>();
   const loadPassport = import.meta.env.VITE_ORIEN_LIVE === 'true'
     ? () => import('../features/passport/Passport.svelte') : undefined;
-  if (loadPassport) providePassport((member, exchange) => { passportView = { member, exchange }; });
+  if (loadPassport) providePassport((member, exchange, stamp) => { passportView = { member, exchange, stamp }; }, new StampActivity());
   $effect(() => { if (!profile) passportView = undefined; });
 </script>
 
@@ -702,7 +704,7 @@
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
           {@render beside?.()}
           {#if loadPassport && controls.community && account?.you && !passportView}
-            <StampInbox client={controls.community} viewer={account.you.id} open={() => passportView = { exchange: true }}/>
+            <StampInbox viewer={account.you.id} open={() => passportView = { exchange: true }}/>
           {/if}
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
@@ -712,6 +714,11 @@
         </div>
       {/snippet}
     </Workspace>
+    {#if loadPassport && controls.community && account?.you}
+      {#key account.you.id}
+        <StampAlerts viewer={account.you.id} client={controls.community} paused={!!passportView || veiled || typing.length > 0}/>
+      {/key}
+    {/if}
     {#if loadPassport && passportView}
       {#await loadPassport() then module}
         {#key account?.you?.id}

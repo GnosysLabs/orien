@@ -266,7 +266,7 @@ export type CommunityRequest =
 
 export type Results = {
   passport: import('../features/passport/exchange.ts').Journal;
-  stamp_inbox: { viewer: number; count: number };
+  stamp_inbox: { viewer: number; count: number; unreadStamps?: string[] };
   nexus_read: unknown;
   nexus_youtube: { id: string; name: string; videos: { id: string; title: string; date: string }[] };
   nexus: Feeds; nexus_board: { revision: number; board: NexusBoard | null };

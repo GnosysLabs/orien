@@ -157,6 +157,7 @@ pub enum StampChange {
     Cancel { id: Id },
     Preference { enabled: bool },
     SavedSeal { existing: bool },
+    Viewed { stamp: String },
     SaveDesign { design: StampDesign, revision: u64, existing: bool },
     Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
@@ -173,6 +174,7 @@ impl StampChange {
         let (design, note): (&StampDesign, &str) = match self {
             Self::Send { design, note, .. } | Self::Accept { design, note, .. } => (design, note),
             Self::SaveDesign { design, .. } => (design, ""),
+            Self::Viewed { stamp } if stamp.is_empty() || stamp.len() > 32 || !stamp.bytes().all(|b| b.is_ascii_lowercase()) => return Err("invalid"),
             Self::Cover { cover, .. } if !matches!(cover.as_str(), "Midnight" | "Bordeaux" | "Evergreen" | "Onyx") => return Err("invalid"),
             _ => return Ok(()),
         };

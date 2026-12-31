@@ -18,6 +18,7 @@
   import HousePanel from './House.svelte';
   import type { Act } from '../../services/messages.ts';
   import type { Snapshot } from './postcard.ts';
+  import { stampActivity } from '../passport/context.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
@@ -142,6 +143,7 @@
   let paused = $state(matchMedia('(prefers-reduced-motion: reduce)').matches);
   let disposed = false;
 
+  const alerts = stampActivity();
   let nightBusy = false;
   let nightWinner: number | undefined;
   let nightMessage = $state('');
@@ -156,7 +158,8 @@
       if (result.discoveries?.awards.telescope === undefined) throw 'unavailable';
       nightWinner = id;
       current?.skySeal(false);
-      nightMessage = 'Night Shift earned! Look in your passport.';
+      alerts?.receive(result);
+      nightMessage = alerts ? '' : 'Night Shift earned! Look in your passport.';
     } catch {
       if (disposed || viewer !== id) return;
       nightMessage = 'Couldn’t collect the seal. Try again at night.';

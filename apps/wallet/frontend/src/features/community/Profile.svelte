@@ -18,7 +18,7 @@
   import Picture from '../messages/Picture.svelte';
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
-  import { coverFor, covers, passport } from '../passport/context.ts';
+  import { coverFor, covers, passport, stampActivity } from '../passport/context.ts';
   import Cover from '../passport/Cover.svelte';
   import People from './People.svelte';
   import More from './More.svelte';
@@ -33,11 +33,13 @@
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const f = feed();
   const openPassport = passport();
+  const activity = stampActivity();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, settings } = display();
   /** Base units as whole ORN, rounded. */
   const whole = (units: bigint) => ((units + 500_000_000n) / 1_000_000_000n).toLocaleString(settings.language);
   const p = $derived(profile.account);
+  const pending = $derived(p.id === f.you?.id ? activity?.forViewer(p.id) : undefined);
   // A fresh profile includes the latest public cover, including edits on another device.
   $effect(() => {
     if (!openPassport || !details || p.id !== f.you?.id) return;
@@ -136,7 +138,8 @@
   {#if openPassport}
     <section class="group">
       <h3>Passport</h3>
-      <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} open={() => openPassport(p)}/>
+      <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} fresh={pending?.length}
+        open={() => openPassport(p, false, pending?.[0]?.key)}/>
       {#if f.you && p.id && p.id !== f.you.id && !profile.blocked}
         <button class="action full" onclick={() => openPassport(p, true)}>Exchange stamps</button>
       {/if}

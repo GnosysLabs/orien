@@ -116,6 +116,9 @@ type LifeStamp = typeof life[number] & { earnedAt?: number | null };
 export type IllustratedStamp = LifeStamp | OrienverseStamp | MakerStamp | EncounterStamp;
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
+const catalogue: readonly Achievement[] = [...designs, ...life, ...orienverse, ...makers, ...encounters];
+export const awardByKey = (key: string) => catalogue.find(s => s.key === key);
+
 export function arrange<T>(stamps: readonly T[]) {
   const columns = stamps.length <= 4 ? 2 : 3;
   const width = columns === 2 ? 43 : 34;

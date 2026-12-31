@@ -1,12 +1,18 @@
 import type { Person } from '../../services/community.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { getContext, setContext } from 'svelte';
+import type { StampActivity } from './activity.svelte.ts';
 
 const key = Symbol('Live passport');
-type Open = (member?: Person, exchange?: boolean) => void;
+const activityKey = Symbol('Stamp activity');
+export function stampActivity() { return getContext<StampActivity | undefined>(activityKey); }
+type Open = (member?: Person, exchange?: boolean, stamp?: string) => void;
 
 // Only the isolated Live host provides this. Shared screens elsewhere stay unchanged.
-export function providePassport(open: Open) { setContext(key, open); }
+export function providePassport(open: Open, activity: StampActivity) {
+  setContext(key, open);
+  setContext(activityKey, activity);
+}
 export function passport() { return getContext<Open | undefined>(key); }
 
 export const bindings = [

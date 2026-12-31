@@ -13,6 +13,7 @@ export type StampRequest = {
   id: number; other: number; name: string; incoming: boolean; offer: Impression; expires: number;
 };
 export type Journal = {
+  unreadStamps?: string[];
   settings?: { design: Design | null; cover: string; revision: number };
   discoveries?: import('./achievements.ts').DiscoveryProgress;
   makers?: import('./achievements.ts').MakerProgress;
@@ -26,6 +27,7 @@ export type StampChange =
   | { action: 'cancel' | 'decline'; id: number }
   | { action: 'save_design'; design: Design; revision: number; existing: boolean }
   | { action: 'cover'; cover: string; revision: number }
+  | { action: 'viewed'; stamp: string }
   | { action: 'saved_seal'; existing: boolean }
   | { action: 'night_shift'; district: number; ticket: string }
   | { action: 'preference'; enabled: boolean };
