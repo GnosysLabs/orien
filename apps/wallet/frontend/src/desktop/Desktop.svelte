@@ -667,10 +667,10 @@
     };
   });
   let stepping = false;
-  let passportView = $state<{ visitor?: string; exchange?: boolean }>();
+  let passportView = $state.raw<{ member?: import('../services/community.ts').Person; exchange?: boolean }>();
   const loadPassport = import.meta.env.VITE_ORIEN_LIVE === 'true'
     ? () => import('../features/passport/Passport.svelte') : undefined;
-  if (loadPassport) providePassport((visitor, exchange) => { passportView = { visitor, exchange }; });
+  if (loadPassport) providePassport((member, exchange) => { passportView = { member, exchange }; });
   $effect(() => { if (!profile) passportView = undefined; });
 </script>
 
@@ -710,7 +710,10 @@
     </Workspace>
     {#if loadPassport && passportView}
       {#await loadPassport() then module}
-        <module.default name={account?.you?.name || 'Visitor'} {...passportView} close={() => passportView = undefined}/>
+        {#key account?.you?.id}
+          <module.default name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} client={controls.community}
+            {...passportView} close={() => passportView = undefined}/>
+        {/key}
       {/await}
     {/if}
   {:else if firstWallet}

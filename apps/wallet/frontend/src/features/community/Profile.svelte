@@ -18,7 +18,8 @@
   import Picture from '../messages/Picture.svelte';
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
-  import { passport } from '../passport/context.ts';
+  import { coverFor, passport } from '../passport/context.ts';
+  import Cover from '../passport/Cover.svelte';
   import People from './People.svelte';
   import More from './More.svelte';
   import Videos from './Videos.svelte';
@@ -92,7 +93,7 @@
     <People person={p} counts={social}/>
     <Contacts person={p}/>
     {#if openPassport && p.id && p.id !== f.you?.id}
-      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p.name, true); }}>Exchange stamps · Preview</button>
+      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p, true); }}>Exchange stamps · Preview</button>
     {/if}
     <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
   </div>
@@ -126,7 +127,12 @@
       </button>
     </section>
   {/if}
-  {#if p.badges?.length || wallets.length || p.wallet_verified}
+  {#if openPassport}
+    <section class="group">
+      <h3>Passport</h3>
+      <Cover small name={p.name} color={coverFor(p.id).color} open={() => openPassport(p)}/>
+    </section>
+  {:else if p.badges?.length || wallets.length || p.wallet_verified}
     <section class="group">
       <h3>{t('Badges')}</h3>
       {#each p.badges ?? ['verified'] as badge}
@@ -175,7 +181,7 @@
   {#if social?.similar?.length}
     <section class="group"><h3>Similar people to follow</h3><People people={social.similar}/></section>
   {/if}
-  {#if !profile.mining && !wallets.length && !p.badges?.length && !social?.similar?.length && !social?.photos?.length && !social?.known?.count}
+  {#if !openPassport && !profile.mining && !wallets.length && !p.badges?.length && !social?.similar?.length && !social?.photos?.length && !social?.known?.count}
     <div class="empty">{t('Nothing here yet.')}</div>
   {/if}
 {/if}

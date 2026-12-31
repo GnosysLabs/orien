@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { pages } from './samples.ts';
-  let { stamp }: { stamp: typeof pages[number]['stamps'][number] } = $props();
+  let { stamp }: { stamp: {
+    label: string; date?: string; caption?: string; ink: string; square: boolean; drawing: string;
+  } } = $props();
   const id = $props.id();
 </script>
 
@@ -12,7 +13,7 @@
     <path d="M11 42H129M11 99H129"/>
     <g stroke="none" fill="currentColor" text-anchor="middle">
       <text x="70" y="36" font-size="14" letter-spacing="1.6">{stamp.label}</text>
-      <text x="70" y="115" font-size="12" letter-spacing="1">{stamp.date}</text>
+      <text x="70" y="115" font-size="12" letter-spacing="1">{stamp.caption ?? stamp.date}</text>
     </g>
   {:else}
     <circle cx="70" cy="70" r="65" stroke-width="3.3"/>
@@ -22,13 +23,13 @@
     <path id="{id}-bottom" stroke="none" d="M15 70A55 55 0 0 0 125 70"/>
     <g stroke="none" fill="currentColor" text-anchor="middle">
       <text font-size="14" letter-spacing="2.1"><textPath href="#{id}-top" startOffset="50%">{stamp.label}</textPath></text>
-      <text font-size="12" letter-spacing="1.2"><textPath href="#{id}-bottom" startOffset="50%">{stamp.date}</textPath></text>
+      <text font-size="12" letter-spacing="1.2"><textPath href="#{id}-bottom" startOffset="50%">{stamp.caption ?? stamp.date}</textPath></text>
       <path d="M19 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM121 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
     </g>
   {/if}
   <g stroke-width="2.35" stroke-linejoin="round" stroke-linecap="round"
     transform={stamp.square ? 'translate(10 16) scale(.86)' : undefined}>
-    <!-- Only static illustrations bundled in samples.ts. Never insert user content here. -->
+    <!-- Only static illustrations bundled with the app. Never insert user content here. -->
     {@html stamp.drawing}
   </g>
 </svg>
