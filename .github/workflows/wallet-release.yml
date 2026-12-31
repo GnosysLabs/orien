@@ -1,5 +1,5 @@
 name: Wallet release candidates
-run-name: Wallet ${{ inputs.version }} / iOS ${{ inputs.ios_build }} / ${{ inputs.ticket }}
+run-name: Wallet ${{ inputs.version }} / iOS ${{ inputs.ios_build }} / ${{ inputs.ticket }} / ${{ inputs.platforms }}
 on:
   workflow_dispatch:
     inputs:
@@ -32,10 +32,19 @@ on:
         description: Unique release request
         required: true
         type: string
+      platforms:
+        description: direct = computers and Android; iphone = TestFlight. A release starts one run of each, so neither waits for the other
+        type: choice
+        required: true
+        default: direct
+        options:
+          - direct
+          - iphone
 permissions:
   contents: read
 jobs:
   linux:
+    if: ${{ inputs.platforms != 'iphone' }}
     uses: ./.github/workflows/linux-wallet.yml
     with:
       version: ${{ inputs.version }}
@@ -45,16 +54,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: android
-            runner: ${{ inputs.speed == 'fast' && 'orien-linux-16core' || 'ubuntu-24.04' }}
-          - platform: windows
-            runner: ${{ inputs.speed == 'fast' && 'orien-windows-16core' || 'windows-2025' }}
-          - platform: mac
-            runner: ${{ inputs.speed == 'fast' && 'macos-26-xlarge' || contains(fromJSON('["macos-26-intel","macos-26","macos-15"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-intel' }}
-          - platform: ios
-            runner: ${{ inputs.speed == 'fast' && 'macos-26-xlarge' || contains(fromJSON('["macos-26-intel","macos-26","macos-15"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-intel' }}
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON(inputs.platforms == 'iphone' && '["ios"]' || '["android","windows","mac"]') }}
+    runs-on: >-
+      ${{ matrix.platform == 'android' && (inputs.speed == 'fast' && 'orien-linux-16core' || 'ubuntu-24.04')
+      || matrix.platform == 'windows' && (inputs.speed == 'fast' && 'orien-windows-16core' || 'windows-2025')
+      || inputs.speed == 'fast' && 'macos-26-xlarge'
+      || contains(fromJSON('["macos-26-intel","macos-26","macos-15"]'), inputs.apple_runner) && inputs.apple_runner
+      || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       PLATFORM: ${{ matrix.platform }}
@@ -75,7 +81,12 @@ jobs:
       - name: Set up build tools
         run: |
           npm install -g pnpm@10.30.3 @tauri-apps/cli@2.12.4
-          rustup update stable --no-self-update
+          # GitHub's machines lose their connection now and then.
+          for wait in 10 30 60 0; do
+            rustup update stable --no-self-update && break
+            [ "$wait" != 0 ] || exit 1
+            sleep "$wait"
+          done
           rustup default stable
           python apps/wallet/tools/release/version.py "$VERSION" "$IOS_BUILD"
           mkdir candidate
