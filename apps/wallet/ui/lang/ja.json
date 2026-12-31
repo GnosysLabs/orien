@@ -2495,6 +2495,14 @@
       "この注文は {0} ORN を全量まとめてのみ売却します{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "このウォレットで使えるのは {0} ORN で、売り注文とネットワーク手数料には足りません。"
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "このウォレットで使えるのは {0} ORN です。売りに出せるのは {1} ORN までで、残りはネットワーク手数料に使います。"
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "この注文には {0} ORN 以上を売ってください{1}"
     ],

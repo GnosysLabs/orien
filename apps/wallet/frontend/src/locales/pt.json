@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "Bloqueando seus ORN…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "Seus ORN ficam bloqueados até serem vendidos ou você cancelar. Você pode fechar a carteira.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "Seus ORN voltam em instantes, ou em até uma hora se não for possível acessar a Exchange.",
+  "You can sell up to {0} ORN. The rest covers fees.": "Você pode vender até {0} ORN. O resto cobre as taxas.",
   "You can list up to {0} ORN. The rest covers fees.": "Você pode pôr à venda até {0} ORN. O resto cobre as taxas.",
   "Locking…": "Bloqueando…",
   "Open · ORN locked": "Aberta · ORN bloqueados",

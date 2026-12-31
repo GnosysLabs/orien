@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "ORN'leriniz kilitleniyor…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "ORN'leriniz satılana veya siz iptal edene kadar kilitli kalır. Cüzdanı kapatabilirsiniz.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "ORN'leriniz birazdan geri gelir; Borsa'ya ulaşılamazsa bir saat içinde.",
+  "You can sell up to {0} ORN. The rest covers fees.": "En fazla {0} ORN satabilirsiniz. Kalanı ücretleri karşılar.",
   "You can list up to {0} ORN. The rest covers fees.": "En fazla {0} ORN satışa koyabilirsiniz. Kalanı ücretleri karşılar.",
   "Locking…": "Kilitleniyor…",
   "Open · ORN locked": "Açık · ORN kilitli",

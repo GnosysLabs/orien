@@ -522,3 +522,19 @@ fn the_seller_sends_no_claim_close_to_the_deadline() {
     let _ = seller.step(&w.sol, &w.seller);
     assert_eq!(sends(), before, "no claim this close to the deadline");
 }
+
+#[test]
+fn the_most_that_can_be_locked_leaves_its_fee() {
+    use orien_ledger::{Fees, Kind};
+    let fees = Fees::default();
+    let cost = |orn: u64| orn + fees.on(&Kind::Lock { hash: [0; 32], until: 0 }, orn);
+    for held in [2, 1_001, 1_500_000, 131_507_933_248, 5_303_374_591_000, 157_078_925_983_278] {
+        let most = orien_swap::sol::most_lockable(&fees, held);
+        assert!(most == 0 || cost(most) <= held, "{held}");
+        assert!(cost(most + 1) > held, "{held}");
+    }
+    assert_eq!(orien_swap::sol::most_lockable(&fees, 0), 0);
+    assert_eq!(orien_swap::sol::most_lockable(&fees, 1_000), 0);
+    assert_eq!(orien_swap::sol::most_lockable(&fees, u64::MAX), u64::MAX - 1_000_000_000);
+    assert_eq!(orien_swap::sol::most_lockable(&Fees::NONE, 7), 7);
+}

@@ -2495,6 +2495,14 @@
       "Эта заявка продаёт только все {0} ORN сразу{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "В этом кошельке свободно {0} ORN: этого мало для ордера на продажу и комиссий сети."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "В этом кошельке свободно {0} ORN. Выставить можно не больше {1} ORN: остальное покрывает комиссии сети."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "Продайте по этой заявке не меньше {0} ORN{1}"
     ],

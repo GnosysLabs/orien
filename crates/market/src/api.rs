@@ -1703,6 +1703,27 @@ fn short_of(spendable: &HashMap<String, u64>, wallet: &Option<String>, orn: u64)
     wallet.as_ref().and_then(|w| spendable.get(w)).is_some_and(|n| *n < orn)
 }
 
+/// Why a sale of `orn` into a buy order can't start: `wallet` doesn't hold
+/// them and the network's fee for locking them. Asked before the buyer's SOL
+/// is reserved, which stays held for hours when the ORN never come. Read
+/// afresh: what the wallet held a minute ago says nothing after a sale just
+/// before. None as well when no validator can say.
+async fn cant_cover(app: &Arc<App>, wallet: &str, orn: u64) -> Option<String> {
+    let id: orien_ledger::AccountId = wallet.parse().ok()?;
+    let payments = app.payments.clone();
+    let (held, fees) = tokio::task::spawn_blocking(move || Some((payments.spendable(&id).ok()?, payments.fees()))).await.ok()??;
+    let most = orien_swap::sol::most_lockable(&fees, held);
+    if orn <= most {
+        return None;
+    }
+    let free = crate::store::orn(held);
+    // The wallet's own words (`sales::too_much`): every wallet already has them in its languages.
+    Some(match most {
+        0 => format!("This wallet has {free} ORN free, too little for a sell order and the network's fees."),
+        most => format!("This wallet has {free} ORN free. The most it can list is {} ORN: the rest covers the network's fees.", crate::store::orn(most)),
+    })
+}
+
 /// While this file exists the exchange takes nothing new: no offers, buy
 /// orders or parts. What is already under way still finishes, and open
 /// orders can still be cancelled. Accounts listed in it, one account number
@@ -2466,10 +2487,9 @@ async fn reserve_funded_order(
         return Err(Failure::Refused("That SOL address is the buyer's own. Give your own SOL wallet address.".into()));
     }
     let seller_wallet = store::orien_address(&request.wallet).map_err(refused)?;
-    let spendable = spendable_of(&app, vec![seller_wallet.clone()], true).await;
-    let wallet = seller_wallet.clone();
-    if short_of(&spendable, &Some(seller_wallet), order.orn) {
-        return Err(Failure::Refused("Your wallet doesn't hold enough ORN for this order.".into()));
+    let wallet = seller_wallet;
+    if let Some(why) = cant_cover(&app, &wallet, order.orn).await {
+        return Err(Failure::Refused(why));
     }
     let worker = app.clone();
     let sig = tokio::task::spawn_blocking(move || crate::orders::reserve(&worker, chain.as_ref(), &order, seller, &seller_sol_pk, &wallet))
@@ -2649,9 +2669,8 @@ async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
     };
     let seller_sol = orien_swap::solana::address(request.seller_sol.trim()).map_err(|_| Failure::Refused("That is not a SOL address.".into()))?;
     let wallet = store::orien_address(&request.wallet).map_err(refused)?;
-    let spendable = spendable_of(&app, vec![wallet.clone()], true).await;
-    if short_of(&spendable, &Some(wallet), request.orn) {
-        return Err(Failure::Refused("Your wallet doesn't hold that many ORN.".into()));
+    if let Some(why) = cant_cover(&app, &wallet, request.orn).await {
+        return Err(Failure::Refused(why));
     }
     let worker = app.clone();
     let part = tokio::task::spawn_blocking(move || crate::books::reserve(&worker, chain.as_ref(), id, seller, &seller_sol, request.orn))

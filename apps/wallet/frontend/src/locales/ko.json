@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "ORN을 잠그는 중…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "ORN은 팔리거나 취소할 때까지 잠깁니다. 지갑을 닫아도 됩니다.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "ORN은 곧 돌아옵니다. 거래소에 연결할 수 없으면 한 시간 안에 돌아옵니다.",
+  "You can sell up to {0} ORN. The rest covers fees.": "최대 {0} ORN까지 판매할 수 있습니다. 나머지는 수수료로 쓰입니다.",
   "You can list up to {0} ORN. The rest covers fees.": "최대 {0} ORN까지 올릴 수 있습니다. 나머지는 수수료로 쓰입니다.",
   "Locking…": "잠그는 중…",
   "Open · ORN locked": "판매 중 · ORN 잠김",

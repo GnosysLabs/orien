@@ -47,6 +47,23 @@ pub const DELIVER_AFTER_SECONDS: i64 = 300;
 /// the finalized clock runs some seconds behind.
 pub const LAST_CLAIM_SECONDS: i64 = 180;
 
+/// The most ORN an account with `spendable` free can lock in one payment: the
+/// network's fee comes on top of what is locked.
+pub fn most_lockable(fees: &orien_ledger::Fees, spendable: u64) -> u64 {
+    let kind = orien_ledger::Kind::Lock { hash: [0; 32], until: 0 };
+    let covered = |orn: u64| orn.checked_add(fees.on(&kind, orn)).is_some_and(|all| all <= spendable);
+    // What an amount costs only rises with it, so halving finds the last one covered.
+    let (mut most, mut over) = (0, spendable);
+    if covered(over) {
+        return over;
+    }
+    while over - most > 1 {
+        let half = most + (over - most) / 2;
+        if covered(half) { most = half } else { over = half }
+    }
+    most
+}
+
 /// Whether orien-lock can pay `who`: a plain wallet, or an address that
 /// doesn't exist yet. A program or one of Solana's own addresses can never
 /// be paid, which would leave a lock that can be neither claimed nor

@@ -401,7 +401,16 @@ pub fn most(fees: &Fees, spendable: u64) -> u64 {
 
 /// Why `orn` can't be listed with `spendable` free, if it can't.
 pub fn too_much(fees: &Fees, spendable: u64, orn: u64) -> Option<String> {
-    let most = most(fees, spendable);
+    over(most(fees, spendable), spendable, orn)
+}
+
+/// Why `orn` can't be sold into a buy order with `spendable` free, if it
+/// can't: locking them costs the network's fee on top.
+pub fn cant_lock(fees: &Fees, spendable: u64, orn: u64) -> Option<String> {
+    over(money::most(fees, spendable.into()), spendable, orn)
+}
+
+fn over(most: u64, spendable: u64, orn: u64) -> Option<String> {
     if orn <= most {
         return None;
     }

@@ -2144,13 +2144,72 @@ fn old_order_beside_a_locked_one(w: &World, c: &mut Checks) -> Result<()> {
     Ok(())
 }
 
+/// 25: a seller who sells everything it has into a buy order, with nothing
+/// left for the network's fee. Refused, and none of the buyer's SOL is held;
+/// the most it can sell then goes through, down to its last ORN.
+fn case_25(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = sells_everything(w, &mut checks);
+    checks.record(w, "25 selling everything into a buy order", ran);
+}
+
+fn sells_everything(w: &World, c: &mut Checks) -> Result<()> {
+    let (big, small, buyer) = (&w.sellers[0], &w.sellers[1], &w.buyer);
+    let plain = |orn: u64| money::show(orn.into()).replace(',', "");
+    // The balance and amount of a real sale that got stuck on 2026-12-31.
+    let kept = units("131.507933248");
+    {
+        let _writer = payments::lock_profile(&small.ctx.profile.root)?;
+        let client = small.ctx.profile.client();
+        client.follow();
+        let away = small.free() - kept - units("1");
+        pay_orn(&client, small.open(), small.ctx.profile.genesis.fee, &w.sellers[4].owner, away);
+    }
+    c.is("the small seller's balance", small.free(), kept);
+    let fees = big.ctx.profile.genesis.fee;
+    let (all, most) = (big.free(), money::most(&fees, big.free().into()));
+    let small_most = money::most(&fees, kept.into());
+    c.note(format!("the big seller has {} and can sell {}, the small one {} and {}", plain(all), plain(most), plain(kept), plain(small_most)));
+    let before = snapshot(&w.all());
+    let total = most + small_most;
+    let price = lamports("9.9");
+    let order = buyer.buy_order(&plain(total), "9.9")?;
+    if !wait_open(w, std::slice::from_ref(&order)) {
+        return Err("the buy order never opened".into());
+    }
+    let (id, _, _) = bids(w).into_iter().find(|b| b.2 == buyer.owner).ok_or("the buy order is not on the book")?;
+    let on_solana = || -> Result<(u64, u64, usize)> {
+        let key = solana::address(book_offer(&buyer.ctx, id)?["order_pubkey"].as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        let held = buyer.ctx.sol.book(&exchange::book_program_id(CLUSTER)?, &key).map_err(|e| e.to_string())?.ok_or("no order on Solana")?;
+        Ok((held.orn_left, held.lamports_left, held.parts.len()))
+    };
+    c.is("the order on Solana", on_solana()?, (total, price, 0));
+    for (who, orn) in [(big, all), (small, units("131.5079")), (small, small_most + 1)] {
+        let refused = who.sell_into(id, &plain(orn), "all").err().unwrap_or_default();
+        c.is(&format!("{} ORN refused for the fee ({refused})", plain(orn)), refused.contains("the rest covers the network's fee"), true);
+        c.is("no sale is kept", who.views.lock().unwrap().iter().filter(|v| v.id.starts_with("part-")).count(), 0);
+    }
+    std::thread::sleep(Duration::from_secs(20));
+    c.is("none of the buyer's SOL is held", on_solana()?, (total, price, 0));
+    let first = (price as u128 * small_most as u128 / total as u128) as u64;
+    let sale = small.sell_into(id, &plain(small_most), "most-small")?;
+    c.is("the small one's most is sold", stages(&wait_finished(small, &[sale], SWAP_LIMIT)), "done".into());
+    let sale = big.sell_into(id, &plain(most), "most-big")?;
+    c.is("the big one's most is sold", stages(&wait_finished(big, &[sale], SWAP_LIMIT)), "done".into());
+    c.is("the order is filled", stages(&wait_finished(buyer, &[order], SWAP_LIMIT)), "done".into());
+    c.note(format!("left over: {} and {} ORN", plain(big.free()), plain(small.free())));
+    let expect = [((price - first) as i128, -(most as i128)), (first as i128, -(small_most as i128)), (0, 0), (0, 0), (0, 0), (-(price as i128), total as i128)];
+    c.balances(w, &before, &expect, &[1, 1, 0, 0, 0, 2]);
+    Ok(())
+}
+
 #[test]
 #[ignore = "needs the local networks e2e/run.sh starts"]
 fn exchange_end_to_end() {
     let wanted: Vec<usize> = var("E2E_CASES").split_whitespace().map(|c| c.parse().unwrap()).collect();
     let alice = Arc::new(Mutex::new(Wallet::open(Path::new(&var("E2E_ALICE")), None).unwrap()));
-    let cases: [fn(&mut World); 24] =
-        [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12, case_13, case_14, case_15, case_16, case_17, case_18, case_19, case_20, case_21, case_22, case_23, case_24];
+    let cases: [fn(&mut World); 25] =
+        [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12, case_13, case_14, case_15, case_16, case_17, case_18, case_19, case_20, case_21, case_22, case_23, case_24, case_25];
     log(format!("cases {wanted:?} side by side, each with its own Market, 5 sellers and a buyer"));
     let started = Instant::now();
     let runs: Vec<_> = wanted
