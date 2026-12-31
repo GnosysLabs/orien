@@ -41,7 +41,8 @@
   svg { width:6cqw; flex:none; color:var(--ink); }
   small { white-space:nowrap; color:#395663; text-transform:uppercase; }
 
-  :global(.phone) .register { inset:42px 5% 36px; grid-template-rows:1fr repeat(9,minmax(44px,1fr)); }
+  :global(.phone) .register { inset:36px 5% 28px; grid-template-rows:1fr repeat(9,minmax(44px,1fr)); }
+  :global(.phone) .tally { font-size:5.5cqw; }
   :global(.phone) button { min-height:44px; }
   :global(.phone) small { white-space:normal; text-align:right; max-width:48%; }
 </style>

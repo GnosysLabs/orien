@@ -1,6 +1,7 @@
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
   import Stamp from '@lucide/svelte/icons/stamp';
   import Imprint from './Imprint.svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -305,10 +306,22 @@
   function turn(direction: number) {
     goTo(start + count * direction);
   }
-  // Turn the outgoing and incoming sides of the same leaf around the spine.
   function flip(_node: Element, { side, enter }: { side: number; enter: boolean }) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { duration: 0 };
-    const left = compact ? enter !== reverse : side === 0;
+    // In a single-page book, slide the top sheet over a full page of paper.
+    // Capture direction once so the next tap can't reverse a turn in progress.
+    if (compact) {
+      const top = enter === reverse;
+      return {
+        duration: 240,
+        easing: cubicOut,
+        css: (t: number) => top
+          ? `z-index:2;transform:translate3d(${(t - 1) * 100}%,0,0);box-shadow:4px 0 12px #39291138`
+          : `z-index:1;transform:translate3d(${(1 - t) * 10}%,0,0)`
+      };
+    }
+    // On a two-page spread both sides of the leaf turn around the spine.
+    const left = side === 0;
     const turns = left === (enter !== reverse);
     const angle = left ? 90 : -90;
     return {
@@ -420,7 +433,9 @@
         <button class="action" onclick={() => fresh[0] ? openAward(fresh[0].key) : cover = false}><Book size={15}/>{t('Open passport')}</button>
       </div>
     {:else}
-      <div class="book" role="group" aria-label={t('Passport pages')} class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
+      <div class="book" role="group" aria-label={t('Passport pages')} class:compact
+        ontouchstart={e => touch = e.touches.length === 1 ? e.touches[0] : undefined}
+        ontouchcancel={() => touch = undefined} ontouchend={swipe}>
         <div class="spread">
           {#each visible as page, k ('sheet' in page ? page.kind + page.sheet : 'series' in page ? page.kind + page.series.title : page.title)}
             {@const leaf = start + k}
@@ -636,7 +651,7 @@
   .inside-cover { grid-area:1 / 2; position:relative; border-radius:2px 9px 9px 2px;
     background:linear-gradient(90deg,#0006,transparent 11%),var(--leather); box-shadow:inset 0 0 0 1px #c7a97570; }
   .inside-cover .watermark { inset:24%; z-index:0; background:#c7a97555; }
-  .compact .spread { grid-template-columns:minmax(0,1fr); }
+  .compact .spread { grid-template-columns:minmax(0,1fr); overflow:hidden; isolation:isolate; background:#fcf5df; }
   .compact .paper { grid-column:1; border-radius:9px; }
   .identity { position:absolute; inset:13% 8%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
   .identity span { font:12px ui-monospace,monospace; }
@@ -764,7 +779,8 @@
   :global(.phone) .tools { grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr); }
   :global(.phone) .tools .text { height:auto; max-width:100%; overflow-wrap:anywhere; }
   :global(.phone) .swatches button { width:44px; height:44px; }
-  :global(.phone) .paper:has(nav) { min-height:332px; }
-  :global(.phone) .paper:has(:global(.register)) { min-height:520px; }
+  /* Keep every page and the navigation at the same height, including the nine 44px rows. */
+  :global(.phone) .book.compact { max-width:390px; }
+  :global(.phone) .paper { min-height:488px; }
   :global(.phone) .reader nav { gap:0; }
 </style>

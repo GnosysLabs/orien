@@ -67,4 +67,10 @@
   .phone-passport :global(.toast-place.bottom) { bottom: calc(var(--safe-bottom, 0px) + 16px); }
   .phone-passport :global(.layer) { top: var(--v1-top, 0px); }
   .phone-passport :global(.frame.bare) { max-height: 100%; }
+  /* Bottom-aligned sheets would otherwise move the book when the description changes. */
+  @media (max-width: 690px) {
+    .phone-passport :global(.layer:has(.reading)) { grid-template-rows: minmax(0, 1fr); }
+    .phone-passport :global(.frame.bare:has(.reading)) { height: 100%; }
+    .phone-passport :global(.frame.bare > .body:has(.reading)) { flex: 1; }
+  }
 </style>

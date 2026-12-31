@@ -80,6 +80,36 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.locator('.register').waitFor();
     await inspect();
     await snap('register');
+    // Exercise the actual animation as well as the reduced-motion path. A
+    // register and its illustrated page used to differ by over 100px.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await inspect(); // Let the sheet entrance finish after changing motion preferences.
+    const geometry = () => page.locator('.reader .spread').evaluate(spread => {
+      const {top, bottom, width} = spread.getBoundingClientRect();
+      const tools = spread.closest('.reader').querySelector('.tools').getBoundingClientRect();
+      return [top, bottom, width, tools.top];
+    });
+    const register = await geometry();
+    for (const name of ['Next page', 'Previous page']) {
+      await click(name);
+      const covered = await page.locator('.reader .spread').evaluate(async spread => {
+        const bounds = spread.getBoundingClientRect();
+        const animations = spread.getAnimations({subtree:true});
+        if (!animations.length) return false;
+        while (animations.some(a => a.playState === 'running')) {
+          const leaves = [...spread.children].map(paper => paper.getBoundingClientRect());
+          if (leaves.some(r => Math.abs(r.top - bounds.top) > 1 || Math.abs(r.bottom - bounds.bottom) > 1)) return false;
+          if (![.02, .5, .98].every(x => leaves.some(r => r.left <= bounds.left + x*bounds.width && r.right >= bounds.left + x*bounds.width))) return false;
+          await new Promise(requestAnimationFrame);
+        }
+        return true;
+      });
+      assert.ok(covered, platform + ' turn must keep paper inside and across the binding');
+      await inspect();
+      assert.deepEqual(await geometry(), register, platform + ' navigation must stay put');
+      if (name === 'Next page') await snap('collection');
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.setViewportSize({width:320,height:640});
     await inspect();
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
