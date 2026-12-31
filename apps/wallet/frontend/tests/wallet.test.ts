@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { describe, includesAddress, displayedAmount, filters, filtersFor, isTrade, matches, shortName, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
-import { stakingGroups } from '../src/services/staking.ts';
+import { raiseOf, stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
 import { samplePayments } from '../src/preview/payments.ts';
-import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
+import { entryTitle, entryValidator, isExchange, loadPage, orn, searchTarget } from '../src/services/explorer.ts';
 import { ExplorerNames } from '../src/features/explorer/names.ts';
 import { official } from '../src/services/payments.ts';
 import { formatAmount } from '../src/services/amount.ts';
@@ -77,6 +77,18 @@ test('staking keeps held and owned validators out of the unavailable group', asy
   assert.deepEqual(stakingGroups(now, now.address, validators).unavailable, [full.account]);
 });
 
+test('a validator whose commission is about to rise stays in the main list, last, and says when', async () => {
+  const dir = await sampleStakes().validators();
+  const rising = dir.validators.find(v => v.raise)!;
+  assert.equal(rising.stakeable, false);
+  const { accounts } = stakingGroups(undefined, 'me', dir.validators);
+  assert.ok(accounts.indexOf(rising.account) > accounts.indexOf(dir.validators[1]!.account));
+  assert.deepEqual(raiseOf(null, rising, dir), { percent: '20', epoch: 956, hours: 144 });
+  assert.equal(raiseOf(null, dir.validators[0], dir), null);
+  rising.checks.find(c => c.id === 'sync' || c.id === 'reachable')!.ok = false;
+  assert.ok(stakingGroups(undefined, 'me', dir.validators).unavailable.includes(rising.account));
+});
+
 test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {
   const sample = sampleSnapshot('Sample data');
   const rows = indexActivity(sample.entries, sample.contacts);
@@ -140,6 +152,28 @@ test('a trade on the Exchange says what it was, never the one-off account behind
   // What comes back bears its sell order's number, and is a line of its own.
   const keys = indexActivity([trades[0][0], trades[3][0]]).map(r => r.key);
   assert.notEqual(keys[0], keys[1]);
+});
+
+test('every transaction in the explorer says what it was, and staking names the validator', () => {
+  const [envelope] = Object.entries(official).find(([, name]) => name === 'Orien Red Envelope')!;
+  const [me, other] = ['ab'.repeat(32), 'cd'.repeat(32)];
+  const said = ([kind, counterparty, note]: [Parameters<typeof entryTitle>[0]['kind'], string | null, ('sell' | 'sold')?]) =>
+    [entryTitle({ kind, counterparty, note }), isExchange({ kind, note }), entryValidator({ kind, counterparty }, me)];
+  assert.deepEqual(said(['mined', null]), ['Mining reward', false, null]);
+  assert.deepEqual(said(['fees', other]), ['Staking reward', false, other]);
+  assert.deepEqual(said(['fees', null]), ['Validator reward', false, me]);
+  assert.deepEqual(said(['unstaked', other]), ['Stake returned', false, other]);
+  assert.deepEqual(said(['claimed', other]), ['Bought ORN', true, null]);
+  assert.deepEqual(said(['refunded', other]), ['Returned from sell order', true, null]);
+  assert.deepEqual(said(['sent', other, 'sell']), ['Sell order', true, null]);
+  assert.deepEqual(said(['sent', other, 'sold']), ['Sold ORN', true, null]);
+  assert.deepEqual(said(['sent', other]), ['Sent', false, null]);
+  assert.deepEqual(said(['sent', envelope]), ['Red envelope sent', false, null]);
+  assert.deepEqual(said(['received', envelope]), ['From a red envelope', false, null]);
+  const line = (fields: object) => describe({ direction: 'sent', kind: null, note: null, amount: '62', fee: null, time: 1, counterparty: null, ...fields } as Parameters<typeof describe>[0]);
+  assert.deepEqual(line({}), { title: 'Sent or staked', subtitle: 'On another device' });
+  assert.deepEqual(line({ note: 'staked-elsewhere' }), { title: 'Staked', subtitle: 'On another device' });
+  assert.equal(line({ counterparty: other }).title, 'Sent');
 });
 
 test('contact address matching respects the currency’s case rules', () => {

@@ -126,11 +126,11 @@ pub struct Locked {
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -236,6 +236,25 @@ pub(crate) fn exchange(stream: &mut TcpStream, request: &Request) -> io::Result<
     borsh::from_slice(&frame)
 }
 
+/// `exchange` for several requests at once: all are sent before the first
+/// answer is read, so together they take one trip there and back.
+fn exchange_all(stream: &mut TcpStream, requests: &[Request]) -> io::Result<Vec<Response>> {
+    if let [request] = requests {
+        return Ok(vec![exchange(stream, request)?]);
+    }
+    let mut frames = Vec::new();
+    for request in requests {
+        write_frame(&mut frames, &borsh::to_vec(request)?)?;
+    }
+    stream.write_all(&frames)?;
+    let mut answer = || {
+        let frame =
+            read_frame(stream)?.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "connection closed"))?;
+        Ok(borsh::from_slice(&frame)?)
+    };
+    requests.iter().map(|_| answer()).collect()
+}
+
 /// Sends one request to one validator over a fresh connection.
 pub fn rpc(address: &str, request: &Request, timeout: Duration) -> io::Result<Response> {
     exchange(&mut connect(address, timeout)?, request)
@@ -326,9 +345,15 @@ pub(crate) fn ask_afresh(
     timeout: Duration,
     again: u32,
 ) -> io::Result<(Response, TcpStream)> {
+    let (mut answers, stream) = ask_all_afresh(address, std::slice::from_ref(request), timeout, again)?;
+    Ok((answers.pop().expect("one answer for one request"), stream))
+}
+
+/// `ask_afresh` for several requests at once.
+fn ask_all_afresh(address: &str, requests: &[Request], timeout: Duration, again: u32) -> io::Result<(Vec<Response>, TcpStream)> {
     let mut attempt = 0u32;
     loop {
-        let result = connect(address, timeout).and_then(|mut stream| Ok((exchange(&mut stream, request)?, stream)));
+        let result = connect(address, timeout).and_then(|mut stream| Ok((exchange_all(&mut stream, requests)?, stream)));
         match result {
             Err(error) if attempt < again && was_dropped(&error) => {
                 attempt += 1;
@@ -342,8 +367,132 @@ pub(crate) fn ask_afresh(
     }
 }
 
+/// The longest a validator's answer is waited for.
+const TIME_LIMIT: Duration = Duration::from_secs(5);
+
 /// Idle connections kept per validator.
 const MAX_IDLE: usize = 8;
+
+/// Open connections to each validator, by address, with when each was last
+/// used.
+type Idle = Mutex<HashMap<String, Vec<(Instant, TcpStream)>>>;
+
+/// The connections all brisk clients (`Client::brisk`) of this process share.
+/// An app makes a new client for every look at the network, and opening
+/// seventeen connections for each took a trip there and back of its own.
+static SHARED: std::sync::OnceLock<Arc<Idle>> = std::sync::OnceLock::new();
+/// How long one of those is good for: validators close a connection nothing
+/// was asked on for 30 seconds.
+const GOOD_FOR: Duration = Duration::from_secs(25);
+/// How long an answer on one is waited for before the question is asked again
+/// on a new connection: a phone that changed networks leaves dead ones behind
+/// that don't say so.
+const REUSED_WAIT: Duration = Duration::from_secs(2);
+
+/// What a client asks through, with what it shares with the questions it
+/// leaves running (`Client::ask_until`).
+#[derive(Clone)]
+struct Wire {
+    /// Reused across requests. Opening one per request does not scale: closed
+    /// sockets linger in the operating system and a busy client runs out of
+    /// local ports.
+    idle: Arc<Idle>,
+    timeout: Duration,
+    brisk: bool,
+}
+
+impl Wire {
+    fn all(&self) -> std::sync::MutexGuard<'_, HashMap<String, Vec<(Instant, TcpStream)>>> {
+        self.idle.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn reuse(&self, address: &str) -> Option<TcpStream> {
+        let mut all = self.all();
+        let kept = all.get_mut(address)?;
+        if self.brisk {
+            kept.retain(|(used, _)| used.elapsed() < GOOD_FOR);
+        }
+        let (_, stream) = kept.pop()?;
+        if self.brisk {
+            stream.set_read_timeout(Some(REUSED_WAIT.min(self.timeout))).ok()?;
+        }
+        Some(stream)
+    }
+
+    fn keep(&self, address: &str, stream: TcpStream) {
+        let mut all = self.all();
+        let idle = all.entry(address.to_string()).or_default();
+        if idle.len() < MAX_IDLE {
+            idle.push((Instant::now(), stream));
+        }
+    }
+
+    /// Asks the validator at `address`, over an open connection if there is
+    /// one. Every request is safe to repeat (see `Client::call`).
+    fn ask(&self, address: &str, requests: &[Request]) -> io::Result<Vec<Response>> {
+        if let Some(mut stream) = self.reuse(address)
+            && let Ok(answers) = exchange_all(&mut stream, requests)
+        {
+            self.keep(address, stream);
+            return Ok(answers);
+        }
+        // One that hung up on every try lately: not asked for a while, then
+        // tried once without the retries.
+        let known = hung_up().get(address).copied();
+        if known.is_some_and(|at| at.elapsed() < SKIP_FOR) {
+            return Err(io::Error::new(io::ErrorKind::ConnectionReset, "this validator has been hanging up"));
+        }
+        let result = ask_all_afresh(address, requests, self.timeout, if known.is_some() { 0 } else { 5 });
+        heard(address, &result);
+        match &result {
+            Ok(_) if known.is_some() => {
+                hung_up().remove(address);
+            }
+            Err(error) if was_dropped(error) => {
+                hung_up().insert(address.to_string(), std::time::Instant::now());
+            }
+            _ => {}
+        }
+        let (answers, stream) = result?;
+        self.keep(address, stream);
+        Ok(answers)
+    }
+}
+
+/// What a validator last said about an account, by account and address: the
+/// payment number it was at, whether it had voted for a payment under that
+/// number, and when. Shared by the brisk clients of this process.
+type Views = HashMap<(AccountId, String), (u64, bool, Instant)>;
+static VIEWS: std::sync::OnceLock<Mutex<Views>> = std::sync::OnceLock::new();
+/// How long that is good for.
+const LATELY: Duration = Duration::from_secs(60);
+
+fn views_heard() -> std::sync::MutexGuard<'static, Views> {
+    VIEWS.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Notes what the validator at `address` says about the accounts asked about.
+fn note_views(address: &str, requests: &[Request], answers: &[Response]) {
+    for (request, answer) in requests.iter().zip(answers) {
+        let (Request::Account(id), Response::Account(view)) = (request, answer) else { continue };
+        let (seq, voted) = view.as_ref().map_or((0, false), |view| (view.seq, view.lock.is_some()));
+        let mut views = views_heard();
+        if views.len() > 5_000 {
+            views.retain(|_, (_, _, at)| at.elapsed() < LATELY);
+        }
+        views.insert((*id, address.to_string()), (seq, voted, Instant::now()));
+    }
+}
+
+/// How long to go on waiting for answers, as `Client::ask_until` is told
+/// after each one.
+#[derive(Clone, Copy, PartialEq)]
+enum Wait {
+    /// For everyone, up to the time limit.
+    All,
+    /// What is needed is there: until this moment for more.
+    Until(Instant),
+}
 
 /// Validators that hung up on every try, and when they last did, shared by
 /// all clients in this process. One that keeps hanging up isn't busy (the
@@ -356,6 +505,54 @@ const SKIP_FOR: Duration = Duration::from_secs(20);
 
 fn hung_up() -> std::sync::MutexGuard<'static, HashMap<String, std::time::Instant>> {
     HUNG_UP.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Validators that let a question run into its whole time limit, and how many
+/// questions are out to each, shared by all clients in this process. One that
+/// takes the call and never answers cost the full limit at every one of the
+/// seven or eight steps of a payment. So once it has, it is still asked, but
+/// not waited for while the others hold a quorum (`ask_all`), until the moment
+/// it answers one.
+static SILENT: std::sync::OnceLock<Mutex<HashMap<String, usize>>> = std::sync::OnceLock::new();
+/// The most questions out to a silent validator at once.
+const MAX_UNANSWERED: usize = 8;
+
+fn silent() -> std::sync::MutexGuard<'static, HashMap<String, usize>> {
+    SILENT.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Notes how a question to `address` ended.
+fn heard<T>(address: &str, result: &io::Result<T>) {
+    match result {
+        Ok(_) => {
+            silent().remove(address);
+        }
+        // Which of the two a time limit gives depends on the system.
+        Err(error) if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => {
+            silent().entry(address.to_string()).or_default();
+        }
+        _ => {}
+    }
+}
+
+/// Asks a silent validator without holding anyone up: whatever it answers
+/// goes to `answers`, if they are still looked at, and it counts as silent no
+/// longer. False, with nothing asked, when enough questions are out to it.
+fn ask_aside(address: String, request: Request, timeout: Duration, index: usize, answers: mpsc::Sender<(usize, io::Result<Response>)>) -> bool {
+    match silent().get_mut(&address) {
+        Some(out) if *out >= MAX_UNANSWERED => return false,
+        Some(out) => *out += 1,
+        None => {}
+    }
+    thread::spawn(move || {
+        let answer = ask_afresh(&address, &request, timeout, 0).map(|(response, _)| response);
+        if let Some(out) = silent().get_mut(&address) {
+            *out = out.saturating_sub(1);
+        }
+        heard(&address, &answer);
+        let _ = answers.send((index, answer));
+    });
+    true
 }
 
 /// How far a client has followed the network: the current epoch, and what
@@ -469,11 +666,7 @@ pub struct Client {
     /// client follows the checkpoints, which name each validator's address.
     endpoints: RwLock<Vec<String>>,
     timeout: Duration,
-    /// Open connections to each validator, by address, reused across
-    /// requests. Opening one per request does not scale: closed sockets
-    /// linger in the operating system and a busy client runs out of local
-    /// ports.
-    idle: Mutex<HashMap<String, Vec<TcpStream>>>,
+    wire: Wire,
 }
 
 /// The addresses of the validators serving the head's epoch.
@@ -627,9 +820,23 @@ impl Client {
             checkpoint_file: None,
             changing: AtomicBool::new(false),
             endpoints: RwLock::new(endpoints),
-            timeout: Duration::from_secs(5),
-            idle: Mutex::new(HashMap::new()),
+            timeout: TIME_LIMIT,
+            wire: Wire { idle: Default::default(), timeout: TIME_LIMIT, brisk: false },
         }
+    }
+
+    /// For apps people wait in front of: a client that goes on as soon as
+    /// validators holding more than two thirds of the stake have answered,
+    /// wherever that settles the question, instead of waiting for the slowest
+    /// of them all. That is what a payment needs, no more and no less. The
+    /// questions still out finish in the background, so every validator still
+    /// gets the payment; in a program that ends right after, they would not.
+    ///
+    /// These clients share their open connections.
+    pub fn brisk(mut self) -> Client {
+        self.wire.brisk = true;
+        self.wire.idle = SHARED.get_or_init(Default::default).clone();
+        self
     }
 
     /// Resume the newest local checkpoint for this network. Only the
@@ -680,7 +887,7 @@ impl Client {
             moved += self.follow_one();
             let head = self.head();
             let request = Request::Checkpoints { from: head.epoch, max: CHECKPOINTS_PAGE };
-            let mut answers = self.ask_all(&request);
+            let mut answers = self.ask_quorum(&request, Duration::ZERO);
             // When none of the validators this client knows of answers (a
             // new wallet whose genesis addresses have moved, or one offline
             // since before a move), it looks where the launch seats are
@@ -848,7 +1055,7 @@ impl Client {
     /// The account as the latest checkpoint left it, with proof. In the
     /// first epoch that is what the genesis file says.
     pub fn proven(&self, id: &AccountId) -> Option<Account> {
-        self.proven_by(&self.endpoints(), id)
+        self.proven_by(|request| self.ask_proof(request, id), id)
     }
 
     /// `proven`, asking only the validators this client has a connection
@@ -856,14 +1063,19 @@ impl Client {
     /// miners do so at the same moment, and would have a connection to every
     /// validator then. `None` also when none of these shows it.
     pub fn proven_nearby(&self, id: &AccountId) -> Option<Account> {
-        let open: Vec<String> = self.idle.lock().unwrap().keys().cloned().collect();
-        self.proven_by(&open, id)
+        let open: Vec<String> = self.wire.all().keys().cloned().collect();
+        self.proven_by(|request| self.ask(&open, request), id)
     }
 
-    fn proven_by(&self, addresses: &[String], id: &AccountId) -> Option<Account> {
+    fn proven_by(&self, ask: impl Fn(&Request) -> Vec<io::Result<Response>>, id: &AccountId) -> Option<Account> {
         let head = self.head();
         let Some(root) = head.state else { return self.genesis_state.account(id).cloned() };
-        self.ask(addresses, &Request::Proof(*id)).into_iter().find_map(|answer| match answer {
+        Self::proof_in(ask(&Request::Proof(*id)), root, id)
+    }
+
+    /// The account as `answers` prove it was under the state `root`.
+    fn proof_in(answers: Vec<io::Result<Response>>, root: Hash32, id: &AccountId) -> Option<Account> {
+        answers.into_iter().find_map(|answer| match answer {
             Ok(Response::Proof { account: Some((account, path)), .. })
                 if account_root(id, &account, &path) == Some(root) =>
             {
@@ -879,7 +1091,7 @@ impl Client {
     /// a record can be left out but not made up. Call `follow` first.
     pub fn proven_delegations(&self, id: &AccountId) -> Option<Delegations> {
         let root = self.head().state?;
-        self.ask_all(&Request::Delegations(*id)).into_iter().find_map(|answer| match answer {
+        self.ask_proof(&Request::Delegations(*id), id).into_iter().find_map(|answer| match answer {
             Ok(Response::Delegations { record: Some((record, path)), .. })
                 if delegations_root(id, &record, &path) == Some(root) =>
             {
@@ -903,7 +1115,7 @@ impl Client {
         let head = self.head();
         let committee = self.origin.with(head.epoch, head.members(head.epoch)?.clone());
         let mut absent = 0;
-        for (index, answer) in self.ask_all(&Request::Delegations(*id)).into_iter().enumerate() {
+        for (index, answer) in self.ask_proof(&Request::Delegations(*id), id).into_iter().enumerate() {
             match answer {
                 Ok(Response::Delegations { record: Some((record, path)), .. })
                     if head.state.is_some() && delegations_root(id, &record, &path) == head.state =>
@@ -1036,7 +1248,7 @@ impl Client {
         let known = proven.is_some();
         let mut named = proven.and_then(|account| account.validator);
         for seq in from..from.saturating_add(MOST) {
-            let Some(certificate) = self.staking_certificate(account, seq) else { break };
+            let Some(certificate) = self.certificate(account, seq) else { break };
             if let Kind::Stake { validator, .. } = certificate.order.kind {
                 named = Some(validator);
             }
@@ -1358,7 +1570,24 @@ impl Client {
     }
 
     fn history_of(&self, request: Request, from: u64) -> Option<HistoryPage> {
-        self.ask_all(&request)
+        // The fullest answer counts. A brisk client goes on once a quorum has
+        // answered and one of them has a record of every epoch asked about: a
+        // validator that joined later knows nothing of the time before.
+        let answers = if self.wire.brisk {
+            let (epoch, mut full, mut quorum, mut heard) = (self.epoch(), false, self.counting(), false);
+            self.ask_one_until(
+                &request,
+                |index, answer| {
+                    full |= matches!(answer, Response::History(page) if page.epoch >= epoch && page.since <= from && page.unknown.is_empty());
+                    heard |= quorum(index);
+                    full && heard
+                },
+                Duration::from_millis(100),
+            )
+        } else {
+            self.ask_all(&request)
+        };
+        answers
             .into_iter()
             .filter_map(|answer| match answer {
                 Ok(Response::History(page)) => Some(page),
@@ -1418,51 +1647,216 @@ impl Client {
 
     /// `call`, by the validator's address.
     fn call_at(&self, address: &str, request: &Request) -> io::Result<Response> {
-        let reused = self.idle.lock().unwrap().get_mut(address).and_then(Vec::pop);
-        if let Some(mut stream) = reused
-            && let Ok(response) = exchange(&mut stream, request)
-        {
-            self.keep(address, stream);
-            return Ok(response);
-        }
-        // One that hung up on every try lately: not asked for a while, then
-        // tried once without the retries.
-        let known = hung_up().get(address).copied();
-        if known.is_some_and(|at| at.elapsed() < SKIP_FOR) {
-            return Err(io::Error::new(io::ErrorKind::ConnectionReset, "this validator has been hanging up"));
-        }
-        let result = ask_afresh(address, request, self.timeout, if known.is_some() { 0 } else { 5 });
-        match &result {
-            Ok(_) if known.is_some() => {
-                hung_up().remove(address);
-            }
-            Err(error) if was_dropped(error) => {
-                hung_up().insert(address.to_string(), std::time::Instant::now());
-            }
-            _ => {}
-        }
-        let (response, stream) = result?;
-        self.keep(address, stream);
-        Ok(response)
+        let mut answers = self.wire.ask(address, std::slice::from_ref(request))?;
+        answers.pop().ok_or_else(|| io::Error::other("no answer"))
     }
 
     /// Closes the connections open to validators other than those at
     /// `addresses`.
     pub(crate) fn hang_up_on_others(&self, addresses: &[String]) {
-        self.idle.lock().unwrap().retain(|address, _| addresses.contains(address));
+        self.wire.all().retain(|address, _| addresses.contains(address));
     }
 
-    fn keep(&self, address: &str, stream: TcpStream) {
-        let mut all = self.idle.lock().unwrap();
-        let idle = all.entry(address.to_string()).or_default();
-        if idle.len() < MAX_IDLE {
-            idle.push(stream);
+    /// Sends `requests` to every validator at once and hears the answers as
+    /// they come, until `enough` says that the rest needn't be waited for.
+    /// Those left out count as not answering; what was sent to them goes on in
+    /// the background. For brisk clients.
+    ///
+    /// `enough` is given the answers so far, by validator, each time one more
+    /// is there, and once more when the moment it named has come.
+    fn ask_until(
+        &self,
+        requests: &[Request],
+        mut enough: impl FnMut(&[Option<io::Result<Vec<Response>>>]) -> Wait,
+    ) -> Vec<io::Result<Vec<Response>>> {
+        let addresses = self.endpoints();
+        let mut answers: Vec<Option<io::Result<Vec<Response>>>> = addresses.iter().map(|_| None).collect();
+        let (sender, heard) = mpsc::channel();
+        let requests: Arc<[Request]> = requests.into();
+        let ask = |index: usize, address: String, sender: &mpsc::Sender<_>, anyway: bool| {
+            let counted = match silent().get_mut(&address) {
+                Some(out) if *out >= MAX_UNANSWERED && !anyway => return false,
+                Some(out) => {
+                    *out += 1;
+                    true
+                }
+                None => false,
+            };
+            let (wire, requests, sender) = (self.wire.clone(), requests.clone(), sender.clone());
+            thread::spawn(move || {
+                let answer = wire.ask(&address, &requests);
+                if let Ok(answers) = &answer {
+                    note_views(&address, &requests, answers);
+                }
+                if counted && let Some(out) = silent().get_mut(&address) {
+                    *out = out.saturating_sub(1);
+                }
+                let _ = sender.send((index, answer));
+            });
+            true
+        };
+        // A silent one is asked still, but not while many questions are out to
+        // it, unless the others can't settle it.
+        let mut unasked: Vec<(usize, String)> =
+            addresses.into_iter().enumerate().filter(|(index, address)| !ask(*index, address.clone(), &sender, false)).collect();
+        let mut sender = Some(sender);
+        let mut wait = enough(&answers);
+        loop {
+            if answers.iter().filter(|answer| answer.is_none()).count() == unasked.len() && wait == Wait::All {
+                for (index, address) in std::mem::take(&mut unasked) {
+                    ask(index, address, sender.as_ref().expect("dropped only once all are asked"), true);
+                }
+            }
+            if unasked.is_empty() {
+                sender = None;
+            }
+            let next = match wait {
+                Wait::All => heard.recv().ok(),
+                Wait::Until(moment) => heard.recv_timeout(moment.saturating_duration_since(Instant::now())).ok(),
+            };
+            let over = next.is_none();
+            if let Some((index, answer)) = next {
+                answers[index] = Some(answer);
+            }
+            let next = enough(&answers);
+            // Nothing more comes, or what was waited for is there.
+            if over && (wait == Wait::All || next == wait || matches!(next, Wait::Until(moment) if moment <= Instant::now())) {
+                break;
+            }
+            if answers.iter().all(Option::is_some) {
+                break;
+            }
+            wait = next;
+        }
+        let none = || Err(io::Error::new(io::ErrorKind::TimedOut, "not waited for"));
+        answers.into_iter().map(|answer| answer.unwrap_or_else(none)).collect()
+    }
+
+    /// `ask_until` for one request.
+    fn ask_one_until(&self, request: &Request, mut enough: impl FnMut(usize, &Response) -> bool, more: Duration) -> Vec<io::Result<Response>> {
+        let mut looked = vec![false; self.validators()];
+        let mut until = None;
+        let answers = self.ask_until(std::slice::from_ref(request), |answers| {
+            for (index, answer) in answers.iter().enumerate() {
+                let Some(answer) = answer else { continue };
+                if looked.get(index).is_some_and(|looked| *looked) {
+                    continue;
+                }
+                if let Some(looked) = looked.get_mut(index) {
+                    *looked = true;
+                }
+                if let Ok(answer) = answer
+                    && let Some(answer) = answer.first()
+                    && enough(index, answer)
+                {
+                    until.get_or_insert_with(|| Instant::now() + more);
+                }
+            }
+            until.map_or(Wait::All, Wait::Until)
+        });
+        answers.into_iter().map(|answer| answer?.pop().ok_or_else(|| io::Error::other("no answer"))).collect()
+    }
+
+    /// Whether the stake of the validators counted so far is a quorum, one
+    /// validator at a time.
+    fn counting(&self) -> impl FnMut(usize) -> bool + use<> {
+        let committee = self.committee();
+        let mut stake = 0u64;
+        move |index| {
+            stake += committee.stake_of(index as u16);
+            committee.has_quorum(stake)
         }
     }
 
-    /// Sends the same request to every validator at once.
+    /// `ask_all`, by a brisk client only until a quorum has answered, and for
+    /// `more` after.
+    fn ask_quorum(&self, request: &Request, more: Duration) -> Vec<io::Result<Response>> {
+        if !self.wire.brisk {
+            return self.ask_all(request);
+        }
+        let mut quorum = self.counting();
+        self.ask_one_until(request, |index, _| quorum(index), more)
+    }
+
+    /// `ask_all` for a record of `id` that proves itself: a brisk client goes
+    /// on with the first that does, or once a quorum says there is none.
+    fn ask_proof(&self, request: &Request, id: &AccountId) -> Vec<io::Result<Response>> {
+        if !self.wire.brisk {
+            return self.ask_all(request);
+        }
+        let mut proves = self.proving(id);
+        self.ask_one_until(request, |index, answer| proves(index, answer), Duration::ZERO)
+    }
+
+    /// Whether an answer settles what the latest checkpoint says of `id`: by
+    /// proving it, or as the last one needed for a quorum that has nothing.
+    fn proving(&self, id: &AccountId) -> impl FnMut(usize, &Response) -> bool + use<> {
+        let id = *id;
+        let (root, epoch) = {
+            let head = self.head.read().unwrap();
+            (head.state, head.epoch)
+        };
+        let mut without = self.counting();
+        move |index, answer| match answer {
+            Response::Proof { account: Some((account, path)), .. } => root.is_some() && account_root(&id, account, path) == root,
+            Response::Delegations { record: Some((record, path)), .. } => root.is_some() && delegations_root(&id, record, path) == root,
+            Response::Proof { epoch: at, account: None } | Response::Delegations { epoch: at, record: None } => {
+                *at == epoch && without(index)
+            }
+            _ => false,
+        }
+    }
+
+    /// Sends the same request to every validator at once, and waits for all of
+    /// them, except those that didn't answer lately (`SILENT`): once the others
+    /// answered with more than two thirds of the stake, these soon count as
+    /// not answering, as they would when the time limit is up.
     fn ask_all(&self, request: &Request) -> Vec<io::Result<Response>> {
-        self.ask(&self.endpoints(), request)
+        let addresses = self.endpoints();
+        let (aside, asked): (Vec<usize>, Vec<usize>) = {
+            let silent = silent();
+            (0..addresses.len()).partition(|index| silent.contains_key(&addresses[*index]))
+        };
+        if aside.is_empty() {
+            return self.ask(&addresses, request);
+        }
+        let started = Instant::now();
+        let deadline = started + self.timeout;
+        let (sender, late) = mpsc::channel();
+        let unasked: Vec<usize> = aside
+            .into_iter()
+            .filter(|index| !ask_aside(addresses[*index].clone(), request.clone(), self.timeout, *index, sender.clone()))
+            .collect();
+        drop(sender);
+        let mut answers: Vec<io::Result<Response>> =
+            addresses.iter().map(|_| Err(io::Error::new(io::ErrorKind::TimedOut, "this validator hasn't been answering"))).collect();
+        let wait_for = |answers: &mut Vec<io::Result<Response>>, those: Vec<usize>| {
+            let there: Vec<String> = those.iter().map(|index| addresses[*index].clone()).collect();
+            for (index, answer) in those.into_iter().zip(self.ask(&there, request)) {
+                answers[index] = answer;
+            }
+        };
+        wait_for(&mut answers, asked);
+        let committee = self.committee();
+        let enough = |answers: &[io::Result<Response>]| {
+            let answered = answers.iter().enumerate().filter(|(_, answer)| answer.is_ok());
+            committee.has_quorum(answered.map(|(index, _)| committee.stake_of(index as u16)).sum())
+        };
+        // Without a quorum every answer counts: these are waited for too.
+        if !unasked.is_empty() && !enough(&answers) {
+            wait_for(&mut answers, unasked);
+        }
+        let mut until = deadline;
+        loop {
+            // With one, they get as long again as the others took, up to half
+            // a second: one that is back is heard here, as after this
+            // computer's own connection was gone.
+            if until == deadline && enough(&answers) {
+                until = deadline.min(Instant::now() + started.elapsed().min(Duration::from_millis(500)));
+            }
+            let Ok((index, answer)) = late.recv_timeout(until.saturating_duration_since(Instant::now())) else { return answers };
+            answers[index] = answer;
+        }
     }
 
     /// Sends the same request to the validators at `addresses` at once.
@@ -1502,7 +1896,14 @@ impl Client {
 
     /// Each validator's view of an account, or `None` if it did not answer.
     fn views(&self, id: &AccountId) -> Vec<Option<AccountView>> {
-        self.ask_all(&Request::Account(*id))
+        if self.wire.brisk {
+            return self.look(id, false).2;
+        }
+        Self::views_in(self.ask_all(&Request::Account(*id)))
+    }
+
+    fn views_in(answers: Vec<io::Result<Response>>) -> Vec<Option<AccountView>> {
+        answers
             .into_iter()
             .map(|response| match response {
                 Ok(Response::Account(Some(view))) => Some(view),
@@ -1521,15 +1922,144 @@ impl Client {
             .collect()
     }
 
+    /// For brisk clients: what the validators say of an account, asked in one
+    /// trip, with the checkpoints after this client's and the account's proof
+    /// under this client's when `all`.
+    ///
+    /// Goes on without the slowest only when it knows what they'd say. A
+    /// wallet must hear of a payment that another copy of it signed under the
+    /// same number, as signing a second one would give its key away. A quorum
+    /// knows of any payment that could still become final; of one that only a
+    /// few voted for, only those few know. So one that hasn't answered is left
+    /// out only if, within the last minute, it said that it had voted for none
+    /// under the number the account is at now, or if it is a silent one
+    /// (`SILENT`), which isn't waited for either way.
+    fn look(&self, id: &AccountId, all: bool) -> (Vec<io::Result<Response>>, Vec<io::Result<Response>>, Vec<Option<AccountView>>) {
+        /// For those that are about to answer.
+        const MORE: Duration = Duration::from_millis(100);
+        let addresses = self.endpoints();
+        let committee = self.committee();
+        let mut requests = vec![Request::Account(*id)];
+        if all {
+            requests.push(Request::Proof(*id));
+            requests.push(Request::Checkpoints { from: self.epoch(), max: CHECKPOINTS_PAGE });
+        }
+        let mut proves = self.proving(id);
+        let mut looked = vec![false; addresses.len()];
+        let (mut proven, mut until) = (!all || self.head.read().unwrap().state.is_none(), None);
+        let answers = self.ask_until(&requests, |answers| {
+            // Those at the furthest payment number: whether they are a quorum
+            // and agree on the balance. If not, the others may yet settle it.
+            let (mut stake, mut seq, mut balance, mut agree) = (0, 0, None, true);
+            for (index, answer) in answers.iter().enumerate() {
+                let Some(Ok(answer)) = answer else { continue };
+                let Some(Response::Account(view)) = answer.first() else { continue };
+                let (at, holds) = view.as_ref().map_or((0, 0), |view| (view.seq, view.balance));
+                if at > seq {
+                    (stake, seq, balance, agree) = (0, at, None, true);
+                }
+                if at == seq {
+                    stake += committee.stake_of(index as u16);
+                    agree &= *balance.get_or_insert(holds) == holds;
+                }
+                if !proven && !std::mem::replace(&mut looked[index], true) {
+                    proven = answer.get(1).is_some_and(|answer| proves(index, answer));
+                }
+            }
+            if !proven || !agree || !committee.has_quorum(stake) {
+                return Wait::All;
+            }
+            let (silent, views) = (silent(), views_heard());
+            let known = answers.iter().zip(&addresses).all(|(answer, address)| {
+                answer.is_some()
+                    || silent.contains_key(address)
+                    || views.get(&(*id, address.clone())).is_some_and(|(at, voted, when)| *at == seq && !voted && when.elapsed() < LATELY)
+            });
+            match known {
+                true => Wait::Until(*until.get_or_insert_with(|| Instant::now() + MORE)),
+                false => Wait::All,
+            }
+        });
+        let (mut views, mut proofs, mut news) = (Vec::new(), Vec::new(), Vec::new());
+        for answer in answers {
+            let mut answer = answer.map(|answers| answers.into_iter());
+            let mut next = || match &mut answer {
+                Ok(answers) => answers.next().ok_or_else(|| io::Error::other("no answer")),
+                Err(error) => Err(io::Error::new(error.kind(), error.to_string())),
+            };
+            views.push(next());
+            proofs.push(next());
+            news.push(next());
+        }
+        (news, proofs, Self::views_in(views))
+    }
+
+    /// `follow`, `proven` and `views` for a brisk client, in one trip when no
+    /// checkpoint came in between.
+    fn follow_and_look(&self, id: &AccountId) -> (Option<Account>, Vec<Option<AccountView>>) {
+        self.follow_one();
+        for _ in 0..3 {
+            let before = self.head();
+            let (news, proofs, views) = self.look(id, true);
+            // Nobody there: `follow` knows where else to look.
+            if news.iter().all(|answer| answer.is_err()) {
+                break;
+            }
+            let best = self.furthest(&before, news);
+            if best.epoch == before.epoch && self.epoch() == before.epoch {
+                let proven = match before.state {
+                    Some(root) => Self::proof_in(proofs, root, id),
+                    None => self.genesis_state.account(id).cloned(),
+                };
+                return (proven, views);
+            }
+            // A checkpoint came: what was proven is of the one before it.
+            self.move_to(best);
+        }
+        self.follow();
+        (self.proven(id), self.views(id))
+    }
+
+    /// `account` for several, a few at a time.
+    pub fn accounts(&self, of: &[(AccountId, u64)]) -> Vec<AccountStatus> {
+        const AT_ONCE: usize = 4;
+        let mut read = Vec::with_capacity(of.len());
+        for some in of.chunks(AT_ONCE) {
+            thread::scope(|scope| {
+                let asked: Vec<_> = some.iter().map(|(id, seq)| scope.spawn(move || self.account(id, *seq))).collect();
+                read.extend(asked.into_iter().map(|one| one.join().expect("reading an account doesn't panic")));
+            });
+        }
+        read
+    }
+
+    /// How many validators are there, by what they said of `id` now or
+    /// within the last minute: a brisk client doesn't wait to hear from each
+    /// at every look.
+    pub fn answering(&self, id: &AccountId, status: &AccountStatus) -> usize {
+        let heard = views_heard();
+        let lately = |address: &String| {
+            self.wire.brisk && heard.get(&(*id, address.clone())).is_some_and(|(_, _, when)| when.elapsed() < LATELY)
+        };
+        status.views.iter().zip(&self.endpoints()).filter(|(view, address)| view.is_some() || lately(address)).count()
+    }
+
     /// Reads an account from every validator. `known_seq` is the payment
     /// number the caller already knows the account has reached (0 if none).
     pub fn account(&self, id: &AccountId, known_seq: u64) -> AccountStatus {
-        self.follow();
         // What the latest checkpoint settled about the account.
-        let proven = self.proven(id);
+        let (proven, mut views) = match self.wire.brisk {
+            true => self.follow_and_look(id),
+            false => {
+                self.follow();
+                (self.proven(id), Vec::new())
+            }
+        };
         let settled = proven.as_ref().map_or(0, |account| account.seq);
         let known_seq = known_seq.max(settled);
-        let mut views = self.views(id);
+        if !self.wire.brisk {
+            views = self.views(id);
+        }
 
         // A validator claiming a higher payment number must back it with the
         // certificate of the payment before. Otherwise a lying validator
@@ -1610,19 +2140,12 @@ impl Client {
     }
 
     /// A certificate from the current epoch for this payment number.
+    ///
+    /// Tries one validator first (the common hit), then all the others at
+    /// once. A lookup is often a miss (a payment not made yet, the end of an
+    /// account's orders), and one round trip per validator to learn that took
+    /// many seconds. A single empty reply never ends the search.
     pub fn certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
-        self.find_certificate(id, seq, false)
-    }
-
-    /// When reading this hour's stake, the final lookup is usually a miss.
-    /// Try one validator first (the common hit), then overlap the remaining
-    /// reads instead of waiting one round trip per validator to learn that
-    /// there is no next order. A single empty reply never ends the search.
-    pub fn staking_certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
-        self.find_certificate(id, seq, true)
-    }
-
-    fn find_certificate(&self, id: &AccountId, seq: u64, overlap_misses: bool) -> Option<Certificate> {
         let request = Request::GetCertificate { account: *id, seq };
         let committee = self.committee();
         let verified = |answer| match answer {
@@ -1635,13 +2158,20 @@ impl Client {
             }
             _ => None,
         };
-        let mut indices = 0..self.validators();
+        // Those that didn't answer lately come last, and only when the others
+        // hold no quorum: one by one, each would cost its whole time limit.
+        let addresses = self.endpoints();
+        let (aside, mut order): (Vec<usize>, Vec<usize>) = {
+            let silent = silent();
+            (0..self.validators()).partition(|index| addresses.get(*index).is_some_and(|address| silent.contains_key(address)))
+        };
+        if !committee.has_quorum(order.iter().map(|index| committee.stake_of(*index as u16)).sum()) {
+            order.extend(aside);
+        }
+        let mut indices = order.into_iter();
         let first = verified(self.call(indices.next()?, &request));
         if first.is_some() {
             return first;
-        }
-        if !overlap_misses {
-            return indices.find_map(|index| verified(self.call(index, &request)));
         }
         thread::scope(|scope| {
             let request = &request;
@@ -1663,6 +2193,11 @@ impl Client {
     pub fn unfinished(&self, id: &AccountId, status: &AccountStatus) -> Vec<Unfinished> {
         let mut found: Vec<Unfinished> = Vec::new();
         let committee = self.committee();
+        // A validator that holds an unfinished payment under the account's
+        // number has voted for it, and said so.
+        if self.wire.brisk && status.locks.is_empty() {
+            return found;
+        }
         let answers = self.ask_all(&Request::Pending(*id));
         for (index, (view, answer)) in status.views.iter().zip(answers).enumerate() {
             let (Some(view), Ok(Response::Pending(Some(signed)))) = (view, answer) else { continue };
@@ -1714,8 +2249,30 @@ impl Client {
 
     /// Sends `request` to all validators. Any that turn out to be behind on
     /// this account are caught up and asked once more.
-    fn ask_all_synced(&self, request: &Request, account: &AccountId, seq: u64) -> Vec<io::Result<Response>> {
-        let mut responses = self.ask_all(request);
+    ///
+    /// A brisk client needs no more than a quorum of `signatures`, checked.
+    /// With one it goes on, and leaves those behind to the other validators.
+    fn ask_all_synced(&self, request: &Request, account: &AccountId, seq: u64, signature: impl Fn(&Response) -> Option<u16>) -> Vec<io::Result<Response>> {
+        let mut responses = if self.wire.brisk {
+            let committee = self.committee();
+            let mut signers = std::collections::BTreeSet::new();
+            let mut there = false;
+            let responses = self.ask_one_until(
+                request,
+                |_, answer| {
+                    signers.extend(signature(answer));
+                    there = committee.has_quorum(signers.iter().map(|validator| committee.stake_of(*validator)).sum());
+                    there
+                },
+                Duration::ZERO,
+            );
+            if there {
+                return responses;
+            }
+            responses
+        } else {
+            self.ask_all(request)
+        };
         for (index, response) in responses.iter_mut().enumerate() {
             if let Ok(Response::Rejected(Reject::FutureSeq { current })) = response
                 && self.catch_up(index, account, *current, seq)
@@ -1745,7 +2302,10 @@ impl Client {
         let request = Request::SubmitOrder(signed.clone());
         let mut votes = BTreeMap::new();
         let mut refusals = Vec::new();
-        let responses = self.ask_all_synced(&request, &signed.order.from, signed.order.seq);
+        let responses = self.ask_all_synced(&request, &signed.order.from, signed.order.seq, |answer| match answer {
+            Response::Vote(vote) => committee.verify_vote(&digest, vote).is_ok().then_some(vote.validator),
+            _ => None,
+        });
         for (index, response) in responses.into_iter().enumerate() {
             match response {
                 Ok(Response::Vote(vote)) => {
@@ -1781,7 +2341,10 @@ impl Client {
         let request = Request::Confirm(certificate.clone());
         let mut confirmations = BTreeMap::new();
         let mut refusals = Vec::new();
-        let responses = self.ask_all_synced(&request, &order.from, order.seq);
+        let responses = self.ask_all_synced(&request, &order.from, order.seq, |answer| match answer {
+            Response::Confirmed(confirmation) => committee.verify_confirmation(&digest, confirmation).is_ok().then_some(confirmation.validator),
+            _ => None,
+        });
         for (index, response) in responses.into_iter().enumerate() {
             match response {
                 Ok(Response::Confirmed(confirmation)) => {

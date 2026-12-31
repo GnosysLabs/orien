@@ -73,7 +73,7 @@ const ENDPOINTS: Endpoint[] = [
     fields: [
       ['epoch', 'The checkpoint’s number, which is the hour it closes.'],
       ['time', 'When it was made.'],
-      ['payments', 'Payments made final with it.'],
+      ['payments', 'Transactions made final with it: payments, and orders to stake or trade.'],
       ['released', 'New ORN released with it, to miners.'],
       ['agreed, of', 'The seats of the validators holding this checkpoint, and how many validators there were. One whose vote was suspended counts in neither.'],
       ['round', 'The voting round it was agreed in. 0 is the first try.'],
@@ -109,9 +109,10 @@ const ENDPOINTS: Endpoint[] = [
     fields: [
       ['balance', 'ORN it can spend now.'],
       ['staked, returning', 'ORN it has staked, and ORN unstaked and on its way back.'],
-      ['payments_made', 'How many payments it has sent.'],
+      ['payments_made', 'How many transactions it has sent: payments, and orders to stake or trade.'],
       ['activity', 'Each entry: the hour (epoch), when its checkpoint was made (time, null for the hour under way), kind, amount, the other address (counterparty, where there is one), and for a payment, its number in its payer’s account (seq): the payer and seq name exactly one payment.'],
-      ['kind', '"received", "sent", "mined", "fees", "claimed", "refunded" or "unstaked".'],
+      ['kind', '"received": a payment from another address. "sent": ORN that left this address, as a payment or in a trade on the Exchange (see note). "mined": a mining reward. "fees": a staking reward, earned behind the validator that counterparty runs, or by this address’s own validator where there is no counterparty. "claimed": ORN bought on the Exchange. "refunded": ORN back from an order on the Exchange that didn’t sell, or not all of it. "unstaked": staked ORN, back and free to spend.'],
+      ['note', 'Only on "sent", and only for a trade on the Exchange: "sell" is ORN locked in a sell order, "sold" is ORN sold into someone’s buy order. Left out for everything else.'],
       ['more', 'Whether older activity was left out.'],
       ['since, since_time', 'Activity starts at this checkpoint, made at this time.'],
     ],
@@ -123,7 +124,7 @@ const ENDPOINTS: Endpoint[] = [
     path: '/top',
     about: 'The 100 wallets holding the most ORN, largest first. New figures every minute.',
     fields: [
-      ['holders', 'Each wallet: address, the ORN it holds and has staked, how many payments it has sent, and its share of all ORN in wallets (0 to 1).'],
+      ['holders', 'Each wallet: address, the ORN it holds and has staked, how many transactions it has sent, and its share of all ORN in wallets (0 to 1).'],
       ['in_wallets', 'All ORN held in wallets.'],
       ['holding', 'Wallets holding any ORN.'],
       ['epoch', 'The hour these figures are from.'],

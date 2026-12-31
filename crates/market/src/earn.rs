@@ -429,7 +429,8 @@ pub struct Payer {
     pub program: std::path::PathBuf,
     pub wallet: std::path::PathBuf,
     pub genesis: std::path::PathBuf,
-    /// Where `orien` keeps its files.
+    /// Where `orien` keeps its files, how far it followed the network among
+    /// them. Only this service may write there.
     pub home: std::path::PathBuf,
 }
 
@@ -497,12 +498,61 @@ pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
 
 impl Payer {
     pub(crate) fn run(&self, args: &[&str]) -> Result<String> {
+        // `orien` keeps how far it has followed the network beside the
+        // genesis file it is given. The real one sits where this service
+        // can't write, and then every payment starts by downloading the
+        // whole history again. So it is given a link to it, in its own home.
+        let (genesis, head) = match self.genesis_at_home() {
+            Ok(genesis) => {
+                let mut head = genesis.clone().into_os_string();
+                head.push(".head");
+                (genesis, Some(std::path::PathBuf::from(head)))
+            }
+            Err(error) => {
+                eprintln!("orien follows the network from the start for every payment: {error:#}");
+                (self.genesis.clone(), None)
+            }
+        };
+        let ran = self.run_with(args, &genesis);
+        if let Some(head) = &head {
+            match &ran {
+                Ok(_) if !head.exists() => eprintln!("orien didn't keep how far it followed the network in {}", head.display()),
+                Ok(_) => {}
+                // A damaged one can stand still for good, as no checkpoint
+                // fits it. The next run then starts from the genesis file.
+                Err(_) => drop(std::fs::remove_file(head)),
+            }
+        }
+        ran
+    }
+
+    /// The genesis file as a link in `home`, made when it isn't there yet.
+    fn genesis_at_home(&self) -> Result<std::path::PathBuf> {
+        let real = self.genesis.canonicalize().with_context(|| format!("cannot find {}", self.genesis.display()))?;
+        let link = self.home.join("genesis.json");
+        if real == link || std::fs::read_link(&link).is_ok_and(|to| to == real) {
+            return Ok(link);
+        }
+        #[cfg(unix)]
+        {
+            let fresh = self.home.join("genesis.json.new");
+            let _ = std::fs::remove_file(&fresh);
+            std::os::unix::fs::symlink(&real, &fresh)
+                .and_then(|()| std::fs::rename(&fresh, &link))
+                .with_context(|| format!("cannot make {}", link.display()))?;
+            Ok(link)
+        }
+        #[cfg(not(unix))]
+        anyhow::bail!("no links here")
+    }
+
+    fn run_with(&self, args: &[&str], genesis: &std::path::Path) -> Result<String> {
         let output = std::process::Command::new(&self.program)
             .args(args)
             .arg("--wallet")
             .arg(&self.wallet)
             .arg("--genesis")
-            .arg(&self.genesis)
+            .arg(genesis)
             .env("ORIEN_HOME", &self.home)
             .env("HOME", &self.home)
             .stdin(std::process::Stdio::null())
@@ -580,6 +630,44 @@ mod tests {
             "user": { "id_str": "12", "screen_name": "Someone" },
             "entities": { "urls": [{ "expanded_url": link }], "user_mentions": [{ "screen_name": "OrienNetwork" }] }
         })
+    }
+
+    /// A stand-in for `orien`: notes its arguments, keeps a head beside the
+    /// genesis file it is given, and fails when told to.
+    #[cfg(unix)]
+    #[test]
+    fn payments_keep_how_far_the_network_was_followed_until_one_fails() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("payer-head-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let (home, etc) = (folder.join("home"), folder.join("etc"));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&etc).unwrap();
+        std::fs::write(etc.join("genesis.json"), "the network").unwrap();
+        let program = folder.join("orien");
+        std::fs::write(
+            &program,
+            "#!/bin/sh\nfor last; do :; done\n[ -f \"$last.head\" ] && echo followed || echo from the start\ncat \"$last\"\necho x > \"$last.head\"\n[ \"$1\" != fail ]\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let payer = Payer { program, wallet: folder.join("w"), genesis: etc.join("genesis.json"), home: home.clone() };
+        let said = payer.run(&["send"]).unwrap();
+        assert!(said.contains("from the start") && said.contains("the network"), "{said}");
+        assert!(payer.run(&["send"]).unwrap().contains("followed"));
+        assert!(!etc.join("genesis.json.head").exists(), "nothing is written beside the real one");
+        // After a failure nothing of it is trusted any more.
+        assert!(payer.run(&["fail"]).is_err());
+        assert!(!home.join("genesis.json.head").exists());
+        assert!(payer.run(&["send"]).unwrap().contains("from the start"));
+        // The genesis file named is always the one read.
+        std::fs::write(etc.join("other.json"), "another network").unwrap();
+        let moved = Payer { genesis: etc.join("other.json"), ..payer };
+        assert!(moved.run(&["send"]).unwrap().contains("another network"));
+        // Without a home it can write to, it still pays.
+        let homeless = Payer { home: folder.join("none"), ..moved };
+        assert!(homeless.run(&["send"]).unwrap().contains("another network"));
+        let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]

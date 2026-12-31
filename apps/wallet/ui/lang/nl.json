@@ -368,10 +368,7 @@
   "Lock ORN": "ORN vergrendelen",
   "Lock with Touch ID": "Vergrendelen met Touch ID",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Vergrendeld op Solana. Je kooporder wordt nu aan het orderboek toegevoegd. Houd deze pagina nog enkele seconden open.",
-  "Locked payment": "Vergrendelde betaling",
   "Locked payment from": "Vergrendelde betaling van",
-  "Locked payment received": "Vergrendelde betaling ontvangen",
-  "Locked payment returned": "Vergrendelde betaling teruggestort",
   "Locking ORN": "ORN vergrendelen",
   "Locking your ORN": "Je ORN worden vergrendeld",
   "Locking your ORN for the buyer.": "Je ORN worden vergrendeld voor de koper.",
@@ -475,7 +472,6 @@
   "Not answering": "Geen antwoord",
   "Vote suspended": "Stem opgeschort",
   "Not available": "Niet beschikbaar",
-  "Not in the network's history": "Niet in de geschiedenis van het netwerk",
   "Not now": "Niet nu",
   "Not recorded": "Niet geregistreerd",
   "Not linked yet": "Nog niet gekoppeld",
@@ -707,7 +703,6 @@
   "Sent": "Verstuurd",
   "Sent a GIF": "Heeft een GIF gestuurd",
   "Sent a picture": "Heeft een afbeelding gestuurd",
-  "Sent from another app": "Verstuurd vanuit een andere app",
   "Sent. Linking, usually within a minute.": "Verstuurd. Bezig met koppelen, meestal binnen een minuut.",
   "Set password": "Wachtwoord instellen",
   "Set the": "Stel de",
@@ -965,6 +960,8 @@
   "Waiting": "Wachten",
   "Waiting for mining to get going.": "Wachten tot het minen op gang komt.",
   "Waiting for validators": "Wachten op validators",
+  "Still waiting for the network. You can leave this screen.": "Er wordt nog op het netwerk gewacht. Je kunt dit scherm verlaten.",
+  "Payment not finished": "Betaling niet voltooid",
   "Waiting for your other device": "Wachten op je andere apparaat",
   "Waiting for your wallets": "Wachten op je wallets",
   "Wallet": "Wallet",
@@ -1063,7 +1060,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Je verkooporder staat live in het orderboek. Wanneer iemand koopt, voert je wallet de ruil vanzelf uit.",
   "Your share": "Jouw deel",
   "Your share of each hour's new ORN": "Jouw deel van de nieuwe ORN per uur",
-  "Your share of the hour's fees": "Jouw deel van de kosten van dit uur",
   "Your share of the hour's new ORN": "Jouw deel van de nieuwe ORN van dit uur",
   "Your speed": "Jouw snelheid",
   "Your swaps": "Je ruiltransacties",
@@ -1791,14 +1787,6 @@
       "{0} gevonden"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Vergrendelde betaling van {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Vergrendelde betaling aan {0}"
-    ],
-    [
       "^From (.+)$",
       "Van {0}"
     ],
@@ -1811,12 +1799,24 @@
       "{0} min geleden · {1} betalingen · bevestigd door {2} van {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} min geleden · {1} transacties · bevestigd door {2} van {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} uur geleden · {1} betalingen · bevestigd door {2} van {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} uur geleden · {1} transacties · bevestigd door {2} van {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} d geleden · {1} betalingen · bevestigd door {2} van {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} d geleden · {1} transacties · bevestigd door {2} van {3}"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1835,20 @@
       "zojuist · {0} betalingen · bevestigd door {1} van {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "zojuist · {0} transacties · bevestigd door {1} van {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "zojuist · bevestigd door {0} van {1}"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} betalingen"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} transacties"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "Verstuurd naar {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Vergrendelde betaling ontvangen van {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "Activiteit en meldingen",
       "steps": [
         "Klik op Start op <b>Alles bekijken</b> naast Activiteit.",
-        "<b>Betalingen</b> toont wat je hebt verstuurd en ontvangen; <b>Beloningen</b> toont miningbeloningen en validatorkosten.",
+        "<b>Betalingen</b> toont wat je hebt verstuurd en ontvangen; <b>Beloningen</b> toont mining-, staking- en validatorbeloningen.",
         "Kies waarover je meldingen wilt ontvangen in Instellingen, <b>Meldingen</b>."
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network.",
   "Stickers": "Stickers",
   "Sent a sticker": "Heeft een sticker gestuurd",
+  "Shared an app": "Heeft een app gedeeld",
   "Shared a collectable": "Deelde een verzamelobject",
   "Adopt an Orien to send stickers.": "Adopteer een Orien om stickers te sturen.",
   "Get the Orien sticker pack in the Rays shop.": "Haal het Orien-stickerpakket in de Rays-winkel.",
@@ -4256,5 +4261,21 @@
   "Optional": "Optioneel",
   "For information": "Ter informatie",
   "Picture": "Afbeelding",
-  "Until you add one, your profile's name shows.": "Tot je er een toevoegt, wordt de naam van je profiel getoond."
+  "Until you add one, your profile's name shows.": "Tot je er een toevoegt, wordt de naam van je profiel getoond.",
+  "What your validator earned this hour": "Wat je validator dit uur verdiende",
+  "On another device": "Op een ander apparaat",
+  "Staking change": "Staking gewijzigd",
+  "Sent or staked": "Verstuurd of gestaket",
+  "No details recorded": "Geen details vastgelegd",
+  "Red envelope sent": "Rode envelop verstuurd",
+  "From a red envelope": "Uit een rode envelop",
+  "Lucky wheel prize": "Prijs van het rad van fortuin",
+  "Referral reward": "Doorverwijzingsbeloning",
+  "Rays shop purchase": "Aankoop in de Rays-winkel",
+  "From the Rays shop": "Van de Rays-winkel",
+  "Orien adoption or food": "Orien-adoptie of voer",
+  "Orien refund": "Orien-terugbetaling",
+  "Wallet verification": "Walletverificatie",
+  "transactions sent": "transacties verstuurd",
+  "Transactions": "Transacties"
 }

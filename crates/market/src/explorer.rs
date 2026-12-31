@@ -8,6 +8,8 @@
 //! themselves and never rely on this.
 
 use crate::api::{App, Failure};
+use crate::store::Store;
+use crate::swaps::SELL;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::header;
@@ -17,7 +19,7 @@ use orien_ledger::{AccountId, Income};
 use orien_net::history::Received;
 use orien_net::wire::CHECKPOINTS_PAGE;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path as FilePath, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -200,6 +202,11 @@ pub struct Entry {
     /// names exactly one payment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seq: Option<u64>,
+    /// For what was sent in a trade on the Exchange: "sell" for ORN locked
+    /// in a sell order, "sold" for ORN sold into someone's buy order. Never
+    /// which order it was, or whose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -760,28 +767,7 @@ impl Explorer {
         let bytes: [u8; 32] = hex::decode(address)?.try_into().map_err(|_| anyhow::anyhow!("not an address"))?;
         let looked = payments.lookup(&orien_crypto::Hash32(bytes))?;
         let more = looked.entries.len() > MAX_ENTRIES;
-        let activity = looked
-            .entries
-            .iter()
-            .rev()
-            .take(MAX_ENTRIES)
-            .map(|entry| Entry {
-                epoch: entry.epoch,
-                time: entry.time,
-                kind: match entry.income {
-                    Income::Payment => "received",
-                    Income::Sent => "sent",
-                    Income::Mining => "mined",
-                    Income::Fees => "fees",
-                    Income::Claim => "claimed",
-                    Income::Refund => "refunded",
-                    Income::Unstaked => "unstaked",
-                },
-                amount: entry.amount.to_string(),
-                counterparty: entry.counterparty.map(|id| hex::encode(id.as_bytes())),
-                seq: entry.order.map(|(_, seq)| seq),
-            })
-            .collect();
+        let activity = activity(&looked.entries);
         let found = Address {
             address: address.to_string(),
             balance: looked.balance.max(0).to_string(),
@@ -799,6 +785,48 @@ impl Explorer {
         }
         kept.insert(address.to_string(), (Instant::now(), found.clone()));
         Ok(found)
+    }
+}
+
+/// An address's latest entries, newest first, of all it has, oldest first.
+fn activity(entries: &[Received]) -> Vec<Entry> {
+    // Orders whose ORN came back. Only the Exchange locks ORN, so these were
+    // sell orders, unless the Exchange says otherwise.
+    let back: HashSet<(AccountId, u64)> = entries.iter().filter(|e| e.income == Income::Refund).filter_map(|e| e.order).collect();
+    entries
+        .iter()
+        .rev()
+        .take(MAX_ENTRIES)
+        .map(|entry| Entry {
+            epoch: entry.epoch,
+            time: entry.time,
+            kind: match entry.income {
+                Income::Payment => "received",
+                Income::Sent => "sent",
+                Income::Mining => "mined",
+                Income::Fees => "fees",
+                Income::Claim => "claimed",
+                Income::Refund => "refunded",
+                Income::Unstaked => "unstaked",
+            },
+            amount: entry.amount.to_string(),
+            counterparty: entry.counterparty.map(|id| hex::encode(id.as_bytes())),
+            seq: entry.order.map(|(_, seq)| seq),
+            note: entry.order.filter(|order| entry.income == Income::Sent && back.contains(order)).map(|_| SELL),
+        })
+        .collect()
+}
+
+impl Address {
+    /// Says which of the entries sent were trades, for all the Exchange knows.
+    fn note_trades(&mut self, store: &Store) -> anyhow::Result<()> {
+        let mut sent: Vec<&mut Entry> = self.activity.iter_mut().filter(|entry| entry.kind == "sent").collect();
+        let orders: Vec<(Option<u64>, Option<&str>)> = sent.iter().map(|entry| (entry.seq, entry.counterparty.as_deref())).collect();
+        let words = store.trades_among(&self.address, &orders)?;
+        for (entry, word) in sent.iter_mut().zip(words) {
+            entry.note = word.or(entry.note);
+        }
+        Ok(())
     }
 }
 
@@ -1066,10 +1094,18 @@ pub async fn top(State(app): State<Arc<App>>) -> Answer {
 /// An address's balance and activity.
 pub async fn address(State(app): State<Arc<App>>, Path(address): Path<String>) -> Answer {
     let address = crate::store::orien_address(&address).map_err(|e| Failure::Refused(e.to_string()))?;
-    let found = tokio::task::spawn_blocking(move || app.explorer().address(app.payments().as_ref(), &address))
-        .await
-        .map_err(|e| Failure::Broken(e.into()))?
-        .map_err(unavailable)?;
+    let found = tokio::task::spawn_blocking(move || -> anyhow::Result<Address> {
+        let mut found = app.explorer().address(app.payments().as_ref(), &address)?;
+        // Asked afresh each time: the Exchange may have just learned of a
+        // sale. Without its answer the rest is still right.
+        if let Err(error) = app.reading().and_then(|store| found.note_trades(&store)) {
+            eprintln!("explorer: could not tell trades from payments: {error:#}");
+        }
+        Ok(found)
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(unavailable)?;
     Ok(([(header::CACHE_CONTROL, "public, max-age=20")], Json(found)).into_response())
 }
 
@@ -1174,6 +1210,59 @@ mod tests {
         next.agree([2, 1, 0, 2]);
         next.agree([3]);
         assert_eq!(next.agreed, vec![0, 2]);
+    }
+
+    #[test]
+    fn what_was_sent_in_a_trade_is_told_from_a_payment() {
+        let id = |n: u8| orien_crypto::Hash32([n; 32]);
+        let me = id(1);
+        let entry = |income: Income, to: AccountId, seq: u64| Received {
+            epoch: seq,
+            time: None,
+            income,
+            amount: 5,
+            counterparty: Some(to),
+            order: Some((me, seq)),
+        };
+        // A payment, a sell order, a sale into a buy order, and two orders
+        // whose ORN came back: one the Exchange no longer knows, one it does.
+        let entries = [
+            entry(Income::Sent, id(2), 0),
+            entry(Income::Sent, id(3), 1),
+            entry(Income::Sent, id(4), 2),
+            entry(Income::Sent, id(5), 3),
+            entry(Income::Sent, id(4), 4),
+            entry(Income::Refund, id(5), 3),
+            entry(Income::Refund, id(4), 4),
+            // Someone else's payment with the number of a sale.
+            Received { order: Some((id(6), 2)), ..entry(Income::Payment, id(6), 2) },
+        ];
+        let mut found = Address {
+            address: hex::encode(me.as_bytes()),
+            balance: "0".into(),
+            staked: "0".into(),
+            returning: "0".into(),
+            payments_made: 5,
+            activity: activity(&entries),
+            more: false,
+            since: 0,
+            since_time: None,
+        };
+        let notes = |found: &Address| found.activity.iter().rev().map(|e| e.note).collect::<Vec<_>>();
+        // From the history alone, only what came back is known.
+        assert_eq!(notes(&found), [None, None, None, Some("sell"), Some("sell"), None, None, None]);
+
+        let store = Store::in_memory().unwrap();
+        crate::swaps::trades_for_tests(&store, &hex::encode(id(3).as_bytes()), &found.address, &[2, 4]);
+        found.note_trades(&store).unwrap();
+        assert_eq!(notes(&found), [None, Some("sell"), Some("sold"), Some("sell"), Some("sold"), None, None, None]);
+
+        // The kinds stay as they were, and a payment says nothing new.
+        let json = serde_json::to_value(&found.activity).unwrap();
+        let kinds: Vec<&str> = json.as_array().unwrap().iter().rev().map(|e| e["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["sent", "sent", "sent", "sent", "sent", "refunded", "refunded", "received"]);
+        assert!(json[7].get("note").is_none());
+        assert_eq!(json[6]["note"], "sell");
     }
 
     #[test]

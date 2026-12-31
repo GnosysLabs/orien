@@ -1,6 +1,7 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
 import { sharedOffer } from '../features/exchange/share.ts';
+import { sharedApp } from '../features/apps/share.ts';
 import { linkedPost } from '../features/community/postLink.ts';
 import type { Meme } from '../features/memes/meme.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
@@ -434,6 +435,8 @@ export function messageText(message: Message, t: (key: Label) => string): string
   const piece = sharedPiece(message.body);
   const offer = sharedOffer(message.body);
   if (offer) return offer.caption || t('Shared an Exchange offer');
+  const mini = sharedApp(message.body);
+  if (mini) return mini.caption || t('Shared an app');
   const post = linkedPost(message.body);
   if (post) return post.caption || t('Shared a post');
   return tube ? tube.caption || t('OrienTube video') : piece ? piece.caption || t('Shared a collectable') : message.body;
@@ -468,8 +471,11 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
       return !update ? [message] : 'removed' in update ? [] : [update];
     });
     const after = previous.messages.at(-1)?.id ?? 0;
+    const added = page.messages.filter(message => message.id > after);
+    // Most reads bring nothing new. The same list then says so, and no message is worked out again.
+    const same = !added.length && kept.length === previous.messages.length && kept.every((message, i) => message === previous.messages[i]);
     return { ...page, changed: undefined, more: previous.more, ...previous.ahead && { ahead: true },
-      messages: [...kept, ...page.messages.filter(message => message.id > after)] };
+      messages: same ? previous.messages : [...kept, ...added] };
   }
   if (older) {
     const first = previous.messages[0]?.id ?? Infinity;
@@ -483,6 +489,14 @@ export function mergeThread(previous: Thread | undefined, page: Thread, older = 
     if (prefix.length) return { ...page, more: previous.more, messages: [...prefix, ...page.messages] };
   }
   return page;
+}
+
+/** Messages an open chat keeps once it has grown past twice this, while its reader is at the newest. */
+export const KEEP_MESSAGES = 300;
+/** A chat left open for days, less its oldest messages: they are read again when someone scrolls back to them. */
+export function trimThread(page: Thread): Thread {
+  return page.messages.length > KEEP_MESSAGES * 2 && !page.ahead
+    ? { ...page, more: true, messages: page.messages.slice(-KEEP_MESSAGES) } : page;
 }
 
 export function submitOnEnter(event: Pick<KeyboardEvent, 'key' | 'isComposing' | 'shiftKey' | 'keyCode'>) {

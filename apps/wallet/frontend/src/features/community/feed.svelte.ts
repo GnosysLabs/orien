@@ -16,6 +16,7 @@ import { drawable } from '../memes/templates.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
 import { superBurst } from '../../components/superBurst.ts';
+import type { LastShown } from '../../services/lastShown.ts';
 import { boosted, learnRays, superProblem, superSending, superSource } from '../looks/supers.svelte.ts';
 
 export type Dialog =
@@ -47,6 +48,13 @@ type Actions = {
   validator?: (address: string) => void;
 };
 const newView = (query: Query, id?: number): View => ({ query, id, posts: [], more: false, scroll: 0 });
+/** What the feed showed when Community was left: its first posts and the side panel. */
+export type FeedShown = Pick<FeedState, 'tags' | 'people' | 'rays' | 'reactions' | 'max' | 'translating' | 'translations' | 'polls'>
+  & { board: Board; view: View };
+/** A first page or two. The rest is read again on the way down. */
+const KEEP_POSTS = 40;
+/** A first page asked for beside the board, for who seemed to be signed in. */
+type Early = { viewer: number | null; mix?: number; page: Promise<Page | undefined> };
 const currentTime = () => Math.floor(Date.now() / 1000);
 
 // Scoped to one unlocked Workspace. Drafts never reach local storage or a
@@ -56,7 +64,11 @@ export class FeedMemory {
   gifs = new GifCache();
   filter: Filter = 'foryou';
   drafts: Record<string, Draft> = $state({});
+  /** What the pages showed last. */
+  readonly last?: LastShown;
+  constructor(last?: LastShown) { this.last = last; }
   reset() {
+    this.last?.drop();
     this.viewer = undefined;
     this.gifs = new GifCache();
     this.filter = 'foryou';
@@ -119,6 +131,10 @@ export class FeedState {
   private polling = false;
   private preference = 0;
   private earning = 0;
+  /** What shows is the last visit's, until this one's first answer. */
+  private returning = false;
+  /** The Rays on show are the last visit's: what came since isn't news. */
+  private oldRays = false;
   private previewTries = 0;
   private feedback?: ReturnType<typeof setTimeout>;
   private previewTimer?: ReturnType<typeof setTimeout>;
@@ -171,6 +187,31 @@ export class FeedState {
     this.sawAlready.clear();
     this.sawNow.clear();
     this.memory.reset();
+  }
+
+  /** What a later visit draws before its first answer; nothing while the feed itself has none. */
+  shown(): FeedShown | undefined {
+    const home = this.history[0] ?? this.view;
+    const { board, tags, people, rays, reactions, max, translating } = this;
+    if (!board || home.id || home.query.about || home.query.tag || home.query.only !== this.memory.filter || !home.posts.length) return;
+    const posts = home.posts.slice(0, KEEP_POSTS), all = [...posts, ...home.spotlight ?? []];
+    const ids = new Set(all.flatMap(p => [p.id, p.quote && !p.quote.gone ? p.quote.id : p.id]));
+    const about = <T>(rows: Record<number, T>) => Object.fromEntries(Object.entries(rows).filter(([id]) => ids.has(Number(id))));
+    const cut = posts.length < home.posts.length;
+    return $state.snapshot({
+      board, tags, people, rays, reactions, max, translating, translations: about(this.translations), polls: about(this.polls),
+      view: { ...newView({ only: home.query.only }), posts, spotlight: home.spotlight, more: home.more || cut, at: home.at, mix: home.mix,
+        skip: cut && home.skip != null ? posts.length : home.skip },
+    }) as FeedShown;
+  }
+
+  /** Draws the last visit's feed. `refresh` then reads it again. */
+  restore(shown: FeedShown) {
+    Object.assign(this, shown);
+    this.returning = true;
+    this.oldRays = !!shown.rays;
+    this.now = currentTime();
+    superSource(this.you?.id ?? null, () => this.call({ kind: 'rays' }));
   }
 
   dispose() {
@@ -297,30 +338,37 @@ export class FeedState {
     this.busy = true;
     this.issue = '';
     const version = this.revision;
-    const view = this.view;
     // Asked before the wait: a face under the mouse reads the board too (ready), and may be first.
     const first = !this.board;
-    if (first) view.query.only = this.memory.filter;
+    // The posts of the last visit may be under someone's eyes by the time this one's come.
+    const back = this.returning;
+    this.returning = false;
+    const start = () => {
+      if (!this.board) this.view = newView({ only: this.memory.filter });
+      if (initialPost) {
+        this.history = [this.view];
+        this.view = newView({ only: 'people' }, initialPost);
+      }
+    };
+    if (first || back) start();
+    const view = this.view;
+    const early = this.early(view);
     try {
       const board = await this.call({ kind: 'board' });
       if (!board || !('you' in board)) throw 'unavailable';
       const viewer = board.you?.id ?? null;
       if (this.memory.viewer !== undefined && this.memory.viewer !== viewer) this.clear();
-      // With that early board, a profile asked for from another page is open (and loading) already: keep it.
-      const kept = first && !!this.board && view !== this.view;
-      if ((first || !this.board) && !kept) {
-        this.view = newView({ only: this.memory.filter });
-        if (initialPost) {
-          this.history = [this.view];
-          this.view = newView({ only: 'people' }, initialPost);
-        }
-      }
+      // A profile asked for from another page meanwhile is open (and loading) already: keep it.
+      const kept = (first || back) && !!this.board && view !== this.view;
+      if (!this.board && view !== this.view) start();
       this.memory.viewer = viewer;
       this.board = board;
       // The Super switch reads your Rays (or Free) from here when it first opens.
       superSource(viewer, () => this.call({ kind: 'rays' }));
       // Let the requested posts get through before starting the sidebar reads.
-      if (!kept && (view === this.view || !this.view.posts.length)) await this.load();
+      if (!kept && (view === this.view || !this.view.posts.length)) {
+        await this.load(false, view === this.view && early?.viewer === viewer ? early : undefined, back);
+      }
       if (this.disposed || !this.board || this.board.you?.id !== board.you?.id) return;
       void this.loadRail();
       void this.translationSetting();
@@ -329,6 +377,26 @@ export class FeedState {
     } finally {
       if (view === this.view || !this.board) this.busy = false;
     }
+  }
+
+  /** What the feed's next page is asked with. */
+  private ask(v: View, more = false, mix = v.mix) {
+    const last = v.posts[v.posts.length - 1];
+    return v.query.only === 'foryou'
+      ? { kind: 'feed' as const, ...v.query, at: more ? v.at : undefined, mix, skip: more ? v.skip ?? v.posts.length : undefined }
+      : { kind: 'feed' as const, ...v.query, before: more && last ? cursor(last) : undefined };
+  }
+  private newMix = (v: View) => v.query.only === 'foryou' ? Math.floor(Math.random() * 2 ** 32) : undefined;
+
+  /** The first page, asked for beside the board where it's known who is
+   *  signed in. The Market refuses it, and `refresh` leaves it unused, if
+   *  the board then says it's someone else. */
+  private early(v: View): Early | undefined {
+    const viewer = this.board ? this.you?.id ?? null : this.memory.last?.now().account;
+    if (viewer === undefined || v.id || v.query.about) return;
+    const mix = this.newMix(v), request = this.ask(v, false, mix);
+    const page = this.toldSeen().then(() => this.disposed ? undefined : this.client.request(viewer, request)).catch(() => undefined);
+    return { viewer, mix, page };
   }
 
   async loadRail(updateBoard = false) {
@@ -354,7 +422,8 @@ export class FeedState {
     try {
       const next = await this.call({ kind: 'rays' });
       if (serial !== this.earning) return;
-      const previous = this.rays;
+      const previous = this.oldRays ? undefined : this.rays;
+      this.oldRays = false;
       this.rays = next;
       learnRays(next);
       if (!next.active) return;
@@ -551,7 +620,21 @@ export class FeedState {
     await this.client.request(this.you.id, { kind: 'saw', ids }).catch(() => {});
   }
 
-  async load(more = false) {
+  /** A new visit starts with what hasn't been seen, so that goes first, unless it's slow. */
+  private toldSeen = () => Promise.race([this.tellSeen(), new Promise<void>(resolve => setTimeout(resolve, 1500))]);
+
+  /** Whether someone is past the top of the feed, or in the middle of something there. */
+  private reading() {
+    return (this.scroller?.scrollTop ?? 0) > 0 || !!this.dialog || Object.values(this.replies).some(r => r.open);
+  }
+  /** Newer posts wait behind a button, and what's being read stays where it is. */
+  private offer(page: Page) {
+    this.fresh = this.view.query.only === 'foryou'
+      ? unseenPosts([...this.spotlit, ...this.view.posts], page, this.view.at) : freshPosts(this.view.posts, page);
+  }
+
+  /** `early`: the first page, already asked for. `back`: what shows is the last visit's. */
+  async load(more = false, early?: Early, back = false) {
     const v = this.view;
     if (more && (!v.more || this.busy || this.older || v.id)) return;
     const serial = ++this.route;
@@ -569,25 +652,31 @@ export class FeedState {
         void this.translate();
       } else {
         if (v.query.about && !more) void this.loadProfile(v, v.query.about);
-        const last = v.posts[v.posts.length - 1];
         // For you is ranked at one moment, `at`, kept for its later pages so the order holds.
         // A new visit starts with what hasn't been seen, in a new mix.
-        if (v.query.only === 'foryou' && (!more || !v.at)) {
-          v.at = undefined;
-          v.mix = Math.floor(Math.random() * 2 ** 32);
-          await Promise.race([this.tellSeen(), new Promise(resolve => setTimeout(resolve, 1500))]);
-          if (serial !== this.route) return;
+        let { at, mix } = v;
+        let page = await early?.page;
+        if (serial !== this.route) return;
+        if (page) { mix = early!.mix; at = undefined; }
+        else {
+          if (v.query.only === 'foryou' && (!more || !v.at)) {
+            at = undefined;
+            mix = this.newMix(v);
+            await this.toldSeen();
+            if (serial !== this.route) return;
+          }
+          page = await this.call(this.ask({ ...v, at }, more, mix));
         }
-        let page = await this.call(v.query.only === 'foryou'
-          ? { kind: 'feed', ...v.query, at: v.at, mix: v.mix, skip: more ? v.skip ?? v.posts.length : undefined }
-          : { kind: 'feed', ...v.query, before: more && last ? cursor(last) : undefined });
         // A Market from before For you sends every post, the network's too:
         // People's order then, still without network posts.
         if (v.query.only === 'foryou' && !page.ranked) {
+          const last = v.posts[v.posts.length - 1];
           page = await this.call({ kind: 'feed', ...v.query, only: 'people', before: more && last ? cursor(last) : undefined });
-          v.at = undefined;
-        } else if (v.query.only === 'foryou') v.at ??= page.at ?? currentTime();
+          at = undefined;
+        } else if (v.query.only === 'foryou') at ??= page.at ?? currentTime();
         if (v.query.only === 'foryou') page = peopleOnly(page);
+        if (serial === this.route && back && v.posts.length && this.reading()) { this.offer(page); return; }
+        if (serial === this.route) Object.assign(v, { at, mix });
         if (serial === this.route) this.accept(page, more);
       }
     } catch (e) {
@@ -642,8 +731,7 @@ export class FeedState {
       // For you's order is ranked: never reshuffle it here, only offer a newer first page.
       let page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { mix: this.view.mix } : {} });
       if (query.only === 'foryou') page = peopleOnly(page);
-      if (serial === this.route) this.fresh = query.only === 'foryou'
-        ? unseenPosts([...this.spotlit, ...this.view.posts], page, this.view.at) : freshPosts(this.view.posts, page);
+      if (serial === this.route) this.offer(page);
     } catch { /* Keep a readable feed on a failed background refresh. */ }
     finally { this.polling = false; }
   }

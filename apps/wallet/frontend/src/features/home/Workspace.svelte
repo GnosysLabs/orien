@@ -37,6 +37,7 @@
   import Notices from '../community/Notices.svelte';
   import TradeAlert from '../exchange/TradeAlert.svelte';
   import { tipWallet } from '../community/tips.ts';
+  import { LastShown } from '../../services/lastShown.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
   import { NewPosts } from '../community/newPosts.svelte.ts';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
@@ -103,6 +104,8 @@
     creator: visitCreator,
     get offers() { const market = controls?.exchanges?.orien; return market && ((path: string) => market.market(path)); },
     get trade() { return exchangeSession && !phone ? tradeOffer : undefined; },
+    get apps() { return controls?.apps; },
+    get openApp() { return controls?.apps && !phone ? viewApp : undefined; },
     async send(destination, body, clientId, picture) {
       if (!network || !viewer) throw 'signed-out';
       if (picture) return sendPicture(network, chat, viewer, destination, body, clientId, picture);
@@ -197,7 +200,10 @@
   $effect(() => { if (staking && pendingValidator) { staking.show(pendingValidator); pendingValidator = undefined; } });
   let pendingShop = $state<string>();
   $effect(() => { if (community && pendingShop) { community.shop(pendingShop); pendingShop = undefined; } });
-  const feedMemory = new FeedMemory();
+  // What the pages showed last, for the open wallet and the signed-in account only.
+  const last = new LastShown(() => ({ wallet: snapshot.overview.address, account: identity === null ? null : viewer }));
+  $effect(() => { last.check(); });
+  const feedMemory = new FeedMemory(last);
   let sharedPost = $state<number>();
   let mining = $state<Mining>();
   let miningVisit = $state(0);
@@ -211,7 +217,7 @@
     }
   });
   let messages = $state<Messages>();
-  const mailbox = new Mailbox();
+  const mailbox = new Mailbox(last);
   onDestroy(() => mailbox.stop());
   function openMessages(target: MessageTarget) {
     if (sending) return;
@@ -326,6 +332,17 @@
     open('Exchange');
     await tick();
     exchange?.buy();
+  }
+  // A shared app's card in a chat or Community: its page in Apps, which goes back there.
+  async function viewApp(id: string, chat?: MessageTarget) {
+    const from = page;
+    open('Apps');
+    await tick();
+    apps?.show(id, () => {
+      if (from === 'Messages' && chat) openMessages(chat);
+      else if (from && from !== 'Apps') open(from);
+      else void leavePage();
+    });
   }
   // An offer's card in a chat or Community: the Exchange, with that offer filled in.
   async function tradeOffer(offer: BoardOffer) {
@@ -779,7 +796,7 @@
       {:else if page === 'Staking' && controls && stakingSession}
         {#key stakingSession}
           <Staking bind:this={staking} {menu} banner={phone || !banner ? banner : pageBanner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
-            exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            exit={leavePage} {refreshWallet} account={identity === null ? null : viewer} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
             explore={showAddress} read={controls.explore} manager={controls.manager} market={exchangeSession}
             choose={(wallet, validator) => { unstakeFrom(wallet, validator); controls.choose(wallet); }} bind:unstaking
@@ -799,7 +816,7 @@
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>
       {:else if page === 'Crew' && controls?.community}
         {#key viewer}
-          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} signIn={editProfile}/>
+          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} signIn={editProfile} {last}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
@@ -810,8 +827,8 @@
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} tip={() => tipWallet(controls, snapshot)} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
-        <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} picture={profiles.picture}
-          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
+        <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} validators={controls?.staking?.validators} picture={profiles.picture}
+          contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage} {last}
           sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
       {/if}
     </div>

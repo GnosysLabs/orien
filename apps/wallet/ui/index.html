@@ -3491,6 +3491,7 @@
   .send-screen .check:empty { min-height: 0; margin: 0; }
   .send-screen .send-password { margin-top: 18px; }
   .send-screen .send-confirm { margin-top: 16px; }
+  .send-screen .send-wait { margin: 16px 0 0; text-align: center; }
   .send-screen .field + .field { margin-top: 14px; }
   /* iPhones: Send at the foot of the screen, above the keyboard. While
      typing the recent faces step aside; the total and balance after stay,
@@ -3577,10 +3578,12 @@
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
   .more-below.on { opacity: 1; pointer-events: auto; }
   body.pop .more-below { z-index: 52; }
-  .more-below svg { width: 16px; height: 16px; animation: more-bob 1.8s ease-in-out infinite; }
+  .look-rest, .look-rest::before, .look-rest::after { animation: none !important; }
+  .more-below svg { width: 16px; height: 16px; }
+  .more-below.on svg { animation: more-bob 1.8s ease-in-out infinite; }
   @keyframes more-bob { 0%, 100% { transform: translateY(-2px); opacity: 0.75; } 50% { transform: translateY(2px); opacity: 1; } }
   /* Back to top: the same button, pointing up, still. */
-  .more-below.up svg { animation: none; }
+  .more-below.on.up svg { animation: none; }
   body.phone .more-below { width: 44px; height: 44px; margin-left: -22px; }
   /* Check for Updates: the answer, in a card over the app. */
   #upd-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
@@ -4666,7 +4669,12 @@
   .cm-quote-head .face { width: 22px; height: 22px; font-size: 10px; }
   .cm-quote-head .cm-when { font-size: calc(12.5px * var(--chat-text, 1)); }
   .cm-quote-text { margin-top: 6px; font-size: calc(14px * var(--chat-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-  .cm-quote-pic { display: block; width: 100%; max-height: 180px; margin-top: 8px; border-radius: 10px; object-fit: cover; }
+  /* The quoted post's photos or GIF, as big as on the post itself. */
+  .cm-quote .cm-media { margin-top: 10px; border-radius: 10px; }
+  .cm-quote .cm-media img { cursor: inherit; }
+  /* While you write or pick, the whole picture still shows, but leaves room for the rest. */
+  :is(.cm-quoting, #sp-post) .cm-media.n1 { width: fit-content; max-width: 100%; }
+  :is(.cm-quoting, #sp-post) .cm-media.n1 img { width: auto; max-width: 100%; max-height: 260px; }
   .cm-quote.gone { color: var(--dim); font-size: calc(13.5px * var(--chat-text, 1)); cursor: default; }
   .cm-quoting { position: relative; margin-top: 6px; }
   .cm-quoting .cm-quote { cursor: default; }
@@ -7266,6 +7274,7 @@
       </div>
 
       <div class="push"></div>
+      <div class="fee-line send-wait" id="send-wait" role="status" hidden>Still waiting for the network. You can leave this screen.</div>
       <div class="problem" id="send-problem" hidden></div>
       <button class="primary pearl send-confirm" id="confirm" disabled>Send</button>
     </section>
@@ -8405,7 +8414,18 @@
   const lookRain = () => window.OrienV1 ? OrienV1.rainHtml() : "";
   const lookEffect = (look) => window.OrienV1 ? OrienV1.effectHtml(look) : "";
   const lookBubble = (look) => window.OrienV1 ? OrienV1.bubbleInfo(look) : { class: "", style: "", rain: false };
-  const hydrateLooks = (root) => { if (window.OrienV1) OrienV1.hydrate(root); };
+  const hydrateLooks = (root) => { if (window.OrienV1) OrienV1.hydrate(root); restLooks(root); };
+  // Worn frames, names and bubbles never stop moving, and a chat or feed holds
+  // dozens, most of them scrolled out of sight. Those rest until they're near.
+  const LOOKS = ".look-frame, .look-name, .look-bubble";
+  const lookSight = window.IntersectionObserver ? new IntersectionObserver((seen) => {
+    for (const s of seen) s.target.classList.toggle("look-rest", !s.isIntersecting);
+  }, { rootMargin: "200px 0px" }) : null;
+  function restLooks(root) {
+    if (!lookSight) return;
+    if (root.matches?.(LOOKS)) lookSight.observe(root);
+    for (const el of root.querySelectorAll(LOOKS)) lookSight.observe(el);
+  }
   // The old app renders by setting innerHTML in many places; one observer
   // mounts the animated pieces wherever they land.
   if (window.MutationObserver) {
@@ -8723,6 +8743,27 @@
   }
 
   let view = null;          // the latest overview from the validators
+  // Counts every change of the open wallet, so an answer asked for before
+  // the change is never shown for the wallet open after it.
+  let walletTurn = 0;
+  // One read at a time. Asked again while one runs, it runs once more after
+  // it, so what changed in between (a payment, another wallet) is in the
+  // answer; all who ask share that one. Only the regular looks (easy) are
+  // content with the one that is running, when it is for the open wallet.
+  function oneAtATime(read) {
+    let running = null, again = null, turn = 0;
+    const begin = () => {
+      turn = walletTurn;
+      const run = running = read(turn).finally(() => { if (running === run) running = null; });
+      return run;
+    };
+    return (easy) => {
+      if (again) return again;
+      if (!running) return begin();
+      if (easy === true && turn === walletTurn) return running;
+      return again = running.catch(() => {}).then(() => { again = null; return begin(); });
+    };
+  }
   let pending = null;       // { to, amount } while sending
   let sending = false, passwordAsked = false;
 
@@ -10536,9 +10577,11 @@
     width(low);
   }
   window.addEventListener("resize", fitBalance);
-  async function refresh() {
+  const refresh = oneAtATime(async (turn) => {
     try {
-      view = await invoke("overview_now");
+      const answer = await invoke("overview_now");
+      if (turn !== walletTurn) return;
+      view = answer;
       syncWalletConnect();
       paintBalance();
       refreshVisibleDevnet();
@@ -10560,10 +10603,11 @@
       if (!$("send").hidden) validate();
       await loadActivity();
     } catch (error) {
+      if (turn !== walletTurn) return;
       setStatus("bad", "Offline");
       if (!$("home").hidden) problem("home-problem", error);
     }
-  }
+  });
 
   // On Macs and iPhones a wallet with no lock at all, such as one made
   // before Touch ID and Face ID came to the app, gets one: once, quietly.
@@ -10591,7 +10635,7 @@
       mineResumeAsked = true;
       invoke("mine_resume").then((did) => { if (did) mineButton(true); }).catch(() => {});
     }
-    await refresh();
+    await refresh(true);
     if (waiting) { fitBalance(); covered(false); }
   }
 
@@ -10683,11 +10727,22 @@
     $("wallet-name").innerHTML = (chipIcon ? `<span class="chip-emoji">${esc(chipIcon)}</span> ` : "") + walletLabel(open ? open.name : "Wallet", walletAsset === "ORN" ? "ORN" : "SOL");
     return walletList;
   }
+  // The last answers kept to show a page at once. Gone with the wallet or
+  // the account they were for.
+  function forgetPages() {
+    exKept.clear();
+    nt.lines = [];
+    nt.owner = null;
+    window.OrienV1?.forgetPages?.();
+  }
   // Called after the open wallet changed: everything shown is for the old one.
   function walletOpened() {
     window.OrienV1?.closePortfolio?.();
     adding = null;
+    walletTurn++;
     view = null;
+    entries = [];
+    forgetPages();
     syncWalletConnect();
     lastBalance = null;
     shownOffers = "";
@@ -13510,7 +13565,7 @@
     ]);
     add("Security and more", "activity", "Activity and notifications", [
       `On Home, ${tap} <b>View all</b> beside Activity.`,
-      "<b>Payments</b> shows what you sent and received; <b>Rewards</b> shows mining rewards and validator fees.",
+      "<b>Payments</b> shows what you sent and received; <b>Rewards</b> shows mining, staking and validator rewards.",
       `Choose what you’re told about in Settings, <b>Notifications</b>.`,
     ]);
     // Themes: built and shared on computers; iPhones wear the ones built there.
@@ -14222,6 +14277,13 @@
     }
     sendFrom = ["seller", "explorer", "member", "contact"].includes(from) ? from : "home";
     sendOverContacts = document.body.classList.contains("pop") && ["contacts", "contact", "member"].some((x) => !$(x).hidden);
+    // A payment on its way, or one that stopped while they were elsewhere,
+    // comes first, with its form as it was: never a second one beside it.
+    if (sending || sendMissed) {
+      show("send");
+      if (sendMissed) { problem("send-problem", sendMissed); sendMissed = ""; validate(); }
+      return true;
+    }
     if (update && update.required) {
       problem("home-problem", "This version of Orien Wallet no longer works with the network. Press Update at the top to keep sending.");
       return;
@@ -14230,6 +14292,8 @@
     quoted = null; $("fee-line").textContent = ""; $("amount").style.color = "";
     $("r-bio").checked = false; passwordAsked = false; $("send-problem").hidden = true;
     validate(); show("send"); showRecent(); if (!phone) $("to").focus();
+    // A fresh look at the account, which the payment then goes on from.
+    refresh();
     // Members saved as contacts, with their wallets, to find by name.
     loadBlocked();
     loadMembers().then(() => Promise.all(members.map((m) => fetchMember(m.id))));
@@ -14967,23 +15031,47 @@
   $("r-pw").oninput = validate;
 
   // ---- Send: confirm ----
+  // Why a payment stopped, when they weren't on Send to read it.
+  let sendMissed = "";
+  // While a payment is on its way its form can't be changed, also after
+  // leaving Send and coming back.
+  function sendLock(on) {
+    sending = on;
+    for (const part of document.querySelectorAll("#send :is(.recent-to, .field)")) part.inert = on;
+  }
   $("confirm").onclick = async () => {
-    const button = $("confirm");
+    if (sending) return;
+    const button = $("confirm"), turn = walletTurn;
+    let slow;
+    const stopped = (text) => {
+      // The form stays for another try, but not for another wallet to pay.
+      if (turn !== walletTurn) { $("amount").value = ""; quoted = null; }
+      if (!$("send").hidden) return problem("send-problem", text);
+      sendMissed = text;
+      ryToast("Payment not finished", 0, null, "");
+    };
     pending = { to: $("to").value.trim().toLowerCase(), amount: $("amount").value };
-    sending = true;
+    sendLock(true);
+    $("send-problem").hidden = true;
     button.disabled = true;
     button.innerHTML = '<span class="spinner"></span>Sending';
     try {
       const password = $("r-pw-field").hidden ? null : $("r-pw").value;
       if (!password && view && view.biometric) await invoke("biometric_unlock");
+      slow = setTimeout(() => { $("send-wait").hidden = false; }, 10000);
       const sent = await invoke("send_payment", { to: pending.to, amount: String(pending.amount), password });
       if (password && $("r-bio").checked) { try { await invoke("biometric_enable", { password }); } catch {} }
       $("r-pw").value = "";
       if (sent.earlier) {
         // A payment signed earlier had to finish first; this one is not sent yet.
-        problem("send-problem",
+        stopped(
           `An earlier payment of ${sent.amount_text} ORN to ${short(sent.to)} was still waiting and is now final. ` +
           `Check this one and send it again.`);
+        refresh();
+      } else if ($("send").hidden) {
+        // They left Send: told in passing, wherever they are now.
+        ryToast(`${sent.amount_text} ORN sent`, 0, null, "");
+        feel("success");
         refresh();
       } else {
         $("d-title").textContent = `${sent.amount_text} ORN sent`;
@@ -14998,13 +15086,15 @@
       const text = String(error);
       if (text === "password: needed") {
         passwordAsked = true; $("r-pw-field").hidden = false; $("r-pw").focus();
-        problem("send-problem", "This wallet has a password. Type it to send.");
+        stopped("This wallet has a password. Type it to send.");
       } else if (text === "password: wrong") {
         $("r-pw").select();
-        problem("send-problem", "That is not this wallet's password.");
-      } else problem("send-problem", text);
+        stopped("That is not this wallet's password.");
+      } else stopped(text);
     } finally {
-      sending = false;
+      clearTimeout(slow);
+      $("send-wait").hidden = true;
+      sendLock(false);
       validate();
     }
   };
@@ -15102,11 +15192,37 @@
     return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric",
       year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
   }
+  // What an ORN transaction is called: the same words in Activity and in the
+  // explorer. `kind` is why ORN arrived, `note` what an order sent was for.
+  const SENT_TITLES = { staked: "Staked", unstake: "Unstaking", commission: "Commission set", sell: "Sell order", sold: "Sold ORN",
+    "staked-elsewhere": "Staked", "staking-elsewhere": "Staking change" };
+  const RECEIVED_TITLES = { mining: "Mining reward", claim: "Bought ORN", refund: "Returned from sell order", unstaked: "Stake returned" };
+  // Payments with Orien's own wallets say what they were for.
+  const OFFICIAL_TITLES = {
+    "Orien Red Envelope": { sent: "Red envelope sent", received: "From a red envelope" },
+    "Orien Lucky Wheel": { received: "Lucky wheel prize" },
+    "Orien Referrals": { received: "Referral reward" },
+    "Orien Rays": { sent: "Rays shop purchase", received: "From the Rays shop" },
+    "Orien Pets": { sent: "Orien adoption or food", received: "Orien refund" },
+    "Orien Verify": { sent: "Wallet verification" },
+  };
+  function ornTitle({ direction, kind, note, counterparty }) {
+    const sent = direction === "sent";
+    if (!sent && kind === "fees") return counterparty ? "Staking reward" : "Validator reward";
+    const named = sent ? SENT_TITLES[note] : RECEIVED_TITLES[kind];
+    if (named) return named;
+    const ours = OFFICIAL_TITLES[official(counterparty)];
+    return (ours && ours[direction]) || (!sent ? "Received" : counterparty ? "Sent" : "Sent or staked");
+  }
+  // Trades on the Exchange: the other side is a one-off technical account.
+  const isTrade = (e) => e.direction === "sent" ? e.note === "sell" || e.note === "sold" : e.kind === "claim" || e.kind === "refund";
+  // The other side is a validator, not a person paid or paying.
+  const withValidator = (e) => !!e.counterparty && (e.direction === "sent" ? e.note === "staked" || e.note === "unstake" : e.kind === "fees" || e.kind === "unstaked");
   function row(e, when, plain) {
     const sent = e.direction === "sent";
     // Staking entries name the validator by its own page (name and
     // picture), not the operator's profile, and open it in Staking.
-    const staking = !!e.counterparty && (sent ? e.note === "staked" || e.note === "unstake" : e.kind === "fees") && skListed(e.counterparty);
+    const staking = withValidator(e) && skListed(e.counterparty);
     const vWho = staking ? skWho(e.counterparty) : null;
     // A validator's own earnings (its commission and its own stake's
     // share) look the same way: its picture and name, opening Your
@@ -15118,25 +15234,24 @@
     // An order to stake, to unstake or to set a commission is not a
     // payment: the last two cost only their fee.
     const feeOnly = sent && (e.note === "unstake" || e.note === "commission");
-    // Trades on the Exchange say what happened. The other side is usually a
-    // one-off technical account, so neither its address nor a face shows.
-    const trade = sent ? { sell: "Sell order", sold: "Sold ORN" }[e.note]
-      : { claim: "Bought ORN", refund: "Returned from sell order" }[e.kind];
-    const [title, sub] = trade ? [trade, "Exchange"] : sent
-      ? (e.note === "staked" ? ["Staked", party ? "Behind " + party : "Behind a validator"]
-        : e.note === "unstake" ? ["Unstaking", party ? "From " + party : "From a validator"]
-        : e.note === "commission" ? ["Commission set", "Your validator"]
-        : ["Sent", party ? "To " + party + officialTag(e.counterparty) : "Sent from another app"])
+    // Trades on the Exchange say what happened: neither the other side's
+    // address nor a face shows.
+    const trade = isTrade(e), title = ornTitle(e);
+    const from = party ? "From " + party + officialTag(e.counterparty) : "";
+    const sub = trade ? "Exchange" : sent
+      ? (e.note === "staked" ? (party ? "Behind " + party : "Behind a validator")
+        : e.note === "unstake" ? from || "From a validator"
+        : e.note === "commission" ? "Your validator"
+        : e.note === "staked-elsewhere" || e.note === "staking-elsewhere" ? "On another device"
+        : party ? "To " + party + officialTag(e.counterparty) : "On another device")
       : {
-          payment: ["Received", party ? "From " + party + officialTag(e.counterparty) : "Payment"],
-          fees: party ? ["Staking reward", "From " + party]
-            : mineV ? ["Validator reward", "From " + esc(skWho(mineV).name)]
-            : ["Validator fees", "Your share of the hour's fees"],
-          mining: ["Mining reward", "Your share of the hour's new ORN"],
-          unstaked: ["Unstaked", "Back from staking"],
+          payment: from || "Payment",
+          fees: from || (mineV ? "From " + esc(skWho(mineV).name) : "What your validator earned this hour"),
+          mining: "Your share of the hour's new ORN",
+          unstaked: "Back from staking" + (staking ? `<span data-no-i18n> · ${party}</span>` : ""),
         // Worked out from the balance, with no record in the network's
         // history: often mining rewards from before validators kept one.
-        }[e.kind] || ["Received", party ? "From " + party : "Not in the network's history"];
+        }[e.kind] || from || "No details recorded";
     const pic = !trade && e.counterparty && (official(e.counterparty) || (profileOf(e.counterparty) && profileOf(e.counterparty).picture));
     const opens = plain ? "" : e.counterparty || (view && view.address) || "";
     const link = mineV || (staking && view && e.counterparty === view.address) ? ` data-sk-own="1"` : staking ? ` data-sk-v="${e.counterparty}"` : opens ? ` data-ex="${opens}"` : "";
@@ -15154,12 +15269,24 @@
   function repaintAmounts() { renderRecent(); if ($("all-activity").innerHTML) renderAll(); if (walletAsset !== "ORN") paintDevnetHistory(); }
   function renderRecent() {
     const [fine, tucked] = sortOutSuspicious(entries);
-    $("recent").innerHTML = entries.length
+    paintIfNew($("recent"), entries.length
       ? susHtml(tucked, (e) => row(e, relative, true)) + fine.slice(0, 20).map((e) => row(e, relative)).join("")
-      : '<div class="empty">No payments yet</div>';
+      : '<div class="empty">No payments yet</div>');
   }
-  async function loadActivity() {
-    try { entries = await invoke("activity"); } catch { return; }
+  // Looked at every 15 seconds, and nearly always the same: rows already on
+  // screen are left alone, so nothing is laid out or translated again.
+  function paintIfNew(box, html) {
+    if (box.paintedAs === html && box.firstChild) return false;
+    box.innerHTML = html;
+    box.paintedAs = html;
+    return true;
+  }
+  const loadActivity = oneAtATime(async (turn) => {
+    try {
+      const answer = await invoke("activity");
+      if (turn !== walletTurn) return;
+      entries = answer;
+    } catch { return; }
     noticeIncoming();
     renderRecent();
     // Names and pictures of the people paid and paying, once known.
@@ -15169,19 +15296,17 @@
       if (!$("activity").hidden) renderAll();
     });
     // Validators' own pages, for staking entries, once a minute at most.
-    if (!sk.dir && entries.some((e) => e.note === "staked" || e.note === "unstake" || e.kind === "fees")
-        && Date.now() - skDirAsked > 60000) {
+    if (!sk.dir && entries.some((e) => withValidator(e) || e.kind === "fees") && Date.now() - skDirAsked > 60000) {
       skDirAsked = Date.now();
-      invoke("staking_validators").then((dir) => {
-        if (sk.dir) return;
-        sk.dir = dir; sk.dirAt = Date.now();
+      loadValidators().then((found) => {
+        if (!found) return;
         renderRecent();
         if (!$("activity").hidden) renderAll();
-      }).catch(() => {});
+      });
     }
     $("view-all").hidden = entries.length === 0;
     if (!$("activity").hidden) renderAll();
-  }
+  });
   // On computers, money that arrives while the app is open is announced
   // the way other apps announce things: "You received 25 ORN". Mining
   // and staking rewards have their own switches in Settings. iPhones are
@@ -15227,20 +15352,47 @@
     } catch {}
   }
   // Activity's filter: everything, payments only, only what arrives every
-  // hour by itself (mining rewards and validator fees), or only trades on the
+  // hour by itself (mining, staking and validator rewards), or only trades on the
   // Exchange, which are under no other but All. Remembered.
   let actShow = localStorage.getItem("activity-show") || "all";
   const isReward = (e) => e.direction === "received" && (e.kind === "mining" || e.kind === "fees");
-  const isTrade = (e) => e.direction === "sent" ? e.note === "sell" || e.note === "sold" : e.kind === "claim" || e.kind === "refund";
   const shown = (e) => actShow === "all" || actShow === (isTrade(e) ? "exchange" : isReward(e) ? "rewards" : "payments");
   function paintActTabs() { for (const t of document.querySelectorAll("[data-act]")) t.classList.toggle("on", t.dataset.act === actShow); }
   document.querySelectorAll("[data-act]").forEach((t) => t.onclick = () => {
     actShow = t.dataset.act; localStorage.setItem("activity-show", actShow);
-    paintActTabs(); renderAll(); $("all-activity").scrollTop = 0;
+    actDrawn = ACT_PAGE; paintActTabs(); renderAll(); $("all-activity").scrollTop = 0;
   });
   paintActTabs();
+  // A miner's list grows by a line or more every hour. Only as much as has
+  // been scrolled to is drawn: the first ACT_PAGE, then more near the end.
+  const ACT_PAGE = 80;
+  let actDrawn = ACT_PAGE, actRows = [], actTop = "";
+  // Rows as sections, one for each day.
+  function actDays(rows) {
+    const days = [];
+    for (const e of rows) {
+      const day = dayName(e.time);
+      if (!days.length || days[days.length - 1].day !== day) days.push({ day, rows: [] });
+      days[days.length - 1].rows.push(row(e, (x) => clock(x.time)));
+    }
+    return days;
+  }
+  const actSections = (days) => days.map((d) => `<section class="act-day"><div class="day" data-sticky-header="surface">${d.day}</div><div class="list">${d.rows.join("")}</div></section>`).join("");
+  const actHtml = () => actTop + actSections(actDays(actRows.slice(0, actDrawn)));
+  $("all-activity").addEventListener("scroll", (e) => {
+    const box = e.currentTarget;
+    if (actSol || actDrawn >= actRows.length || box.scrollTop + box.clientHeight * 3 < box.scrollHeight) return;
+    const days = actDays(actRows.slice(actDrawn, actDrawn + ACT_PAGE));
+    // The day it stopped in goes on in the same section.
+    if (days[0].day === dayName(actRows[actDrawn - 1].time)) box.lastElementChild.querySelector(".list").insertAdjacentHTML("beforeend", days.shift().rows.join(""));
+    box.insertAdjacentHTML("beforeend", actSections(days));
+    actDrawn += ACT_PAGE;
+    box.paintedAs = actHtml();
+  }, { passive: true });
   function renderAll() {
     let html = "", day = null, group = [];
+    // Opened afresh, it starts from the top again.
+    if ($("activity").hidden) actDrawn = ACT_PAGE;
     const flush = () => { if (group.length) html += `<section class="act-day"><div class="day" data-sticky-header="surface">${day}</div><div class="list">${group.join("")}</div></section>`; group = []; };
     // SOL has no rewards: one list, no tabs.
     $("act-tabs").hidden = actSol;
@@ -15258,16 +15410,11 @@
         html += `<button type="button" class="link" data-sol-older ${devnetAssets.olderBusy ? "disabled" : ""}>${label}</button>`;
       }
       if (devnetAssets.history?.incomplete) html += '<div class="empty">Some activity could not be refreshed.</div>';
-      $("all-activity").innerHTML = html || '<div class="empty">No Solana transactions yet</div>';
+      paintIfNew($("all-activity"), html || '<div class="empty">No Solana transactions yet</div>');
       return;
     }
-    for (const e of fine) {
-      const d = dayName(e.time);
-      if (d !== day) { flush(); day = d; }
-      group.push(row(e, (x) => clock(x.time)));
-    }
-    flush();
-    $("all-activity").innerHTML = html || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : actShow === "exchange" ? "No trades yet" : "No payments yet"}</div>`;
+    actRows = fine; actTop = html;
+    paintIfNew($("all-activity"), actHtml() || `<div class="empty">${actShow === "rewards" ? "No rewards yet" : actShow === "exchange" ? "No trades yet" : "No payments yet"}</div>`);
   }
   $("view-all").onclick = () => { actSol = false; renderAll(); show("activity"); };
 
@@ -15360,8 +15507,23 @@
       ? `<div class="list ct-list">${rows.map((r) => r.html).join("")}</div>`
       : '<div class="empty">No contacts yet. Add someone you pay often, or add an Orien Network member from their profile.</div>';
   }
+  let contactsSeen = false;
   async function openContacts() {
-    await Promise.all([loadBook(), loadMembers(), loadBlocked()]); renderContacts(); show("contacts"); paintSyncCard("sync-contacts"); syncBook();
+    // The page opens at once with the contacts kept here. Who is blocked comes
+    // from the network: the first time the list waits for it, a little.
+    const asked = loadBlocked();
+    await Promise.all([loadBook(), loadMembers()]);
+    if (contactsSeen) renderContacts();
+    else $("contact-list").innerHTML = '<div class="empty">Loading…</div>';
+    show("contacts"); paintSyncCard("sync-contacts");
+    if (!contactsSeen) {
+      await Promise.race([asked, new Promise((done) => setTimeout(done, 800))]);
+      contactsSeen = true;
+      renderContacts();
+    }
+    await asked;
+    renderContacts();
+    syncBook();
     // Fresh profiles each time: names and pictures follow their owners'
     // changes, and saved names are brought in line so search finds them.
     for (const c of book) profiles.delete(c.address);
@@ -15564,7 +15726,7 @@
     const go = e.target.closest("[data-send]");
     if (!go) return;
     if (go.dataset.network === "SOL") { void sendSolTo(go.dataset.send, "member"); return; }
-    $("go-send").onclick("member");
+    if ($("go-send").onclick("member")) return;
     $("to").value = go.dataset.send; validate(); $("amount").focus();
   };
   // Send SOL to `address`, from this wallet's own Solana balance.
@@ -15617,15 +15779,15 @@
   };
   $("c-send").onclick = () => {
     const address = editing;
-    $("go-send").onclick("contact");
+    if ($("go-send").onclick("contact")) return;
     $("to").value = address; validate(); $("amount").focus();
   };
 
   setInterval(() => {
     renderSwapAlert();
-    if (!$("home").hidden || !$("activity").hidden) refresh();
+    if (!$("home").hidden || !$("activity").hidden) refresh(true);
     // Elsewhere in the app, still listen for money arriving.
-    else if (!phone && view) loadActivity();
+    else if (!phone && view) loadActivity(true);
   }, 15000);
 
   // ---- Swaps ----
@@ -18138,6 +18300,7 @@
     try { await invoke("board_sign_out"); } catch {}
     if (phone) invoke("push_sync").catch(() => {});
     board.me = null;
+    forgetPages();
     syncInboxOwner();
     inbox.pet = inbox.petOwner = null;
     inbox.petRead = 0;
@@ -19136,10 +19299,10 @@
     try { const found = await cmCall("GET", "/board"); cm.you = found.you || null; cm.board = found.board || null; } catch { cm.you = null; }
     // Feed and account reads start together. Sidebar suggestions can wait.
     if (feed) await feed;
-    await cmLoadSocialRail();
     cmPaintYou();
     cmPaintRail();
     cmFitRail();
+    void cmLoadSocialRail().then(() => { cmPaintRail(); cmFitRail(); });
     // Who's signed in decides the reply box: repaint what's open with it.
     if (!$("cm-thread").hidden) cmPaintThread();
     if (!$("seller").hidden) slPaintFeed();
@@ -20154,7 +20317,8 @@
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 22);
     const meme = !network && memeSlot(q, "plain");
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : meme ? "" : cmBody(q) || "";
-    const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
+    // A tap opens the post, not the photo.
+    const pic = network ? "" : cmMedia({ pictures: q.pictures, gif: q.gif }).replace(/ data-big="[^"]*"/g, "");
     return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${lookName(name, lookFor(q.author))}</b>${network ? "" : lookEmblem(lookFor(q.author), 13)}<span class="cm-when">· ${ago(q.created)}</span></div>${meme || (text ? `<div class="cm-quote-text">${esc(text)}</div>` : "")}${pic}</${still ? "div" : "button"}>`;
   }
   // Any post we have, wherever it shows.
@@ -20765,7 +20929,7 @@
   $("sl-send").onclick = () => {
     if (!sl.sendTo) return;
     const address = sl.sendTo;
-    $("go-send").onclick("seller");
+    if ($("go-send").onclick("seller")) return;
     $("to").value = address; validate(); $("amount").focus();
   };
   // Big windows: once the card at the top has scrolled away, the posts and
@@ -21353,7 +21517,7 @@
     return `${ntNames(l.people, l.others)} ${ntSaid(l)}`;
   }
   function paintNotices() {
-    $("nt-list").innerHTML = nt.lines.length
+    paintIfNew($("nt-list"), nt.lines.length
       ? `<div class="list">${nt.lines.map((l, i) => {
           // A validator without a name has its address's own picture, as in Staking.
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
@@ -21365,7 +21529,7 @@
           return `<button class="ib-row nt-row${l.unseen ? " unread" : ""}" data-nt="${i}">${faces}
             <div class="mw0"><div class="nt-said">${ntLine(l)}</div>${l.text ? `<div class="nt-text">${esc(l.text)}</div>` : ""}<span class="when">${esc(ago(l.time))}</span></div></button>`;
         }).join("")}</div>`
-      : '<div class="empty">Nothing yet. Replies, reactions and messages show up here.</div>';
+      : '<div class="empty">Nothing yet. Replies, reactions and messages show up here.</div>');
   }
   // The panel drops from the bell that opened it: on computers lined up with
   // it, on iPhones across the screen under the header.
@@ -21391,13 +21555,22 @@
       m.hidden = false;
     }
     $("nt-list").scrollTop = 0;
-    if (!nt.lines.length) $("nt-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { nt.lines = ntKeep((await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || []); $("nt-problem").hidden = true; }
-    catch (e) { problem("nt-problem", mkProblem(e)); }
+    // The last ones show at once while the new ones load, only to whom they're for.
+    if (nt.owner !== account) { nt.lines = []; nt.owner = account; }
+    if (nt.lines.length) paintNotices(); else paintIfNew($("nt-list"), '<div class="empty">Loading…</div>');
+    try {
+      const lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1&stakes=1")).notices || [];
+      if (board.me?.id !== account || nt.owner !== account) return;
+      nt.lines = ntKeep(lines); $("nt-problem").hidden = true;
+    } catch (e) {
+      if (board.me?.id !== account || nt.owner !== account) return;
+      problem("nt-problem", mkProblem(e));
+    }
     paintNotices();
     // Seen: the dot goes, here and on the website.
     if (nt.lines.some((l) => l.unseen)) mk("POST", "/notices/seen", {}).then(() => {
       if (board.me?.id !== account) return;
+      if (nt.owner === account) nt.lines = nt.lines.map((l) => ({ ...l, unseen: false }));
       nt.refresh++;
       nt.unread = false;
       paintUnread();
@@ -22008,10 +22181,10 @@
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
   const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
   const dmBody = (m) => (!chat.orig.has(m.id) && dmTr(m.id)) || m.body;
-  // A shared collectable, video, Exchange offer or post in a line of its own: its caption, never its link.
+  // A shared collectable, video, Exchange offer, app or post in a line of its own: its caption, never its link.
   function sharedLine(body, text = body) {
     const piece = handset && window.OrienV1?.sharedPiece(body);
-    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.post ? "Shared a post" : piece.offer ? "Shared an Exchange offer" : "Shared a collectable"));
+    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.post ? "Shared a post" : piece.offer ? "Shared an Exchange offer" : piece.app ? "Shared an app" : "Shared a collectable"));
   }
   function trPill(id, body, pending, translated, shown, attr) {
     if (translated) return `<button class="rm-tr" ${attr}="${id}">${GLOBE_SMALL}${shown ? '<span>Translated</span><span class="dot">·</span><span>Show original</span>' : "<span>Show translation</span>"}</button>`;
@@ -24015,7 +24188,7 @@
     // The room response includes the viewer and posting permissions.
     if (room.you?.id !== board.me?.id) room.you = null;
     shoutPaint(); shoutCfgFetch();
-    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
+    if (room.msgs.length) { if (outside) roomTrim(); roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
     const asked = Date.now(), read = await roomLoad();
@@ -24111,13 +24284,26 @@
       roomTake(a);
       roomChanged(a.changed);
       const fresh = (a.messages || []).filter((m) => m.id > room.newest);
-      if (fresh.length) { room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id; }
+      if (fresh.length) {
+        room.msgs = room.msgs.concat(fresh); room.newest = fresh[fresh.length - 1].id;
+        const log = $("ch-log");
+        if (log.scrollHeight - log.scrollTop - log.clientHeight < 80) roomTrim();
+      }
       roomFreshFaces(fresh.map((m) => m.author).concat((room.here && room.here.people) || []));
       roomTalked();
       roomPaint(false);
       envOpenFetch();
       return true;
     } catch {}
+  }
+  // Every new message was kept for as long as the app stayed open, and each
+  // one more drew them all again. Following along at the bottom, only the
+  // latest stay; scrolling up reads older ones back, as it always has.
+  const ROOM_MOST = 200, ROOM_KEPT = 100;
+  function roomTrim() {
+    if (room.ahead || room.left || room.msgs.length <= ROOM_MOST) return;
+    room.msgs = room.msgs.slice(-ROOM_KEPT);
+    room.more = true;
   }
   function roomChanged(changed) {
     for (const c of changed || []) {
@@ -27341,6 +27527,7 @@
       await invoke("board_delete_account", { confirm: me.name });
       if (phone) invoke("push_sync").catch(() => {});
       board.me = null;
+      forgetPages();
       syncInboxOwner();
       rySignedOut();
       board.waiting = [];
@@ -27736,6 +27923,20 @@
     else if (d && d.checkpoint && hsOver && d.checkpoint.epoch > (((hsOver.checkpoints || [])[0] || {}).epoch ?? -1)) hsOverAt = 0;
     return d;
   }
+  // The last answers of the pages looked at, in memory only and for the open
+  // wallet: a page seen before shows at once, and its new answer replaces it.
+  const exKept = new Map();
+  async function exAsk(...paths) {
+    const turn = walletTurn, got = await Promise.all(paths.map(exGet));
+    if (turn !== walletTurn) return got;
+    exKept.delete(paths[0]);
+    exKept.set(paths[0], got);
+    if (exKept.size > 12) exKept.delete(exKept.keys().next().value);
+    return got;
+  }
+  // Where the list on screen is scrolled to, when a page's new answer takes
+  // the place of its last one.
+  const exAt = (kept) => !kept && $("ex-pane") ? $("ex-pane").scrollTop : null;
   // The big window's banner: shown with a verified wallet's page, as tall as
   // its top part (name and figures) plus the panel's edge above.
   function exBannerFit() {
@@ -27771,17 +27972,18 @@
     $("ex-search").hidden = view.kind !== "home";
     // Every page fits one screen, its lists scrolling in a card of their own.
     $("explorer").classList.add("ex-one");
-    $("ex-body").innerHTML = '<div class="empty">Loading…</div>';
-    if (view.kind === "home") { exHome(); ex.timer = setInterval(() => { if (!$("explorer").hidden && ex.at === view) exHome(true); }, 30000); }
-    else if (view.kind === "checkpoint") exCheckpoint(view.epoch);
-    else if (view.kind === "address") exAddress(view.address);
-    else exTop();
+    const kept = exKept.has(view.kind === "home" ? "/overview" : view.kind === "top" ? "/top" : view.kind === "checkpoint" ? `/checkpoints/${view.epoch}` : `/address/${view.address}`);
+    const page = { home: (old) => exHome(false, old), checkpoint: (old) => exCheckpoint(view.epoch, old), address: (old) => exAddress(view.address, old), top: exTop }[view.kind] || exTop;
+    if (kept) page(true); else paintIfNew($("ex-body"), '<div class="empty">Loading…</div>');
+    page(false);
+    if (view.kind === "home") { ex.timer = setInterval(() => { if (!$("explorer").hidden && ex.at === view) exHome(true); }, 30000); }
     if ($("explorer").hidden) show("explorer");
   }
   function openExplorer(view) { ex.stack = []; ex.at = null; exShow(view || { kind: "home" }, false); }
   $("ex-back").onclick = () => { const back = ex.stack.pop(); if (back) exShow(back, false); else { clearInterval(ex.timer); goBack("explorer"); } };
   $("go-explorer").onclick = $("go-explorer-tile").onclick = () => openExplorer();
-  function exFail(e) { $("ex-body").innerHTML = ""; problem("xp-problem", e && /not found/i.test(String(e)) ? "That isn't on the network yet." : e); }
+  // With nothing newer to show, a page's last answer stays under the notice.
+  function exFail(e) { if (!$("ex-pane")) paintIfNew($("ex-body"), ""); problem("xp-problem", e && /not found/i.test(String(e)) ? "That isn't on the network yet." : e); }
   // Names: Market profiles with wallets they showed they hold, as on the website.
   let exNames = { q: "", rows: null }, exNameTimer = 0;
   async function exFindNames(q) {
@@ -27822,7 +28024,7 @@
     const row = (n, sub) => `<button class="tx" type="button" data-ex-cp="${n}"><span class="ex-num">#${n}</span>
       <div class="tx-main"><div class="title">Checkpoint ${n}</div><div class="sub">${sub}</div></div>${CHEV}</button>`;
     let html = numbers.map((n) => { const c = exCps.get(n);
-      return row(n, c ? `${exAgo(c.time)} · ${c.payments.toLocaleString()} ${c.payments === 1 ? "payment" : "payments"} · agreed by ${c.agreed.length} of ${c.of}` : "Made"); }).join("");
+      return row(n, c ? `${exAgo(c.time)} · ${c.payments.toLocaleString()} ${c.payments === 1 ? "transaction" : "transactions"} · agreed by ${c.agreed.length} of ${c.of}` : "Made"); }).join("");
     if (typed === making) html = `<div class="tx ex-making"><span class="ex-num">#${making}</span><div class="tx-main"><div class="title">Checkpoint ${making}</div>
       <div class="sub">Being made now, ready in about ${Math.max(1, Math.round((o.epoch_started + o.epoch_seconds - Date.now() / 1000) / 60))} min</div></div></div>` + html;
     return { html, note: null };
@@ -27883,7 +28085,8 @@
     } else if (go.dataset.exProfile !== undefined) {
       market.sellerFrom = "explorer"; openSeller(Number(go.dataset.exProfile));
     } else if (go.dataset.exSend !== undefined) {
-      $("go-send").onclick("explorer"); $("to").value = go.dataset.exSend; validate(); $("amount").focus();
+      if ($("go-send").onclick("explorer")) return;
+      $("to").value = go.dataset.exSend; validate(); $("amount").focus();
     } else if (go.dataset.exTop !== undefined) exShow({ kind: "top" });
     // Previous and next take this checkpoint's place: Back still goes
     // where you were before the first one.
@@ -27891,7 +28094,7 @@
     else exShow({ kind: "address", address: go.dataset.exAddr });
   };
   const exCpRow = (c) => `<button class="tx ex-row" data-ex-cp="${c.epoch}"><span class="ex-num">#${c.epoch}</span>
-      <div class="tx-main"><div class="title">${c.payments.toLocaleString()} ${c.payments === 1 ? "payment" : "payments"}</div><div class="sub">${exAgo(c.time)} · agreed by ${c.agreed.length} of ${c.of}</div></div>
+      <div class="tx-main"><div class="title">${c.payments.toLocaleString()} ${c.payments === 1 ? "transaction" : "transactions"}</div><div class="sub">${exAgo(c.time)} · agreed by ${c.agreed.length} of ${c.of}</div></div>
       <div class="tx-side"><div class="amt">${exOrn(c.released, 0)}</div><div class="sub">new ORN</div></div>${CHEV}</button>`;
   function exHolderRow(h, i) {
     const who = exWho(h.address);
@@ -27899,13 +28102,14 @@
       <div class="tx-main"><div class="title">${who.html}</div><div class="sub">${(h.share * 100).toFixed(2)}% of ORN in wallets</div></div>
       <div class="tx-side"><div class="amt">${exOrn(h.holds, 0)}</div><div class="sub">ORN</div></div></button>`;
   }
-  async function exHome(quiet) {
+  async function exHome(quiet, kept) {
+    const at = ex.at;
     let o, top;
-    try { [o, top] = await Promise.all([exGet("/overview"), exGet("/top")]); } catch (e) { if (!quiet) exFail(e); return; }
-    ex.over = { at: Date.now(), o };
+    try { [o, top] = kept ? exKept.get("/overview") : await exAsk("/overview", "/top"); } catch (e) { if (!quiet && ex.at === at) exFail(e); return; }
+    if (!kept) ex.over = { at: Date.now(), o };
     if (ex.at.kind !== "home") return;
     const holders = (top.holders || []).slice(0, 10);
-    if (await loadProfiles(holders.map((h) => h.address)) && ex.at.kind !== "home") return;
+    if (!kept && await loadProfiles(holders.map((h) => h.address)) && ex.at.kind !== "home") return;
     const left = o.epoch_started + o.epoch_seconds - Date.now() / 1000;
     const next = left <= 0 ? "any moment" : left >= 60 ? `in ${Math.floor(left / 60)} min` : `in ${Math.ceil(left)} s`;
     // One whose vote is suspended isn't counted, and is listed apart.
@@ -27918,8 +28122,8 @@
             <div class="tx-main"><div class="title">${v.known_as || v.account ? `<span data-no-i18n>${esc(v.known_as || short(v.account))}</span>` : `Validator ${v.seat + 1}`}</div><div class="sub">${v.account ? `Staked by ${esc(exWho(v.account).label)} · ${exOrn(v.staked ?? v.stake, 0)} ORN` : "Launch validator"} · agreed on ${v.agreed} of the last ${v.of}</div></div>
             <div class="tx-side"><div class="amt">${!v.up ? "Not answering" : v.suspended ? "Vote suspended" : v.epoch < o.epoch ? "Catching up" : "Running"}</div><div class="sub">${v.up ? `Checkpoint ${v.epoch}` : ""}</div></div></${v.account ? "button" : "div"}>`;
     // A refresh keeps the card on its list and where it was scrolled to.
-    const keep = $("ex-pane") ? $("ex-pane").scrollTop : null;
-    $("ex-body").innerHTML = `<div class="ex-facts">
+    const keep = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-facts">
         ${exFact("ORN released", sup.released ? exOrn(sup.released, 0) : "—", sup.cap ? `Of ${exOrn(sup.cap, 0)} there will ever be` : "")}
         ${exFact("New ORN this hour", sup.per_hour ? exOrn(sup.per_hour, 0) : "—", "Shared among miners")}
         ${exFact("Next checkpoint", next, `Checkpoint ${o.epoch}`)}
@@ -27939,7 +28143,7 @@
             <div class="ex-more"><button class="pill" data-ex-top>See the top 100</button></div></div>
           <div data-ex-pane="vals"><div class="ex-pane-note">${up} of ${voting.length} running</div><div class="list">${voting.map(exValRow).join("")}</div>${suspended.length ? `<details class="ex-suspended" id="ex-suspended"${$("ex-suspended")?.open ? " open" : ""}><summary><span>Vote suspended</span><b>${suspended.length}</b></summary><div class="list">${suspended.map(exValRow).join("")}</div></details>` : ""}</div>
         </div>
-      </div>`;
+      </div>`);
     exTab(ex.tabs.home, keep);
   }
   // A page's card: one list at a time. The overview's lists keep where
@@ -27963,11 +28167,12 @@
     if (ratio > 0 && ratio <= 0.5) return `${Number((1 / ratio).toFixed(1))}× easier`;
     return `${value}% ${harder > 0 ? "harder" : "easier"}`;
   }
-  async function exCheckpoint(epoch) {
+  async function exCheckpoint(epoch, kept) {
+    const at = ex.at, path = `/checkpoints/${epoch}`;
     let d;
-    try { d = await exGet(`/checkpoints/${epoch}`); } catch (e) { exFail(/not found/i.test(String(e)) ? `Checkpoint ${epoch} hasn't been made yet.` : e); return; }
+    try { [d] = kept ? exKept.get(path) : await exAsk(path); } catch (e) { if (ex.at === at) exFail(/not found/i.test(String(e)) ? `Checkpoint ${epoch} hasn't been made yet.` : e); return; }
     const c = d.checkpoint, r = d.rewards || {}, miners = r.miners || [];
-    await loadProfiles(miners.slice(0, 100).map((m) => m.address));
+    if (!kept) await loadProfiles(miners.slice(0, 100).map((m) => m.address));
     if (ex.at.kind !== "checkpoint" || ex.at.epoch !== epoch) return;
     const math = r.math ? (r.math === "Blake3" ? "BLAKE3" : r.math) : "—";
     // A staked validator opens the wallet that staked it.
@@ -27975,9 +28180,10 @@
     const prints = `<button class="ex-hash ex-row" data-ex-copy="${c.state}" title="Copy"><div class="l">State after it: every account's balance, as one fingerprint</div><div class="h">${c.state}</div></button>
             <button class="ex-hash ex-row" data-ex-copy="${c.digest}" title="Copy"><div class="l">This checkpoint's fingerprint</div><div class="h">${c.digest}</div></button>
             ${epoch !== 0 && d.previous ? `<button class="ex-hash ex-row" data-ex-copy="${d.previous}" title="Copy"><div class="l">The checkpoint before it</div><div class="h">${d.previous}</div></button>` : ""}`;
-    $("ex-body").innerHTML = `<div class="ex-facts five">
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-facts five">
         ${exFact("Miners paid", r.known === false ? "Not recorded" : miners.length.toLocaleString(), `${exOrn(c.released, 2)} new ORN`)}
-        ${exFact("Payments", c.payments.toLocaleString(), "Made final")}
+        ${exFact("Transactions", c.payments.toLocaleString(), "Made final")}
         ${exFact("Mining", math, r.harder != null ? `Next hour ${exChange(r.harder).toLowerCase()}` : "")}
         ${exFact("Agreed by", `${c.agreed.length} of ${c.of}`, "Validators")}
         ${exFact("Made", exAgo(c.time), exWhen(c.time))}
@@ -27997,8 +28203,8 @@
           <div data-ex-pane="check"><div class="list">${prints}</div></div>
         </div>
       </div>
-`;
-    exTab(ex.tabs.checkpoint);
+`);
+    exTab(ex.tabs.checkpoint, top);
   }
   function exMinerRow(m, i) {
     const who = exWho(m.address);
@@ -28006,15 +28212,15 @@
       <div class="tx-main"><div class="title">${who.html}</div><div class="sub">${(Number(m.part) * 100).toFixed(2)}% of the work</div></div>
       <div class="tx-side"><div class="amt received">+${exOrn(m.amount, 2)}</div><div class="sub">ORN</div></div></button>`;
   }
-  const EX_KINDS = {
-    received: ["Received", "from"], sent: ["Sent", "to"], mined: ["Mining reward"], fees: ["Validator fees"],
-    claimed: ["Locked payment received", "from"], refunded: ["Locked payment returned"], unstaked: ["Stake returned"],
-  };
-  async function exAddress(address) {
+  // The explorer's words for why ORN moved, as Activity knows them.
+  const EX_KINDS = { received: "payment", mined: "mining", claimed: "claim", refunded: "refund" };
+  const exEntry = (a) => ({ ...a, direction: a.kind === "sent" ? "sent" : "received", kind: a.kind === "sent" ? null : EX_KINDS[a.kind] || a.kind });
+  async function exAddress(address, kept) {
+    const at = ex.at, path = `/address/${address}`;
     let d;
-    try { d = await exGet(`/address/${address}`); } catch (e) { exFail(e); return; }
+    try { [d] = kept ? exKept.get(path) : await exAsk(path); } catch (e) { if (ex.at === at) exFail(e); return; }
     const acts = d.activity || [];
-    await loadProfiles([address, ...acts.map((a) => a.counterparty).filter(Boolean)]);
+    if (!kept) await loadProfiles([address, ...acts.map((a) => a.counterparty).filter(Boolean)]);
     if (ex.at.kind !== "address" || ex.at.address !== address) return;
     const who = exWho(address);
     const mine = walletList.some((w) => w.address === address);
@@ -28022,18 +28228,29 @@
     // their profile (in place before the page shows, so it doesn't pop in).
     const prof = profileOf(address);
     const banner = prof ? prof.banner || (prof.banner_url ? prof.banner_url.split("/").pop() : "") : "";
-    if (banner) await picReady(banner);
+    if (banner && !kept) await picReady(banner);
     if (ex.at.kind !== "address" || ex.at.address !== address) return;
-    $("ex-body").innerHTML = `<div class="ex-addr-top${banner ? " banner" : ""}">${banner ? `<div class="ex-art">${picImg(banner)}</div>` : ""}<div class="ex-hero">${who.face}<div class="ex-hero-info"><div class="ex-name">${who.name || who.nick ? who.html : "Address"}</div>
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-addr-top${banner ? " banner" : ""}">${banner ? `<div class="ex-art">${picImg(banner)}</div>` : ""}<div class="ex-hero">${who.face}<div class="ex-hero-info"><div class="ex-name">${who.name || who.nick ? who.html : "Address"}</div>
         <button class="ct-addr" data-ex-copy="${address}" title="Copy the address"><span>${short(address)}</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
         ${!mine || (prof && prof.id) ? `<div class="ex-acts">${prof && prof.id ? `<button class="sl-act main" data-ex-profile="${prof.id}" title="View profile" aria-label="View profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></button>` : ""}${mine ? "" : `<button class="sl-act main" data-ex-send="${address}" title="Send ORN" aria-label="Send ORN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>`}</div>` : ""}</div></div>
-      <div class="list ex-stats"><div><b title="${exOrn(d.balance, 9)} ORN">${exOrn(d.balance, 2)}</b><span>ORN held</span></div><div><b>${exOrn(d.staked, 2)}</b><span>${d.returning && d.returning !== "0" ? `staked · ${exOrn(d.returning, 4)} returning` : "staked"}</span></div><div><b>${(d.payments_made || 0).toLocaleString()}</b><span>payments sent</span></div></div></div>
+      <div class="list ex-stats"><div><b title="${exOrn(d.balance, 9)} ORN">${exOrn(d.balance, 2)}</b><span>ORN held</span></div><div><b>${exOrn(d.staked, 2)}</b><span>${d.returning && d.returning !== "0" ? `staked · ${exOrn(d.returning, 4)} returning` : "staked"}</span></div><div><b>${(d.payments_made || 0).toLocaleString()}</b><span>transactions sent</span></div></div></div>
       <div class="ex-panel">
-        <div class="ex-panel-head"><b>Activity</b>${d.more ? '<span>The latest 500</span>' : acts.length ? `<span>${acts.length.toLocaleString()} ${acts.length === 1 ? "payment" : "payments"}</span>` : ""}</div>
+        <div class="ex-panel-head"><b>Activity</b>${d.more ? '<span>The latest 500</span>' : acts.length ? `<span>${acts.length.toLocaleString()} ${acts.length === 1 ? "transaction" : "transactions"}</span>` : ""}</div>
         ${acts.length ? `<div class="ex-daybar" id="ex-daybar">${acts[0].time ? dayName(acts[0].time) : "This hour"}</div>` : ""}
-        <div class="ex-pane" id="ex-pane">${acts.length ? exActDays(acts) : `<div class="list"><div class="empty">${d.since != null ? "Nothing has happened at this address yet." : "No activity is recorded for this address."}</div></div>`}</div>
-      </div>`;
+        <div class="ex-pane" id="ex-pane">${acts.length ? exActDays(acts, address) : `<div class="list"><div class="empty">${d.since != null ? "Nothing has happened at this address yet." : "No activity is recorded for this address."}</div></div>`}</div>
+      </div>`);
+    $("ex-pane").scrollTop = top || 0;
     exBannerFit();
+    if (kept) return;
+    // Validators' own names and pictures, once their list is here.
+    if (!sk.dir && acts.some((a) => a.kind === "fees" || withValidator(exEntry(a)))) loadValidators().then((found) => {
+      const pane = $("ex-pane");
+      if (!found || !pane || !ex.at || ex.at.kind !== "address" || ex.at.address !== address) return;
+      const top = pane.scrollTop;
+      pane.innerHTML = exActDays(acts, address);
+      pane.scrollTop = top;
+    });
   }
   // A wallet's activity under day headings, as on Home: Today, Yesterday,
   // then the date; each row shows its time.
@@ -28053,7 +28270,7 @@
     }
     if (name && bar.textContent !== name) bar.textContent = name;
   }, true);
-  function exActDays(acts) {
+  function exActDays(acts, address) {
     let html = "", day = null, group = [];
     // Each day in its own group under its heading. The day you're looking
     // at shows in the bar above the list (not a heading stuck inside it:
@@ -28062,29 +28279,38 @@
     for (const a of acts) {
       const d = a.time ? dayName(a.time) : "This hour";
       if (d !== day) { flush(); day = d; }
-      group.push(exActRow(a));
+      group.push(exActRow(a, address));
     }
     flush();
     return html;
   }
-  function exActRow(a) {
-        const k = EX_KINDS[a.kind] || [a.kind];
-        const out = a.kind === "sent";
-        const other = a.counterparty && k[1] ? ` ${k[1]} ${esc(exWho(a.counterparty).label)}` : "";
-        const target = a.counterparty ? `data-ex-addr="${a.counterparty}"` : a.epoch != null ? `data-ex-cp="${a.epoch}"` : "";
-        return `<button class="tx ex-row" ${target}><span class="tx-icon ${out ? "sent" : "received"}">${ICON[out ? "sent" : "received"]}</span>
-          <div class="tx-main"><div class="title">${k[0]}${other}</div><div class="sub">${a.time ? clock(a.time) : "This hour"}${a.epoch != null ? ` · checkpoint ${a.epoch}` : ""}</div></div>
-          <div class="tx-side"><div class="amt ${out ? "sent" : "received"}">${out ? "−" : "+"}${exOrn(a.amount, 4)}</div><div class="sub">ORN</div></div></button>`;
+  function exActRow(a, address) {
+    const e = exEntry(a), out = e.direction === "sent", trade = isTrade(e);
+    // Staking names the validator by its own page; a validator's own
+    // earnings, which name no one, are this address's.
+    const validator = withValidator(e) ? a.counterparty : e.kind === "fees" ? address : null;
+    const listed = validator && skListed(validator);
+    const who = listed ? skWho(validator).name : a.counterparty && exWho(a.counterparty).label;
+    const party = trade ? "<span>Exchange</span>"
+      : who ? `<span>${out ? e.note === "staked" ? "Behind" : e.note === "unstake" ? "From" : "To" : "From"} ${esc(who)}</span>${officialTag(a.counterparty)}` : "";
+    const when = `${a.time ? clock(a.time) : "This hour"}${a.epoch != null ? ` · checkpoint ${a.epoch}` : ""}`;
+    const target = a.counterparty ? `data-ex-addr="${a.counterparty}"` : a.epoch != null ? `data-ex-cp="${a.epoch}"` : "";
+    return `<button class="tx ex-row" ${target}>${listed ? skFace(validator) : `<span class="tx-icon ${e.direction}${trade ? " trade" : ""}">${trade ? ICON.swap : ICON[e.direction]}</span>`}
+          <div class="tx-main"><div class="title">${ornTitle(e)}</div>${party ? `<div class="sub">${party}</div>` : ""}<div class="sub">${when}</div></div>
+          <div class="tx-side"><div class="amt ${e.direction}">${out ? "−" : "+"}${exOrn(a.amount, 4)}</div><div class="sub">ORN</div></div></button>`;
   }
-  async function exTop() {
+  async function exTop(kept) {
+    const at = ex.at;
     let t;
-    try { t = await exGet("/top"); } catch (e) { exFail(e); return; }
-    await loadProfiles((t.holders || []).map((h) => h.address));
+    try { [t] = kept ? exKept.get("/top") : await exAsk("/top"); } catch (e) { if (ex.at === at) exFail(e); return; }
+    if (!kept) await loadProfiles((t.holders || []).map((h) => h.address));
     if (ex.at.kind !== "top") return;
-    $("ex-body").innerHTML = `<div class="ex-panel ex-panel-only">
+    const top = exAt(kept);
+    paintIfNew($("ex-body"), `<div class="ex-panel ex-panel-only">
         <div class="ex-panel-head"><b>Ranked by ORN held</b><span>${(t.holding || 0).toLocaleString()} wallets hold ORN</span></div>
         <div class="ex-pane" id="ex-pane"><div class="list">${(t.holders || []).map(exHolderRow).join("")}</div></div>
-      </div>`;
+      </div>`);
+    $("ex-pane").scrollTop = top || 0;
   }
   // A payment in your activity opens in the explorer: the other side, or
   // for mining and the like, your own wallet's page.
@@ -28444,7 +28670,12 @@
   // each validator's name and the checks it must pass before the app
   // offers it. An order is checked against the network before it is
   // signed, never after: one the validators refuse would hold the wallet up.
-  let skDirAsked = 0;
+  let skDirAsked = 0, skDirWait = null;
+  // The list of validators, for their names and pictures outside Staking:
+  // true once it's there. Asked once, however many places wait for it.
+  const loadValidators = () => sk.dir ? Promise.resolve(true) : skDirWait ||= invoke("staking_validators")
+    .then((dir) => { if (!sk.dir) { sk.dir = dir; sk.dirAt = Date.now(); } return !!sk.dir; }, () => false)
+    .finally(() => { skDirWait = null; });
   const sk = { now: null, nowAt: 0, dir: null, dirAt: 0, dirError: null, sheet: null, page: null, timer: 0, loading: null, more: new Set(), ready: null };
   const SK_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/></svg>';
   const SK_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></svg>';
@@ -28809,6 +29040,9 @@
   }
   // A raise on its way, as one sentence, so it reads whole in any language.
   const skRaise = (raise) => esc(`Its commission rises to ${raise.percent}% ${skWhen(raise.hours)}`);
+  // One set since the last checkpoint is only on Orien Network's list. An epoch is an hour. (As raiseOf in frontend staking.ts.)
+  const skRaiseOf = (v) => skNet(v.account)?.raise
+    || (v.raise ? { percent: v.raise.percent, hours: Math.max(1, v.raise.from_epoch - sk.dir.epoch) } : null);
   // Stake made this hour counts at once, and earns from the next checkpoint.
   const skFresh = (b) => b.fresh ? `<ul class="sk-why"><li class="ok">${SK_CLOCK}<div>${esc(skBrief(b.fresh))} ORN of this starts earning next hour.</div></li></ul>` : "";
   function skPaint() {
@@ -28868,9 +29102,10 @@
     const candidates = (sk.dir?.validators || [])
       .filter(v => v.account !== view?.address && v.account !== operator && !skBehind(v.account))
       .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-    // Full validators stay in the main list, after the ones with room.
-    const onlyFull = (v) => { const failing = skFailing(v); return failing.length > 0 && failing.every((c) => c.id === "room"); };
-    const shown = candidates.filter(v => v.stakeable || onlyFull(v));
+    // Full validators and ones whose commission is about to rise stay in the
+    // main list, after the ones open to stakes.
+    const onlyPaused = (v) => { const failing = skFailing(v); return failing.length > 0 && failing.every((c) => c.id === "room" || c.id === "steady"); };
+    const shown = candidates.filter(v => v.stakeable || onlyPaused(v));
     const open = shown.filter(v => v.stakeable && skRoom(v.account) !== 0n);
     const unavailable = candidates.filter(v => !shown.includes(v));
     toggle.hidden = !unavailable.length;
@@ -28898,7 +29133,9 @@
     const failing = skFailing(v);
     const rated = skRateSet(v.account);
     const evidence = skHealth(v);
+    const raise = skRaiseOf(v);
     const why = failing.map((c) => {
+      if (c.id === "steady" && raise) return `<li>${SK_BAD}<div>${skRaise(raise)}</div></li>`;
       const line = skCheckLine(c, v, rated);
       return `<li${line.waiting ? ' class="wait"' : ""}>${line.waiting ? SK_CLOCK : SK_BAD}<div>${line.text || esc(c.says)}</div></li>`;
     });
@@ -29550,7 +29787,7 @@
 
   const ryAmount = n => `${ryShort(n)} ${n === 1 ? "Ray" : "Rays"}`;
   const ryGiven = n => `${ryAmount(n)} from you`;
-  function ryToast(text, amt, who) {
+  function ryToast(text, amt, who, icon = rySun()) {
     const now = Date.now(), last = ry.last;
     const people = who ? new Set([who]) : null;
     if (people && last?.people && now - last.t < 3000) {
@@ -29561,7 +29798,7 @@
     clearTimeout(last?.timer);
     const el = document.createElement("div");
     el.className = "rays-toast";
-    el.innerHTML = `${rySun()}<span class="rays-text"></span><span data-no-i18n></span>`;
+    el.innerHTML = `${icon}<span class="rays-text"></span><span data-no-i18n></span>`;
     el.querySelector(".rays-text").textContent = text;
     el.lastElementChild.textContent = amt ? "+" + ryAmount(amt) : "";
     $("rays-toasts").replaceChildren(el);

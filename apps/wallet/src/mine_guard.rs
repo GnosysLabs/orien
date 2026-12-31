@@ -121,7 +121,7 @@ fn check(fresh: bool) {
         Some(_) if running => mining::stop(),
         None if !running && (fresh || before.is_some()) => {
             let file = want.genesis.clone();
-            mining::start(want.account, want.threads, move || crate::connect(&file), want.genesis.clone());
+            mining::start(want.account, want.threads, move || crate::mining_client(&file), want.genesis.clone());
         }
         _ => {}
     }

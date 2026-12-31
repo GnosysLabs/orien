@@ -52,10 +52,9 @@ const BOOK_FILL_WINDOW: i64 = 5 * 3_600;
 /// start of the third epoch on, two to three hours later. One more than
 /// Orien's least (two), so a lock signed as an epoch closes, or under a
 /// clock a little ahead, is never refused: refused, it would stay this
-/// wallet's pending order and hold up every later payment.
+/// wallet's pending order and hold up every later payment. So a lock is
+/// signed at any time of the epoch, with a whole epoch to reach Orien.
 const BOOK_ORN_EPOCHS: u64 = 3;
-/// No book lock is signed this close to an epoch's end (seconds).
-const NO_LOCK_BEFORE_EPOCH_END: u64 = 600;
 /// Time left to claim the SOL after the ORN lock has ended at the latest.
 const BOOK_CLAIM_MARGIN: i64 = 1_800;
 /// How long a part must last, from now, for a seller to lock ORN for it:
@@ -1767,12 +1766,6 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             // every try. A lock of this sale's already signed keeps its own.
             let epoch = orien.latest_epoch().map_err(|e| e.to_string())?;
             if !own_pending {
-                // Not as an epoch closes: signed now, it would reach Orien
-                // in the next one. A few minutes' wait, within the part's
-                // half hour to sign.
-                if orien.seconds_into_epoch().is_some_and(|into| into + NO_LOCK_BEFORE_EPOCH_END >= orien.epoch_seconds()) {
-                    return Ok(());
-                }
                 order.lock_until = epoch + BOOK_ORN_EPOCHS;
             }
             let lock_ends_by = t + order.lock_until.saturating_sub(epoch) as i64 * orien.epoch_seconds() as i64;
@@ -2017,13 +2010,21 @@ fn step_some(env: &Env, orien: &dyn Orien, owner: &str, wallet_file: &Path, whic
     let (known, _) = read_entries::<KeptOrder>(&file(env.dir))?;
     let ids: Vec<String> = known.into_iter().filter(|o| !o.finished() && o.belongs_to(owner, wallet_file) && which(o)).map(|o| o.id).collect();
     for id in ids {
-        change(env.dir, |all| {
-            let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished() && which(o)) else { return Ok(()) };
-            // A failed payment from the wallet stays shown until paying works.
-            let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
-            order.problem = step_one(env, orien, order).err().or(unpaid);
-            Ok(())
-        })?;
+        let step = || {
+            change(env.dir, |all| {
+                let Some(order) = all.iter_mut().find(|o| o.id == id && !o.finished() && which(o)) else { return Ok(false) };
+                // A failed payment from the wallet stays shown until paying works.
+                let unpaid = order.problem.take().filter(|p| p.starts_with(PAY_FAILED) && order.self_pay && order.stage == OrderStage::Funding);
+                let number = order.lock_from;
+                order.problem = step_one(env, orien, order).err().or(unpaid);
+                Ok(order.problem.is_none() && order.lock_from != number)
+            })
+        };
+        // Its number went to another payment (two sales started together):
+        // the new one is saved, so its ORN go now, not a round later.
+        if step()? {
+            step()?;
+        }
     }
     Ok(load(env.dir))
 }

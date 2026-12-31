@@ -562,11 +562,51 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-/// Sending and checking the balance take turns, so a check that runs while
-/// a payment is going out never sees half of it and records it twice.
-static TURNS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Whatever signs, or writes down what the balance did, takes turns, and each
+/// turn counts. A balance check asks the network without holding up a payment;
+/// what it saw is written down only if nobody had a turn meanwhile, so one
+/// that ran while a payment went out never records half of it, or it twice.
+static TURNS: Turns = Turns(std::sync::Mutex::new(0));
+
+struct Turns(std::sync::Mutex<u64>);
+
+impl Turns {
+    /// Waits for whoever has the turn.
+    fn take(&self) -> std::sync::MutexGuard<'_, u64> {
+        let mut turn = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        *turn += 1;
+        turn
+    }
+
+    /// The turn, unless someone has it.
+    fn try_take(&self) -> Option<std::sync::MutexGuard<'_, u64>> {
+        let mut turn = self.free()?;
+        *turn += 1;
+        Some(turn)
+    }
+
+    fn free(&self) -> Option<std::sync::MutexGuard<'_, u64>> {
+        match self.0.try_lock() {
+            Ok(turn) => Some(turn),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
+
+    /// How many turns there were, or `None` while someone has one.
+    fn count(&self) -> Option<u64> {
+        self.free().map(|turn| *turn)
+    }
+
+    /// The turn, if nobody has had one since `count` gave `before`.
+    fn still(&self, before: Option<u64>) -> Option<std::sync::MutexGuard<'_, u64>> {
+        let mut turn = self.free().filter(|turn| Some(**turn) == before)?;
+        *turn += 1;
+        Some(turn)
+    }
+}
 /// Set while an update waits to install: balance checks and swap steps then
-/// stand aside instead of taking TURNS again and again, so the update gets
+/// stand aside instead of taking a turn again and again, so the update gets
 /// it as soon as whatever is under way finishes.
 pub static UPDATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -611,6 +651,10 @@ struct Overview {
     /// or on its way back, as people read it, when it has any. Not part of
     /// the balance.
     staked: Option<String>,
+    /// The same in units, 0 when it has none. `None` when no validator showed
+    /// the account.
+    #[serde(skip)]
+    staked_units: Option<u128>,
 }
 
 /// Which wallet the app uses, kept in `settings.json`.
@@ -837,9 +881,21 @@ fn head_file(genesis: &Path) -> PathBuf {
 /// Account reads (including the pre-signing read) already follow the
 /// network. Start those from the cache without an extra round trip.
 fn wallet_client(genesis_file: &Path) -> Result<Client, String> {
+    Ok(patient_client(genesis_file)?.brisk())
+}
+
+fn patient_client(genesis_file: &Path) -> Result<Client, String> {
     let genesis =
         load_genesis(genesis_file).map_err(|error| format!("could not read the network file: {error}"))?;
     Ok(Client::cached(&genesis, head_file(genesis_file), &[]))
+}
+
+/// For the miner, which nobody waits in front of, with connections of its own.
+#[allow(dead_code)] // not in builds without mining
+fn mining_client(genesis_file: &Path) -> Result<Client, String> {
+    let client = patient_client(genesis_file)?;
+    client.follow();
+    Ok(client)
 }
 
 /// Operations that need a current committee before any account read.
@@ -860,7 +916,7 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
     let client = wallet_client(genesis_file)?;
 
     let status = client.account(&address, next_seq);
-    let answered = status.views.iter().flatten().count();
+    let answered = client.answering(&address, &status);
     if answered == 0 {
         return Err("no validator could be reached".into());
     }
@@ -906,6 +962,7 @@ fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client
         epoch: client.epoch(),
         staking,
         staked: staked.map(|held| money::show(held.min(i128::MAX as u128) as i128)),
+        staked_units: status.proven.as_ref().map(|_| staked.unwrap_or(0)),
     };
     Ok((view, client, address))
 }
@@ -1133,6 +1190,12 @@ async fn biometric_unlock(app: AppHandle, path: Option<String>) -> Result<(), St
         None => wallet_file(&folder(&app)?).ok_or("no wallet yet")?,
     };
     let dir = folder(&app)?;
+    // Mostly asked for right before a payment: every validator is asked about
+    // the account meanwhile, so that the read before signing needn't wait for
+    // the slowest again (`Client::brisk`).
+    if let (Ok(genesis), Ok((address, next))) = (genesis_file(&dir), peek(&wallet)) {
+        std::thread::spawn(move || wallet_client(&genesis).map(|client| client.account(&address, next)));
+    }
     tauri::async_runtime::spawn_blocking(move || {
         biometric::unlock(&wallet)?;
         // Unlocked: work out its vault keys too, if not kept yet, so its
@@ -1284,12 +1347,13 @@ fn wallets(app: AppHandle) -> Result<Vec<WalletView>, String> {
 async fn wallet_balances(app: AppHandle) -> Result<std::collections::BTreeMap<String, String>, String> {
     let dir = folder(&app)?;
     let genesis = genesis_file(&dir)?;
-    let addresses: Vec<AccountId> = known_wallets(&dir).iter().filter_map(|w| Wallet::peek(&w.path).ok().map(|(a, _)| a)).collect();
+    let addresses: Vec<(AccountId, u64)> = known_wallets(&dir).iter().filter_map(|w| Wallet::peek(&w.path).ok().map(|(a, _)| (a, 0))).collect();
     tauri::async_runtime::spawn_blocking(move || {
         let client = wallet_client(&genesis)?;
         let balances = addresses
             .iter()
-            .filter_map(|address| client.account(address, 0).spendable.map(|units| (address.to_string(), money::show(units))))
+            .zip(client.accounts(&addresses))
+            .filter_map(|((address, _), status)| status.spendable.map(|units| (address.to_string(), money::show(units))))
             .collect();
         Ok(balances)
     })
@@ -1435,7 +1499,7 @@ pub fn mine_start(app: AppHandle, threads: usize) -> Result<(), String> {
     #[cfg(desktop)]
     {
         let file = genesis.clone();
-        mining::start(account, threads, move || connect(&file), genesis);
+        mining::start(account, threads, move || mining_client(&file), genesis);
     }
     Ok(())
 }
@@ -1650,14 +1714,14 @@ async fn overview_now(app: AppHandle) -> Result<Overview, String> {
         if UPDATING.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("The app is updating.".into());
         }
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let before = TURNS.count();
         let (view, client, address) = overview(&wallet, &genesis)?;
-        if let Some(balance) = view.units {
+        if let (Some(balance), Some(_)) = (view.units, before) {
             // History first, so the balance is only asked to explain what
             // history did not.
             let fees = money::fees(GENESIS);
             let fee_of = |amount: u64| fees.on(&orien_ledger::Kind::Payment, amount);
-            if let Some((epoch, unknown, received)) = history(&client, &dir, &address) {
+            let heard = history(&client, &dir, &address).map(|(epoch, unknown, received)| {
                 // Trades made on a computer: what is still for sale, from the
                 // network, and what was sold, from the Market.
                 let trades = || {
@@ -1666,22 +1730,28 @@ async fn overview_now(app: AppHandle) -> Result<Overview, String> {
                     trades.agents.extend(selling.iter().flat_map(|now| &now.sales).map(|(_, sale, _)| sale.agent.to_string()));
                     (trades, asked && selling.is_ok())
                 };
-                activity::heard(&dir, &view.address, epoch, &unknown, received, &fee_of, &trades);
-            }
+                let trades = activity::trades_for(&dir, &view.address, &received, &trades);
+                (epoch, unknown, received, trades)
+            });
             // Once: a record started before 1.6.0 gets the wallet's past.
-            if activity::needs_past(&dir, &view.address)
-                && let Some(all) = whole_activity(&client, &address)
-            {
-                activity::past(&dir, &view.address, all, &fee_of);
-            }
+            let past = activity::needs_past(&dir, &view.address).then(|| whole_activity(&client, &address)).flatten();
             // Once: lines worked out from the balance before history was read
             // for their hour take what history says they were.
-            if activity::needs_repair(&dir, &view.address)
-                && let Some(all) = whole_history(&client, &address)
-            {
-                activity::repair(&dir, &view.address, all);
+            let repair = activity::needs_repair(&dir, &view.address).then(|| whole_history(&client, &address)).flatten();
+            // Only now, with nothing left to ask. A payment went out
+            // meanwhile: the next check writes down what there is.
+            if let Some(_turn) = TURNS.still(before) {
+                if let Some((epoch, unknown, received, trades)) = heard {
+                    activity::heard(&dir, &view.address, epoch, &unknown, received, &fee_of, trades);
+                }
+                if let Some(all) = past {
+                    activity::past(&dir, &view.address, all, &fee_of);
+                }
+                if let Some(all) = repair {
+                    activity::repair(&dir, &view.address, all);
+                }
+                activity::observe(&dir, &view.address, balance, view.staked_units, &fees);
             }
-            activity::observe(&dir, &view.address, balance);
         }
         *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = view.units;
         #[cfg(desktop)]
@@ -2069,7 +2139,8 @@ struct ActivityView {
     counterparty: Option<String>,
     time: u64,
     /// "staked", "unstake" or "commission" for a staking order, "sell" or
-    /// "sold" for a trade on the Exchange.
+    /// "sold" for a trade on the Exchange, "staked-elsewhere" or
+    /// "staking-elsewhere" for staking on another device.
     note: Option<String>,
 }
 
@@ -2119,7 +2190,7 @@ async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Opti
     let wallet_file = wallet_file(&dir).ok_or("no wallet yet")?;
     let genesis = genesis_file(&dir)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = TURNS.take();
         // Each payment is approved on its own: its password typed, or a
         // Touch ID or Face ID answered for it (not one from a few minutes
         // ago, which only keeps a swap's later steps from asking again).
@@ -2234,7 +2305,7 @@ async fn staking_check(
     tauri::async_runtime::spawn_blocking(move || {
         let (address, _) = peek(&wallet)?;
         let asked = staking::asked(&action, &address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = TURNS.take();
         let client = connect(&genesis)?;
         let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         staking::check(&client, &address, &asked, balance, GENESIS)
@@ -2262,7 +2333,7 @@ async fn staking_send(
     tauri::async_runtime::spawn_blocking(move || {
         let (address, _) = peek(&wallet_file)?;
         let asked = staking::asked(&action, &address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = TURNS.take();
         // Approved on its own, like a payment.
         if password.as_deref().is_none_or(str::is_empty) && biometric::enabled(&wallet_file) && !biometric::take_fresh(&wallet_file) {
             return Err("password: needed".into());
@@ -2298,7 +2369,7 @@ fn with_swaps<T: Send + 'static>(
         if UPDATING.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("The app is updating.".into());
         }
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = TURNS.take();
         let client = connect(&genesis)?;
         let orien = swaps::AppOrien {
             client: &client,
@@ -3735,6 +3806,28 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// What a balance check saw is written down only when no payment had a
+    /// turn since the check began, and a check never waits for one.
+    #[test]
+    fn a_balance_check_gives_way_to_payments() {
+        let turns = super::Turns(std::sync::Mutex::new(0));
+        let before = turns.count();
+        assert!(before.is_some());
+        drop(turns.still(before).expect("nobody had a turn"));
+        // Another check wrote down its own meanwhile.
+        assert!(turns.still(before).is_none());
+
+        let before = turns.count();
+        let paying = turns.take();
+        assert!(turns.still(before).is_none(), "a payment is going out");
+        assert!(turns.count().is_none() && turns.try_take().is_none());
+        assert!(turns.still(turns.count()).is_none(), "begun during a payment");
+        drop(paying);
+        assert!(turns.still(before).is_none(), "a payment went out");
+        assert!(turns.still(None).is_none(), "begun during a payment that is over");
+        assert!(turns.still(turns.count()).is_some());
+    }
+
     #[test]
     fn recovery_inputs_preserve_numbered_and_legacy_accounts() {
         let master = [33; 32];

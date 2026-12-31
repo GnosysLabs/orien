@@ -37,8 +37,9 @@ export interface ActivityEntry {
   counterparty: string | null;
   time: number;
   /** A staking order; ORN locked in a sell order ('sell') or sold into a buy order ('sold'); SOL
-   *  that paid for ORN on the Exchange ('buy') or came from it ('exchange'). */
-  note: 'staked' | 'unstake' | 'commission' | 'sell' | 'sold' | 'buy' | 'exchange' | null;
+   *  that paid for ORN on the Exchange ('buy') or came from it ('exchange'); staking done on another
+   *  device: coins staked ('staked-elsewhere'), or only a fee paid ('staking-elsewhere'). */
+  note: 'staked' | 'unstake' | 'commission' | 'staked-elsewhere' | 'staking-elsewhere' | 'sell' | 'sold' | 'buy' | 'exchange' | null;
 }
 
 export type Unit = 'ORN' | 'SOL' | 'USDC';

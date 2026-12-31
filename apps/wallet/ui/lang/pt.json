@@ -368,10 +368,7 @@
   "Lock ORN": "Bloquear ORN",
   "Lock with Touch ID": "Bloquear com Touch ID",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Bloqueado na Solana. Adicionando sua ordem de compra ao livro de ofertas agora. Mantenha esta página aberta por mais alguns segundos.",
-  "Locked payment": "Pagamento bloqueado",
   "Locked payment from": "Pagamento bloqueado de",
-  "Locked payment received": "Pagamento bloqueado recebido",
-  "Locked payment returned": "Pagamento bloqueado devolvido",
   "Locking ORN": "Bloqueando ORN",
   "Locking your ORN": "Bloqueando seus ORN",
   "Locking your ORN for the buyer.": "Bloqueando seus ORN para o comprador.",
@@ -475,7 +472,6 @@
   "Not answering": "Sem resposta",
   "Vote suspended": "Voto suspenso",
   "Not available": "Indisponível",
-  "Not in the network's history": "Não está no histórico da rede",
   "Not now": "Agora não",
   "Not recorded": "Não registrado",
   "Not linked yet": "Ainda não vinculado",
@@ -707,7 +703,6 @@
   "Sent": "Enviado",
   "Sent a GIF": "Enviou um GIF",
   "Sent a picture": "Enviou uma foto",
-  "Sent from another app": "Enviado de outro app",
   "Sent. Linking, usually within a minute.": "Enviado. Vinculando, geralmente em cerca de um minuto.",
   "Set password": "Definir senha",
   "Set the": "Defina",
@@ -965,6 +960,8 @@
   "Waiting": "Aguardando",
   "Waiting for mining to get going.": "Aguardando a mineração começar.",
   "Waiting for validators": "Aguardando validadores",
+  "Still waiting for the network. You can leave this screen.": "Ainda aguardando a rede. Você pode sair desta tela.",
+  "Payment not finished": "Pagamento não concluído",
   "Waiting for your other device": "Aguardando seu outro dispositivo",
   "Waiting for your wallets": "Aguardando suas carteiras",
   "Wallet": "Carteira",
@@ -1063,7 +1060,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Sua ordem de venda está ativa no livro. Quando alguém comprar, sua carteira conclui a troca sozinha.",
   "Your share": "Sua parte",
   "Your share of each hour's new ORN": "Sua parte dos novos ORN a cada hora",
-  "Your share of the hour's fees": "Sua parte das taxas desta hora",
   "Your share of the hour's new ORN": "Sua parte dos novos ORN desta hora",
   "Your speed": "Sua velocidade",
   "Your swaps": "Suas trocas",
@@ -1791,14 +1787,6 @@
       "{0} encontrados"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Pagamento bloqueado de {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Pagamento bloqueado para {0}"
-    ],
-    [
       "^From (.+)$",
       "De {0}"
     ],
@@ -1811,12 +1799,24 @@
       "Há {0} min · {1} pagamentos · acordado por {2} de {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Há {0} min · {1} transações · acordado por {2} de {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "Há {0} h · {1} pagamentos · acordado por {2} de {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Há {0} h · {1} transações · acordado por {2} de {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "Há {0} d · {1} pagamentos · acordado por {2} de {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "Há {0} d · {1} transações · acordado por {2} de {3}"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1835,20 @@
       "agora · {0} pagamentos · acordado por {1} de {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "agora · {0} transações · acordado por {1} de {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "agora · acordado por {0} de {1}"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} pagamentos"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} transações"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "Enviado para {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Pagamento bloqueado recebido de {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "Atividade e notificações",
       "steps": [
         "No Início, clique em <b>Ver tudo</b> ao lado de Atividade.",
-        "<b>Pagamentos</b> mostra o que você enviou e recebeu; <b>Recompensas</b> mostra recompensas de mineração e taxas de validador.",
+        "<b>Pagamentos</b> mostra o que você enviou e recebeu; <b>Recompensas</b> mostra recompensas de mineração, staking e validador.",
         "Escolha sobre o que deseja ser avisado em Configurações, <b>Notificações</b>."
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network.",
   "Stickers": "Figurinhas",
   "Sent a sticker": "Enviou uma figurinha",
+  "Shared an app": "Compartilhou um app",
   "Shared a collectable": "Compartilhou um colecionável",
   "Adopt an Orien to send stickers.": "Adote um Orien para enviar figurinhas.",
   "Get the Orien sticker pack in the Rays shop.": "Garanta o pacote de figurinhas do Orien na Loja de Rays.",
@@ -4256,5 +4261,21 @@
   "Optional": "Opcional",
   "For information": "Para informação",
   "Picture": "Imagem",
-  "Until you add one, your profile's name shows.": "Até você adicionar um, aparece o nome do seu perfil."
+  "Until you add one, your profile's name shows.": "Até você adicionar um, aparece o nome do seu perfil.",
+  "What your validator earned this hour": "O que seu validador ganhou nesta hora",
+  "On another device": "Em outro dispositivo",
+  "Staking change": "Alteração no staking",
+  "Sent or staked": "Enviado ou em stake",
+  "No details recorded": "Sem detalhes registrados",
+  "Red envelope sent": "Envelope vermelho enviado",
+  "From a red envelope": "De um envelope vermelho",
+  "Lucky wheel prize": "Prêmio da roda da sorte",
+  "Referral reward": "Recompensa por indicação",
+  "Rays shop purchase": "Compra na loja de Rays",
+  "From the Rays shop": "Da loja de Rays",
+  "Orien adoption or food": "Adoção ou comida de um Orien",
+  "Orien refund": "Reembolso do Orien",
+  "Wallet verification": "Verificação da carteira",
+  "transactions sent": "transações enviadas",
+  "Transactions": "Transações"
 }

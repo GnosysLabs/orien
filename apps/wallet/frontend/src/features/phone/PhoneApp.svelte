@@ -574,7 +574,7 @@
         <button class="action" onclick={() => chooseTab('Wallet')}>{t('Back')}</button>
       {/if}
     {:else if tab === 'Explorer'}
-      <Explorer bind:this={explorer} menu={navMenu} {banner} read={controls?.explore} picture={profiles.picture}
+      <Explorer bind:this={explorer} menu={navMenu} {banner} read={controls?.explore} validators={controls?.staking?.validators} picture={profiles.picture}
         contacts={settings.hidden ? undefined : snapshot.contacts} exit={() => tab = 'Wallet'}
         sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
     {:else}
@@ -595,7 +595,7 @@
         {#key stakingSession}
           <Staking bind:this={staking} menu={navMenu} {banner} session={stakingSession} {snapshot}
             picture={controls.community?.picture ?? controls.messages?.picture}
-            exit={backFromMore} {refreshWallet} message={controls.messages ? openMessages : undefined}
+            exit={backFromMore} {refreshWallet} account={identity === null ? null : viewer} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? showProfile : undefined}
             explore={address => { tab = 'Explorer'; morePage = undefined; void tick().then(() => explorer?.open({ kind: 'address', address })); }}
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>

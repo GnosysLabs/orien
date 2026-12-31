@@ -4,6 +4,7 @@ import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
 import type { Outgoing } from './model.ts';
 import type { OutboxView } from './outbox.ts';
+import type { LastShown } from '../../services/lastShown.ts';
 
 export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number } | { pet: true };
 export const [useMessages, provideMessages] = createContext<{
@@ -16,6 +17,9 @@ export const [useMessages, provideMessages] = createContext<{
 // and mute preference persist. Never serialize drafts, pictures or chat text.
 export class Mailbox {
   viewer = $state<number | null>();
+  /** What the pages showed last. Messages is where a change of account is often noticed first. */
+  readonly last?: LastShown;
+  constructor(last?: LastShown) { this.last = last; }
   gifs = new GifCache();
   read = $state(0);
   muted = $state(false);
@@ -51,6 +55,7 @@ export class Mailbox {
 
   account(viewer: number | null | undefined) {
     if (viewer === this.viewer) return;
+    if (this.viewer !== undefined) this.last?.drop();
     this.viewer = viewer;
     this.gifs = new GifCache();
     this.unread = this.muted = false;

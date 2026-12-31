@@ -8,7 +8,7 @@
 //! so anything history does not explain is worked out from the balance: when
 //! it rises by more than the app can explain, the difference was received.
 
-use orien_ledger::{AccountId, Income};
+use orien_ledger::{AccountId, COIN, Fees, Income};
 use orien_net::history::Received;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -72,7 +72,8 @@ pub struct Entry {
     /// coins put behind a validator (the amount), "unstake" for coins asked
     /// back from behind one and "commission" for a validator's commission
     /// (both only their fee). [`SELL`] and [`SOLD`] are trades on the
-    /// Exchange. A word rather than a kind, so that an older
+    /// Exchange. [`STAKED_ELSEWHERE`] and [`STAKING_ELSEWHERE`] are orders
+    /// another device made. A word rather than a kind, so that an older
     /// copy of the app reading this file shows the line as a payment
     /// instead of failing to read the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -83,6 +84,14 @@ pub struct Entry {
 pub const SELL: &str = "sell";
 /// The note of ORN sold into someone's buy order on the Exchange.
 pub const SOLD: &str = "sold";
+/// The note of coins another device staked, worked out from the balance:
+/// the validators' history has no record of staking orders.
+pub const STAKED_ELSEWHERE: &str = "staked-elsewhere";
+/// The note of the fees of staking orders another device made that staked
+/// nothing: coins asked back, or a commission set.
+pub const STAKING_ELSEWHERE: &str = "staking-elsewhere";
+/// The most staking orders one line is taken to be the fees of.
+const MOST_ORDERS: u64 = 20;
 
 /// The Market's answer about the signed-in account's trades
 /// (`GET /api/market/swaps/locks`).
@@ -190,6 +199,13 @@ pub(crate) struct Account {
     /// after every order with a lower number was final (see [`asked_to`]).
     #[serde(default)]
     trades_asked: u64,
+    /// Everything the wallet had staked, coins on their way back included,
+    /// when the balance was `expected`. `None` until the app has seen it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    staked: Option<u128>,
+    /// Lines from before `staked` was kept have been told from staking once.
+    #[serde(default)]
+    named: bool,
 }
 
 /// How far apart a line worked out from the balance and history's record
@@ -199,6 +215,56 @@ const SAME_PAYMENT_WITHIN: u64 = 3 * 60 * 60;
 /// Whether a line was worked out from the balance alone.
 fn from_balance(entry: &Entry) -> bool {
     entry.kind.is_none() && entry.order.is_none() && entry.counterparty.is_none() && entry.fee == 0
+}
+
+/// Whether an amount is the fees of a few staking orders, which each pay the
+/// least fee.
+fn only_fees(amount: u128, least: u64) -> bool {
+    least > 0 && amount.is_multiple_of(least as u128) && (1..=MOST_ORDERS as u128).contains(&(amount / least as u128))
+}
+
+/// Whether an amount is what a payment of a plain number of ORN, with two
+/// decimals at most, takes with its fee: 980.02 takes 981.00002.
+fn plain_payment(amount: u64, fees: &Fees) -> bool {
+    let paid = (amount as u128 * 1_000_000 / (1_000_000 + fees.rate as u128)) as u64;
+    paid.is_multiple_of(COIN / 100) && paid + fees.on(&orien_ledger::Kind::Payment, paid) == amount
+}
+
+/// The note of a line worked out from the balance, as far as its amount
+/// tells, for a wallet with `staked` now. `None` when it may be a payment.
+/// Any payment takes more than one least fee. Two or more could be a tiny
+/// one, so they take a wallet that stakes, and history, which has payments.
+fn by_amount(amount: u64, staked: Option<u128>, fees: &Fees, history: bool) -> Option<&'static str> {
+    let staked = staked.unwrap_or(0);
+    if only_fees(amount as u128, fees.min) {
+        return (amount == fees.min || history && staked > 0).then_some(STAKING_ELSEWHERE);
+    }
+    // A payment's fee is a share of it, or a whole ORN: with it, hardly any
+    // amount someone would type comes to a whole number and a few least fees.
+    let (whole, rest) = (amount - amount % COIN, amount % COIN);
+    (whole > 0 && staked >= whole as u128 && only_fees(rest as u128, fees.min) && !plain_payment(amount, fees)).then_some(STAKED_ELSEWHERE)
+}
+
+/// The note of a fall in the balance history doesn't explain, given what the
+/// wallet had staked before it and has now.
+fn fell(amount: u64, before: Option<u128>, now: Option<u128>, fees: &Fees, history: bool) -> Option<&'static str> {
+    let (Some(before), Some(now)) = (before, now) else { return by_amount(amount, now, fees, history) };
+    match now.checked_sub(before).filter(|rise| *rise > 0) {
+        // Staked: what left the balance is there now, but for the fees.
+        Some(rise) => (amount as u128).checked_sub(rise).is_some_and(|paid| only_fees(paid, fees.min)).then_some(STAKED_ELSEWHERE),
+        // Nothing was staked, whatever the amount looks like.
+        None => by_amount(amount, Some(now), fees, history).filter(|note| *note == STAKING_ELSEWHERE),
+    }
+}
+
+/// Names the lines recorded before the app kept what is staked, once it
+/// knows the wallet stakes. Only their words change.
+fn name(account: &mut Account, staked: Option<u128>, fees: &Fees) {
+    let history = account.history.is_some();
+    for line in account.entries.iter_mut().filter(|e| e.direction == Direction::Sent && e.note.is_none() && from_balance(e)) {
+        line.note = by_amount(line.amount, staked, fees, history).map(str::to_owned);
+    }
+    account.named = staked.is_some_and(|staked| staked > 0);
 }
 
 /// The line worked out from the balance for the payment history now
@@ -292,6 +358,9 @@ pub fn sent_as(dir: &Path, address: &str, amount: u64, fee: u64, to: &str, seq: 
     if let Some(expected) = &mut account.expected {
         *expected -= amount as i128 + fee as i128;
     }
+    if let Some(staked) = account.staked.as_mut().filter(|_| note == Some("staked")) {
+        *staked += amount as u128;
+    }
     save(dir, &book);
 }
 
@@ -342,25 +411,30 @@ fn effect(entry: &Entry) -> i128 {
 /// (or from the start, the first time), up to `epoch`, the one under way.
 /// `unknown` lists the closed epochs it has not recorded yet. `fee_of` is
 /// the fee a payment of an amount paid, for what this account sent.
-/// `trades` asks the network and the Market about this wallet's trades, and
-/// says whether both answered; it is only called when it sent an order that
-/// may be one.
-pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, ask: &dyn Fn() -> (Trades, bool)) {
-    let mut trades = Trades::default();
-    let account = load(dir).0.remove(address).unwrap_or_default();
-    let mut asked = account.trades_asked;
-    if unexplained(&account, &received, &trades, asked) {
-        let whole;
-        (trades, whole) = ask();
-        if whole {
-            asked = asked.max(asked_to(&account, &received));
-        }
-    }
+/// `trades` is what `trades_for` gave.
+pub fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64, (trades, asked): (Trades, u64)) {
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
     account.trades_asked = asked;
     merge_history(account, epoch, unknown, received, fee_of, &trades);
     save(dir, &book);
+}
+
+/// What `heard` needs to know of this wallet's trades, and how far that goes.
+/// `ask` asks the network and the Market, and says whether both answered; it
+/// is only called when the wallet sent an order that may be a trade.
+pub fn trades_for(dir: &Path, address: &str, received: &[Received], ask: &dyn Fn() -> (Trades, bool)) -> (Trades, u64) {
+    let mut trades = Trades::default();
+    let account = load(dir).0.remove(address).unwrap_or_default();
+    let mut asked = account.trades_asked;
+    if unexplained(&account, received, &trades, asked) {
+        let whole;
+        (trades, whole) = ask();
+        if whole {
+            asked = asked.max(asked_to(&account, received));
+        }
+    }
+    (trades, asked)
 }
 
 /// Apply validator results in memory. Only the owning wallet persists the book.
@@ -528,10 +602,16 @@ pub fn repair(dir: &Path, address: &str, history: Vec<Received>) {
 /// difference: more than expected was received; less was sent from
 /// somewhere else, such as another copy of the wallet or the `orien` command.
 /// While the validators' history is in use, a difference is only recorded
-/// once two looks in a row agree on it.
-pub fn observe(dir: &Path, address: &str, balance: i128) {
+/// once two looks in a row agree on it. `staked` is everything the wallet has
+/// staked, coins on their way back included, where known, and `fees` the
+/// network's: they tell staking on another device from a payment, and change
+/// nothing but the line's note.
+pub fn observe(dir: &Path, address: &str, balance: i128, staked: Option<u128>, fees: &Fees) {
     let mut book = load(dir);
     let account = book.0.entry(address.to_owned()).or_default();
+    if !account.named {
+        name(account, staked, fees);
+    }
     match account.expected {
         Some(expected) if balance != expected => {
             let difference = balance - expected;
@@ -550,21 +630,29 @@ pub fn observe(dir: &Path, address: &str, balance: i128) {
                 true => (Direction::Received, difference),
                 false => (Direction::Sent, -difference),
             };
+            let amount = amount.min(u64::MAX as i128) as u64;
+            let note = match direction {
+                Direction::Sent => fell(amount, account.staked, staked, fees, account.history.is_some()),
+                Direction::Received => None,
+            };
             account.entries.push(Entry {
                 direction,
-                amount: amount.min(u64::MAX as i128) as u64,
+                amount,
                 fee: 0,
                 counterparty: None,
                 time: now(),
                 kind: None,
                 order: None,
-                note: None,
+                note: note.map(str::to_owned),
             });
         }
         _ => {}
     }
     account.suspect = None;
     account.expected = Some(balance);
+    // Kept with the balance it goes with: while a fall waits for its second
+    // look, what was staked before it is still needed.
+    account.staked = staked.or(account.staked);
     save(dir, &book);
 }
 
@@ -591,7 +679,12 @@ mod tests {
     }
 
     fn heard(dir: &Path, address: &str, epoch: u64, unknown: &[u64], received: Vec<Received>, fee_of: &dyn Fn(u64) -> u64) {
-        super::heard(dir, address, epoch, unknown, received, fee_of, &|| (Trades::default(), true));
+        let trades = trades_for(dir, address, &received, &|| (Trades::default(), true));
+        super::heard(dir, address, epoch, unknown, received, fee_of, trades);
+    }
+
+    fn observe(dir: &Path, address: &str, balance: i128) {
+        super::observe(dir, address, balance, None, &Fees::NONE);
     }
 
     fn kinds(dir: &Path) -> Vec<(String, u64, bool)> {
@@ -908,7 +1001,7 @@ mod tests {
         let owner = me.to_string();
         let asked = std::cell::Cell::new(0);
         let look = |epoch, items: Vec<Received>, balance| {
-            super::heard(&dir, &owner, epoch, &[], items, &fee, &|| {
+            let trades = trades_for(&dir, &owner, &items, &|| {
                 asked.set(asked.get() + 1);
                 // Not reached the second time: the line keeps its words.
                 match asked.get() {
@@ -916,6 +1009,7 @@ mod tests {
                     _ => (Trades { agents: [agent.to_string()].into(), ..Trades::default() }, true),
                 }
             });
+            super::heard(&dir, &owner, epoch, &[], items, &fee, trades);
             for _ in 0..3 {
                 observe(&dir, &owner, balance);
             }
@@ -961,5 +1055,169 @@ mod tests {
         let later = Trades { agents: BTreeSet::new(), sold: [format!("{me}/3")].into() };
         merge_history(&mut account, 7, &[], vec![], &|_| 9, &later);
         assert_eq!(account.entries[3].note.as_deref(), Some(SOLD));
+    }
+
+    /// The least fee, and one ORN in units.
+    const LEAST: u64 = 1_000;
+    const ORN: u128 = COIN as u128;
+
+    fn payment_fee(amount: u64) -> u64 {
+        Fees::default().on(&orien_ledger::Kind::Payment, amount)
+    }
+
+    /// Orders another device made: what they did to the balance and to what is
+    /// staked says what they were. The balance's sums stay as they were.
+    #[test]
+    fn staking_on_another_device_is_told_from_a_payment() {
+        let dir = std::env::temp_dir().join(format!("orien-staked-elsewhere-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let _ = fs::remove_file(dir.join("activity.json"));
+        let me = orien_crypto::Hash32([1; 32]).to_string();
+        let (mut balance, mut staked) = (5_000 * COIN as i128, 0u128);
+        let mut look = |left: u64, more: u128| {
+            balance -= left as i128;
+            staked += more;
+            for _ in 0..2 {
+                heard(&dir, &me, 5, &[], vec![], &payment_fee);
+                super::observe(&dir, &me, balance, Some(staked), &Fees::default());
+            }
+            let account = load(&dir).0.remove(&me).unwrap();
+            assert_eq!((account.expected, account.staked), (Some(balance), Some(staked)));
+            account.entries.last().map(|line| (line.amount, line.note.clone()))
+        };
+        let is = |amount: u64, note: Option<&str>| Some((amount, note.map(str::to_owned)));
+        assert_eq!(look(0, 0), None);
+        // The first stake, not a whole number; then two at once.
+        assert_eq!(look(62_500_001_000, 62_500_000_000), is(62_500_001_000, Some(STAKED_ELSEWHERE)));
+        assert_eq!(look(30 * COIN + 2_000, 30 * ORN), is(30 * COIN + 2_000, Some(STAKED_ELSEWHERE)));
+        // Unstaking, and three such orders: what is staked counts coins on
+        // their way back, so it stays.
+        assert_eq!(look(LEAST, 0), is(LEAST, Some(STAKING_ELSEWHERE)));
+        assert_eq!(look(3 * LEAST, 0), is(3 * LEAST, Some(STAKING_ELSEWHERE)));
+        // Payments: 40 and its fee, and one no stake grew by.
+        assert_eq!(look(40 * COIN + payment_fee(40 * COIN), 0), is(40_040_000_000, None));
+        assert_eq!(look(10 * COIN + LEAST, 0), is(10 * COIN + LEAST, None));
+        // More fees than staking orders one look would find, a fee that isn't
+        // a staking order's, and a stake and a payment in one.
+        assert_eq!(look(21 * LEAST, 0), is(21 * LEAST, None));
+        assert_eq!(look(20 * COIN + 1_500, 20 * ORN), is(20 * COIN + 1_500, None));
+        assert_eq!(look(25 * COIN + 5_005_000, 20 * ORN), is(25 * COIN + 5_005_000, None));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What this app stakes is recorded in full, and does not hide what
+    /// another device stakes before the next look.
+    #[test]
+    fn staking_here_and_elsewhere_between_two_looks() {
+        let dir = std::env::temp_dir().join(format!("orien-staked-both-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let _ = fs::remove_file(dir.join("activity.json"));
+        let start = 1_000 * COIN as i128;
+        super::observe(&dir, "me", start, Some(0), &Fees::default());
+        sent_as(&dir, "me", 100 * COIN, LEAST, "them", Some(1), Some("staked"));
+        super::observe(&dir, "me", start - 107 * COIN as i128 - 2_000, Some(107 * ORN), &Fees::default());
+        let lines: Vec<_> = list(&dir, "me").into_iter().map(|e| (e.amount, e.note)).collect();
+        assert_eq!(lines, [(7 * COIN + LEAST, Some(STAKED_ELSEWHERE.to_owned())), (100 * COIN, Some("staked".to_owned()))]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_amount_alone_names_only_what_no_payment_comes_to() {
+        let staked = Some(62 * ORN);
+        assert_eq!(by_amount(62 * COIN + LEAST, staked, &Fees::default(), false), Some(STAKED_ELSEWHERE));
+        assert_eq!(by_amount(62 * COIN + 20 * LEAST, staked, &Fees::default(), false), Some(STAKED_ELSEWHERE));
+        for amount in [62 * COIN, 62 * COIN + 21 * LEAST, 62 * COIN + 1, 63 * COIN + LEAST, 62_500_001_000, 0] {
+            assert_eq!(by_amount(amount, staked, &Fees::default(), true), None, "{amount}");
+        }
+        assert_eq!(by_amount(62 * COIN + LEAST, None, &Fees::default(), true), None, "nothing known to be staked");
+        // 0.00001 ORN sent takes eleven least fees: history has to rule it out.
+        assert_eq!(by_amount(11 * LEAST, staked, &Fees::default(), false), None);
+        assert_eq!(by_amount(11 * LEAST, Some(0), &Fees::default(), true), None);
+        assert_eq!(by_amount(LEAST, None, &Fees::default(), false), Some(STAKING_ELSEWHERE));
+        // A network without fees has nothing to tell them by.
+        assert_eq!(by_amount(62 * COIN, staked, &Fees::NONE, true), None);
+        // Payments of every amount to 3,000 ORN with two decimals at most.
+        for hundredths in 1..=300_000u64 {
+            let amount = hundredths * (COIN / 100);
+            assert_eq!(by_amount(amount + payment_fee(amount), Some(1_000_000 * ORN), &Fees::default(), true), None, "{amount}");
+        }
+    }
+
+    /// Lines from before the app kept what is staked get their words once it
+    /// knows of a stake, and nothing else about them or the balance changes.
+    #[test]
+    fn lines_already_recorded_are_named_once() {
+        let dir = std::env::temp_dir().join(format!("orien-staked-before-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let line = |amount| Entry { direction: Direction::Sent, amount, fee: 0, counterparty: None, time: 1_000, kind: None, order: None, note: None };
+        let amounts = [62 * COIN + LEAST, LEAST, 40_040_000_000, 5 * COIN + 5_000_000];
+        let mut entries: Vec<Entry> = amounts.into_iter().map(line).collect();
+        // Not worked out from the balance, and received: never named.
+        entries.push(Entry { counterparty: Some("them".into()), ..line(62 * COIN + LEAST) });
+        entries.push(Entry { direction: Direction::Received, ..line(62 * COIN + LEAST) });
+        let mut book = Book::default();
+        book.0.insert("me".into(), Account { expected: Some(9_000), entries, history: Some(6), collapsed: true, ..Default::default() });
+        save(&dir, &book);
+        let look = |staked| {
+            super::observe(&dir, "me", 9_000, staked, &Fees::default());
+            let account = load(&dir).0.remove("me").unwrap();
+            assert_eq!(account.expected, Some(9_000));
+            assert_eq!(account.entries.iter().map(|e| e.amount).take(4).collect::<Vec<_>>(), amounts);
+            (account.entries.iter().map(|e| e.note.clone()).collect::<Vec<_>>(), account.named)
+        };
+        let fees = Some(STAKING_ELSEWHERE.to_owned());
+        // The validators didn't say what is staked, or nothing yet: tried again.
+        assert_eq!(look(None), (vec![None, fees.clone(), None, None, None, None], false));
+        assert!(!look(Some(0)).1);
+        let named = (vec![Some(STAKED_ELSEWHERE.to_owned()), fees, None, None, None, None], true);
+        assert_eq!(look(Some(62 * ORN)), named);
+        assert_eq!(look(Some(62 * ORN)), named);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// History's word wins: a line taken for staking that was a payment is
+    /// replaced by history's line, without the note, and counted once.
+    #[test]
+    fn history_replaces_a_line_taken_for_staking() {
+        let dir = std::env::temp_dir().join(format!("orien-staked-payment-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let me = orien_crypto::Hash32([1; 32]).to_string();
+        for collapsed in [true, false] {
+            let _ = fs::remove_file(dir.join("activity.json"));
+            let mut book = Book::default();
+            book.0.insert(me.clone(), Account { expected: Some(50_000), history: Some(5), collapsed, ..Default::default() });
+            save(&dir, &book);
+            // 0.00001 ORN sent elsewhere, seen before history has it.
+            let look = |received| {
+                heard(&dir, &me, 5, &[], received, &payment_fee);
+                super::observe(&dir, &me, 39_000, Some(ORN), &Fees::default());
+                list(&dir, &me)
+            };
+            look(vec![]);
+            let guess = look(vec![]);
+            assert_eq!((guess.len(), guess[0].note.as_deref()), (1, Some(STAKING_ELSEWHERE)));
+            assert!(!unexplained(&load(&dir).0[&me], &[], &Trades::default(), 0), "no order to ask about");
+            for _ in 0..3 {
+                let lines = look(vec![Received { time: None, ..sent_item(5, 10_000, 3) }]);
+                assert_eq!(lines.len(), 1);
+                assert_eq!((lines[0].amount, lines[0].fee, lines[0].note.as_deref()), (10_000, 1_000, None));
+                assert!(lines[0].order.is_some());
+            }
+        }
+        // `collapse` takes a named line for the payment it was too.
+        let guess = Entry { direction: Direction::Sent, amount: 11_000, fee: 0, counterparty: None, time: now(), kind: None, order: None, note: Some(STAKING_ELSEWHERE.into()) };
+        let known = Entry { time: now() + 60, ..entry(&sent_item(5, 10_000, 3), 0, &payment_fee) };
+        let mut account = Account { expected: Some(28_000), entries: vec![guess, known], ..Default::default() };
+        collapse(&mut account);
+        assert_eq!((account.entries.len(), account.expected), (1, Some(39_000)));
+        assert!(account.entries[0].order.is_some() && account.entries[0].note.is_none());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A book from an app that kept none of this still reads.
+    #[test]
+    fn an_older_book_reads_without_what_is_staked() {
+        let account: Account = serde_json::from_str(r#"{"expected":5,"entries":[]}"#).unwrap();
+        assert!(account.staked.is_none() && !account.named);
     }
 }

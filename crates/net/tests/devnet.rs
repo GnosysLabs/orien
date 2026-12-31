@@ -113,6 +113,20 @@ impl Default for Options {
 }
 
 /// A network with alice and bob funded and carol empty.
+fn brisk() -> bool {
+    std::env::var_os("ORIEN_TEST_BRISK").is_some()
+}
+
+/// How many of four signed, when all four can: a brisk client goes on with
+/// three, and the fourth gets there in its own time.
+#[track_caller]
+fn signed_by_all(signed: usize) {
+    assert!(signed == 4 || brisk() && signed == 3, "{signed} of 4 signed");
+    if brisk() {
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
 struct TestNet {
     dir: PathBuf,
     genesis: Genesis,
@@ -313,8 +327,11 @@ impl TestNet {
         self.nodes[i] = Some(Node::start(self.config(i), Some(listener)).unwrap());
     }
 
+    /// With ORIEN_TEST_BRISK set, the client the wallets use, so that the
+    /// whole of this file can be run with it.
     fn client(&self) -> Client {
-        Client::new(&self.genesis)
+        let client = Client::new(&self.genesis);
+        if brisk() { client.brisk() } else { client }
     }
 
     fn wallet(&self, name: &str) -> Wallet {
@@ -558,8 +575,8 @@ fn a_payment_is_final_on_every_validator() {
     let (alice, bob) = (net.address("alice"), net.address("bob"));
     let receipt = net.pay("alice", bob, 250);
 
-    assert_eq!(receipt.votes, 4);
-    assert_eq!(receipt.confirmations, 4);
+    signed_by_all(receipt.votes);
+    signed_by_all(receipt.confirmations);
     assert_eq!(receipt.receipt.certificate.votes.len(), 3, "three of four votes are enough");
     assert_eq!(receipt.receipt.confirmations.len(), 3, "and three of four confirmations");
     for v in 0..4 {
@@ -630,7 +647,13 @@ fn validators_hold_to_their_first_vote() {
 
     // Every validator votes for the first order, but nobody finishes it.
     let (votes, refusals) = client.collect_votes(&to_bob);
-    assert_eq!((votes.len(), refusals.len()), (4, 0));
+    if brisk() {
+        assert!(votes.len() >= 3, "{refusals:?}");
+        // The one it didn't wait for votes too.
+        wait_until("all have voted", || (0..4).all(|v| net.view(v, &net.address("alice")).lock.is_some()));
+    } else {
+        assert_eq!((votes.len(), refusals.len()), (4, 0));
+    }
     // The second order arrives before the first is final. Still refused.
     for v in 0..4 {
         assert!(matches!(
@@ -640,9 +663,9 @@ fn validators_hold_to_their_first_vote() {
     }
     // Asking again for the first order returns the same vote, not a new one.
     let (again, _) = client.collect_votes(&to_bob);
-    assert_eq!(again, votes);
+    assert!(again.iter().all(|(validator, vote)| votes.get(validator).is_none_or(|before| before == vote)));
     // And the first can still be completed.
-    assert_eq!(client.transfer(&to_bob).unwrap().confirmations, 4);
+    signed_by_all(client.transfer(&to_bob).unwrap().confirmations);
 }
 
 #[test]
@@ -674,7 +697,7 @@ fn splitting_the_vote_locks_only_the_cheater() {
     assert!(unfinished.iter().all(|u| u.stake == 2 && !client.can_still_finish(&unfinished, u)));
 
     // Everyone else is unaffected.
-    assert_eq!(net.pay("bob", carol, 5).confirmations, 4);
+    signed_by_all(net.pay("bob", carol, 5).confirmations);
 }
 
 #[test]
@@ -699,6 +722,10 @@ fn the_network_works_with_a_validator_down_and_it_catches_up() {
 
 #[test]
 fn a_wallet_brings_a_lagging_validator_up_to_date() {
+    // A brisk client leaves that to the other validators.
+    if brisk() {
+        return;
+    }
     // Syncing between validators is off, so only the client can help.
     let options = Options { sync: Duration::ZERO, ..Options::default() };
     let mut net = TestNet::start_with("lag", options);
@@ -761,7 +788,7 @@ fn a_restart_keeps_balances_and_votes() {
     assert_eq!(net.view(0, &alice).lock, Some(to_bob.order.digest(&net.network)));
     assert!(holds_the_order(&net));
 
-    assert_eq!(net.pay("alice", bob, 5).confirmations, 4);
+    signed_by_all(net.pay("alice", bob, 5).confirmations);
     assert!(matches!(net.ask(0, &Request::Pending(alice)), Response::Pending(None)));
 }
 
@@ -904,14 +931,15 @@ fn another_copy_of_a_wallet_finishes_a_payment() {
     copy.adopt(&unfinished[0].signed, &net.network).unwrap();
     let receipt = client.transfer(copy.pending().unwrap()).unwrap();
     copy.confirm(0).unwrap();
-    assert_eq!((receipt.votes, receipt.confirmations), (4, 4));
+    signed_by_all(receipt.votes);
+    signed_by_all(receipt.confirmations);
     for v in 0..4 {
         assert_eq!(net.view(v, &alice).balance, 900);
         assert_eq!(net.view(v, &bob).balance, 1100);
         assert!(matches!(net.ask(v, &Request::Pending(alice)), Response::Pending(None)));
     }
     // And it carries on with the next key, which both copies derive alike.
-    assert_eq!(net.pay("alice-copy", bob, 1).confirmations, 4);
+    signed_by_all(net.pay("alice-copy", bob, 1).confirmations);
     assert_eq!(net.view(0, &alice).seq, 2);
 }
 
@@ -938,7 +966,8 @@ fn one_of_two_conflicting_payments_can_still_be_finished() {
     let mut wallet = net.wallet("alice");
     wallet.adopt(&to_bob, &net.network).unwrap();
     let receipt = client.transfer(&to_bob).unwrap();
-    assert_eq!((receipt.votes, receipt.confirmations), (3, 4));
+    assert_eq!(receipt.votes, 3);
+    signed_by_all(receipt.confirmations);
     for v in 0..4 {
         assert_eq!(net.view(v, &alice).seq, 1);
         assert_eq!(net.view(v, &alice).lock, None);
@@ -1152,7 +1181,7 @@ fn a_payment_is_final_only_once_enough_validators_confirm() {
     net.restart(2);
     net.restart(3);
     let done = client.transfer(&signed).unwrap();
-    assert_eq!(done.confirmations, 4);
+    signed_by_all(done.confirmations);
     assert_eq!(done.receipt.certificate.order, signed.order);
     assert!(client.committee().verify_receipt(&done.receipt).is_ok());
     for v in 0..4 {
@@ -1166,11 +1195,14 @@ fn a_repeated_confirmation_costs_no_further_key() {
     let net = TestNet::start("reconfirm");
     let bob = net.address("bob");
     let done = net.pay("alice", bob, 100);
+    signed_by_all(done.confirmations);
     let keys = net.info(0).keys_used;
 
     for _ in 0..3 {
         match net.ask(0, &Request::Confirm(done.receipt.certificate.clone())) {
-            Response::Confirmed(again) => assert_eq!(again, done.receipt.confirmations[0]),
+            Response::Confirmed(again) => {
+                assert!(done.receipt.confirmations.iter().all(|first| first.validator != 0 || again == *first))
+            }
             other => panic!("unexpected answer: {other:?}"),
         }
     }
@@ -1843,7 +1875,12 @@ fn a_newcomer_takes_each_old_checkpoint_from_one_validator() {
     shy.store(true, Ordering::SeqCst);
     sent.store(0, Ordering::SeqCst);
     assert_eq!(net.client().follow(), epoch as u64);
-    assert_eq!(sent.load(Ordering::SeqCst), 3 * epoch);
+    if brisk() {
+        // It doesn't wait for the last of them.
+        assert!((epoch..=3 * epoch).contains(&sent.load(Ordering::SeqCst)));
+    } else {
+        assert_eq!(sent.load(Ordering::SeqCst), 3 * epoch);
+    }
 }
 
 #[test]
@@ -2763,6 +2800,181 @@ fn a_locked_payment_is_claimed_across_the_network() {
     assert_eq!((claimed.waiting, claimed.secret), (None, Some(secret)));
 }
 
+/// A seller's wallet signs a lock three epochs on at any time of the epoch,
+/// one more than the least: signed as an epoch closes, it is final by itself
+/// in that epoch or the next, and proven to end when it said.
+#[test]
+fn a_lock_signed_as_an_epoch_closes_is_taken() {
+    use orien_ledger::lock_hash;
+    let net = TestNet::with_epochs("lock-at-the-close", 4);
+    let client = net.client();
+    let alice = net.address("alice");
+    let newcomer = Wallet::create(&net.dir.join("newcomer.wallet")).unwrap().address();
+    let mut sender = net.wallet("alice");
+    sender.accept_fee(net.genesis.fee);
+    client.follow();
+    let mut crossed = 0;
+    for i in 0..900u32 {
+        // One after another without a pause near an epoch's end, so some are
+        // signed right as it closes and final only in the next.
+        client.follow();
+        while now().saturating_sub(client.head().time) < 3 {
+            thread::sleep(Duration::from_millis(50));
+            client.follow();
+        }
+        // On a fast computer it would use up the validators' keys before the
+        // hour ends.
+        thread::sleep(Duration::from_millis(40));
+        let signed_in = client.epoch();
+        let mut secret = [7; 32];
+        secret[..4].copy_from_slice(&i.to_le_bytes());
+        let (hash, until) = (lock_hash(&secret), signed_in + 3);
+        let status = client.account(&alice, sender.next_seq());
+        let lock = sender.sign(Kind::Lock { hash, until }, status.seq, newcomer, 1, status.signer.as_ref(), &net.network).unwrap();
+        let done = client.pay(&lock, Duration::from_secs(30));
+        assert!(done.is_ok(), "lock {i}, signed in epoch {signed_in}: {}", done.err().map(|e| format!("{e:?}")).unwrap_or_default());
+        sender.confirm(status.seq).unwrap();
+        client.follow();
+        if client.epoch() > signed_in {
+            crossed += 1;
+            // Proven once the validators have moved on.
+            wait_until("the lock is proven", || client.proven_lock(&alice, lock.order.seq).is_some_and(|proven| proven.made.is_some_and(|e| (e.to, e.amount, e.hash, e.until) == (newcomer, 1, hash, until))));
+        }
+        if crossed == 3 {
+            break;
+        }
+    }
+    assert_eq!(crossed, 3, "no lock was signed as an epoch closed");
+}
+
+/// A validator that takes every call and never answers one costs its time
+/// limit once, not at every step of every payment; and it is counted again
+/// from its first answer on.
+#[test]
+fn a_silent_validator_is_waited_for_only_once() {
+    use orien_ledger::lock_hash;
+    let mut net = TestNet::start("silent");
+    let alice = net.address("alice");
+    let bob = net.address("bob");
+    // Its address still takes connections; nothing is ever read from them.
+    net.stop(1);
+    let deaf = TcpListener::bind(&net.direct[1]).unwrap();
+    let client = net.client();
+    let pay = |kind: Kind| {
+        let mut sender = net.wallet("alice");
+        sender.accept_fee(net.genesis.fee);
+        let started = Instant::now();
+        let status = client.account(&alice, sender.next_seq());
+        assert!(status.spendable.is_some());
+        let signed = sender.sign(kind, status.seq, bob, 5, status.signer.as_ref(), &net.network).unwrap();
+        assert!(matches!(client.pay(&signed, Duration::from_secs(20)), Ok(Done::Receipt(_))));
+        sender.confirm(status.seq).unwrap();
+        assert_eq!(client.proven_lock(&alice, signed.order.seq).is_some(), matches!(signed.order.kind, Kind::Lock { .. }));
+        started.elapsed()
+    };
+    let until = client.epoch() + 3;
+    let first = pay(Kind::Lock { hash: lock_hash(&[1; 32]), until });
+    assert!(first >= Duration::from_secs(5), "it was waited for once: {first:?}");
+    assert!(first < Duration::from_secs(9), "it was waited for again: {first:?}");
+    for i in 2..5 {
+        let next = pay(Kind::Lock { hash: lock_hash(&[i; 32]), until });
+        assert!(next < Duration::from_secs(1), "payment {i} still waited for it: {next:?}");
+    }
+
+    // With one more gone the rest hold no quorum, so nothing is final, and
+    // the silent one is waited for again rather than given up on.
+    net.stop(2);
+    let started = Instant::now();
+    assert_eq!(client.account(&alice, 0).spendable, None);
+    assert!(started.elapsed() >= Duration::from_secs(4));
+    net.restart(2);
+
+    // Back, it is asked as before, and its first answer makes it count.
+    drop(deaf);
+    net.restart(1);
+    wait_until("the validator that was silent counts again", || client.info().iter().all(|info| info.is_ok()));
+    net.wait_until_level();
+    assert!(client.account(&alice, 0).views.iter().all(Option::is_some));
+}
+
+/// Passes on what it hears after `delay`, each way.
+fn far_away(to: String, delay: Duration) -> String {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    thread::spawn(move || {
+        for incoming in listener.incoming().flatten() {
+            let Ok(outgoing) = std::net::TcpStream::connect(&to) else { continue };
+            for (mut from, mut to) in [(incoming.try_clone().unwrap(), outgoing.try_clone().unwrap()), (outgoing, incoming)] {
+                let _ = to.set_nodelay(true);
+                thread::spawn(move || {
+                    let mut buffer = vec![0; 65_536];
+                    while let Ok(count @ 1..) = from.read(&mut buffer) {
+                        thread::sleep(delay);
+                        if to.write_all(&buffer[..count]).is_err() {
+                            break;
+                        }
+                    }
+                    let _ = to.shutdown(std::net::Shutdown::Both);
+                });
+            }
+        }
+    });
+    address
+}
+
+/// A brisk client that reaches validator `slow` only after `delay`.
+fn brisk_client(net: &TestNet, slow: usize, delay: Duration) -> Client {
+    let mut head = Client::new(&net.genesis).head();
+    head.validators[0].1[slow].address = far_away(net.direct[slow].clone(), delay);
+    Client::resume(&net.genesis, head).brisk()
+}
+
+/// A payment needs a quorum, not everyone: one far-off validator doesn't hold
+/// an app's payments up, and gets them all the same.
+#[test]
+fn a_slow_validator_does_not_hold_a_brisk_client_up() {
+    let net = TestNet::start("brisk");
+    let (alice, bob) = (net.address("alice"), net.address("bob"));
+    let client = brisk_client(&net, 2, Duration::from_millis(500));
+    let mut wallet = net.wallet("alice");
+    // As the app does before anyone presses Send: everyone is heard once.
+    let started = Instant::now();
+    let status = client.account(&alice, 0);
+    assert!(status.views.iter().all(Option::is_some) && started.elapsed() >= Duration::from_secs(1));
+    let started = Instant::now();
+    let status = client.account(&alice, 0);
+    assert_eq!((status.spendable, status.seq, client.answering(&alice, &status)), (Some(START as i128), 0, 4));
+    let signed = wallet.sign_order(status.seq, bob, 5, status.signer.as_ref(), &net.network).unwrap();
+    let Ok(Done::Receipt(done)) = client.pay(&signed, Duration::from_secs(20)) else { panic!("not final") };
+    assert!(started.elapsed() < Duration::from_millis(900), "waited for the slow one: {:?}", started.elapsed());
+    assert!(client.committee().verify_receipt(&done.receipt).is_ok());
+    wallet.confirm(0).unwrap();
+    // Its balance is right at the next look, though the slow one may still
+    // be behind; and the payment reaches that one too.
+    let status = client.account(&alice, wallet.next_seq());
+    assert_eq!((status.spendable, status.seq), (Some(START as i128 - 5), 1));
+    wait_until("the slow one has it", || net.view(2, &alice).seq == 1);
+}
+
+/// Another copy of the wallet signed a payment that only the slowest
+/// validator voted for. A brisk client hears of it before anything is signed
+/// under the same number, however long that one takes.
+#[test]
+fn a_brisk_client_waits_to_hear_of_another_copys_payment() {
+    let net = TestNet::start("brisk-copy");
+    let (alice, bob) = (net.address("alice"), net.address("bob"));
+    let other = net.raw_order("alice", 0, bob, 7);
+    assert!(matches!(net.ask(2, &Request::SubmitOrder(other.clone())), Response::Vote(_)));
+    let client = brisk_client(&net, 2, Duration::from_millis(700));
+    for _ in 0..3 {
+        let status = client.account(&alice, 0);
+        assert_eq!(status.locks, [other.order.digest(&net.network)]);
+        let unfinished = client.unfinished(&alice, &status);
+        assert_eq!(unfinished.iter().map(|one| one.signed.clone()).collect::<Vec<_>>(), std::slice::from_ref(&other));
+    }
+}
+
 /// Once claims are open (from the start on a test network), anyone holding
 /// the secret claims for the payee: here Carol, for a newcomer whose wallet
 /// never signs anything. The coins reach the newcomer, and only them.
@@ -3194,9 +3406,18 @@ fn many_hours_of_mining_survive_restarts_lost_files_and_absences() {
 /// Everything a client can prove of what `id` holds: its account, and what
 /// it has behind validators.
 fn proven_holdings(client: &Client, id: &AccountId) -> i128 {
-    client.follow();
-    client.proven(id).map_or(0, |account| account.holdings())
-        + client.proven_delegations(id).map_or(0, |record| record.holdings() as i128)
+    loop {
+        client.follow();
+        let epoch = client.epoch();
+        let holdings = client.proven(id).map_or(0, |account| account.holdings())
+            + client.proven_delegations(id).map_or(0, |record| record.holdings() as i128);
+        // One that closed in between: a part may have been proven under
+        // neither.
+        client.follow();
+        if client.epoch() == epoch {
+            return holdings;
+        }
+    }
 }
 
 #[test]

@@ -368,10 +368,7 @@
   "Lock ORN": "鎖定 ORN",
   "Lock with Touch ID": "使用 Touch ID 鎖定",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "已在 Solana 上鎖定，正在將你的買單新增到訂單簿。請保持此頁面開啟幾秒鐘。",
-  "Locked payment": "鎖定轉帳",
   "Locked payment from": "鎖定轉帳來自",
-  "Locked payment received": "收到鎖定轉帳",
-  "Locked payment returned": "鎖定轉帳已退回",
   "Locking ORN": "正在鎖定 ORN",
   "Locking your ORN": "正在鎖定你的 ORN",
   "Locking your ORN for the buyer.": "正在為買家鎖定你的 ORN。",
@@ -475,7 +472,6 @@
   "Not answering": "無響應",
   "Vote suspended": "投票已暫停",
   "Not available": "不可用",
-  "Not in the network's history": "不在網路記錄中",
   "Not now": "暫不",
   "Not recorded": "未記錄",
   "Not linked yet": "尚未連結",
@@ -707,7 +703,6 @@
   "Sent": "已發送",
   "Sent a GIF": "發送了一個 GIF",
   "Sent a picture": "發送了一張圖片",
-  "Sent from another app": "從其他應用程式發送",
   "Sent. Linking, usually within a minute.": "已發送，正在連結，通常在 1 分鐘內完成。",
   "Set password": "設定密碼",
   "Set the": "設定",
@@ -965,6 +960,8 @@
   "Waiting": "等待中",
   "Waiting for mining to get going.": "正在等待挖礦啟動。",
   "Waiting for validators": "正在等待驗證節點",
+  "Still waiting for the network. You can leave this screen.": "仍在等待網路。你可以離開此畫面。",
+  "Payment not finished": "付款尚未完成",
   "Waiting for your other device": "等待你的另一台裝置",
   "Waiting for your wallets": "正在等待你的錢包",
   "Wallet": "錢包",
@@ -1063,7 +1060,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "你的賣單已在訂單簿上線。有人購買時，你的錢包會自動執行兌換。",
   "Your share": "你的占比",
   "Your share of each hour's new ORN": "你每小時獲得的新增 ORN 份額",
-  "Your share of the hour's fees": "你本小時獲得的手續費份額",
   "Your share of the hour's new ORN": "你本小時獲得的新增 ORN 份額",
   "Your speed": "你的算力",
   "Your swaps": "你的兌換",
@@ -1791,14 +1787,6 @@
       "已找到 {0} 個"
     ],
     [
-      "^Locked payment from (.+)$",
-      "來自 {0} 的鎖定轉帳"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "發往 {0} 的鎖定轉帳"
-    ],
-    [
       "^From (.+)$",
       "來自 {0}"
     ],
@@ -1811,12 +1799,24 @@
       "{0} 分鐘前 · {1} 筆轉帳 · {2}/{3} 節點達成共識"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 分鐘前 · {1} 筆交易 · {2}/{3} 節點達成共識"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} 小時前 · {1} 筆轉帳 · {2}/{3} 節點達成共識"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 小時前 · {1} 筆交易 · {2}/{3} 節點達成共識"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} 天前 · {1} 筆轉帳 · {2}/{3} 節點達成共識"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 天前 · {1} 筆交易 · {2}/{3} 節點達成共識"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1835,20 @@
       "剛剛 · {0} 筆轉帳 · {1}/{2} 節點達成共識"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "剛剛 · {0} 筆交易 · {1}/{2} 節點達成共識"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "剛剛 · {0}/{1} 節點達成共識"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} 筆轉帳"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} 筆交易"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "發送至 {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "收到來自 {0} 的鎖定轉帳"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "動態與通知",
       "steps": [
         "在首頁點擊動態旁的<b>查看全部</b>。",
-        "<b>轉帳</b>顯示你發送和接收的記錄；<b>獎勵</b>顯示挖礦獎勵和驗證節點手續費。",
+        "<b>轉帳</b>顯示你發送和接收的記錄；<b>獎勵</b>顯示挖礦、質押和驗證者獎勵。",
         "可在設定中的<b>通知</b>裡選擇要接收的提醒類型。"
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "Orien Network 尚未開放喊話。",
   "Stickers": "貼圖",
   "Sent a sticker": "傳送了一張貼圖",
+  "Shared an app": "分享了一個應用程式",
   "Shared a collectable": "分享了一件收藏品",
   "Adopt an Orien to send stickers.": "領養一隻 Orien 才能傳送貼圖。",
   "Get the Orien sticker pack in the Rays shop.": "到 Rays 商店取得 Orien 貼圖包。",
@@ -4256,5 +4261,21 @@
   "Optional": "可選",
   "For information": "僅供參考",
   "Picture": "圖片",
-  "Until you add one, your profile's name shows.": "在你新增之前，會顯示你的個人資料名稱。"
+  "Until you add one, your profile's name shows.": "在你新增之前，會顯示你的個人資料名稱。",
+  "What your validator earned this hour": "你的驗證者本小時的收益",
+  "On another device": "在其他裝置上",
+  "Staking change": "質押變更",
+  "Sent or staked": "已發送或已質押",
+  "No details recorded": "沒有詳細記錄",
+  "Red envelope sent": "已發紅包",
+  "From a red envelope": "來自紅包",
+  "Lucky wheel prize": "幸運轉盤獎品",
+  "Referral reward": "推薦獎勵",
+  "Rays shop purchase": "Rays 商店購買",
+  "From the Rays shop": "來自 Rays 商店",
+  "Orien adoption or food": "領養 Orien 或食物",
+  "Orien refund": "Orien 退款",
+  "Wallet verification": "錢包驗證",
+  "transactions sent": "已發送交易",
+  "Transactions": "交易"
 }

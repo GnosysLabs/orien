@@ -161,11 +161,10 @@ pub async fn install_update(app: AppHandle, quiet: Option<bool>) -> Result<(), S
         crate::UPDATING.store(true, std::sync::atomic::Ordering::Relaxed);
         let started = std::time::Instant::now();
         let _turn = loop {
-            match crate::TURNS.try_lock() {
-                Ok(turn) => break turn,
-                Err(std::sync::TryLockError::Poisoned(poisoned)) => break poisoned.into_inner(),
-                Err(std::sync::TryLockError::WouldBlock) if started.elapsed() < std::time::Duration::from_secs(90) => std::thread::sleep(std::time::Duration::from_millis(200)),
-                Err(std::sync::TryLockError::WouldBlock) => {
+            match crate::TURNS.try_take() {
+                Some(turn) => break turn,
+                None if started.elapsed() < std::time::Duration::from_secs(90) => std::thread::sleep(std::time::Duration::from_millis(200)),
+                None => {
                     crate::UPDATING.store(false, std::sync::atomic::Ordering::Relaxed);
                     return Err("A payment or swap step is still going. Try the update again in a minute.".to_string());
                 }

@@ -244,9 +244,6 @@
   "Lock ORN": "ORN をロック",
   "Lock with Touch ID": "Touch ID でロック",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Solana 上でロックされました。買い注文をオーダーブックに追加しています。あと数秒このページを開いたままにしてください。",
-  "Locked payment": "ロック済み送金",
-  "Locked payment received": "ロック済み送金を受取",
-  "Locked payment returned": "ロック済み送金が返金されました",
   "Locking your ORN": "ORN をロック中",
   "Locking your ORN for the buyer.": "買い手のためにあなたの ORN をロックしています。",
   "Locking your ORN for them": "相手のために ORN をロック中",
@@ -308,7 +305,6 @@
   "Not answering": "応答なし",
   "Vote suspended": "投票停止中",
   "Not available": "利用不可",
-  "Not in the network's history": "ネットワーク履歴にありません",
   "Not now": "あとで",
   "Not recorded": "記録なし",
   "Nothing found. Search an address (64 letters and digits, 0-9 and a-f), a checkpoint number, or the name of someone on the Market.": "見つかりませんでした。アドレス（0-9 と a-f の64文字）、チェックポイント番号、またはマーケット上のユーザー名で検索してください。",
@@ -456,7 +452,6 @@
   "Sent": "送金",
   "Sent a GIF": "GIF を送信しました",
   "Sent a picture": "画像を送信しました",
-  "Sent from another app": "他のアプリから送金",
   "Set password": "パスワードを設定",
   "Set up": "設定する",
   "Set up mining": "マイニングを設定",
@@ -637,7 +632,6 @@
   "Your recovery phrase": "リカバリーフレーズ",
   "Your share": "あなたの割合",
   "Your share of each hour's new ORN": "1時間ごとの新規 ORN の配分",
-  "Your share of the hour's fees": "この1時間の手数料の配分",
   "Your share of the hour's new ORN": "この1時間の新規 ORN の配分",
   "Your speed": "あなたの速度",
   "Your swaps": "自分のスワップ",
@@ -1066,6 +1060,8 @@
   "Waiting": "待機中",
   "Waiting for mining to get going.": "マイニングの開始を待っています。",
   "Waiting for validators": "バリデータを待機中",
+  "Still waiting for the network. You can leave this screen.": "ネットワークをまだ待っています。この画面を離れても大丈夫です。",
+  "Payment not finished": "支払いは完了していません",
   "Watch the preview as you go, then click": "プレビューを確認しながら調整し、終わったら次をクリックしてください：",
   "We'll look into it, and write to you if we need to know more.": "内容を確認いたします。追加情報が必要な場合はご連絡します。",
   "Welcome": "ようこそ",
@@ -1791,14 +1787,6 @@
       "{0} 件発見"
     ],
     [
-      "^Locked payment from (.+)$",
-      "{0} からのロック済み送金"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "{0} へのロック済み送金"
-    ],
-    [
       "^From (.+)$",
       "{0} から"
     ],
@@ -1811,12 +1799,24 @@
       "{0} 分前 · {1} 件の送金 · {2}/{3} 合意"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 分前 · {1} 件の取引 · {2}/{3} 合意"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} 時間前 · {1} 件の送金 · {2}/{3} 合意"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 時間前 · {1} 件の取引 · {2}/{3} 合意"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} 日前 · {1} 件の送金 · {2}/{3} 合意"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} 日前 · {1} 件の取引 · {2}/{3} 合意"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1835,20 @@
       "たった今 · {0} 件の送金 · {1}/{2} 合意"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "たった今 · {0} 件の取引 · {1}/{2} 合意"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "たった今 · {0}/{1} 合意"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} 件の送金"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} 件の取引"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "{0} へ送金"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "{0} からロック済み送金を受取"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "アクティビティと通知",
       "steps": [
         "ホーム画面でアクティビティの横にある<b>すべて表示</b>をクリックします。",
-        "<b>送金</b>には送受信した履歴が表示され、<b>報酬</b>にはマイニング報酬とバリデータ手数料が表示されます。",
+        "<b>送金</b>には送受信した履歴が表示され、<b>報酬</b>にはマイニング、ステーキング、バリデーターの報酬が表示されます。",
         "通知を受け取る項目は、設定の<b>通知</b>から選べます。"
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "Orien Network ではまだシャウトを利用できません。",
   "Stickers": "スタンプ",
   "Sent a sticker": "スタンプを送信しました",
+  "Shared an app": "アプリを共有しました",
   "Shared a collectable": "コレクタブルを共有しました",
   "Adopt an Orien to send stickers.": "スタンプを送るにはOrienを迎えましょう。",
   "Get the Orien sticker pack in the Rays shop.": "RaysショップでOrienスタンプパックを手に入れましょう。",
@@ -4256,5 +4261,21 @@
   "Optional": "任意",
   "For information": "参考情報",
   "Picture": "画像",
-  "Until you add one, your profile's name shows.": "追加するまでは、プロフィールの名前が表示されます。"
+  "Until you add one, your profile's name shows.": "追加するまでは、プロフィールの名前が表示されます。",
+  "What your validator earned this hour": "この1時間にあなたのバリデーターが得た報酬",
+  "On another device": "別のデバイスで",
+  "Staking change": "ステーキングの変更",
+  "Sent or staked": "送信またはステーク",
+  "No details recorded": "詳細の記録なし",
+  "Red envelope sent": "お年玉袋を送信",
+  "From a red envelope": "お年玉袋から",
+  "Lucky wheel prize": "ラッキーホイールの賞品",
+  "Referral reward": "友達紹介の報酬",
+  "Rays shop purchase": "Raysショップでの購入",
+  "From the Rays shop": "Raysショップから",
+  "Orien adoption or food": "Orienのお迎えまたはごはん",
+  "Orien refund": "Orienの返金",
+  "Wallet verification": "ウォレットの確認",
+  "transactions sent": "送信した取引",
+  "Transactions": "取引"
 }

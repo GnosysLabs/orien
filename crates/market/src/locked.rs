@@ -1269,9 +1269,6 @@ impl Orien for Sells<'_> {
     fn latest_epoch(&self) -> Result<u64> {
         Ok(self.clock.latest)
     }
-    fn seconds_into_epoch(&self) -> Option<u64> {
-        Some(self.clock.into)
-    }
     fn epoch_seconds(&self) -> u64 {
         self.clock.length
     }

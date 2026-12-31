@@ -1122,6 +1122,12 @@ fn board_route(method: &str, path: &str) -> bool {
     method == "GET" && path == "/swaps?coins=sol&sides=sell,buy"
 }
 
+/// Cards for shared mini apps read Discover and its translations, both
+/// public. Adding or paying in an app stays out of reach of these pages.
+fn apps_route(method: &str, path: &str) -> bool {
+    matches!((method, path), ("GET", "/apps") | ("POST", "/app-translations"))
+}
+
 /// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     if session_route(method, path) {
@@ -1131,7 +1137,8 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         return call(dir, method, path, body).map_err(String::from);
     }
     let allowed = ["/listings", "/conversations", "/reports", "/app-reports", "/support", "/accounts", "/community", "/users", "/notices", "/me/blocked", "/me/validators", "/swaps/history", "/room", "/groups", "/translation", "/envelopes", "/announcements", "/collectables"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.starts_with(&format!("{p}?")))
-        || board_route(method, path);
+        || board_route(method, path)
+        || apps_route(method, path);
     if !allowed || path.contains("..") || !["GET", "POST", "PUT", "DELETE"].contains(&method) {
         return Err("not a Market call".into());
     }
@@ -1935,7 +1942,7 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{as_shown, board_route, market_call, session_route};
+    use super::{apps_route, as_shown, board_route, market_call, session_route};
 
     #[test]
     fn a_buy_is_only_what_was_shown_for_it() {
@@ -1972,6 +1979,18 @@ mod tests {
             ("POST", "/battle/arena/fight/2"), ("DELETE", "/battle/arena/defence"),
         ] {
             assert!(!session_route(method, path), "{method} {path}");
+        }
+    }
+
+    #[test]
+    fn only_discover_and_its_words_are_read() {
+        assert!(apps_route("GET", "/apps") && apps_route("POST", "/app-translations"));
+        let nowhere = std::env::temp_dir().join("orien-apps-route-test");
+        for (method, path) in [
+            ("POST", "/apps"), ("GET", "/apps/"), ("GET", "/apps?x=1"), ("GET", "/app-translations"), ("POST", "/apps/demo/payments"),
+            ("POST", "/me/apps/demo/rays"), ("PUT", "/me/apps/demo/scores"), ("POST", "/apps/submissions"), ("GET", "/apps/../wallet"),
+        ] {
+            assert_eq!(market_call(&nowhere, method, path, None), Err("not a Market call".into()), "{method} {path}");
         }
     }
 

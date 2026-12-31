@@ -1,13 +1,15 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import { banner, linked, video, klipy, type Post } from '../../services/community.ts';
+  import { banner, linked, shape, video, klipy, type Post } from '../../services/community.ts';
   import SharedCard from '../collectables/SharedCard.svelte';
   import { sharedPiece, captionOf } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
   import { sharedVideo } from '../orientube/share.ts';
   import OfferCard from '../exchange/OfferCard.svelte';
   import { sharedOffer } from '../exchange/share.ts';
+  import AppCard from '../apps/AppCard.svelte';
+  import { sharedApp } from '../apps/share.ts';
   import Mention from '../messages/Mention.svelte';
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
@@ -25,9 +27,10 @@
   const piece = $derived(plain ? sharedPiece(post.body) : undefined);
   const tube = $derived(plain ? sharedVideo(post.body) : undefined);
   const offer = $derived(plain ? sharedOffer(post.body) : undefined);
+  const mini = $derived(plain ? sharedApp(post.body) : undefined);
   // A meme's words are on its picture. The body holds them for apps that can't draw it.
   const meme = $derived(drawable(post.meme) ? post.meme : undefined);
-  const text = $derived(meme ? '' : captionOf(piece ?? tube ?? offer, f.text(post)));
+  const text = $derived(meme ? '' : captionOf(piece ?? tube ?? offer ?? mini, f.text(post)));
   const link = $derived(post.link);
   // An older Market sends only the names.
   const who = (name: string) => post.named?.find(p => p.name.toLowerCase() === name.toLowerCase()) ?? f.known(name);
@@ -35,8 +38,6 @@
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
     void f.run('link', async () => { await f.call({ kind: 'open', url }); });
   }
-  // A lone photo or GIF is drawn in its own shape, so no bars sit beside it.
-  const shape = (media: { width?: number; height?: number }) => media.width && media.height ? media.width / media.height : 4 / 3;
   function site(url: string) {
     try { return new URL(url).hostname.replace(/^www\./,''); } catch { return ''; }
   }
@@ -78,6 +79,8 @@
   <VideoCard id={tube.video}/>
 {:else if offer}
   <OfferCard shared={offer}/>
+{:else if mini}
+  <AppCard id={mini.app}/>
 {:else if photos.length}
   <div class="photos" class:single={photos.length === 1} style:--ratio={photos.length === 1 ? shape(photos[0]!) : undefined}>
     {#each photos as photo}

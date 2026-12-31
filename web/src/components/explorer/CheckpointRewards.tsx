@@ -63,8 +63,8 @@ function Who({ address, profile }: { address: string; profile?: WalletProfile })
 
 const HEAD = 'hidden gap-4 border-b border-line px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted md:grid'
 
-/** The checkpoint's mining rewards, wallet by wallet, and any fees shared
- * with stakers. */
+/** The checkpoint's mining rewards, wallet by wallet, and what
+ * stakers earned. */
 export function CheckpointRewards({ rewards, epoch }: { rewards: Rewards; epoch: number }) {
   const [names, setNames] = useState<Record<string, WalletProfile>>({})
 
@@ -140,7 +140,7 @@ export function CheckpointRewards({ rewards, epoch }: { rewards: Rewards; epoch:
 
       {rewards.stakers.length > 0 && (
         <Card
-          title="Fees shared with stakers"
+          title="Staking rewards"
           aside={<span className="text-sm text-muted">{orn(rewards.fees, 2)} ORN</span>}
         >
           <div className={`${HEAD} md:grid-cols-[3rem_1.8fr_1.2fr]`}>
@@ -163,8 +163,8 @@ export function CheckpointRewards({ rewards, epoch }: { rewards: Rewards; epoch:
             ))}
           </ol>
           <p className="border-t border-line px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
-            Payment fees are shared at each checkpoint between wallets staking ORN behind a validator, by how much each
-            has staked.
+            Shared at each checkpoint between wallets staking ORN behind a validator, by how much each has staked: the
+            hour’s payment fees and the stakers’ part of its new ORN.
           </p>
         </Card>
       )}

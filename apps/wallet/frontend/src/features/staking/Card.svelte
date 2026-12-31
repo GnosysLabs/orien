@@ -11,7 +11,7 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, checkLine, failing, healthRows, grouped, site } from '../../services/staking.ts';
+  import { brief, checkLine, failing, healthRows, grouped, raiseOf, site } from '../../services/staking.ts';
   import { checkText, stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
@@ -32,17 +32,18 @@
   const waiting = $derived(session.waiting(account));
   const net = $derived(session.net(account));
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
+  const raise = $derived(raiseOf(net, listed, session.dir));
   const rated = $derived(session.rateSet(account));
   const room = $derived(session.room(account));
   // Greyed out when nothing more can go behind it, whichever reading says so.
   const off = $derived(!yours && !!session.dir && (!listed?.stakeable || room === 0n));
   const reasons = $derived.by((): { text: string; waiting?: boolean }[] => {
-    const list: { text: string; waiting?: boolean }[] = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
+    const list: { text: string; waiting?: boolean }[] = (listed?.checks ?? []).filter(c => !c.ok && !(c.id === 'steady' && raise)).map(c => {
       const line = checkLine(c, listed, rated);
       return line ? { text: checkText(line, t, format), waiting: line.waiting } : { text: c.says };
     });
     if (listed && room === 0n && !listed.checks.some(c => c.id === 'room' && !c.ok)) list.push({ text: t(failing.room!) });
-    if (listed && !list.length && session.dir && !session.dir.open) list.push({ text: t("Staking hasn't opened yet.") });
+    if (listed && !list.length && !raise && session.dir && !session.dir.open) list.push({ text: t("Staking hasn't opened yet.") });
     return [...list, ...notes.map(text => ({ text }))];
   });
   const earned = $derived(session.now && (amount || yours) ? session.earned(account) : 0n);
@@ -113,7 +114,7 @@
   {/if}
   {#if joins}<p class="note"><Clock size={15}/><span>{t('Your validator joins at the next checkpoint, within the hour. Then you can manage it here.')}</span></p>
   {:else if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
-  {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
+  {#if raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(raise, true)}</span></p>{/if}
   {#each healthRows(listed) as row}
     <p class="note warn"><CircleAlert size={15}/><span>{t(row.label)} <strong>{row.count}</strong></span></p>
   {/each}
@@ -123,7 +124,7 @@
     <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
   {#if acts || own}
-    <div class="acts">{#if own}<button class="action" disabled={!session.now || joins} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
+    <div class="acts">{#if own}<button class="action" disabled={!session.now || session.old || joins} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
   {@render under?.()}
 </article>

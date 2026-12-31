@@ -58,6 +58,6 @@ test('a validator nobody lists any more stays on the Staking page while ORN is b
   const now = { address: 'me', behind: [{ validator: 'gone', amount: '5', plain: '5', fresh: null }] };
   assert.deepEqual(stakingGroups(now, 'me', []), { accounts: ['gone'], unavailable: [] });
   const page = read('../src/features/staking/Staking.svelte');
-  // Its Unstake asks only for this wallet's own stake, never for the validator's place in a list.
-  assert.match(page, /disabled=\{!now \|\| !held\} onclick=\{\(\) => ask = \{ action: 'unstake', validator: account \}\}/);
+  // Its Unstake asks only for this wallet's own stake, never for the validator's place in a list. Those must be from this visit (`live`).
+  assert.match(page, /disabled=\{!live \|\| !held\} onclick=\{\(\) => ask = \{ action: 'unstake', validator: account \}\}/);
 });

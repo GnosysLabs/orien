@@ -107,14 +107,14 @@
 
 {#if tab === 'Checkpoints'}
   {#if chart.length}
-    <section aria-label={t('Payments')} class="history">
+    <section aria-label={t('Transactions')} class="history">
       <div class="legend">
-        <strong>{t('Payments')}</strong><b>{(selected?.payments ?? total).toLocaleString(settings.language)}</b>
+        <strong>{t('Transactions')}</strong><b>{(selected?.payments ?? total).toLocaleString(settings.language)}</b>
         <span>{selected ? '#' + selected.epoch + ' · ' + dateTime(selected.time, settings.language) : chart.length + ' ' + t('Checkpoints').toLocaleLowerCase(settings.language)}</span>
       </div>
       <div class="bars">
         {#each chart as item (item.epoch)}
-          <button aria-label={'#' + item.epoch + ' · ' + item.payments + ' ' + t('Payments')}
+          <button aria-label={'#' + item.epoch + ' · ' + item.payments + ' ' + t('Transactions')}
             class:highlight={item.epoch === hovered}
             onmouseenter={() => hovered = item.epoch} onmouseleave={() => hovered = undefined}
             onfocus={() => hovered = item.epoch} onblur={() => hovered = undefined}
@@ -132,7 +132,7 @@
       </div>
     </section>
   {/if}
-  <div data-sticky-header="rail" class="line head checkpoints"><span>{t('Checkpoint')}</span><span>{t('Date')}</span><span>{t('Payments')}</span><span>{t('Agreed by')}</span><span>{t('ORN released')}</span></div>
+  <div data-sticky-header="rail" class="line head checkpoints"><span>{t('Checkpoint')}</span><span>{t('Date')}</span><span>{t('Transactions')}</span><span>{t('Agreed by')}</span><span>{t('ORN released')}</span></div>
   {#each checkpoints as c (c.epoch)}
     <button class="line checkpoints" onclick={() => open({ kind: 'checkpoint', epoch: c.epoch })}>
       <strong>#{c.epoch}</strong><span>{dateTime(c.time, settings.language)}</span>
@@ -145,7 +145,7 @@
   {/if}
 {:else if tab === 'Top wallets'}
   {#if top}
-    <div data-sticky-header="rail" class="line head holders"><span>#</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('payments sent')}</span><span>{t('ORN held')}</span></div>
+    <div data-sticky-header="rail" class="line head holders"><span>#</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('transactions sent')}</span><span>{t('ORN held')}</span></div>
     {#each top.holders as holder, i (holder.address)}
       <button class="line holders" onclick={() => open({ kind: 'address', address: holder.address })}>
         <span>{i + 1}</span><WalletLabel address={holder.address} name={wallets.get(holder.address)}/>

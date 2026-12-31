@@ -368,10 +368,7 @@
   "Lock ORN": "ORN Kilitle",
   "Lock with Touch ID": "Touch ID ile kilitle",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Solana üzerinde kilitlendi. Alış emriniz şimdi emir defterine ekleniyor. Bu sayfayı birkaç saniye daha açık tutun.",
-  "Locked payment": "Kilitli ödeme",
   "Locked payment from": "Kilitli ödeme gönderen:",
-  "Locked payment received": "Kilitli ödeme alındı",
-  "Locked payment returned": "Kilitli ödeme iade edildi",
   "Locking ORN": "ORN kilitleniyor",
   "Locking your ORN": "ORN'leriniz kilitleniyor",
   "Locking your ORN for the buyer.": "ORN'leriniz alıcı için kilitleniyor.",
@@ -475,7 +472,6 @@
   "Not answering": "Yanıt vermiyor",
   "Vote suspended": "Oy askıda",
   "Not available": "Kullanılamıyor",
-  "Not in the network's history": "Ağ geçmişinde yok",
   "Not now": "Şimdi değil",
   "Not recorded": "Kayıtlı değil",
   "Not linked yet": "Henüz bağlanmadı",
@@ -707,7 +703,6 @@
   "Sent": "Gönderildi",
   "Sent a GIF": "Bir GIF gönderdi",
   "Sent a picture": "Bir resim gönderdi",
-  "Sent from another app": "Başka bir uygulamadan gönderildi",
   "Sent. Linking, usually within a minute.": "Gönderildi. Bağlanıyor, genellikle bir dakika içinde.",
   "Set password": "Parola belirle",
   "Set the": "Şunu ayarlayın:",
@@ -965,6 +960,8 @@
   "Waiting": "Bekleniyor",
   "Waiting for mining to get going.": "Madenciliğin başlaması bekleniyor.",
   "Waiting for validators": "Doğrulayıcılar bekleniyor",
+  "Still waiting for the network. You can leave this screen.": "Hâlâ ağ bekleniyor. Bu ekrandan çıkabilirsiniz.",
+  "Payment not finished": "Ödeme tamamlanmadı",
   "Waiting for your other device": "Diğer cihazınız bekleniyor",
   "Waiting for your wallets": "Cüzdanlarınız bekleniyor",
   "Wallet": "Cüzdan",
@@ -1063,7 +1060,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Satış emriniz defterde yayında. Biri satın aldığında cüzdanınız takası kendiliğinden gerçekleştirir.",
   "Your share": "Payınız",
   "Your share of each hour's new ORN": "Her saatin yeni ORN'lerinden payınız",
-  "Your share of the hour's fees": "Saatin ücretlerinden payınız",
   "Your share of the hour's new ORN": "Saatin yeni ORN'lerinden payınız",
   "Your speed": "Hızınız",
   "Your swaps": "Takaslarınız",
@@ -1791,14 +1787,6 @@
       "{0} bulundu"
     ],
     [
-      "^Locked payment from (.+)$",
-      "{0} tarafından kilitli ödeme"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "{0} alıcısına kilitli ödeme"
-    ],
-    [
       "^From (.+)$",
       "Gönderen: {0}"
     ],
@@ -1811,12 +1799,24 @@
       "{0} dk önce · {1} ödeme · {3} doğrulayıcıdan {2} onayladı"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} dk önce · {1} işlem · {3} doğrulayıcıdan {2} onayladı"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} sa önce · {1} ödeme · {3} doğrulayıcıdan {2} onayladı"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} sa önce · {1} işlem · {3} doğrulayıcıdan {2} onayladı"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} g önce · {1} ödeme · {3} doğrulayıcıdan {2} onayladı"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} g önce · {1} işlem · {3} doğrulayıcıdan {2} onayladı"
     ],
     [
       "^(\\d+) min ago · agreed by (\\d+) of (\\d+)$",
@@ -1835,12 +1835,20 @@
       "az önce · {0} ödeme · {2} doğrulayıcıdan {1} onayladı"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "az önce · {0} işlem · {2} doğrulayıcıdan {1} onayladı"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "az önce · {1} doğrulayıcıdan {0} onayladı"
     ],
     [
       "^([0-9,]+) payments?$",
       "{0} ödeme"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
+      "{0} işlem"
     ],
     [
       "^Of ([0-9,]+) there will ever be$",
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "{0} alıcısına gönderildi"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "{0} tarafından kilitli ödeme alındı"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "Etkinlik ve bildirimler",
       "steps": [
         "Ana Sayfa'da Etkinlik yanındaki <b>Tümünü gör</b>'e tıklayın.",
-        "<b>Ödemeler</b> gönderdiğiniz ve aldığınız ödemeleri; <b>Ödüller</b> madencilik ödüllerini ve doğrulayıcı ücretlerini gösterir.",
+        "<b>Ödemeler</b> gönderdiğiniz ve aldığınız ödemeleri; <b>Ödüller</b> madencilik, staking ve doğrulayıcı ödüllerini gösterir.",
         "Ayarlar, <b>Bildirimler</b> bölümünden hangi konularda bildirim alacağınızı seçin."
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil.",
   "Stickers": "Çıkartmalar",
   "Sent a sticker": "Bir çıkartma gönderdi",
+  "Shared an app": "Bir uygulama paylaştı",
   "Shared a collectable": "Bir koleksiyon parçası paylaştı",
   "Adopt an Orien to send stickers.": "Çıkartma göndermek için bir Orien sahiplenin.",
   "Get the Orien sticker pack in the Rays shop.": "Orien çıkartma paketini Rays mağazasından alın.",
@@ -4256,5 +4261,21 @@
   "Optional": "İsteğe bağlı",
   "For information": "Bilgi için",
   "Picture": "Resim",
-  "Until you add one, your profile's name shows.": "Bir tane ekleyene kadar profilinin adı görünür."
+  "Until you add one, your profile's name shows.": "Bir tane ekleyene kadar profilinin adı görünür.",
+  "What your validator earned this hour": "Doğrulayıcının bu saat kazandığı",
+  "On another device": "Başka bir cihazda",
+  "Staking change": "Staking değişikliği",
+  "Sent or staked": "Gönderildi veya stake edildi",
+  "No details recorded": "Ayrıntı kaydı yok",
+  "Red envelope sent": "Kırmızı zarf gönderildi",
+  "From a red envelope": "Kırmızı zarftan",
+  "Lucky wheel prize": "Şans çarkı ödülü",
+  "Referral reward": "Davet ödülü",
+  "Rays shop purchase": "Rays mağazası alışverişi",
+  "From the Rays shop": "Rays mağazasından",
+  "Orien adoption or food": "Orien sahiplenme veya mama",
+  "Orien refund": "Orien iadesi",
+  "Wallet verification": "Cüzdan doğrulama",
+  "transactions sent": "gönderilen işlemler",
+  "Transactions": "İşlemler"
 }

@@ -368,10 +368,7 @@
   "Lock ORN": "Khóa ORN",
   "Lock with Touch ID": "Khóa bằng Touch ID",
   "Locked on Solana. Adding your buy order to the order book now. Keep this page open for a few more seconds.": "Đã khóa trên Solana. Đang đưa lệnh mua của bạn lên sổ lệnh. Hãy giữ trang này mở thêm vài giây.",
-  "Locked payment": "Thanh toán bị khóa",
   "Locked payment from": "Thanh toán bị khóa từ",
-  "Locked payment received": "Đã nhận thanh toán bị khóa",
-  "Locked payment returned": "Đã hoàn trả thanh toán bị khóa",
   "Locking ORN": "Đang khóa ORN",
   "Locking your ORN": "Đang khóa ORN của bạn",
   "Locking your ORN for the buyer.": "Đang khóa ORN của bạn cho người mua.",
@@ -475,7 +472,6 @@
   "Not answering": "Không phản hồi",
   "Vote suspended": "Tạm ngưng biểu quyết",
   "Not available": "Không khả dụng",
-  "Not in the network's history": "Không có trong lịch sử mạng lưới",
   "Not now": "Không phải lúc này",
   "Not recorded": "Chưa được ghi nhận",
   "Not linked yet": "Chưa liên kết",
@@ -707,7 +703,6 @@
   "Sent": "Đã gửi",
   "Sent a GIF": "Đã gửi một ảnh GIF",
   "Sent a picture": "Đã gửi một hình ảnh",
-  "Sent from another app": "Gửi từ ứng dụng khác",
   "Sent. Linking, usually within a minute.": "Đã gửi. Đang liên kết, thường trong vòng một phút.",
   "Set password": "Đặt mật khẩu",
   "Set the": "Điều chỉnh thanh trượt",
@@ -965,6 +960,8 @@
   "Waiting": "Đang chờ",
   "Waiting for mining to get going.": "Đang chờ quá trình đào khởi chạy.",
   "Waiting for validators": "Đang chờ các trình xác thực",
+  "Still waiting for the network. You can leave this screen.": "Vẫn đang chờ mạng lưới. Bạn có thể rời khỏi màn hình này.",
+  "Payment not finished": "Thanh toán chưa hoàn tất",
   "Waiting for your other device": "Đang chờ thiết bị kia của bạn",
   "Waiting for your wallets": "Đang chờ các ví của bạn",
   "Wallet": "Ví",
@@ -1063,7 +1060,6 @@
   "Your sell order is live on the book. When someone buys it, your wallet runs the swap by itself.": "Lệnh bán của bạn đã lên sổ lệnh. Khi có người mua, ví của bạn sẽ tự thực hiện hoán đổi.",
   "Your share": "Phần của bạn",
   "Your share of each hour's new ORN": "Phần của bạn trong lượng ORN mới mỗi giờ",
-  "Your share of the hour's fees": "Phần của bạn trong phí của giờ này",
   "Your share of the hour's new ORN": "Phần của bạn trong lượng ORN mới của giờ này",
   "Your speed": "Tốc độ của bạn",
   "Your swaps": "Hoán đổi của bạn",
@@ -1791,14 +1787,6 @@
       "Tìm thấy {0}"
     ],
     [
-      "^Locked payment from (.+)$",
-      "Thanh toán bị khóa từ {0}"
-    ],
-    [
-      "^Locked payment to (.+)$",
-      "Thanh toán bị khóa đến {0}"
-    ],
-    [
       "^From (.+)$",
       "Từ {0}"
     ],
@@ -1811,11 +1799,23 @@
       "{0} phút trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
     ],
     [
+      "^(\\d+) min ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} phút trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
+    ],
+    [
       "^(\\d+) h ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
       "{0} giờ trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
     ],
     [
+      "^(\\d+) h ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "{0} giờ trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
+    ],
+    [
       "^(\\d+) d ago · (\\d+) payments? · agreed by (\\d+) of (\\d+)$",
+      "{0} ngày trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
+    ],
+    [
+      "^(\\d+) d ago · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
       "{0} ngày trước · {1} giao dịch · đồng thuận bởi {2} / {3}"
     ],
     [
@@ -1835,11 +1835,19 @@
       "vừa xong · {0} giao dịch · đồng thuận bởi {1} / {2}"
     ],
     [
+      "^just now · (\\d+) transactions? · agreed by (\\d+) of (\\d+)$",
+      "vừa xong · {0} giao dịch · đồng thuận bởi {1} / {2}"
+    ],
+    [
       "^just now · agreed by (\\d+) of (\\d+)$",
       "vừa xong · đồng thuận bởi {0} / {1}"
     ],
     [
       "^([0-9,]+) payments?$",
+      "{0} giao dịch"
+    ],
+    [
+      "^([0-9,]+) transactions?$",
       "{0} giao dịch"
     ],
     [
@@ -1961,10 +1969,6 @@
     [
       "^Sent to (.+)$",
       "Gửi đến {0}"
-    ],
-    [
-      "^Locked payment received from (.+)$",
-      "Đã nhận thanh toán bị khóa từ {0}"
     ],
     [
       "^(.+) · checkpoint (\\d+)$",
@@ -3318,7 +3322,7 @@
       "title": "Hoạt động và thông báo",
       "steps": [
         "Ở Trang chủ, nhấn <b>Xem tất cả</b> bên cạnh mục Hoạt động.",
-        "<b>Thanh toán</b> hiển thị những gì bạn đã gửi và nhận; <b>Phần thưởng</b> hiển thị phần thưởng đào và phí trình xác thực.",
+        "<b>Thanh toán</b> hiển thị những gì bạn đã gửi và nhận; <b>Phần thưởng</b> hiển thị phần thưởng đào, staking và trình xác thực.",
         "Chọn những thông báo bạn muốn nhận trong Cài đặt, mục <b>Thông báo</b>."
       ]
     },
@@ -4239,6 +4243,7 @@
   "Shout isn't open on Orien Network yet.": "Loa chưa mở trên Orien Network.",
   "Stickers": "Nhãn dán",
   "Sent a sticker": "Đã gửi một nhãn dán",
+  "Shared an app": "Đã chia sẻ một ứng dụng",
   "Shared a collectable": "Đã chia sẻ một món sưu tầm",
   "Adopt an Orien to send stickers.": "Hãy nhận nuôi Orien để gửi nhãn dán.",
   "Get the Orien sticker pack in the Rays shop.": "Mua gói nhãn dán Orien trong Cửa hàng Rays.",
@@ -4256,5 +4261,21 @@
   "Optional": "Không bắt buộc",
   "For information": "Để tham khảo",
   "Picture": "Ảnh",
-  "Until you add one, your profile's name shows.": "Cho đến khi bạn thêm tên, tên hồ sơ của bạn sẽ hiển thị."
+  "Until you add one, your profile's name shows.": "Cho đến khi bạn thêm tên, tên hồ sơ của bạn sẽ hiển thị.",
+  "What your validator earned this hour": "Trình xác thực của bạn kiếm được trong giờ này",
+  "On another device": "Trên thiết bị khác",
+  "Staking change": "Thay đổi staking",
+  "Sent or staked": "Đã gửi hoặc stake",
+  "No details recorded": "Không có chi tiết được ghi lại",
+  "Red envelope sent": "Đã gửi bao lì xì",
+  "From a red envelope": "Từ bao lì xì",
+  "Lucky wheel prize": "Giải vòng quay may mắn",
+  "Referral reward": "Thưởng giới thiệu bạn bè",
+  "Rays shop purchase": "Mua ở cửa hàng Rays",
+  "From the Rays shop": "Từ cửa hàng Rays",
+  "Orien adoption or food": "Nhận nuôi hoặc thức ăn cho Orien",
+  "Orien refund": "Hoàn tiền Orien",
+  "Wallet verification": "Xác minh ví",
+  "transactions sent": "giao dịch đã gửi",
+  "Transactions": "Giao dịch"
 }

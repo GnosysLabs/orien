@@ -308,12 +308,12 @@ async fn market_call(
         numbered(id) && tail == "hatch"
     };
     let allowed = match method.as_str() {
-        "GET" => matches!(path.as_str(), "/pets/nest" | "/battle/arena"),
+        "GET" => matches!(path.as_str(), "/pets/nest" | "/battle/arena" | "/apps"),
         "POST" => {
             matches!(
                 path.as_str(),
                 "/orientube/feed" | "/orientube/watch" | "/orientube/upload" | "/orientube/edit" | "/orientube/remove"
-                    | "/orientube/comments"
+                    | "/orientube/comments" | "/app-translations"
                     | "/pets/house" | "/pets/nest" | "/pets/nest/partner" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
             ) || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
                 || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)

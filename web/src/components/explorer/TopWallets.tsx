@@ -60,7 +60,7 @@ export function TopWallets({ limit }: { limit?: number }) {
             <span className="text-right">Holds</span>
             <span className="text-right">Share</span>
             <span className="text-right">Staked</span>
-            <span className="text-right">Payments sent</span>
+            <span className="text-right">Transactions sent</span>
           </div>
           <ol className="divide-y divide-line">
             {holders.map((holder, index) => {

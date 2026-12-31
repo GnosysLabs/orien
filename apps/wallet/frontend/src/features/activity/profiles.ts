@@ -10,7 +10,8 @@ import { remember } from '../looks/known.svelte.ts';
 function validator(entry: Row, owner: string) {
   if (entry.direction === 'received' && entry.kind === 'fees') return entry.counterparty || owner;
   if (entry.note === 'commission') return owner;
-  if (entry.note === 'staked' || entry.note === 'unstake' || entry.kind === 'unstaked') return entry.counterparty;
+  if (entry.kind === 'unstaked') return entry.counterparty || owner;
+  if (entry.note === 'staked' || entry.note === 'unstake') return entry.counterparty;
   return null;
 }
 

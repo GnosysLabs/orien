@@ -87,7 +87,7 @@ export function CheckpointView() {
               }
               note={`${orn(checkpoint.released, 2)} new ORN`}
             />
-            <Fact label="Payments" value={checkpoint.payments.toLocaleString('en')} note="Made final" />
+            <Fact label="Transactions" value={checkpoint.payments.toLocaleString('en')} note="Made final" />
             <Fact
               label="Mining"
               value={rewards?.math ? (rewards.math === 'Blake3' ? 'BLAKE3' : rewards.math) : '—'}

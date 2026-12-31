@@ -70,7 +70,54 @@ export type Entry = {
   kind: 'received' | 'sent' | 'mined' | 'fees' | 'claimed' | 'refunded' | 'unstaked'
   amount: string
   counterparty: string | null
+  /** For what was sent in a trade on the Exchange: ORN locked in a sell order
+   * ("sell") or sold into a buy order ("sold"). Older servers leave it out. */
+  note?: 'sell' | 'sold'
 }
+
+/** What payments to and from Orien's own wallets were for, by the wallet's address. */
+const OWN_PAYMENTS = {
+  '74fa1ab82c45ebeed539b03146243ddfc6f0ccb5163f45ea87d21692ba774b7a': { sent: 'Wallet verification' },
+  'a597e2f8dd3e4502ef6c8f7dc6a19e0387598ca33f124d59828a9694f56b7684': { received: 'Referral reward' },
+  'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': { sent: 'Rays shop purchase', received: 'From the Rays shop' },
+  'c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b': { sent: 'Red envelope sent', received: 'From a red envelope' },
+  '88669a21c16750bfc457e38c4b0adbe45ab7b0d75c7e71613ad44832e09263d6': { received: 'Lucky wheel prize' },
+  '0e4cf809da027e9a04eb45f0c9481590b96b7d676b13f9d9e10485b0d7ec2607': { sent: 'Orien adoption or food', received: 'Orien refund' },
+} as const
+
+type OwnPayment = (typeof OWN_PAYMENTS)[keyof typeof OWN_PAYMENTS]
+type TextOf<T> = T extends unknown ? T[keyof T] : never
+
+/** What a payment to or from one of Orien's own wallets was for, if it says more than "Sent" or "Received". */
+export function ownPayment(direction: 'sent' | 'received', counterparty: string | null): TextOf<OwnPayment> | undefined {
+  const own: Record<string, { sent?: TextOf<OwnPayment>; received?: TextOf<OwnPayment> } | undefined> = OWN_PAYMENTS
+  return counterparty ? own[counterparty.toLowerCase()]?.[direction] : undefined
+}
+
+/** What happened, in words anyone can read. The same ones in the wallet's Activity. */
+export function entryTitle(entry: Pick<Entry, 'kind' | 'counterparty' | 'note'>) {
+  switch (entry.kind) {
+    case 'mined': return 'Mining reward'
+    // Earned behind someone else's validator, or by the address's own.
+    case 'fees': return entry.counterparty ? 'Staking reward' : 'Validator reward'
+    // Only the Exchange locks ORN, so what is claimed was bought there and
+    // what comes back was for sale.
+    case 'claimed': return 'Bought ORN'
+    case 'refunded': return 'Returned from sell order'
+    case 'unstaked': return 'Stake returned'
+    case 'sent': return entry.note === 'sell' ? 'Sell order' : entry.note === 'sold' ? 'Sold ORN'
+      : ownPayment('sent', entry.counterparty) ?? 'Sent'
+    default: return ownPayment('received', entry.counterparty) ?? 'Received'
+  }
+}
+
+/** A trade on the Exchange. Its other side is a one-off technical account. */
+export const isExchange = (entry: Pick<Entry, 'kind' | 'note'>) =>
+  entry.kind === 'claimed' || entry.kind === 'refunded' || (entry.kind === 'sent' && !!entry.note)
+
+/** The validator behind a staking entry of `address`: the one it staked with, or its own. */
+export const entryValidator = (entry: Pick<Entry, 'kind' | 'counterparty'>, address: string) =>
+  entry.kind === 'fees' || entry.kind === 'unstaked' ? entry.counterparty ?? address : null
 
 export type AddressInfo = {
   address: string
