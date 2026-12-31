@@ -204,8 +204,8 @@ mod tests {
             shape: "Arch".into(), picture: "Rabbit".into(), ink: "Plum".into(),
             country: country.into(), motto: String::new(),
         };
-        let send = |other| Change::Send { to: other, design: seal(""), note: String::new() };
-        let accept = |id, country| Change::Accept { id, design: seal(country), note: String::new() };
+        let send = |other| Change::Send { publish: false, to: other, design: seal(""), note: String::new() };
+        let accept = |id, country| Change::Accept { publish: false, id, design: seal(country), note: String::new() };
         let mut first = 0;
         for (index, code) in COUNTRIES.split_ascii_whitespace().take(25).enumerate() {
             let name = format!("Visitor{index}");
@@ -257,6 +257,7 @@ mod tests {
         store.change_passport(
             a,
             &Change::Send {
+                publish: false,
                 to: b,
                 design: design("CA"),
                 note: "For you".into(),
@@ -269,6 +270,7 @@ mod tests {
         store.change_passport(
             b,
             &Change::Accept {
+                publish: false,
                 id,
                 design: design(""),
                 note: String::new(),
