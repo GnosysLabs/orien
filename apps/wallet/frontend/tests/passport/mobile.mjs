@@ -59,6 +59,19 @@ export async function mobile(browser, android, user, ids, send, proof) {
       }));
     for (const [key, w, h] of buttons) if (w < 43.99 || h < 43.99) small.set(key,[w,h].map(Math.floor));
   };
+  async function checkActions(selector, names) {
+    const actions = await page.locator(selector + ' .sl-act:visible').evaluateAll(buttons => buttons.map(b => {
+      const {width, height} = b.getBoundingClientRect();
+      return [b.getAttribute('aria-label'), b.textContent.trim(), width, height, getComputedStyle(b).backgroundImage];
+    }));
+    assert.deepEqual(actions.map(([name]) => name), names);
+    for (const [, text, width, height, fill] of actions) {
+      assert.equal(text, '');
+      assert.ok(width === height && width >= 44);
+      assert.match(fill, /gradient/);
+      assert.equal(fill, actions[0][4]);
+    }
+  }
   const click = name => page.getByRole('button',{name,exact:true}).click();
   try {
     const grid = await page.locator('.shortcut-pages > .actions').evaluateAll(rows => rows.map(r => [...r.children].filter(c=>c.id!=='go-mine' && c.querySelector('.grid-label')).map(c=>c.id)));
@@ -191,6 +204,7 @@ export async function mobile(browser, android, user, ids, send, proof) {
       $('sl-filter').querySelector('button').textContent = 'Posts';
     }, ids.Sage);
     assert.ok(await page.evaluate(() => +getComputedStyle($('sl-face')).zIndex > +getComputedStyle($('sl-effect')).zIndex));
+    await checkActions('#sl-actions', ['Gift', 'Message', 'Swap stamps']);
     await snap('profile');
     assert.equal(await page.locator('#seller').evaluate(el=>el.scrollWidth-el.clientWidth),0);
     await page.locator('#sl-about-tab').click();
@@ -211,9 +225,13 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.locator('.exchange').waitFor({state:'detached'});
     await page.evaluate(id => {
       mp.who = {id, name:'Sage'}; mp.answer = {account:mp.who}; mp.sheet = true;
+      mp.social = {following:0,followers:4,posts:3,you_follow:true};
       mpCard.hidden = false; mpCard.classList.add('sheet','on'); mpPaint();
     }, ids.Sage);
     await inspect();
+    await checkActions('.mp-acts', ['Message', 'Swap stamps']);
+    assert.deepEqual(await page.locator('.mp-counts .ui-chip').evaluateAll(items => items.map(el => el.offsetHeight)), [44,44,44]);
+    await snap('mini-profile');
     await page.locator('#mp-swap button').click();
     await page.locator('.exchange').waitFor();
     await page.evaluate(() => { $('lock-veil').hidden = false; preparePassport(); });

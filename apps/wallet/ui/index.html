@@ -1835,11 +1835,18 @@
   .mp-bio { margin: 0; max-width: 100%; color: var(--dim); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .mp-counts { justify-content: center; }
-  .mp-counts > .ui-chip { padding-inline: 8px; }
+  :is(.mp-counts, .sl-counts, .cm-counts) > .ui-chip {
+    min-height: 30px; padding: 4px 8px; border: 0; align-self: stretch;
+  }
+  /* A compact 32px pill inside the full 44px touch target. */
+  :is(.phone, .ipad) :is(.mp-counts, .sl-counts, .cm-counts) > .ui-chip {
+    min-height: 44px; font-size: 13px; border-block: 6px solid transparent;
+    border-radius: 16px / 22px; background-clip: padding-box;
+  }
   .mp-counts.wait { height: 40px; width: 70%; border-radius: 8px; background: var(--surface-hover); opacity: 0.6; }
   .mp-since { color: var(--faint); font-size: 12px; }
   .mp-gone { margin: 0; color: var(--dim); font-size: 13px; }
-  .mp-acts { display: flex; gap: 8px; padding: 18px 16px 0; }
+  .mp-acts { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 18px 16px 0; }
   .mp-acts .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; font-size: 14px; }
   .mp-acts .mp-main { flex: 1; min-width: 0; }
   .mp-acts .pill svg { flex: none; width: 16px; height: 16px; }
@@ -7104,7 +7111,7 @@
       <div class="sl-hero" id="sl-hero">
         <div class="sl-art" id="sl-banner"></div>
         <div class="sl-look-effect" id="sl-effect"></div>
-        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="pill pearl sl-gift" id="sl-gift" hidden>Gift</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><span id="sl-swap" data-no-i18n></span><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
+        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-gift" title="Gift" aria-label="Gift" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="4" rx="1"/><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M12 21V8M12 8C12 5 10 2 7.5 2a3 3 0 0 0 0 6M12 8c0-3 2-6 4.5-6a3 3 0 0 1 0 6"/></svg></button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><span id="sl-swap" data-no-i18n></span><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
@@ -23936,7 +23943,7 @@
       ? `<div class="mp-counts chip-row"><button class="ui-chip" data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button class="ui-chip" data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
       : mp.failed || mp.noSocial ? "" : '<div class="mp-counts wait"></div>';
     const main = me ? `<button class="pill pearl mp-main" data-mp="edit">${MP_ICON.edit}<span>Edit profile</span></button>`
-      : canMessage ? `<button class="pill pearl mp-main" data-mp="message">${MP_ICON.message}<span>Message</span></button>` : "";
+      : canMessage ? `<button class="sl-act main" data-mp="message" title="Message" aria-label="Message">${MP_ICON.message}</button>` : "";
     const follow = !me && s ? `<button class="pill mp-follow${s.you_follow ? " on" : ""}${main ? "" : " mp-main"}" data-mp="follow">${s.you_follow ? "Following" : "Follow"}</button>` : "";
     const tools = mp.failed ? [] : [
       ["profile", MP_ICON.profile, "View profile"],

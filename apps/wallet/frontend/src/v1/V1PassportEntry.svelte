@@ -39,7 +39,7 @@
     fresh={member.id === viewer ? unread.length : 0}
     open={() => open(member, false, member.id === viewer ? unread[0]?.key : undefined)}/>
 {:else if kind === 'swap' && viewer && member && member.id !== viewer}
-  <button class="sl-act" aria-label={t('Swap stamps')} title={t('Swap stamps')} onclick={() => { dismiss?.(); open(member, true); }}>
+  <button class="sl-act main" aria-label={t('Swap stamps')} title={t('Swap stamps')} onclick={() => { dismiss?.(); open(member, true); }}>
     <Postage size={20}/>
   </button>
 {/if}
