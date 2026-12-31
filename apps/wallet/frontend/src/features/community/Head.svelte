@@ -11,6 +11,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Profile, Social } from '../../services/community.ts';
   import { feed } from './feed.svelte.ts';
+  import { passport } from '../passport/context.ts';
+  import Postage from '../passport/Postage.svelte';
   import { recipientOf } from './recipient.ts';
   import Follow from '../orientube/Follow.svelte';
   import Contacts from './Contacts.svelte';
@@ -31,6 +33,7 @@
     ready?: boolean; edit?: () => void; original?: Snippet; children?: Snippet;
   } = $props();
   const f = feed();
+  const openPassport = passport();
   const { t, format, settings } = display();
   const person = $derived(profile?.account);
   const mine = $derived(!!person && person.id === viewer);
@@ -76,9 +79,14 @@
           {#if recipient && !portal}
             <button class="pill" onclick={() => { if (f.verify(false)) f.dialog = { kind:'tip', name:person.name, picture:person.picture, to:recipient }; }}><HandCoins size={16}/>{t('Tip')}</button>
           {/if}
-          {#if profile.takes_messages !== false}
-            <button class="pill round" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({ person }); }}><MessageCircle size={16}/></button>
-          {/if}
+          <div class="direct">
+            {#if profile.takes_messages !== false}
+              <button class="pill round" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({ person }); }}><MessageCircle size={16}/></button>
+            {/if}
+            {#if page === 'community' && openPassport && viewer && person.id && !profile.blocked}
+              <button class="pill round" aria-label="Swap stamps" title="Swap stamps" onclick={() => openPassport(person, true)}><Postage size={16}/></button>
+            {/if}
+          </div>
           {#if page === 'community'}
             {#if f.rays?.active}
               <button class="pill round" aria-label={t('Gift')} title={format('Buy {0} something from the Rays shop', person.name)} onclick={() => f.openShop(person)}><Gift size={16}/></button>
@@ -121,6 +129,8 @@
   button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   button:disabled { cursor:default; opacity:.55; }
   .buttons { display:flex; flex-wrap:wrap; gap:8px; }
+  .direct { display:flex; gap:inherit; }
+  .direct:empty { display:none; }
   .pill { display:flex; align-items:center; justify-content:center; gap:7px; box-sizing:border-box; min-height:38px; padding:0 15px;
     border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
   .creator .pill:enabled:hover { color:var(--ink); background:var(--selected); }

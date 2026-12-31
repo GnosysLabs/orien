@@ -20,6 +20,7 @@
   import { feed } from './feed.svelte.ts';
   import { coverFor, covers, passport, stampActivity } from '../passport/context.ts';
   import Cover from '../passport/Cover.svelte';
+  import Postage from '../passport/Postage.svelte';
   import People from './People.svelte';
   import More from './More.svelte';
   import Videos from './Videos.svelte';
@@ -95,14 +96,15 @@
         {#if profile.takes_messages !== false}
           <button class="action glyph-action" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}><MessageCircle size={17}/></button>
         {/if}
+        {#if openPassport && f.you && p.id && !profile.blocked}
+          <button class="action glyph-action" aria-label="Swap stamps" title="Swap stamps"
+            onclick={() => { f.dialog = undefined; openPassport(p, true); }}><Postage/></button>
+        {/if}
       </div>
     {/if}
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
     <People person={p} counts={social}/>
     <Contacts person={p}/>
-    {#if openPassport && f.you && p.id && p.id !== f.you.id && !profile.blocked}
-      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p, true); }}>Swap stamps</button>
-    {/if}
     <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
   </div>
 {:else if !details}
@@ -140,9 +142,6 @@
       <h3>Passport</h3>
       <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} fresh={pending?.length}
         open={() => openPassport(p, false, pending?.[0]?.key)}/>
-      {#if f.you && p.id && p.id !== f.you.id && !profile.blocked}
-        <button class="action full" onclick={() => openPassport(p, true)}>Swap stamps</button>
-      {/if}
     </section>
   {:else if p.badges?.length || wallets.length || p.wallet_verified}
     <section class="group">
@@ -200,7 +199,7 @@
 
 <style>
   .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
-  .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
+  .minibar .glyph-action { min-height: 34px; padding: 0 13px; vertical-align: middle; }
   .featured { display: grid; gap: 12px; }
   .featured h3 { margin: 0; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
