@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { stampDay, type lifeRegister } from './achievements.ts';
+  import { stampDay, type RegisterEntry } from './achievements.ts';
 
   let { entries, count, selected, choose }: {
-    entries: ReturnType<typeof lifeRegister>; count: number; selected: number; choose(index: number): void;
+    entries: RegisterEntry[]; count: number; selected: number; choose(index: number): void;
   } = $props();
 </script>
 
@@ -20,7 +20,7 @@
         {/if}
       </svg>
       <span>{entry.title}</span>
-      <small>{entry.earnedAt === undefined ? 'How to earn' : entry.earnedAt === null ? 'Earned' : stampDay(entry.earnedAt)}</small>
+      <small>{entry.earnedAt === undefined ? entry.progress ?? 'How to earn' : entry.earnedAt === null ? 'Earned' : stampDay(entry.earnedAt)}</small>
     </button>
   {/each}
 </div>
@@ -35,5 +35,5 @@
   button[aria-pressed=true],button:hover { background:#10565210; color:var(--ink); }
   button:focus-visible { outline:2px solid #345866; }
   svg { width:6cqw; flex:none; color:var(--ink); }
-  small { color:#395663; text-transform:uppercase; }
+  small { white-space:nowrap; color:#395663; text-transform:uppercase; }
 </style>

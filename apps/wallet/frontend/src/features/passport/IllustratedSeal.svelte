@@ -49,7 +49,7 @@
     <path id="{id}-arch" d="M-36-7A36 36 0 0 1 36-7" stroke="none"/>
     <g class="ink">
       <text font-size="14" letter-spacing={stamp.label.length > 7 ? 1.3 : 3}><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
-      <text y="49" font-size="13.5" letter-spacing="1.3">{caption}</text>
+      <text y="49" font-size={issued ? 12 : 13.5} letter-spacing={issued ? .7 : 1.3}>{caption}</text>
     </g>
     {@render star(-39,-15,.85)}{@render star(39,-15,.85)}
   {:else if stamp.shape === 'hexagon'}
@@ -74,7 +74,7 @@
     <g class="ink" letter-spacing="1.45">
       <text y="-38" font-size={longLabel ? 12.5 : 14}
         letter-spacing={longLabel ? 1 : 1.45}>{stamp.label}</text>
-      <text y="47.5" font-size="12.5">{caption}</text>
+      <text y="47.5" font-size="12.5" letter-spacing={issued && stamp.shape === 'scalloped' ? .65 : 1.45}>{caption}</text>
     </g>
     {#if stamp.key === 'film'}
       {#each [-1,1] as side}
@@ -84,7 +84,8 @@
       {/each}
     {:else if stamp.key === 'carnival'}
       {#each [-1,1] as side}
-        {@render star(side*44,-42,.77)}{@render star(side*44,42,.77)}
+        {@render star(side*44,-42,.77)}
+        {#if !issued}{@render star(side*44,42,.77)}{/if}
       {/each}
     {:else if stamp.key === 'snapshot' || stamp.key === 'arcade'}
       {@render star(-49,-21,.64)}{@render star(49,21,.64)}

@@ -19,8 +19,8 @@
   import Seal from './Seal.svelte';
   import AchievementSeal from './AchievementSeal.svelte';
   import { pages } from './samples.ts';
-  import LifeRegister from './LifeRegister.svelte';
-  import { achievements, arrange, collections, lifeRegister, stampDay } from './achievements.ts';
+  import StampRegister from './StampRegister.svelte';
+  import { achievements, arrange, collections, lifeRegister, orienverseRegister, stampDay } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
@@ -117,12 +117,10 @@
   const person = $derived(profileMember ?? loaded);
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
-  const ownLife = $derived(!!viewer && !visitor);
-  const register = $derived(lifeRegister(ownLife ? journal?.life ?? {} : {}));
-  const lifeStamps = $derived(arrange(register.filter(item => item.earnedAt !== undefined)));
-  const lifeCount = $derived(journal?.life ? lifeStamps.length + ' / ' + register.length : '…');
-  const catalogue = $derived(ownLife ? collections.filter(c => c.id !== 'original' && c.id !== 'life') : collections);
-  const firstEncounter = $derived(ownLife ? 4 : hasProfile ? 2 : 0);
+  const privateBook = $derived(!!viewer && !visitor);
+  const registers = $derived(privateBook ? [lifeRegister(journal?.life), orienverseRegister(journal?.orienverse)] : []);
+  const catalogue = $derived(privateBook ? collections.filter(c => c.id === 'makers' || c.id === 'encounters') : collections);
+  const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
     if (visitor) return [];
     return Array.from({length: Math.ceil(history.length / 9)}, (_, i) => {
@@ -141,14 +139,14 @@
       { kind: 'member' as const, title: 'Membership' },
       { kind: 'earned' as const, title: 'Achievements', stamps: earned },
     ] : []),
-    ...(ownLife ? [
-      { kind: 'register' as const, title: 'Stamp register' },
-      { kind: 'life' as const, title: 'Life on Orien' },
-    ] : []),
+    ...registers.flatMap(series => [
+      { kind: 'register' as const, title: 'Stamp register', series },
+      { kind: 'collection' as const, title: series.title, series },
+    ]),
     ...sheets,
     { kind: 'index' as const, title: 'Stamp index' },
     ...catalogue.map(collection => ({ ...collection, kind: 'design' as const })),
-    { kind: 'partners' as const, title: 'Sample partners', stamps: arrange(partners.slice(0,9)) },
+    ...(privateBook ? [] : [{ kind: 'partners' as const, title: 'Sample partners', stamps: arrange(partners.slice(0,9)) }]),
     ...pages.map(page => ({ ...page, kind: 'sample' as const })),
   ]);
   let current = $state(0);
@@ -168,9 +166,9 @@
   const encounter = $derived(active.kind === 'encounters' || active.kind === 'record' ? active.entries[selected] : undefined);
   const example = $derived(active.kind === 'partners' ? active.stamps[selected] : undefined);
   const impression = $derived(encounter?.theirs ?? example);
-  const onLife = $derived(active.kind === 'register' || active.kind === 'life');
-  const lifeEntry = $derived(onLife && journal?.life ? register[selected] : undefined);
-  const achievement = $derived(lifeEntry ?? (active.kind === 'design' || active.kind === 'earned' ? active.stamps[selected] : undefined));
+  const currentSeries = $derived('series' in active ? active.series : undefined);
+  const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
+  const achievement = $derived(registerEntry ?? (active.kind === 'design' || active.kind === 'earned' ? active.stamps[selected] : undefined));
   const chosen = $derived(active.kind === 'sample' ? active.stamps[selected] : undefined);
   const sampleDate = $derived(active.kind === 'design' && achievement && 'sampleDate' in achievement ? achievement.sampleDate : undefined);
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -197,8 +195,8 @@
     // Keep the selected stamp when turning to its notes in the single-page layout.
     if ('sheet' in target) {
       if (!previous || !('sheet' in previous) || previous.sheet !== target.sheet) selected = target.entries.length - 1;
-    } else if (target.kind === 'life' || target.kind === 'register') {
-      if (!onLife) selected = lifeStamps[0]?.index ?? 0;
+    } else if ('series' in target) {
+      if (currentSeries !== target.series) selected = target.series.stamps[0]?.index ?? 0;
     } else selected = 0;
     reverse = page < current;
     current = page;
@@ -271,7 +269,7 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{onLife ? 'Life on Orien · ' + lifeCount : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : start >= firstSample ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
+        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : start >= firstSample ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
       </div>
       {#if !visitor}
         <div class="actions">
@@ -300,7 +298,7 @@
     {:else}
       <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
         <div class="spread">
-          {#each visible as page, k ('sheet' in page ? page.kind + page.sheet : page.title)}
+          {#each visible as page, k ('sheet' in page ? page.kind + page.sheet : 'series' in page ? page.kind + page.series.title : page.title)}
             {@const leaf = start + k}
             <section class="paper" class:right={k === 1} aria-label={page.title} in:flip={{side:k, enter:true}} out:flip={{side:k, enter:false}}>
               <svg class="print" viewBox="0 0 300 345" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -318,43 +316,49 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {page.kind === 'life' || page.kind === 'register' ? 'Life on Orien' : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'sample' || page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'sample' || page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
               {:else if page.kind === 'index'}
                 <nav aria-label="Stamp index" class:withHistory={sheets.length > 0}>
-                  {#if ownLife}
+                  {#if privateBook}
                     <button class="journal" onclick={() => goTo(1)}>Milestones<span></span>02</button>
-                    <button class="journal" onclick={() => goTo(2)}>Life on Orien · {lifeCount}<span></span>03</button>
+                    {#each registers as series, i}
+                      {@const leafIndex = 2 + i * 2}
+                      <button class="journal" onclick={() => goTo(leafIndex)}>{series.title} · {series.tally}<span></span>{number(leafIndex)}</button>
+                    {/each}
                   {/if}
                   {#if sheets.length}
                     <button class="journal" onclick={() => showEncounter(history.length - 1)}>Encounters · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
-                  <h3>{ownLife ? 'Coming soon' : 'Illustrated stamps'}</h3>
+                  <h3>{privateBook ? 'Coming soon' : 'Illustrated stamps'}</h3>
                   {#each catalogue as section, i}
                     {@const pageNumber = indexPage + 1 + i}
                     <button onclick={() => goTo(pageNumber)}>{section.title}<span></span>{number(pageNumber)}</button>
                   {/each}
                   <h3>Sample pages</h3>
-                  <button onclick={() => goTo(firstSample)}>Sample partners<span></span>{number(firstSample)}</button>
+                  {#if !privateBook}
+                    <button onclick={() => goTo(firstSample)}>Sample partners<span></span>{number(firstSample)}</button>
+                  {/if}
                   {#each pages as section, i}
-                    <button onclick={() => goTo(firstSample + 1 + i)}>{section.title}<span></span>{number(firstSample + 1 + i)}</button>
+                    {@const samplePage = firstSample + (privateBook ? 0 : 1) + i}
+                    <button onclick={() => goTo(samplePage)}>{section.title}<span></span>{number(samplePage)}</button>
                   {/each}
                 </nav>
-              {:else if page.kind === 'register' || page.kind === 'life'}
-                {#if !journal?.life}
+              {:else if 'series' in page}
+                {#if !page.series.loaded}
                   <div class="identity">
-                    <span>{failure || (journal ? 'Life on Orien is unavailable.' : 'Loading stamps…')}</span>
+                    <span>{failure || (journal ? page.series.title + ' is unavailable.' : 'Loading stamps…')}</span>
                     {#if (failure || journal) && (compact || page.kind === 'register')}
                       <button class="text" onclick={() => sync()}>Try again</button>
                     {/if}
                   </div>
                 {:else if page.kind === 'register'}
-                  <LifeRegister entries={register} count={lifeStamps.length} {selected}
+                  <StampRegister entries={page.series.entries} count={page.series.stamps.length} {selected}
                     choose={index => { selected = index; zoom = false; }}/>
                 {:else}
-                  {#each lifeStamps as stamp (stamp.key)}
+                  {#each page.series.stamps as stamp (stamp.key)}
                     <button class="seal" aria-label={stamp.title} aria-pressed={selected === stamp.index}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                       onclick={() => { current = leaf; selected = stamp.index; zoom = false; }}>
@@ -426,19 +430,19 @@
           <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
           <div class="copy">
             <strong>{achievement.title}</strong>
-            {#if lifeEntry}
+            {#if registerEntry}
               <div class="date">
-                {#if lifeEntry.earnedAt === undefined}How to earn
-                {:else if lifeEntry.earnedAt === null}Earned · Original date unavailable
-                {:else}Earned <time datetime={new Date(lifeEntry.earnedAt * 1000).toISOString()}>{stampDay(lifeEntry.earnedAt)}</time>
+                {#if registerEntry.earnedAt === undefined}How to earn
+                {:else if registerEntry.earnedAt === null}Earned · Original date unavailable
+                {:else}Earned <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{stampDay(registerEntry.earnedAt)}</time>
                 {/if}
               </div>
             {:else if sampleDate}
               <div class="date">Earned <time datetime={sampleDate}>{dateFormat.format(new Date(sampleDate)).toUpperCase()}</time> · Sample</div>
             {/if}
             <p>{achievement.story}</p>
-            {#if onLife && compact}
-              <button class="text" onclick={() => goTo(active.kind === 'register' ? 3 : 2)}>{active.kind === 'register' ? 'See stamps' : 'See register'}</button>
+            {#if currentSeries && compact}
+              <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? 'See stamps' : 'See register'}</button>
             {/if}
           </div>
         </div>

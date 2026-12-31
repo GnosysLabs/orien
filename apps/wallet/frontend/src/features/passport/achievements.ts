@@ -146,9 +146,40 @@ export function achievements(person: Person) {
   return arrange(designs.filter(({ key }) => ids.has(key)));
 }
 
+export type OrienverseProgress = {
+  awards: Partial<Record<OrienverseStamp['key'], number | null>>;
+  fedDays: number; projects: number; chapters: [number, number, number]; battles: number;
+};
+
+export type RegisterEntry = (LifeStamp | OrienverseStamp) & {
+  index: number; earnedAt: number | null | undefined; progress?: string;
+};
+
 // Missing keys are unearned. A null timestamp is a confirmed historical award.
-export function lifeRegister(awards: LifeAwards) {
-  return life.map((stamp, index) => ({ ...stamp, index, earnedAt: awards[stamp.key] }));
+function register(title: string, loaded: boolean, entries: RegisterEntry[]) {
+  const stamps = arrange(entries.filter(item => item.earnedAt !== undefined));
+  return { title, loaded, entries, stamps, tally: loaded ? stamps.length + ' / ' + entries.length : '…' };
+}
+
+export function lifeRegister(awards?: LifeAwards) {
+  return register('Life on Orien', !!awards,
+    life.map((stamp, index) => ({ ...stamp, index, earnedAt: awards?.[stamp.key] })));
+}
+
+export function orienverseRegister(data?: OrienverseProgress) {
+  const progress: Partial<Record<OrienverseStamp['key'], string>> = data ? {
+    local: data.fedDays + ' / 7 days',
+    regular: data.fedDays + ' / 30 days',
+    legend: data.fedDays + ' / 100 days',
+    builder: data.projects + ' / 3 types',
+    split: data.chapters[0] + ' / 10 stages',
+    rewind: data.chapters[1] + ' / 10 stages',
+    checkpoint: data.chapters[2] + ' / 10 stages',
+    carnival: data.battles >= 10 ? 'Season end' : data.battles + ' / 10 battles',
+  } : {};
+  return register('Orienverse', !!data, orienverse.map((stamp, index) => ({
+    ...stamp, index, earnedAt: data?.awards[stamp.key], progress: progress[stamp.key],
+  })));
 }
 
 const utcDay = new Intl.DateTimeFormat('en-GB', {
