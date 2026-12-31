@@ -431,6 +431,7 @@ impl Store {
         store.create_collectable_tables()?;
         store.create_badge_table()?;
         store.create_recap_table()?;
+        store.create_passport_life()?;
         store.allow_direct_conversations()?;
         store.release_pending_rays()?;
         // Names are unique whatever their case.
