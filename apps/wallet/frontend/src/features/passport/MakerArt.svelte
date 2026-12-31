@@ -30,22 +30,18 @@
   <circle class="ink" cy="18" r="1.8"/>
   <path d="M-32 4L-29 5M32 4L29 5M-32 14H-28M32 14H28"/>
   {@render glint(-2,-30,.85)}
-{:else if stamp.key === 'premiere'}
-  <!-- A ringed world seen through the parted theatre curtains. -->
-  <path d="M-32 22V-3A32 32 0 0 1 32-3V22M-38 23H38M-44 28H44" stroke-width="2.7"/>
-  {#each [-1,1] as side}
-    <g transform="scale({side} 1)">
-      <path class="ink" d="M2-32Q28-31 29-4V19H18Q22 12 23 5Q27-12 2-32Z"/>
-      <path d="M2-32Q7-18 24-11M2-32Q6-23 16-21M27 7L25 20" stroke-width="2.4"/>
-      <path d="M11-29Q28-17 26-2M21 5H30" stroke="#faf4df" stroke-width="1.6"/>
-    </g>
-  {/each}
-  <g transform="rotate(-22)">
-    <circle class="ink" cy="2" r="10"/>
-    <ellipse cy="2" rx="20" ry="4.2" stroke-width="2.5"/>
-    <path d="M-10 5Q0 8 10 5" stroke="#faf4df" stroke-width="2.3"/>
+{:else if stamp.key === 'story'}
+  <!-- Quill and inkwell beside a curling manuscript. -->
+  <g transform="translate(-1 5) scale(.87 .82)">
+    <path d="M-37-4Q-43-11-35-14H-6Q-1-13-2-6L-6 19Q-6 25-12 25H-40Q-47 24-44 16H-14Q-17 24-11 25M-34-14Q-29-13-30-6L-34 15M-38-4H-31" stroke-width="2.4"/>
+    <path d="M-24-6H-9M-25 0H-13M-26 9Q-23 3-20 8T-11 6" stroke-width="1.8"/>
+    <path class="ink" d="M11 6H28L33 14V25H6V14ZM11 0H28V4H11Z"/>
+    <path d="M12 12L10 16V20M14 22H25" stroke="#faf4df" stroke-width="2.2"/>
+    <path class="ink" d="M18 0Q9-12 17-25L19-20L21-29Q25-34 32-34L31-20L25-16L30-16Q27-3 18 0Z"/>
+    <path d="M17 1Q20-12 28-28" stroke="#faf4df" stroke-width="1.8"/>
+    <path d="M15 3L19-6M-39 29H40" stroke-width="2.3"/>
+    {@render glint(-10,-24,.82)}{@render glint(8,-13,1.06)}{@render glint(41,7,.66)}
   </g>
-  {@render glint(0,-19,.82)}{@render glint(-16,-7,.64)}{@render glint(14,13,.75)}
 {:else if stamp.key === 'curator'}
   <!-- A picture light and a tiny landscape in a gilded frame. -->
   <path d="M-31-12H31V28H-31ZM-26-7H26V23H-26ZM-31-12L-26-7M31-12L26-7M-31 28L-26 23M31 28L26 23" stroke-width="2.5"/>

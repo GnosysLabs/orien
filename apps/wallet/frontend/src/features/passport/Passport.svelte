@@ -5,9 +5,9 @@
   import StampExchange from './StampExchange.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import ExchangeRecord from './ExchangeRecord.svelte';
-  import { partners, region, type Journal, type StampChange } from './exchange.ts';
+  import { region, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import { readDesign, type Design } from './personal.ts';
+  import { readDesign, validDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
@@ -18,8 +18,8 @@
   import { setupRobots } from '../../services/robots.ts';
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
-  import { achievements, arrange, collections, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
-  import { bindings, coverFor, covers } from './context.ts';
+  import { achievements, arrange, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
+  import { bindingFor, bindings, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
 
@@ -32,9 +32,9 @@
   let ownBook = $state(false);
   const profileMember = $derived(ownBook ? undefined : member);
   const visitor = $derived(profileMember && profileMember.id !== viewer ? profileMember.name : undefined);
-  let personal = $state.raw(untrack(() => viewer ? readDesign(viewer) : undefined));
-  // Only the authenticated journal can add encounters. Local preview records stay separate.
+  const localDesign = untrack(() => viewer ? readDesign(viewer) : undefined);
   let journal = $state.raw<Journal>();
+  const personal = $derived(journal?.settings?.design ?? localDesign);
   const history = $derived(journal?.history ?? []);
   const incoming = $derived(journal?.requests.filter(r => r.incoming).length ?? 0);
   let exchanging = $state(untrack(() => exchange));
@@ -42,7 +42,7 @@
   let failure = $state('');
   let writing = $state(false);
   let revision = 0;
-  async function sync(change?: StampChange) {
+  async function sync(change?: StampChange): Promise<Journal | undefined> {
     if (!client || !viewer || writing) return;
     const version = ++revision;
     if (change) writing = true;
@@ -51,6 +51,10 @@
       const result = await client.request(viewer, { kind: 'passport', change });
       if (version !== revision) return;
       if (result.viewer !== viewer) throw 'account-changed';
+      if (result.settings) {
+        if (result.settings.design && !validDesign(result.settings.design)) throw 'invalid';
+        if (profileMember?.id === viewer) covers.set(viewer, bindingFor(result.settings.cover));
+      }
       journal = result;
       if (current >= book.length) goTo(0);
       return result;
@@ -64,6 +68,16 @@
         failure = 'Open the updated Live wallet to exchange stamps.';
       } else if (err === 'stamp-pause') {
         failure = 'This exchange is already pending or on a cooldown. Refresh to see your requests.';
+      } else if (err === 'stamp-stale' && (change?.action === 'save_design' || change?.action === 'cover')) {
+        // Keep the open draft. Re-read first, then require a deliberate retry.
+        writing = false;
+        const latest = await sync();
+        if (latest?.settings && revision === version + 1) {
+          editorRevision = latest.settings.revision;
+          failure = change.action === 'cover'
+            ? 'Your passport changed on another device. Choose your cover again.'
+            : 'Your passport changed on another device. Save again to replace that stamp or cancel to keep it.';
+        }
       } else if (err === 'stamp-stale') {
         failure = 'That request is no longer pending. Refresh to see the latest exchanges.';
       } else if (err === 'declined') {
@@ -76,7 +90,7 @@
         failure = change ? problem(err) : 'Couldn’t load stamp exchanges. Check your connection and try again.';
       }
     } finally {
-      if (change) writing = false;
+      if (version === revision && change) writing = false;
     }
   }
   function startExchange() {
@@ -100,9 +114,18 @@
     if (exchange && !ownBook) close();
   }
   let editing = $state(false);
+  let editorRevision = 0;
+  function editStamp() {
+    if (writing || !journal?.settings) return;
+    editorRevision = journal.settings.revision;
+    failure = '';
+    editing = true;
+  }
   let stampButton = $state<HTMLButtonElement>();
   function back() {
+    if (writing) return;
     editing = false;
+    failure = '';
     void tick().then(() => stampButton?.focus({ preventScroll: true }));
   }
   async function openJournal() {
@@ -113,12 +136,16 @@
       await sync({ action: 'saved_seal', existing: true });
     }
   }
-  function applyStamp(design: Design) {
-    const existing = !!personal;
-    personal = design;
-    if (journal?.discoveries?.awards.signature === undefined) void sync({ action: 'saved_seal', existing });
+  async function applyStamp(design: Design) {
+    if (!journal?.settings || writing) return;
+    const result = await sync({ action: 'save_design', design, revision: editorRevision, existing: !!personal });
+    if (!result?.settings?.design) return;
     goTo(0);
     back();
+  }
+  function chooseCover(cover: string) {
+    if (!journal?.settings || writing || cover === journal.settings.cover) return;
+    void sync({ action: 'cover', cover, revision: journal.settings.revision });
   }
   let loaded = $state.raw<Person>();
   let failed = $state(false);
@@ -132,7 +159,6 @@
     makerRegister(journal?.makers, person?.created),
     discoveryRegister(journal?.discoveries),
   ] : []);
-  const catalogue = $derived(privateBook ? [] : collections);
   const firstEncounter = $derived((hasProfile ? 2 : 0) + registers.length * 2);
   const sheets = $derived.by(() => {
     if (visitor) return [];
@@ -146,7 +172,6 @@
     }).flat();
   });
   const indexPage = $derived(firstEncounter + sheets.length);
-  const partnerPage = $derived(indexPage + 1 + catalogue.length);
   const book = $derived([
     ...(hasProfile ? [
       { kind: 'member' as const, title: 'Membership' },
@@ -157,9 +182,7 @@
       { kind: 'collection' as const, title: series.title, series },
     ]),
     ...sheets,
-    { kind: 'index' as const, title: 'Stamp index' },
-    ...catalogue.map(collection => ({ ...collection, kind: 'design' as const })),
-    ...(privateBook ? [] : [{ kind: 'partners' as const, title: 'Sample partners', stamps: arrange(partners.slice(0,9)) }]),
+    ...(privateBook ? [{ kind: 'index' as const, title: 'Stamp index' }] : []),
   ]);
   let current = $state(0);
   let selected = $state(0);
@@ -170,23 +193,20 @@
   const count = $derived(compact ? 1 : 2);
   const start = $derived(current - current % count);
   const visible = $derived(book.slice(start, start + count));
-  // On a spread, the identity and index leaves have no stamps of their own.
   const active = $derived.by(() => {
-    const page = book[current]!;
-    return !compact && current + 1 < book.length && (page.kind === 'member' || page.kind === 'index') ? book[current + 1]! : page;
+    const page = book[current] ?? book[0]!;
+    return !compact && page.kind === 'member' ? book[1]! : page;
   });
   const encounter = $derived(active.kind === 'encounters' || active.kind === 'record' ? active.entries[selected] : undefined);
-  const example = $derived(active.kind === 'partners' ? active.stamps[selected] : undefined);
-  const impression = $derived(encounter?.theirs ?? example);
+  const impression = $derived(encounter?.theirs);
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
-  const achievement = $derived(registerEntry ?? (active.kind === 'design' || active.kind === 'earned' ? active.stamps[selected] : undefined));
+  const achievement = $derived(registerEntry ?? (active.kind === 'earned' ? active.stamps[selected] : undefined));
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
   });
   const owner = $derived(visitor || name);
-  const bindingId = $derived(profileMember?.id ?? viewer ?? 0);
-  const binding = $derived(coverFor(bindingId));
+  const binding = $derived(bindingFor((!visitor && journal?.settings?.cover) || person?.passportCover));
   const number = (n: number) => String(n + 1).padStart(2, '0');
   let touch: Touch | undefined;
   async function loadProfile() {
@@ -254,16 +274,22 @@
         turn(event.key === 'ArrowRight' ? 1 : -1);
       }
     }
+    function refreshSettings() {
+      if (privateBook && !writing && !editing && !exchanging && !failure) void sync();
+    }
+    window.addEventListener('focus', refreshSettings);
     query.addEventListener('change', resize);
     document.addEventListener('keydown', keyboard, true);
     return () => {
+      revision++;
+      window.removeEventListener('focus', refreshSettings);
       query.removeEventListener('change', resize);
       document.removeEventListener('keydown', keyboard, true);
     };
   });
 </script>
 
-<Modal bare size="fit" title={exchanging ? 'Exchange stamps' : editing ? 'Personal stamp' : 'Passport preview'} z={24}
+<Modal bare size="fit" title={exchanging ? 'Exchange stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
     {#if viewer && client}
@@ -272,36 +298,44 @@
     {:else}
       <div class="reader"><p>Sign in to Orien Network to exchange stamps.</p><button class="action" onclick={dismissExchange}>Close</button></div>
     {/if}
+  {:else if !hasProfile}
+    <div class="reader"><p>Sign in to Orien Network to open your passport.</p><button class="action" onclick={close}>Close</button></div>
   {:else if editing}
-    <StampCreator {name} {viewer} saved={personal} {back} apply={applyStamp}/>
+    <StampCreator {name} saved={personal} {back} {writing} {failure} apply={applyStamp}/>
   {:else}
   <div class="reader" style:--leather={binding.color}>
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : active.kind === 'index' && privateBook ? 'Stamp index' : active.kind === 'partners' ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
+        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : active.kind === 'index' ? 'Stamp index' : 'Profile stamps'}</div>
       </div>
       {#if !visitor}
         <div class="actions">
-          <button class="action" bind:this={stampButton} onclick={() => editing = true}>
+          <button class="action" bind:this={stampButton} disabled={!journal?.settings || writing} onclick={editStamp}>
             <Stamp size={15}/>My stamp
           </button>
           {#if viewer && client}
-            <button class="action" onclick={startExchange}><ArrowLeftRight size={15}/>Exchange{incoming ? ' · ' + incoming : ''}</button>
+            <button class="action" disabled={writing} onclick={startExchange}><ArrowLeftRight size={15}/>Exchange{incoming ? ' · ' + incoming : ''}</button>
           {/if}
         </div>
       {/if}
       <button class="icon" aria-label="Close passport" onclick={close}><X size={18}/></button>
     </div>
+    {#if privateBook && failure}
+      <div class="notice" role="alert">{failure} <button class="text" onclick={() => openJournal()}>Refresh</button></div>
+    {:else if privateBook && !cover && start === 0 && localDesign && journal?.settings && !journal.settings.design}
+      <div class="notice">Your stamp is on this device. To sync it, open My stamp and choose Save stamp.</div>
+    {/if}
     {#if cover}
       <div class="bindings">
         <Cover name={owner} color={binding.color} open={() => cover = false}/>
-        {#if bindingId === (viewer ?? 0)}
+        {#if privateBook}
         <div class="swatches" aria-label="Cover colour">
           {#each bindings as b}
-            <button style:--tone={b.color} aria-label={b.name} title={b.name} aria-pressed={binding.color === b.color} onclick={() => covers.set(bindingId, b)}></button>
+            <button style:--tone={b.color} aria-label={b.name} title={b.name} aria-pressed={binding.color === b.color} disabled={!journal?.settings || writing} onclick={() => chooseCover(b.name)}></button>
           {/each}
         </div>
+        <div class="sub" role="status">{writing ? 'Saving…' : 'Cover colour appears on your profile.'}</div>
         {/if}
         <button class="action" onclick={() => cover = false}><Book size={15}/>Open passport</button>
       </div>
@@ -326,7 +360,7 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'partners' ? 'Sample' : page.kind === 'index' && privateBook ? 'Index' : 'Preview'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : 'Index'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
@@ -341,15 +375,6 @@
                   {/if}
                   {#if sheets.length}
                     <button class="journal" onclick={() => showEncounter(history.length - 1)}>Personal exchanges · {history.length}<span></span>{number(firstEncounter)}</button>
-                  {/if}
-                  {#if !privateBook}<h3>Illustrated stamps</h3>{/if}
-                  {#each catalogue as section, i}
-                    {@const pageNumber = indexPage + 1 + i}
-                    <button onclick={() => goTo(pageNumber)}>{section.title}<span></span>{number(pageNumber)}</button>
-                  {/each}
-                  {#if !privateBook}
-                    <h3>Personal stamps</h3>
-                    <button onclick={() => goTo(partnerPage)}>Sample partners<span></span>{number(partnerPage)}</button>
                   {/if}
                 </nav>
               {:else if 'series' in page}
@@ -377,9 +402,9 @@
               {:else if page.kind === 'record'}
                 {@const item = page.entries[selected] ?? page.entries[0]!}
                 <ExchangeRecord encounter={item} date={dateFormat.format(item.time).toUpperCase()}/>
-              {:else if page.kind === 'encounters' || page.kind === 'partners'}
+              {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
-                  <button class="seal" class:pressed={pressed && page.kind === 'encounters' && leaf === current && i === selected}
+                  <button class="seal" class:pressed={pressed && leaf === current && i === selected}
                     aria-label={stamp.name} aria-pressed={impression?.key === stamp.key && selected === i}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
                     onclick={() => { current = leaf; selected = i; pressed = zoom = false; }}>
@@ -413,13 +438,13 @@
       <div class="tools">
         <button class="text" onclick={() => { zoom = false; cover = true; }}>Cover</button>
         <div class="turns">
-          <button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>
+          {#if book.length > count}<button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>{/if}
           <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
-          <button class="icon" disabled={start + count >= book.length} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>
+          {#if book.length > count}<button class="icon" disabled={start + count >= book.length} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>{/if}
         </div>
-        {#if start === indexPage && hasProfile}
+        {#if privateBook && start === indexPage}
           <button class="text" onclick={() => goTo(0)}>Profile</button>
-        {:else if start !== indexPage}
+        {:else if privateBook}
           <button class="text" onclick={() => goTo(indexPage)}>Index</button>
         {/if}
       </div>
@@ -467,9 +492,6 @@
               {#if viewProfile && impression.key.startsWith('member:')}
                 <button class="text" onclick={() => viewProfile?.(encounter.profile)}>View profile</button>
               {/if}
-            {:else}
-              <p>{impression.design.motto}</p>
-              <div class="date">Illustration sample</div>
             {/if}
           </div>
         </div>
@@ -520,7 +542,7 @@
   .heading::after { content:''; order:1; height:3px; border-block:1px solid #697c8066; flex:1; }
   .folio { justify-content:space-between; bottom:2.7%; font-size:10px; color:#526c71; }
   nav { position:absolute; inset:10% 7% 8%; display:grid; grid-auto-rows:1fr; align-items:stretch; container-type:inline-size; }
-  nav h3 { margin:0; display:flex; align-items:center; font:normal 6.2cqw Georgia,serif; color:#76432b; }
+  .notice { font:13px/1.5 system-ui; color:var(--dim); margin:0 0 14px; }
   nav button { display:flex; align-items:center; gap:8px; padding:0; background:none; color:#1d3848; font:500 4.6cqw system-ui; }
   nav button span { flex:1; border-bottom:1px dotted #38556399; margin-top:.6em; }
   nav button:hover { color:#923217; }

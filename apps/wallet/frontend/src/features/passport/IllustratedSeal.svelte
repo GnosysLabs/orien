@@ -48,7 +48,7 @@
     <path d="M-51 54V-7A51 51 0 0 1 51-7V54ZM-51 34H51" stroke-width="1.6"/>
     <path id="{id}-arch" d="M-36-7A36 36 0 0 1 36-7" stroke="none"/>
     <g class="ink">
-      <text font-size="14" letter-spacing={stamp.label.length > 7 ? 1.3 : 3}><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
+      <text font-size={stamp.key === 'story' ? 12 : 14} letter-spacing={stamp.key === 'story' ? .95 : stamp.label.length > 7 ? 1.3 : 3}><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
       <text y="49" font-size={issued ? 12 : 13.5} letter-spacing={issued ? .7 : 1.3}>{caption}</text>
     </g>
     {@render star(-39,-15,.85)}{@render star(39,-15,.85)}
@@ -87,7 +87,7 @@
         {@render star(side*44,-42,.77)}
         {#if !issued}{@render star(side*44,42,.77)}{/if}
       {/each}
-    {:else if stamp.key === 'snapshot' || stamp.key === 'arcade'}
+    {:else if stamp.key === 'snapshot' || stamp.key === 'voice'}
       {@render star(-49,-21,.64)}{@render star(49,21,.64)}
     {/if}
   {/if}
@@ -149,13 +149,19 @@
       </g>
       <path d="M-19 29H16M-9 33H9"/>
       {@render star(22,-17)}
-    {:else if stamp.key === 'arcade'}
-      <path d="M-22-27H12L17-18H-20L-23-24ZM-20-17L-15-1L-24 5V9H14L20 3L14-3L15-17M-21 11L-18 26H10L13 11" stroke-width="2.7"/>
-      <path class="ink" d="M-15-15H10L8-3H-12ZM-7 13H3V22H-7Z"/>
-      <path d="M-9-8L-4-12L-1-8L4-12M-3 16H0" stroke="#faf4df" stroke-width="1.6"/>
-      <path d="M-13-23H7M-11 4V0M0 4H3M8 4H10M22 0L35-4L39 18L26 21ZM28 5L33 4M29 9L34 8M30 13L35 12"/>
-      <circle class="ink" cx="-11" cy="0" r="2.3"/>
-      {@render star(29,-17)}{@render star(-33,16,.84)}
+    {:else if stamp.key === 'voice'}
+      <!-- A brass speaking horn and a folded ballot. -->
+      <g transform="translate(-4 -2) rotate(-17)">
+        <path class="ink" d="M-16-6H-6Q7-7 19-17V17Q7 7-6 6H-16ZM-21-4H-18V4H-21Q-27 0-21-4ZM-15 7H-8L-5 21H-12Z"/>
+        <path d="M-8-5V5M-2-3Q7-4 15-9M-1 3L14 7" stroke="#faf4df" stroke-width="2.2"/>
+        <path d="M21-17Q26-17 26 0T21 17ZM-6 7Q0 15-6 14" stroke-width="2.5"/>
+        <path d="M30-6L36-10M31 0H39M30 6L36 10" stroke-width="2.5"/>
+      </g>
+      <g transform="translate(23 18) rotate(12)">
+        <path d="M-10-9H6L10-5V9H-10ZM5-9V-4H10" stroke-width="2.2"/>
+        <path d="M-5 0L-1 4L5-3" stroke-width="3"/>
+      </g>
+      {@render star(-28,-15,1.08)}{@render star(-34,17,.68)}{@render star(-14,-21,.54)}
     {:else if stamp.key === 'spark'}
       <path d="M-14-14H14L9-20H-9ZM-12-10H12L15 12H-15ZM-16 17H16L19 23H-19ZM-7-21A7 7 0 0 1 7-21" stroke-width="2.5"/>
       <path class="ink" d="M1-8C3-1-8 0-6 7Q0 14 6 7Q9 3 5-2L3 2Z"/>

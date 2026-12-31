@@ -157,6 +157,8 @@ pub enum StampChange {
     Cancel { id: Id },
     Preference { enabled: bool },
     SavedSeal { existing: bool },
+    SaveDesign { design: StampDesign, revision: u64, existing: bool },
+    Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
 }
 
@@ -168,17 +170,21 @@ impl StampChange {
                 return Err("invalid");
             }
         }
-        if let Self::Send { design, note, .. } | Self::Accept { design, note, .. } = self {
-            if design.country.len() > 2 || design.picture.len() > 20
-                || design.shape.len() > 16 || design.ink.len() > 16
-                || design.motto.encode_utf16().count() > 24 || note.encode_utf16().count() > 100
-            {
-                return Err("invalid");
-            }
-            let words = format!("{}\n{}", design.motto, note);
-            if !words.trim().is_empty() {
-                validate_text(words.trim(), 125)?;
-            }
+        let (design, note): (&StampDesign, &str) = match self {
+            Self::Send { design, note, .. } | Self::Accept { design, note, .. } => (design, note),
+            Self::SaveDesign { design, .. } => (design, ""),
+            Self::Cover { cover, .. } if !matches!(cover.as_str(), "Midnight" | "Bordeaux" | "Evergreen" | "Onyx") => return Err("invalid"),
+            _ => return Ok(()),
+        };
+        if design.country.len() > 2 || design.picture.len() > 20
+            || design.shape.len() > 16 || design.ink.len() > 16
+            || design.motto.encode_utf16().count() > 24 || note.encode_utf16().count() > 100
+        {
+            return Err("invalid");
+        }
+        let words = format!("{}\n{}", design.motto, note);
+        if !words.trim().is_empty() {
+            validate_text(words.trim(), 125)?;
         }
         Ok(())
     }

@@ -14,6 +14,7 @@ export const bindings = [
     { name: 'Evergreen', color: '#174539' }, { name: 'Onyx', color: '#28262c' },
   ];
 
-// Colour choices are a local preview for this session only.
+// Keep an open profile in sync with a cover change made in the overlay.
 export const covers = new SvelteMap<number, typeof bindings[number]>();
-export const coverFor = (id: number) => covers.get(id) ?? bindings[0]!;
+export const bindingFor = (name?: string) => bindings.find(b => b.name === name) ?? bindings[0]!;
+export const coverFor = (id: number, name?: string) => covers.get(id) ?? bindingFor(name);

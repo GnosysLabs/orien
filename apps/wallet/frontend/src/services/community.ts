@@ -11,6 +11,7 @@ export type Face = { name: string; picture?: string | null; banner?: string | nu
 /** Someone a post names with @. OrienBot and Oriens are drawn as on their own messages. */
 export type Named = Face & { id?: number; bot?: boolean; pet?: import('./pets.ts').PetFace | null };
 export type Person = Face & {
+  passportCover?: string;
   id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;
   verified?: boolean; wallet_verified?: boolean; created?: number;
   contact?: { x?: string; telegram?: string; discord?: string };

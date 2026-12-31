@@ -1,4 +1,4 @@
-// Local artwork only. A save can earn Signature. Sharing the design requires a separate exchange.
+// Existing local designs remain on this device until the owner chooses Save stamp.
 export const shapes = ['Round', 'Arch', 'Postage', 'Hexagon', 'Rectangle', 'Octagon', 'Parallelogram'] as const;
 export const pictures = [
   'Lighthouse', 'Owl', 'Rabbit', 'Mountains', 'Planet', 'Sailboat', 'Poppy',
@@ -51,8 +51,4 @@ export function readDesign(id: number) {
     if (validDesign(stored)) return stored;
   } catch { /* Storage can be unavailable in a private preview. */ }
   return undefined;
-}
-
-export function saveDesign(id: number, design: Design) {
-  localStorage.setItem(key(id), JSON.stringify(design));
 }

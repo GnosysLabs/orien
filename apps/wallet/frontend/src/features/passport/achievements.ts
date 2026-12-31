@@ -35,8 +35,8 @@ export const life = [
     title: 'Hatch Day', story: 'Hatch your first Orien. Both active Oriens and those living at home count.' },
   { key: 'help', label: 'HELPING HAND', caption: 'VILLAGE', ink: '#25663c', shape: 'round',
     title: 'Helping Hand', story: 'Make a successful contribution to a village project in the Orienverse.' },
-  { key: 'arcade', label: 'ON THE BOARD', caption: 'ARCADE', ink: '#65398a', shape: 'ticket',
-    title: 'On the Board', story: 'Get a score accepted on a Discover app’s leaderboard. Any rank counts.' },
+  { key: 'voice', label: 'HAVE YOUR SAY', caption: 'COMMUNITY', ink: '#65398a', shape: 'ticket',
+    title: 'Have Your Say', story: 'Vote in another member’s Community poll. Your choice stays private.' },
   { key: 'spark', label: 'FIRST SPARK', caption: 'MINING', ink: '#9f4724', shape: 'hexagon',
     title: 'First Spark', story: 'Receive a mining reward at a settled checkpoint on a verified linked wallet.' },
   { key: 'together', label: 'ALL TOGETHER', caption: 'CREW', ink: '#1c4c76', shape: 'oval',
@@ -69,8 +69,8 @@ const orienverse = ([
 const makers = ([
   { key: 'poll', label: 'LISTENING', caption: 'POST', ink: '#875215', shape: 'round',
     title: 'Listening Post', story: 'Run a Community poll. When it closes, at least five other members must have voted.' },
-  { key: 'premiere', label: 'OPENING', caption: 'NIGHT', ink: '#972845', shape: 'arch',
-    title: 'Opening Night', story: 'Publish an approved mini app in Discover under your developer account.' },
+  { key: 'story', label: 'STORYTELLER', caption: '5 DAYS', ink: '#972845', shape: 'arch',
+    title: 'Storyteller', story: 'Publish an original Community post on five different days (UTC). Keep each visible for 24 hours. Replies and reposts don’t count.' },
   { key: 'curator', label: 'THE CURATOR', caption: 'GALLERY', ink: '#156063', shape: 'scalloped',
     title: 'The Curator', story: 'Feature a Collectable you own on your profile.' },
   { key: 'clock', label: 'ROUND THE CLOCK', caption: '24 EPOCHS', ink: '#29497c', shape: 'round',
@@ -129,14 +129,6 @@ export function arrange<T>(stamps: readonly T[]) {
     return { ...stamp, x, y, width, tilt: [-10, 8, -5, 7, -11, 6, -7, 9, -5][i]! };
   });
 }
-
-export const collections = [
-  { id: 'original', title: 'Milestones', stamps: arrange(designs) },
-  { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
-  { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
-  { id: 'makers', title: 'Makers & Network', stamps: arrange(makers) },
-  { id: 'encounters', title: 'Encounters & Discoveries', stamps: arrange(encounters.filter(s => s.key !== 'telescope')) },
-] as const;
 
 export function achievements(person: Person) {
   const ids = new Set(person.badges);

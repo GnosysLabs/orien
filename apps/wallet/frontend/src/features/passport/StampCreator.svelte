@@ -6,13 +6,12 @@
   import Mark from '../../components/Mark.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import PersonalArt from './PersonalArt.svelte';
-  import { shapes, pictures, colours, inks, countries, initial, saveDesign, type Design } from './personal.ts';
+  import { shapes, pictures, colours, inks, countries, initial, type Design } from './personal.ts';
 
-  let { name, viewer, saved, back, apply }: {
-    name: string; viewer?: number; saved?: Design; back(): void; apply(design: Design): void;
+  let { name, saved, back, apply, writing, failure }: {
+    name: string; saved?: Design; back(): void; apply(design: Design): Promise<void>; writing: boolean; failure: string;
   } = $props();
   let draft = $state(untrack(() => ({ ...(saved ?? initial) })));
-  let error = $state(false);
   const id = $props.id();
   function pick<T>(values: readonly T[], current: T) {
     const choices = values.filter(value => value !== current);
@@ -24,22 +23,17 @@
     draft.picture = pick(pictures, draft.picture);
   }
   function save() {
-    const next = { ...draft, motto: draft.motto.trim() };
-    if (viewer) {
-      try { saveDesign(viewer, next); }
-      catch { error = true; return; }
-    }
-    apply(next);
+    if (!writing) void apply({ ...draft, motto: draft.motto.trim() });
   }
 </script>
 
 <div class="studio">
   <header>
-    <button class="icon" aria-label="Back to passport" onclick={back}><ChevronLeft size={19}/></button>
+    <button class="icon" disabled={writing} aria-label="Back to passport" onclick={back}><ChevronLeft size={19}/></button>
     <h2>Personal stamp</h2>
-    <button class="action shuffle" onclick={shuffle}><Shuffle size={15}/>Shuffle</button>
+    <button class="action shuffle" disabled={writing} onclick={shuffle}><Shuffle size={15}/>Shuffle</button>
   </header>
-  <div class="desk">
+  <div class="desk" inert={writing}>
     <div class="mat">
       <div class="paper">
         <svg class="lines" viewBox="0 0 360 450" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -117,10 +111,10 @@
     </div>
   </div>
   <footer>
-    {#if error}<span role="alert">Couldn’t save on this device. Check local storage and try again.</span>
-    {:else}<span>{viewer ? 'Saved on this device. Shared when you send or accept an exchange.' : 'Guest preview · Changes last until you close the passport.'}</span>{/if}
-    <button class="action" onclick={back}>Cancel</button>
-    <button class="action save" onclick={save}><Check size={16}/>{viewer ? 'Save stamp' : 'Use in preview'}</button>
+    {#if failure}<span role="alert">{failure}</span>
+    {:else}<span>Saving syncs your stamp privately across your devices. Other members see it only when you exchange.</span>{/if}
+    <button class="action" disabled={writing} onclick={back}>Cancel</button>
+    <button class="action save" disabled={writing} onclick={save}><Check size={16}/>{writing ? 'Saving…' : 'Save stamp'}</button>
   </footer>
 </div>
 

@@ -18,7 +18,7 @@
   import Picture from '../messages/Picture.svelte';
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
-  import { coverFor, passport } from '../passport/context.ts';
+  import { coverFor, covers, passport } from '../passport/context.ts';
   import Cover from '../passport/Cover.svelte';
   import People from './People.svelte';
   import More from './More.svelte';
@@ -38,6 +38,12 @@
   /** Base units as whole ORN, rounded. */
   const whole = (units: bigint) => ((units + 500_000_000n) / 1_000_000_000n).toLocaleString(settings.language);
   const p = $derived(profile.account);
+  // A fresh profile includes the latest public cover, including edits on another device.
+  $effect(() => {
+    if (!openPassport || !details || p.id !== f.you?.id) return;
+    const id = p.id;
+    return () => { covers.delete(id); };
+  });
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const recipient = $derived(recipientOf(profile, f.client.offline));
   const badges: Record<string, string> = {
@@ -130,7 +136,7 @@
   {#if openPassport}
     <section class="group">
       <h3>Passport</h3>
-      <Cover small name={p.name} color={coverFor(p.id).color} open={() => openPassport(p)}/>
+      <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} open={() => openPassport(p)}/>
       {#if f.you && p.id && p.id !== f.you.id && !profile.blocked}
         <button class="action full" onclick={() => openPassport(p, true)}>Exchange stamps</button>
       {/if}

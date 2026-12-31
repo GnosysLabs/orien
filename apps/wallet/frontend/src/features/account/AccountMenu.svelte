@@ -73,10 +73,8 @@
   </div>
 {:else if you === null && portal}<!-- Sign in is in the website's bar, right above. -->
 {:else if you === null}
-  {#if openPassport}<button class="action" onclick={() => openPassport()}>Passport preview</button>{/if}
   <button class="action" onclick={onEdit}>{t('Sign in')}</button>
 {:else}
-  {#if openPassport}<button class="icon" aria-label="Passport preview" title="Passport preview" onclick={() => openPassport()}><Book size={16}/></button>{/if}
   <span class="icon" style:visibility="hidden" aria-hidden="true"></span>
 {/if}
 

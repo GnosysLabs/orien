@@ -4,7 +4,7 @@ The Live wallet shows existing profile badges and private registers for Life on 
 
 ## The first experience
 
-Someone opens their passport and finds the stamps their history supports. They tap Hatch Day and see which Orien hatched and when, if that information is still available. A friend looking at the same page sees only what the owner chose to share.
+Someone opens their passport and finds the stamps their history supports. They tap Hatch Day and see which Orien hatched and when, if that information is still available. A visitor sees one spread with the member ID and public profile achievements. Personal exchanges, notes, designs, dates and registers stay private.
 
 Keep nine impressions per full page. Let the book fill in the order things happened. The groups below organize the artwork and rollout. They do not require nine empty outlines on every page. In the owner's view, a separate **Find a stamp** sheet can suggest three things to try. Friends never see missing stamps or progress counters.
 
@@ -13,13 +13,13 @@ For **The Reply**, the hint could read “Join a conversation on someone else’
 ## How to read the catalogue
 
 - **History** means retained records can potentially establish the condition. Check actual coverage before rollout. Record a date only when the qualifying event itself is known.
-- **Partial** means some accounts can qualify from surviving evidence. A current best score, last help time or feed counter cannot establish a first date.
+- **Partial** means some accounts can qualify from surviving evidence. A last help time or feed counter cannot establish a first date.
 - **New** means start counting when the relevant server event is recorded. Never infer an exchange from messages or infer attendance from account age.
 - Each numbered design is earned once per account unless an edition is specified. An earlier milestone counts toward later ones. Do not multiply grants across wallets, pets, devices or reinstalls.
 
 ## 01–09 · Existing profile stamps
 
-Keep the nine designs in Live. The current preview follows the badges returned by the profile. The following retention rules are proposed for the permanent system.
+Keep the nine designs in Live. The first spread follows the badges returned by the profile. The following retention rules are proposed for the permanent system.
 
 | Stamp | What qualifies | Treatment |
 |---|---|---|
@@ -37,11 +37,11 @@ Current stamps stay on a separate profile page. Losing a role removes the curren
 
 ## 10–18 · Life on Orien
 
-**Available in Live.** The owner’s first spread after the ID page shows the register on the left and earned stamps on the right. Tap a register entry for its earning rule. Visitors see illustrations without the owner’s private progress or dates.
+**Available in Live.** The owner’s first spread after the ID page shows the register on the left and earned stamps on the right. Tap a register entry for its earning rule. Visitors see only the profile spread.
 
-[Market](../crates/market/src/passport/life.rs) stores one award per account and design. The signed-in passport response includes a `life` map. An absent key means no award, a number is the earned time in Unix seconds, and a null value confirms an award with an unknown original date. Previously recorded scores and village help fall into that last category. The wallet displays dates in UTC.
+[Market](../crates/market/src/passport/life.rs) stores one award per account and design. The signed-in passport response includes a `life` map. An absent key means no award, a number is the earned time in Unix seconds, and a null value confirms an award with an unknown original date. Previously recorded village contributions fall into that last category. The wallet displays dates in UTC.
 
-The Community watcher checks qualifying posts, replies and published videos each minute and records mining awards after checkpoint or wallet changes. New hatches, accepted scores and contributions record awards with the underlying action. Crew goal eligibility counts before the weekly Rays cap. For older goals only recorded goal grants prove credit.
+The Community watcher checks qualifying posts, replies and published videos each minute and records mining awards after checkpoint or wallet changes. New hatches, votes on another member’s poll and contributions record awards with the underlying action. Crew goal eligibility counts before the weekly Rays cap. For older goals only recorded goal grants prove credit.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
@@ -50,7 +50,7 @@ The Community watcher checks qualifying posts, replies and published videos each
 | 12 Through the Lens | Publish an original Community photo post that stays visible for 24 hours. Uploaded drafts and reposts do not count. | Indigo bellows camera beside a mountain print | History |
 | 13 Hatch Day | Hatch an Orien. Use the earliest supported hatch across the active pet and pets at home. | Ochre egg breaking beneath a tiny sunrise | History |
 | 14 Helping Hand | Make one accepted contribution to an Orienverse village project. | Green watering can beside the village fountain | Partial |
-| 15 On the Board | Have an accepted leaderboard entry in a Discover app. No minimum rank. | Violet arcade cabinet with a paper score ticket | Partial |
+| 15 Have Your Say | Vote before another member’s Community poll closes. The journal records the time and omits the choice. | Violet speaking horn and ballot | History |
 | 16 First Spark | Receive a positive mining reward in one settled epoch on a verified linked wallet. | Copper lantern illuminating a crystal seam | History |
 | 17 All Together | Receive credit for a weekly Crew goal as a participant. Joining the Crew alone does not count. | Navy rowboat with three oars crossing a wave | Partial |
 | 18 Take One | Publish an OrienTube video that is ready and visible to members for 24 hours. | Burgundy projector casting a beam of stars | History |
@@ -68,7 +68,7 @@ Use the same illustrated ink style as the first nine. Set the inscription on the
 | 12 | SNAPSHOT | PHOTOGRAPH | Scalloped rectangle |
 | 13 | HATCH DAY | ORIENVERSE | Oval |
 | 14 | HELPING HAND | VILLAGE | Round |
-| 15 | ON THE BOARD | ARCADE | Arcade ticket |
+| 15 | HAVE YOUR SAY | COMMUNITY | Ticket |
 | 16 | FIRST SPARK | MINING | Hexagon |
 | 17 | ALL TOGETHER | CREW | Oval |
 | 18 | TAKE ONE | ORIENTUBE | Cinema ticket |
@@ -93,12 +93,12 @@ Fed days need not be consecutive. Use the existing pet counter. Check every resi
 
 ## 28–36 · Makers & Network
 
-**Available in Live on pages 07–08.** Market checks poll closures, published approvals and settled Crew weeks in the Community watcher. Crew progress counts personal qualifications before the weekly Rays cap. Older weeks rely on surviving goal grants and a settlement record. Bonus tiers count toward their parent goal. For a saved Collectable, a successful ownership check can confirm The Curator even when the original date is unavailable. Future selections record the time immediately.
+**Available in Live on pages 07–08.** Market checks poll closures, original posting days and settled Crew weeks in the Community watcher. Crew progress counts personal qualifications before the weekly Rays cap. Older weeks rely on surviving goal grants and a settlement record. Bonus tiers count toward their parent goal. For a saved Collectable, a successful ownership check can confirm The Curator even when the original date is unavailable. Future selections record the time immediately.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
 | 28 Listening Post | Run a Community poll that closes with votes from five distinct other members. Count participation only. | Five ballots falling into a brass box | History |
-| 29 Opening Night | Publish a mini app approved for Discover under your developer account. | Theatre doors opening onto a tiny planet | History |
+| 29 Storyteller | Publish original Community posts on five distinct UTC days. Each must remain visible for 24 hours. Replies and reposts are excluded. | Quill, inkwell and scroll | History |
 | 30 The Curator | Feature an owned Collectable on your profile. A saved selection must still be valid when checked. | Framed miniature under a gallery lamp | Partial |
 | 31 Round the Clock | Earn positive mining rewards in 24 distinct settled epochs. Gaps are fine. | A 24-hour dial divided into sun and moon | History |
 | 32 Deep Vein | Earn positive mining rewards on 30 different UTC dates. Multiple rigs on one day still count once. | Cutaway of a mine with three tunnels | History |
@@ -115,7 +115,7 @@ For mining history, count only epochs with evidence of a verified ownership link
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
-| 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Only the fact of saving is synced until you offer a stamp. | Wooden stamp and fresh impression | Partial |
+| 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Choose Save stamp to sync the design privately across devices. | Wooden stamp and fresh impression | Partial |
 | 38 First Exchange | Complete a two-way personal stamp exchange with another member. | Two envelopes crossing in flight | History |
 | 39 Kind Words | Receive a personal note with a stamp in a completed exchange. | Pen and heart-sealed letter | History |
 | 40 Small Circle | Exchange stamps with five different people. | Five friends around a star | History |
@@ -128,6 +128,12 @@ For mining history, count only epochs with evidence of a verified ownership link
 Night Shift stays out of the public catalogue. The owner sees a hint until discovery. Market checks the current village day, district, observatory and night on the server.
 
 ## Two collections that keep growing
+
+### Cover and personal design
+
+The signed-in passport returns the saved design, cover colour and revision. Save stamp stores the design on Market. A local design made before sync stays on its original device until the owner explicitly saves it. If another device has changed the passport, refresh the settings and ask the owner to retry before replacing anything. Changes to a design leave completed and pending exchanges intact.
+
+The profile returns only the selected binding colour. It never exposes the private stamp, motto or country. Visitors have no catalogue, index or sample partner pages.
 
 ### Countries and personal stamps
 
@@ -159,7 +165,7 @@ These are source checks, not an audit of live accounts. Before awarding any stam
 - [Pets](../crates/market/src/pets.rs), [residents](../crates/market/src/pets/house.rs) and [nesting](../crates/market/src/pets/nesting.rs) support hatch and care rules. A cumulative fed-day count proves a threshold, not the day it was crossed. [Village help](../crates/market/src/pets/world/projects.rs) keeps the latest help time. Record project type for future contributions.
 - [Adventure](../crates/market/src/battle/adventure.rs) stores stage clears. Use [chapter definitions](../crates/market/src/battle/strays.rs) and [settled Arena results](../crates/market/src/battle/arena.rs). Never require spending Rays for a stamp beyond the normal activity.
 - [Mining history](../crates/market/src/explorer.rs) provides reward epochs. [Crew settlement](../crates/market/src/crews/weekly.rs) and [recorded grants](../crates/market/src/crews.rs) distinguish participation from membership. A goal grant proves participation, but a weekly cap can suppress a grant. Record eligibility before caps. Missing evidence is unknown.
-- [Scores](../crates/market/src/app_scores.rs) retain personal bests and come from clients. [App submissions](../crates/market/src/app_submissions.rs), [featured Collectables](../crates/market/src/collectables.rs) and [OrienTube](../crates/market/src/orientube.rs) support the creator rules. Count publication, not uploads or draft submissions.
+- Retired On the Board and Opening Night records stay in the database. They no longer accrue or count toward either current collection. Have Your Say and Storyteller use their own evidence and dates.
 - For new grants, save the account, stable design ID, edition, evidence reference, optional earned time and separate recorded time. Enforce uniqueness for account, design and edition. The server decides eligibility. Desktop, iPhone and Android read the same grants. Owners control visibility and can hide any stamp.
 - Backfill quietly with one summary and no flood of messages. New grants can show one small notice that opens the relevant page. Keep the art in the app and private content out of notifications. Correct fraudulent or mistaken grants without rewriting unrelated history.
 
