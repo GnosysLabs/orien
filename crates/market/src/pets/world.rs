@@ -168,7 +168,18 @@ pub(super) async fn read(
     Query(visit): Query<Visit>,
 ) -> Result<Response, Failure> {
     let viewer = owner_of(&app, &headers)?;
-    let mut snapshot = neighborhood(&app.store(), viewer, visit.district)?;
+    let store = app.store();
+    let mut snapshot = neighborhood(&store, viewer, visit.district)?;
+    // An opaque ticket proves the member loaded this district during this
+    // village day. No visit history needs to be kept.
+    if let Some(district) = snapshot["district"].as_u64()
+        && !store.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM passport_discoveries WHERE account=?1 AND stamp='telescope')",
+            [viewer], |row| row.get::<_, bool>(0),
+        ).map_err(anyhow::Error::from)?
+    {
+        snapshot["skyTicket"] = json!(sky_ticket(viewer, district as u32, crate::store::now()));
+    }
     snapshot["time"] = json!(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -176,6 +187,31 @@ pub(super) async fn read(
             .as_millis() as u64
     );
     Ok(fresh(snapshot))
+}
+
+fn sky_ticket(viewer: i64, district: u32, at: u64) -> String {
+    static KEY: std::sync::LazyLock<[u8; 32]> = std::sync::LazyLock::new(|| {
+        let mut key = [0; 32];
+        getrandom::fill(&mut key).expect("system randomness");
+        key
+    });
+    let day = at / (life::TURN * life::DAY) as u64;
+    blake3::keyed_hash(&KEY, format!("{viewer}/{district}/{day}").as_bytes()).to_hex().to_string()
+}
+
+pub(crate) fn night_seal(store: &Store, viewer: i64, district: u32, ticket: &str, at: u64) -> Result<()> {
+    let turn = at as i64 / life::TURN;
+    anyhow::ensure!(
+        turn % life::DAY >= 6 && ticket == sky_ticket(viewer, district, at),
+        "Visit the observatory during village night."
+    );
+    let ready: bool = store.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM orien_projects WHERE district=?1 AND project='observatory'
+         AND finished IS NOT NULL AND finished<=?2)",
+        [i64::from(district), turn], |row| row.get(0),
+    )?;
+    anyhow::ensure!(ready, "The observatory is still under construction.");
+    Ok(())
 }
 
 fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Value> {
@@ -295,6 +331,20 @@ fn hidden(store: &Store, viewer: i64, account: Option<i64>) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::pets::tests::{give_rays, hatched};
+
+    #[test]
+    fn night_seal_needs_a_visit_to_a_completed_observatory_at_night() {
+        let store = Store::in_memory().unwrap();
+        let day = (life::TURN * life::DAY) as u64;
+        let night = 6 * life::TURN as u64;
+        let ticket = sky_ticket(1, 0, night);
+        assert!(night_seal(&store, 1, 0, &ticket, night).is_err());
+        store.db.execute("INSERT INTO orien_projects VALUES(0,'observatory',10,5)", []).unwrap();
+        assert!(night_seal(&store, 1, 0, &ticket, night).is_ok());
+        assert!(night_seal(&store, 1, 0, &ticket, night - 1).is_err());
+        assert!(night_seal(&store, 2, 0, &ticket, night).is_err());
+        assert!(night_seal(&store, 1, 0, &ticket, night + day).is_err());
+    }
 
     #[test]
     fn homes_follow_hatches_and_only_the_owner_controls_the_look() {

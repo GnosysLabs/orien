@@ -18,6 +18,7 @@ use std::sync::Arc;
 pub(crate) mod life;
 mod orienverse;
 mod makers;
+mod discoveries;
 
 const DAY: u64 = 86400;
 const WEEK: u64 = 7 * DAY;
@@ -40,6 +41,8 @@ enum Change {
     Decline { id: i64 },
     Cancel { id: i64 },
     Preference { enabled: bool },
+    SavedSeal { existing: bool },
+    NightShift { district: u32, ticket: String },
 }
 
 impl Change {
@@ -157,7 +160,7 @@ impl Store {
             }
         }
         Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
-            "makers":self.maker_stamps(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
+            "makers":self.maker_stamps(me)?,"discoveries":self.discoveries(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
     // Check before screening and again under the writer lock afterwards.
@@ -203,7 +206,8 @@ impl Store {
                     );
                 }
             }
-            Change::Preference { .. } => {}
+            Change::NightShift { district, ref ticket } => crate::pets::world::night_seal(self, me, district, ticket, at)?,
+            Change::SavedSeal { .. } | Change::Preference { .. } => {}
         }
         Ok(())
     }
@@ -214,6 +218,8 @@ impl Store {
         let name = self.account(me)?.ok_or_else(|| anyhow::anyhow!("missing account"))?.name;
         let seal = |design: &Design, note: &str| json!({"design":design,"note":note.trim(),"name":name}).to_string();
         match change {
+            Change::SavedSeal { existing } => self.discover(me, "signature", (!existing).then_some(at))?,
+            Change::NightShift { .. } => self.discover(me, "telescope", Some(at))?,
             Change::Send { to, design, note } => {
                 self.db.execute(
                     "DELETE FROM passport_exchanges WHERE sender=?1 AND accepted IS NULL AND
@@ -228,10 +234,16 @@ impl Store {
                     "INSERT INTO passport_exchanges(sender,recipient,sent,offer) VALUES(?1,?2,?3,?4)",
                     params![me, to, at, seal(design, note)],
                 )?;
+                self.discover(me, "signature", None)?;
             }
             Change::Accept { id, design, note } => {
-                self.db
-                    .execute("UPDATE passport_exchanges SET accepted=?1,reply=?2 WHERE id=?3", params![at, seal(design, note), id])?;
+                let sender = self.db.query_row(
+                    "UPDATE passport_exchanges SET accepted=?1,reply=?2 WHERE id=?3 RETURNING sender",
+                    params![at, seal(design, note), id], |row| row.get::<_, i64>(0),
+                )?;
+                self.discover(me, "signature", None)?;
+                self.record_encounters(me)?;
+                self.record_encounters(sender)?;
             }
             Change::Decline { id } => {
                 self.db.execute("UPDATE passport_exchanges SET declined=?1,offer=NULL WHERE id=?2", params![at, id])?;
