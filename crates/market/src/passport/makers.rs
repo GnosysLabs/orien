@@ -75,13 +75,22 @@ impl Store {
                 WHERE p.author IS NOT NULL AND p.removed=0 AND l.ends<=?1
                   AND (SELECT count(DISTINCT v.account) FROM poll_votes v
                        WHERE v.post=l.post AND v.account<>p.author AND v.at<l.ends)>=5
-                GROUP BY p.author
-             UNION ALL
-                SELECT s.account,'premiere',min(s.decided) FROM app_submissions s
-                JOIN accounts a ON a.id=s.account JOIN app_owners o ON o.app=s.app AND o.account=s.account
-                JOIN mini_apps m ON m.id=s.app
-                WHERE s.status='approved' AND s.decided BETWEEN a.created AND ?1 GROUP BY s.account",
+                GROUP BY p.author",
             [at],
+        )?;
+        // Count the earliest surviving original on each UTC day. The fifth
+        // day's post must also have been visible for a full day.
+        tx.execute(
+            "WITH days AS (
+                SELECT author,min(created) AS first_post FROM posts
+                WHERE kind='post' AND parent IS NULL AND repost IS NULL AND removed=0 AND created<=?1
+                  AND author IS NOT NULL AND author NOT IN (SELECT account FROM suspended)
+                GROUP BY author,created/86400
+             ), ordered AS (
+                SELECT author,first_post,row_number() OVER (PARTITION BY author ORDER BY first_post) AS n FROM days
+             )
+             INSERT OR IGNORE INTO passport_makers SELECT author,'story',first_post+?2 FROM ordered WHERE n=5",
+            params![at.saturating_sub(DAY), DAY],
         )?;
         // A Crew week ends on the next Monday at 00:00 UTC. Switching crews
         // never splits a week into two credits or combines their goals.
@@ -262,7 +271,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_other_voters_at_close_and_published_approvals_count() -> Result<()> {
+    fn only_other_voters_at_close_and_five_different_posting_days_count() -> Result<()> {
         let store = Store::in_memory()?;
         let author = store.create_account("Maya", "maya")?;
         let a = author.id;
@@ -291,9 +300,16 @@ mod tests {
         db.execute("INSERT INTO poll_votes VALUES(1,?1,1,?2)", params![voter, t + 1])?;
         db.execute("UPDATE app_submissions SET status='approved',decided=?1", [t + 10])?;
         store.settle_makers(t + 99)?;
-        assert_eq!(store.maker_stamps(a)?["awards"], json!({"premiere":t+10}));
+        assert_eq!(store.maker_stamps(a)?["awards"], json!({}));
         store.settle_makers(t + 100)?;
-        assert_eq!(store.maker_stamps(a)?["awards"], json!({"premiere":t+10,"poll":t+100}));
+        assert_eq!(store.maker_stamps(a)?["awards"], json!({"poll":t+100}));
+        for day in [0, 1, 2, 3, 4] {
+            db.execute("INSERT INTO posts(author,kind,created) VALUES(?1,'post',?2)", params![a, t + day * DAY])?;
+        }
+        store.settle_makers(t + 5 * DAY - 1)?;
+        assert_eq!(store.maker_stamps(a)?["awards"], json!({"poll":t+100}));
+        store.settle_makers(t + 5 * DAY)?;
+        assert_eq!(store.maker_stamps(a)?["awards"]["story"], t + 5 * DAY);
         assert_eq!(store.maker_stamps(voter)?["awards"], json!({}));
         db.execute("UPDATE accounts SET created=unixepoch('2024-02-29 11:00:00') WHERE id=?1", [a])?;
         let anniversary: u64 = db.query_row("SELECT unixepoch('2025-02-28')", [], |r| r.get(0))?;
