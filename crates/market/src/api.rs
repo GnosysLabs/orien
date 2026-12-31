@@ -3321,6 +3321,7 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
     let mining = app.community().stats_of(id);
     let mut answer = json!({ "account": account, "listings": listings, "swaps_done": swaps_done, "wallets": wallets, "mining": mining });
     answer["account"]["look"] = store.look(id)?;
+    answer["account"]["passportPages"] = store.passport_pages(id)?;
     if let Some((cover, stamp)) = store.passport_front(id)? {
         answer["account"]["passportCover"] = json!(cover);
         if let Some(stamp) = stamp {
