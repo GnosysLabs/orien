@@ -199,7 +199,12 @@ impl Store {
                 received.push(json!({"stamp": stamp, "day": day}));
             }
         }
-        Ok(json!({"awards":awards, "received":received}))
+        Ok(json!({"achievements":self.passport_achievements(me)?, "awards":awards, "received":received}))
+    }
+
+    fn passport_achievements(&self, me: i64) -> Result<Vec<String>> {
+        let mut q = self.db.prepare_cached("SELECT stamp FROM passport_achievements WHERE account=?1 ORDER BY stamp")?;
+        Ok(q.query_map([me], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
     fn passport_settings(&self, me: i64) -> Result<Value> {
@@ -225,13 +230,51 @@ impl Store {
                 stamp TEXT NOT NULL,
                 PRIMARY KEY(account,stamp)
              ) WITHOUT ROWID;
-             CREATE VIEW IF NOT EXISTS passport_awards AS
+             -- Badges describe the present. Passport milestones survive the next
+             -- refresh, a wallet unlink, or a transfer. Team is a revocable role.
+             CREATE TABLE IF NOT EXISTS passport_milestones (
+                account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                stamp TEXT NOT NULL,
+                earned INTEGER,
+                PRIMARY KEY(account,stamp)
+             ) WITHOUT ROWID;
+             CREATE TRIGGER IF NOT EXISTS passport_badge_grant AFTER INSERT ON account_badges
+             WHEN NEW.kind IN ('early','bughunter','streak','referrer','collector','validator','holder')
+             BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account, NEW.kind, NEW.since)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             CREATE TRIGGER IF NOT EXISTS passport_wallet_grant AFTER INSERT ON verified_wallets
+             WHEN NEW.proven IS NOT NULL BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account,'verified',NEW.proven)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             CREATE TRIGGER IF NOT EXISTS passport_wallet_proven AFTER UPDATE OF proven ON verified_wallets
+             WHEN NEW.proven IS NOT NULL BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account,'verified',NEW.proven)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,kind,min(since) FROM account_badges
+                WHERE kind IN ('early','bughunter','streak','referrer','collector','validator','holder')
+                GROUP BY account,kind;
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,'verified',min(proven) FROM verified_wallets WHERE proven IS NOT NULL GROUP BY account;
+             -- A receipt was only issued for a confirmed award. Restore missing
+             -- milestones without inventing dates or re-announcing them.
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,stamp,NULL FROM passport_seen
+                WHERE stamp IN ('verified','early','bughunter','streak','referrer','collector','validator','holder');
+             CREATE VIEW IF NOT EXISTS passport_achievements AS
+                SELECT account,stamp,earned FROM passport_milestones
+                UNION ALL SELECT account,kind,min(since) FROM account_badges WHERE kind='team' GROUP BY account,kind;
+             DROP VIEW IF EXISTS passport_awards;
+             CREATE VIEW passport_awards AS
               SELECT account,stamp,earned FROM passport_life WHERE stamp<>'arcade' AND earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_orienverse WHERE earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_makers WHERE stamp<>'premiere' AND earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_discoveries WHERE earned IS NOT NULL
-              UNION ALL SELECT account,kind,since FROM account_badges
-              UNION ALL SELECT account,'verified',proven FROM verified_wallets WHERE proven IS NOT NULL;",
+              UNION ALL SELECT account,stamp,earned FROM passport_achievements WHERE earned IS NOT NULL;",
         )?;
         // Seed exactly once, after the existing awards have been backfilled.
         // Subsequent restarts must preserve any unread stamps.
@@ -288,7 +331,7 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"unreadStamps":self.unread_stamps(me)?,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
+        Ok(json!({"viewer":me,"achievements":self.passport_achievements(me)?,"unreadStamps":self.unread_stamps(me)?,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
             "makers":self.maker_stamps(me)?,"discoveries":self.discoveries(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
@@ -535,6 +578,42 @@ mod tests {
     }
 
     #[test]
+    fn passport_milestones_survive_upgrade_refresh_and_unlink_without_replaying() -> anyhow::Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Finch", "finch")?.id;
+        let db = &store.db;
+        // Upgrade a legacy database with one missing but acknowledged badge, a
+        // revoked role, a current unread badge and two proofs for one member.
+        db.execute_batch(
+            "DROP TRIGGER passport_badge_grant;
+             DROP TRIGGER passport_wallet_grant;
+             DROP TRIGGER passport_wallet_proven;
+             DROP VIEW passport_awards;
+             CREATE VIEW passport_awards AS SELECT account,kind AS stamp,since AS earned FROM account_badges;",
+        )?;
+        db.execute("INSERT INTO passport_seen VALUES (?1,'streak'),(?1,'team'),(?1,'verified')", [me])?;
+        db.execute("INSERT INTO account_badges VALUES (?1,'holder','auto',10)", [me])?;
+        db.execute("INSERT INTO verified_wallets VALUES (?1,'a',0,0,1,2),(?1,'b',0,0,1,3)", [me])?;
+        store.create_passport_seen()?;
+        let expected = json!(["holder", "streak", "verified"]);
+        assert_eq!(store.passport_pages(me)?["achievements"], expected);
+        assert_eq!(store.passport(me, now())?["achievements"], expected);
+        assert_eq!(store.unread_stamps(me)?, ["holder"]);
+        db.execute("DELETE FROM account_badges WHERE source='auto'", [])?;
+        db.execute("DELETE FROM verified_wallets WHERE account=?1", [me])?;
+        store.give_badge(me, "team", true)?;
+        assert!(store.passport_achievements(me)?.contains(&"team".to_string()));
+        store.give_badge(me, "team", false)?;
+        assert!(store.badges(me)?.is_empty());
+        store.change_passport(me, &Change::Viewed { stamp: "holder".into() }, now())?;
+        db.execute("INSERT INTO account_badges VALUES (?1,'holder','auto',20),(?1,'streak','auto',20)", [me])?;
+        store.create_passport_seen()?;
+        assert_eq!(store.passport_pages(me)?["achievements"], expected);
+        assert!(store.unread_stamps(me)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn existing_stamps_are_quiet_and_only_receipts_for_earned_stamps_survive() -> Result<()> {
         let store = Store::in_memory()?;
         let me = store.create_account("Sam", "sam")?.id;
@@ -551,6 +630,8 @@ mod tests {
         store.create_passport_seen()?;
         assert_eq!(store.unread_stamps(me)?.len(), 2);
         store.give_badge(me, "collector", false)?;
+        assert_eq!(store.unread_stamps(me)?.len(), 2);
+        store.change_passport(me, &Change::Viewed { stamp: "collector".into() }, t)?;
         assert_eq!(store.unread_stamps(me)?, ["exchange"]);
         store.change_passport(me, &read, t)?;
         store.change_passport(me, &read, t)?;
