@@ -15,6 +15,7 @@
   import { cursor, type CommunityClient, type MessageTarget } from '../../services/community.ts';
   import type { Tip } from './tips.ts';
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
+  import { passport } from '../passport/context.ts';
   import Avatar from '../messages/Avatar.svelte';
 
   import Head from './Head.svelte';
@@ -43,6 +44,7 @@
     validator?: (address: string) => void;
   } = $props();
   const { settings, t, tr, format } = display();
+  const openPassport = passport();
   const clearRobots = setupRobots();
   const f = setFeed(untrack(() => new FeedState(client, memory, { message, explorer: explore, tip, validator }, settings.language)));
   f.say = format;
@@ -180,6 +182,9 @@
                 {/each}
                 {#if v.query.about && v.profile?.collectables?.length}
                   <button class="ui-chip" aria-pressed={pieces} onclick={() => { pieces = true; if (v) v.about = false; }}>{t('Collectables')}</button>
+                {/if}
+                {#if openPassport && v.query.about && v.profile}
+                  <button class="ui-chip" onclick={() => openPassport(v.profile?.account.id === f.you?.id ? undefined : v.profile?.account.name)}>Passport</button>
                 {/if}
                 {#if narrow && v.query.about}
                   <button class="ui-chip" aria-pressed={!!about} onclick={() => v.about = true}>{t('About')}</button>

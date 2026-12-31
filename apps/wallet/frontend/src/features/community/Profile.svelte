@@ -18,6 +18,7 @@
   import Picture from '../messages/Picture.svelte';
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
+  import { passport } from '../passport/context.ts';
   import People from './People.svelte';
   import More from './More.svelte';
   import Videos from './Videos.svelte';
@@ -30,6 +31,7 @@
   /** `mini`: the hover card. `details`: badges, wallets and the like. Neither: the collectable they show off. */
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const f = feed();
+  const openPassport = passport();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, settings } = display();
   /** Base units as whole ORN, rounded. */
@@ -89,6 +91,9 @@
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
     <People person={p} counts={social}/>
     <Contacts person={p}/>
+    {#if openPassport && p.id && p.id !== f.you?.id}
+      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p.name, true); }}>Exchange stamps · Preview</button>
+    {/if}
     <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
   </div>
 {:else if !details}

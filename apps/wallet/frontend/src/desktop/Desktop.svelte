@@ -17,6 +17,7 @@
   import type { WalletManager, Invitation } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import { providePassport } from '../features/passport/context.ts';
   import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import { engineTranslations } from '../features/exchange/engine.ts';
@@ -666,6 +667,11 @@
     };
   });
   let stepping = false;
+  let passportView = $state<{ visitor?: string; exchange?: boolean }>();
+  const loadPassport = import.meta.env.VITE_ORIEN_LIVE === 'true'
+    ? () => import('../features/passport/Passport.svelte') : undefined;
+  if (loadPassport) providePassport((visitor, exchange) => { passportView = { visitor, exchange }; });
+  $effect(() => { if (!profile) passportView = undefined; });
 </script>
 
 <svelte:window onfocus={onFocus} onkeydown={shortcut}/>
@@ -702,6 +708,11 @@
         </div>
       {/snippet}
     </Workspace>
+    {#if loadPassport && passportView}
+      {#await loadPassport() then module}
+        <module.default name={account?.you?.name || 'Visitor'} {...passportView} close={() => passportView = undefined}/>
+      {/await}
+    {/if}
   {:else if firstWallet}
     <div class="locked">
       <Mark size={42}/>

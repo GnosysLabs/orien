@@ -4,6 +4,8 @@ import { tubeUpload } from './orientube-tus.mjs';
 import config from '../src-tauri/tauri.conf.json' with { type: 'json' };
 
 const port = Number(process.argv[2]);
+// Match the environment used for the Live bundle's embedded fallback.
+process.env.VITE_ORIEN_LIVE = 'true';
 const csp = config.app.security.csp
   .replace('https://orien.network/embed/youtube/', 'https://www.youtube-nocookie.com/embed/')
   .replace('connect-src ', `connect-src 'self' ws://127.0.0.1:${port} `);
