@@ -285,7 +285,7 @@ mod tests {
             store.create_passport_discoveries()?;
         }
         // Accepting with a default seal cannot consume the later save notification.
-        store.change_passport(b, &Change::SaveDesign { design: design(""), revision: 0, existing: false }, t + 3)?;
+        store.change_passport(b, &Change::SaveDesign { design: design(""), revision: 0, existing: false, publish: false }, t + 3)?;
         assert_eq!(store.discoveries(b)?["awards"]["signature"], t + 3);
         assert!(store.unread_stamps(b)?.iter().any(|stamp| stamp == "signature"));
         Ok(())
