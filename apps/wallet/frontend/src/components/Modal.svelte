@@ -60,7 +60,7 @@
     } else if (event.key === 'Tab') {
       const items = [...frame.querySelectorAll<HTMLElement>(
         'button:enabled, input:enabled, textarea:enabled, select:enabled, a[href], summary, [tabindex="0"]')]
-        .filter(item => item.offsetParent !== null || item === document.activeElement);
+        .filter(item => item.tabIndex >= 0 && !item.closest('[inert]') && (item.offsetParent !== null || item === document.activeElement));
       const first = items[0], last = items[items.length - 1];
       if (!items.length) { event.preventDefault(); frame.focus(); }
       else if (event.shiftKey && (document.activeElement === first || document.activeElement === frame)) { event.preventDefault(); last?.focus(); }

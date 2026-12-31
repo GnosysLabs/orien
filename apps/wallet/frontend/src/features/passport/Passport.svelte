@@ -30,8 +30,8 @@
 
   const { t, format, tr, settings } = display();
 
-  let { name, viewer, identity, member, client, exchange = false, stamp: requested, viewProfile, close }: {
-    identity?: Identity | null;
+  let { name, viewer, identity, member, client, phone = false, exchange = false, stamp: requested, viewProfile, close }: {
+    identity?: Identity | null; phone?: boolean;
     name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; stamp?: string; viewProfile?(name: string): void; close(): void;
   } = $props();
   onDestroy(setupRobots());
@@ -230,6 +230,24 @@
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
   const achievement = $derived(registerEntry ?? (active.kind === 'earned' ? active.stamps[selected] : undefined));
+  // Page turns select an entry for the desktop sidebar. Only a tap opens the phone sheet.
+  let detailTrigger = $state<HTMLButtonElement>();
+  let detailClose = $state<HTMLButtonElement>();
+  const showingDetails = $derived(!!detailTrigger && !!(achievement || impression));
+  function selectStamp(leaf: number, index: number, button: HTMLButtonElement) {
+    current = leaf;
+    selected = index;
+    zoom = false;
+    if (!phone) return;
+    detailTrigger = button;
+    void tick().then(() => detailClose?.focus({ preventScroll: true }));
+  }
+  function dismissDetails() {
+    const button = detailTrigger;
+    detailTrigger = undefined;
+    zoom = false;
+    void tick().then(() => button?.focus({ preventScroll: true }));
+  }
   const owner = $derived(visitor || name);
   const binding = $derived(bindingFor((!visitor && journal?.settings?.cover) || person?.passportCover));
   const number = (n: number) => String(n + 1).padStart(2, '0');
@@ -274,6 +292,7 @@
   }
   function goTo(page: number, award?: { key: string; page: number; index: number }) {
     if (page < 0 || page >= book.length) return;
+    if (detailTrigger) dismissDetails();
     const previous = book[current];
     const target = book[page]!;
     // Keep the selected stamp when turning to its notes in the single-page layout.
@@ -353,7 +372,7 @@
     function resize() { compact = query.matches; }
     resize();
     function keyboard(event: KeyboardEvent) {
-      if (opening || editing || exchanging || event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
+      if (opening || editing || exchanging || showingDetails || event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         event.stopPropagation();
@@ -377,7 +396,7 @@
 
 <Modal bare size="fit" title={exchanging ? t('Swap stamps') : editing ? t('Personal stamp') : t('Passport')} z={24}
   preparing={opening ? (exchanging ? t('Opening swap…') : t('Opening passport…')) : undefined}
-  close={exchanging ? dismissExchange : editing ? back : close}>
+  close={exchanging ? dismissExchange : editing ? back : showingDetails ? dismissDetails : close}>
   {#if exchanging}
     {#if viewer && client}
       <StampExchange {viewer} {client} {name} {personal} {journal} {sync} failure={tr(failure)} {writing}
@@ -390,7 +409,7 @@
   {:else if editing}
     <StampCreator {name} saved={personal} {back} {writing} failure={tr(failure)} apply={applyStamp}/>
   {:else}
-  <div lang={settings.language} class="reader" class:reading={!cover} style:--leather={binding.color}>
+  <div lang={settings.language} class="reader" class:reading={!cover} style:--leather={binding.color} inert={showingDetails}>
     <div class="toolbar">
       <div class="owner">
         <div class="title">{format('{0}’s passport', owner)}</div>
@@ -481,14 +500,14 @@
                     {/if}
                   </div>
                 {:else if page.kind === 'register'}
-                  <StampRegister entries={page.series.entries} count={page.series.stamps.length} {selected}
-                    choose={index => { selected = index; zoom = false; }}/>
+                  <StampRegister entries={page.series.entries} count={page.series.stamps.length} {selected} {phone}
+                    choose={(index, button) => selectStamp(leaf, index, button)}/>
                 {:else}
                   {#each page.series.stamps as stamp (stamp.key)}
                     {@const landing = strike === stamp.key && current === leaf}
-                    <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={selected === stamp.index}
+                    <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={selected === stamp.index} aria-haspopup={phone ? 'dialog' : undefined}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                      onclick={() => { current = leaf; selected = stamp.index; zoom = false; }}>
+                      onclick={event => selectStamp(leaf, stamp.index, event.currentTarget)}>
                       {#if landing}
                         <Imprint ink={stamp.ink} finish={() => finishAward(stamp.key)}><AchievementSeal {stamp}/></Imprint>
                       {:else}<AchievementSeal {stamp}/>{/if}
@@ -499,14 +518,15 @@
                 {/if}
               {:else if page.kind === 'record'}
                 {@const item = page.entries[selected] ?? page.entries[0]!}
-                <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}/>
+                <ExchangeRecord encounter={item} date={dates.format(item.time).toLocaleUpperCase(settings.language)}
+                  inspect={phone ? button => selectStamp(leaf, selected, button) : undefined}/>
               {:else if page.kind === 'encounters'}
                 {#each page.stamps as stamp, i}
                   {@const landing = pressed && leaf === current && i === selected}
                   <button class="seal" class:landing
-                    aria-label={stamp.name} aria-pressed={impression?.key === stamp.key && selected === i}
+                    aria-label={stamp.name} aria-pressed={impression?.key === stamp.key && selected === i} aria-haspopup={phone ? 'dialog' : undefined}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                    onclick={() => { current = leaf; selected = i; pressed = zoom = false; }}>
+                    onclick={event => { pressed = false; selectStamp(leaf, i, event.currentTarget); }}>
                     {#if landing}
                       <Imprint ink={inks[stamp.design.ink]} finish={() => pressed = false}><PersonalSeal name={stamp.name} design={stamp.design}/></Imprint>
                     {:else}<PersonalSeal name={stamp.name} design={stamp.design}/>{/if}
@@ -515,9 +535,9 @@
               {:else}
                 {#each page.stamps as stamp, i (stamp.key)}
                   {@const landing = strike === stamp.key && current === leaf}
-                  <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={stamp === achievement}
+                  <button class="seal" class:landing aria-label={tr(stamp.title)} aria-pressed={stamp === achievement} aria-haspopup={phone ? 'dialog' : undefined}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                    onclick={() => { current = leaf; selected = i; zoom = false; }}>
+                    onclick={event => selectStamp(leaf, i, event.currentTarget)}>
                     {#if landing}
                       <Imprint ink={stamp.ink} finish={() => finishAward(stamp.key)}><AchievementSeal {stamp}/></Imprint>
                     {:else}<AchievementSeal {stamp}/>{/if}
@@ -535,7 +555,7 @@
             <div class="inside-cover" aria-hidden="true"><div class="watermark"></div></div>
           {/if}
         </div>
-        {#if zoom}
+        {#if zoom && !phone}
           <button class="inspect" aria-label={t('Close enlarged stamp')} onclick={() => zoom = false}>
             <span>{#if impression}<PersonalSeal name={impression.name} design={impression.design} proof/>{:else if achievement}<AchievementSeal stamp={achievement}/>{/if}</span>
           </button>
@@ -556,7 +576,7 @@
       </div>
       {#if active.kind === 'member'}
         <button class="action" onclick={() => turn(1)}>{t('Achievements')} · {earned.length} <ChevronRight size={16}/></button>
-      {:else if active.kind === 'index' && !compact}
+      {:else if active.kind === 'index' && !compact && !phone}
         <div class="detail summary">
           <Cover small name={owner} color={binding.color} open={() => goTo(0)}/>
           {#if person && registers.every(series => series.loaded)}
@@ -567,60 +587,76 @@
             </div>
           {/if}
         </div>
-      {:else if achievement}
-        <div class="detail" aria-live="polite">
-          {#if registerEntry?.hidden}
-            <span class="mystery" aria-hidden="true">✦</span>
-          {:else}
-            <button class="enlarged" aria-label={t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
-          {/if}
-          <div class="copy">
-            <strong>{registerEntry?.hidden ? t('Secret stamp') : tr(achievement.title)}</strong>
-            {#if privateBook && (!registerEntry || registerEntry.earnedAt !== undefined)}
-              <button class="replay" title={t('Replay stamp')} aria-label={t('Replay stamp')} disabled={!!strike}
-                onclick={() => achievement && showAward(achievement.key)}><RotateCcw size={14}/></button>
-            {/if}
-            {#if registerEntry}
-              <div class="date">
-                {#if registerEntry.hidden}{t('Hint')}
-                {:else if registerEntry.earnedAt === undefined}{t('How to earn')}
-                {:else if registerEntry.earnedAt === null}{t('Stamp earned')} · {t('Original date unavailable')}
-                {:else}{t('Stamp earned')} <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{day(registerEntry.earnedAt)}</time>
-                {/if}
-              </div>
-            {/if}
-            <p>{registerEntry?.hidden ? t('Look above the village observatory after nightfall.') : tr(achievement.story)}</p>
-            {#if currentSeries && compact}
-              <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? t('See stamps') : t('See register')}</button>
-            {/if}
-          </div>
-        </div>
-      {:else if impression}
-        <div class="detail" aria-live="polite">
-          <button class="enlarged" aria-label={t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}>
-            <PersonalSeal name={impression.name} design={impression.design}/>
-          </button>
-          <div class="copy">
-            <strong>{impression.name}{region(impression, regions) ? ' · ' + region(impression, regions) : ''}</strong>
-            {#if encounter}
-              <div class="date">{pressed ? t('Stamp received') : t('Swapped')} · {dates.format(encounter.time).toLocaleUpperCase(settings.language)}</div>
-              {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
-              {#if compact}
-                <button class="text" onclick={() => { current += active.kind === 'record' ? 1 : -1; zoom = false; }}>
-                  {active.kind === 'record' ? t('See stamps') : t('See both notes')}
-                </button>
-              {/if}
-              {#if viewProfile && impression.key.startsWith('member:')}
-                <button class="text" onclick={() => viewProfile?.(encounter.profile)}>{t('View profile')}</button>
-              {/if}
-            {/if}
-          </div>
-        </div>
+      {:else if !phone}
+        {@render stampDetails()}
       {/if}
     {/if}
   </div>
+  {#if showingDetails}
+    <div class="stamp-overlay" lang={settings.language}>
+      <button class="scrim" tabindex="-1" aria-label={t('Close')} onclick={dismissDetails}></button>
+      <div class="stamp-sheet" role="dialog" aria-modal="true"
+        aria-label={impression?.name ?? (registerEntry?.hidden ? t('Secret stamp') : tr(achievement!.title))}>
+        <button class="icon dismiss" bind:this={detailClose} aria-label={t('Close')} onclick={dismissDetails}><X size={20}/></button>
+        {@render stampDetails()}
+      </div>
+    </div>
+  {/if}
   {/if}
 </Modal>
+
+{#snippet stampDetails()}
+  {#if achievement}
+    <div class="detail" aria-live="polite">
+      {#if registerEntry?.hidden}
+        <span class="mystery" aria-hidden="true">✦</span>
+      {:else}
+        <button class="enlarged" aria-label={phone && zoom ? t('Close enlarged stamp') : t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}><AchievementSeal stamp={achievement}/></button>
+      {/if}
+      <div class="copy">
+        <strong>{registerEntry?.hidden ? t('Secret stamp') : tr(achievement.title)}</strong>
+        {#if privateBook && (!registerEntry || registerEntry.earnedAt !== undefined)}
+          <button class="replay" title={t('Replay stamp')} aria-label={t('Replay stamp')} disabled={!!strike}
+            onclick={() => achievement && showAward(achievement.key)}><RotateCcw size={14}/></button>
+        {/if}
+        {#if registerEntry}
+          <div class="date">
+            {#if registerEntry.hidden}{t('Hint')}
+            {:else if registerEntry.earnedAt === undefined}{t('How to earn')}
+            {:else if registerEntry.earnedAt === null}{t('Stamp earned')} · {t('Original date unavailable')}
+            {:else}{t('Stamp earned')} <time datetime={new Date(registerEntry.earnedAt * 1000).toISOString()}>{day(registerEntry.earnedAt)}</time>
+            {/if}
+          </div>
+        {/if}
+        <p>{registerEntry?.hidden ? t('Look above the village observatory after nightfall.') : tr(achievement.story)}</p>
+        {#if currentSeries && compact}
+          <button class="text" onclick={() => goTo(current + (active.kind === 'register' ? 1 : -1))}>{active.kind === 'register' ? t('See stamps') : t('See register')}</button>
+        {/if}
+      </div>
+    </div>
+  {:else if impression}
+    <div class="detail" aria-live="polite">
+      <button class="enlarged" aria-label={phone && zoom ? t('Close enlarged stamp') : t('Enlarge stamp')} aria-pressed={zoom} onclick={() => zoom = !zoom}>
+        <PersonalSeal name={impression.name} design={impression.design} proof={phone && zoom}/>
+      </button>
+      <div class="copy">
+        <strong>{impression.name}{region(impression, regions) ? ' · ' + region(impression, regions) : ''}</strong>
+        {#if encounter}
+          <div class="date">{pressed ? t('Stamp received') : t('Swapped')} · {dates.format(encounter.time).toLocaleUpperCase(settings.language)}</div>
+          {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
+          {#if compact}
+            <button class="text" onclick={() => goTo(current + (active.kind === 'record' ? 1 : -1))}>
+              {active.kind === 'record' ? t('See stamps') : t('See both notes')}
+            </button>
+          {/if}
+          {#if viewProfile && impression.key.startsWith('member:')}
+            <button class="text" onclick={() => viewProfile?.(encounter.profile)}>{t('View profile')}</button>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  {/if}
+{/snippet}
 
 <style>
   .reader { width:min(710px, 100vw - 38px); padding:18px 22px; overflow-y:auto; overscroll-behavior:contain; }
@@ -783,4 +819,29 @@
   :global(.phone) .book.compact { max-width:390px; }
   :global(.phone) .paper { min-height:488px; }
   :global(.phone) .reader nav { gap:0; }
+
+  .stamp-overlay { position:absolute; inset:0; z-index:5; display:grid; grid-template-rows:minmax(0,1fr); place-items:end center; }
+  .scrim { position:absolute; inset:0; background:#08070680; width:100%; height:100%; }
+  .stamp-sheet {
+    position:relative; width:min(100%,460px); max-height:calc(100% - 12px); overflow-y:auto; overscroll-behavior:contain;
+    background:var(--panel); border:1px solid var(--stroke); border-bottom:0; border-radius:24px 24px 0 0;
+    padding:24px 22px calc(22px + var(--safe-bottom, env(safe-area-inset-bottom))); box-shadow:0 -8px 44px #0003;
+  }
+  .stamp-sheet button { min-width:44px; min-height:44px; }
+  .stamp-sheet .dismiss { position:absolute; top:8px; right:8px; background:var(--selected); border-radius:50%; }
+  .stamp-sheet .detail { padding:0; border:0; flex-direction:column; gap:14px; text-align:center; }
+  .stamp-sheet .enlarged { width:min(44vw,22dvh,180px); padding:8px; border-radius:12px; }
+  .stamp-sheet .enlarged[aria-pressed=true] { width:min(100%,54dvh,300px); cursor:zoom-out; }
+  .stamp-sheet .copy { width:100%; }
+  .stamp-sheet .copy strong { font:normal 24px/1.2 Georgia,serif; letter-spacing:-.4px; }
+  .stamp-sheet .date { margin-top:6px; line-height:1.5; color:var(--accent); }
+  .stamp-sheet .copy p { margin:10px auto 0; max-width:35ch; text-wrap:pretty; }
+  .stamp-sheet .copy p:not(.hand) { font-size:15px; }
+  .stamp-sheet .text { border:1px solid var(--stroke); border-radius:10px; padding:8px 16px; margin:16px 4px 0; font-size:14px; height:auto; max-width:100%; }
+  @media (prefers-reduced-motion:no-preference) {
+    .stamp-sheet { animation:reveal .2s cubic-bezier(.2,.8,.2,1) both; }
+    .scrim { animation:dim .18s ease-out both; }
+  }
+  @keyframes reveal { from { opacity:0; transform:translateY(24px); } }
+  @keyframes dim { from { opacity:0; } }
 </style>

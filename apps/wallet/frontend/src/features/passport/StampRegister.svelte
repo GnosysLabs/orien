@@ -5,8 +5,9 @@
   const { t, tr, settings } = display();
 
   const dates = $derived(dateFormatter(settings.language));
-  let { entries, count, selected, choose }: {
-    entries: RegisterEntry[]; count: number; selected: number; choose(index: number): void;
+  let { entries, count, selected, choose, phone = false }: {
+    phone?: boolean;
+    entries: RegisterEntry[]; count: number; selected: number; choose(index: number, button: HTMLButtonElement): void;
   } = $props();
 </script>
 
@@ -15,8 +16,8 @@
     <strong>{count} / {entries.length}</strong>
   </div>
   {#each entries as entry}
-    <button style:--ink={entry.ink} aria-pressed={selected === entry.index}
-      onclick={() => choose(entry.index)}>
+    <button style:--ink={entry.ink} aria-pressed={selected === entry.index} aria-haspopup={phone ? 'dialog' : undefined}
+      onclick={event => choose(entry.index, event.currentTarget)}>
       <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" aria-hidden="true">
         <circle cx="11" cy="11" r="9" stroke-width="1.35"/>
         {#if entry.earnedAt !== undefined}

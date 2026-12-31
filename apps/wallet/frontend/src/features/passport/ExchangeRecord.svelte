@@ -6,7 +6,7 @@
 
   const { t, settings } = display();
   const regions = $derived(regionNames(settings.language));
-  let { encounter, date }: { encounter: Encounter; date: string } = $props();
+  let { encounter, date, inspect }: { encounter: Encounter; date: string; inspect?(button: HTMLButtonElement): void } = $props();
 </script>
 
 <div class="record">
@@ -14,7 +14,13 @@
   {#each [encounter.theirs, encounter.mine] as impression, i}
     <div class="entry">
       <div class="author">
-        <div class="stamp"><PersonalSeal name={impression.name} design={impression.design}/></div>
+        {#if !i && inspect}
+          <button class="stamp" aria-label={impression.name} aria-haspopup="dialog" onclick={event => inspect?.(event.currentTarget)}>
+            <PersonalSeal name={impression.name} design={impression.design}/>
+          </button>
+        {:else}
+          <div class="stamp"><PersonalSeal name={impression.name} design={impression.design}/></div>
+        {/if}
         <div class="label">
           <span>{i ? t('Sent by') : t('Received from')}</span>
           <strong>{impression.name}</strong>
@@ -38,6 +44,7 @@
   .entry + .entry { border-top:1px dashed #58748399; }
   .author { display:flex; gap:4cqw; align-items:center; }
   .stamp { width:27%; flex:none; transform:rotate(-9deg); mix-blend-mode:multiply; }
+  button.stamp { background:none; padding:0; min-width:44px; min-height:44px; }
   .entry:last-child .stamp { transform:rotate(7deg); }
   .label { display:grid; gap:.5cqw; overflow-wrap:anywhere; }
   .label strong { font:normal 6.3cqw/1.1 Georgia,serif; }

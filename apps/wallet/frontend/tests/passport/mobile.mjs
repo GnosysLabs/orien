@@ -80,6 +80,25 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.locator('.register').waitFor();
     await inspect();
     await snap('register');
+    const sheet = page.locator('.stamp-sheet');
+    const entry = page.locator('.register button').nth(1);
+    assert.equal(await page.locator('.reader .detail, .stamp-sheet').count(), 0);
+    await entry.tap();
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('strong').innerText(), 'The Reply');
+    assert.match(await sheet.innerText(), /How to earn/i);
+    await inspect();
+    await snap('stamp-details');
+    await click('Enlarge stamp');
+    await click('Close enlarged stamp');
+    if (android) await page.evaluate(() => window.deviceBack());
+    else await sheet.locator('.dismiss').tap();
+    await sheet.waitFor({state:'detached'});
+    assert.ok(await entry.evaluate(el => el === document.activeElement));
+    await entry.tap();
+    await page.locator('.stamp-overlay .scrim').tap({position:{x:80,y:24}});
+    await sheet.waitFor({state:'detached'});
+    await page.locator('.register').waitFor();
     // Exercise the actual animation as well as the reduced-motion path. A
     // register and its illustrated page used to differ by over 100px.
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -115,6 +134,13 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await click('Previous page');
     await inspect();
+    await page.locator('.reader .seal').first().tap();
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('strong').innerText(), 'Linked wallet');
+    await inspect();
+    await snap('earned-details');
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({state:'detached'});
     await click('My stamp');
     await page.locator('.studio').waitFor();
     await snap('studio');

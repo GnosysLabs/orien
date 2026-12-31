@@ -53,7 +53,7 @@
     <StampAlerts {viewer} {client} paused={!!book}/>
   {/if}
   {#if book}
-    <Passport {viewer} {client} name={name()} {...book} viewProfile={member => { book = undefined; viewProfile(member); }} close={() => book = undefined}/>
+    <Passport phone {viewer} {client} name={name()} {...book} viewProfile={member => { book = undefined; viewProfile(member); }} close={() => book = undefined}/>
   {/if}
 </div>
 
