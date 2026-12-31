@@ -1527,6 +1527,12 @@ impl Community {
         let mut told = self.owners_told.lock().unwrap();
         let late = told.as_ref() != Some(&now_owners);
         let last = last.unwrap_or(mined.since);
+        if late || mined.upto > last {
+            let sparks = crate::passport::life::first_rewards(&mined, &owners);
+            if let Err(error) = app.store().record_sparks(sparks) {
+                eprintln!("passport: could not record mining stamps: {error:#}");
+            }
+        }
         let said = if late || mined.upto > last { happenings_from(&mined, &owners, if late { mined.since } else { last } + 1) } else { Vec::new() };
         let store = app.store();
         if let Err(error) = store.tell(&mined, &said) {
@@ -1655,6 +1661,9 @@ pub fn watch(app: Arc<App>) {
     std::thread::spawn(move || {
         let mut swept: Option<Instant> = None;
         loop {
+            if let Err(error) = app.store().settle_life(now(), app.orientube_library()) {
+                eprintln!("passport: could not settle stamps: {error:#}");
+            }
             app.community().refresh(&app);
             if swept.is_none_or(|at| at.elapsed() >= Duration::from_secs(3600)) {
                 sweep_pictures(&app);
