@@ -433,6 +433,7 @@ impl Store {
         store.create_recap_table()?;
         store.create_passport_life()?;
         store.create_passport_orienverse()?;
+        store.create_passport_makers()?;
         store.allow_direct_conversations()?;
         store.release_pending_rays()?;
         // Names are unique whatever their case.

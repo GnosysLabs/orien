@@ -1028,6 +1028,7 @@ impl Store {
         // The member qualified for the goal even if invites used the week's entire Rays cap.
         if kind == Kind::CrewGoal {
             self.record_crew_stamp(account, at)?;
+            self.record_passport_goal(account, week, crew, about)?;
         }
         let had: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
         let amount = amount.min(WEEKLY_CAP - had);

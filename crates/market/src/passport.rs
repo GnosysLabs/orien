@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 pub(crate) mod life;
 mod orienverse;
+mod makers;
 
 const DAY: u64 = 86400;
 const WEEK: u64 = 7 * DAY;
@@ -155,7 +156,8 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
+        Ok(json!({"viewer":me,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
+            "makers":self.maker_stamps(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
     // Check before screening and again under the writer lock afterwards.
@@ -266,7 +268,9 @@ fn private(value: Value) -> Answer {
 
 async fn read(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let me = app.signed_in(&headers)?;
-    private(app.reading()?.passport(me, now())?)
+    let at = now();
+    app.passport_visit(me, at)?;
+    private(app.reading()?.passport(me, at)?)
 }
 
 async fn incoming(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
