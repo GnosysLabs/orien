@@ -574,9 +574,7 @@
           <button class="text" onclick={() => goTo(indexPage)}>{t('Index')}</button>
         {/if}
       </div>
-      {#if active.kind === 'member'}
-        <button class="action" onclick={() => turn(1)}>{t('Achievements')} · {earned.length} <ChevronRight size={16}/></button>
-      {:else if active.kind === 'index' && !compact && !phone}
+      {#if active.kind === 'index' && !compact && !phone}
         <div class="detail summary">
           <Cover small name={owner} color={binding.color} open={() => goTo(0)}/>
           {#if person && registers.every(series => series.loaded)}
