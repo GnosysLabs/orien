@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Achievement } from './achievements.ts';
-  import LifeSeal from './LifeSeal.svelte';
+  import IllustratedSeal from './IllustratedSeal.svelte';
 
   let { stamp }: { stamp: Achievement } = $props();
   const id = $props.id();
@@ -19,7 +19,7 @@
 {/snippet}
 
 {#if 'shape' in stamp}
-  <LifeSeal {stamp}/>
+  <IllustratedSeal {stamp}/>
 {:else}
 <svg aria-hidden="true" viewBox="-72 -72 144 144" color={stamp.ink} stroke="currentColor" fill="none"
   stroke-width="1" font-family="ui-monospace,monospace" font-weight="bold" text-anchor="middle">

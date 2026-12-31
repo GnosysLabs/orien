@@ -11,7 +11,7 @@
   import Seal from './Seal.svelte';
   import AchievementSeal from './AchievementSeal.svelte';
   import { pages } from './samples.ts';
-  import { achievements, catalogue, lifeOnOrien } from './achievements.ts';
+  import { achievements, collections } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import type { CommunityClient, Person } from '../../services/community.ts';
@@ -26,9 +26,9 @@
   let failed = $state(false);
   const person = $derived(member ?? loaded);
   const earned = $derived(person ? achievements(person) : []);
-  let preview = $state<'original' | 'life'>();
-  const stamps = $derived(preview === 'life' ? lifeOnOrien : preview === 'original' ? catalogue : earned);
-  const pageTitle = $derived(preview === 'life' ? 'Life on Orien' : preview === 'original' ? 'Stamp collection' : 'Achievements');
+  let preview = $state.raw<typeof collections[number]>();
+  const stamps = $derived(preview?.stamps ?? earned);
+  const pageTitle = $derived(preview?.title ?? 'Achievements');
   let selected = $state(0);
   const achievement = $derived(stamps[selected]);
   let examples = $state(false);
@@ -54,7 +54,7 @@
     chosen = japan;
   }
   function showCollection(value: string) {
-    preview = value === 'life' || value === 'original' ? value : undefined;
+    preview = collections.find(collection => collection.id === value);
     examples = value === 'sample';
     received = offer = zoom = pressed = cover = false;
     selected = 0;
@@ -136,11 +136,12 @@
         <div class="sub">{preview ? 'Art preview · All 9 designs' : samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
       </div>
       {#if !cover && !offer}
-        <select class="catalogue" aria-label="Stamp collection" value={preview ?? (samples ? 'sample' : 'profile')}
+        <select class="catalogue" aria-label="Stamp collection" value={preview?.id ?? (samples ? 'sample' : 'profile')}
           onchange={event => showCollection(event.currentTarget.value)}>
           {#if hasProfile}<option value="profile">Profile stamps</option>{/if}
-          <option value="original">First 9 stamps</option>
-          <option value="life">Life on Orien</option>
+          {#each collections as collection}
+            <option value={collection.id}>{collection.title}</option>
+          {/each}
           <option value="sample">Sample pages</option>
         </select>
       {/if}
@@ -160,7 +161,7 @@
       </div>
     {:else}
       <div class="book" role="group" aria-label="Passport pages" class:compact ontouchstart={e => touch = e.touches[0]} ontouchend={swipe}>
-        {#key (preview ?? (samples ? 'sample' : 'profile')) + start}
+        {#key (preview?.id ?? (samples ? 'sample' : 'profile')) + start}
           <div class="spread" class:reverse>
             {#each visible as page, k}
               <section class="paper" aria-label={page.title}>

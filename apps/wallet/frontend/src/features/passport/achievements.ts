@@ -45,8 +45,30 @@ const life = [
     title: 'Take One', story: 'Publish an OrienTube video that stays ready and visible to members for 24 hours.' },
 ] as const;
 
-export type LifeStamp = typeof life[number];
-export type Achievement = typeof designs[number] | LifeStamp;
+const orienverse = [
+  { key: 'local', label: 'LOCAL', caption: '7 DAYS', ink: '#86511b', shape: 'scalloped',
+    title: 'Local', story: 'Feed the same Orien on 7 different days. They don’t have to be consecutive.' },
+  { key: 'regular', label: 'REGULAR', caption: '30 DAYS', ink: '#9e3a57', shape: 'scalloped',
+    title: 'Regular', story: 'Feed the same Orien on 30 different days. A missed day won’t reset your progress.' },
+  { key: 'legend', label: 'LEGEND', caption: '100 DAYS', ink: '#423583', shape: 'scalloped',
+    title: 'Legend', story: 'Reach 100 days of feeding one Orien. Each Orien’s days count separately.' },
+  { key: 'family', label: 'FAMILY TREE', caption: 'NESTING', ink: '#396130', shape: 'oval',
+    title: 'Family Tree', story: 'Hatch an egg from nesting. The stamp marks the day the new Orien arrives.' },
+  { key: 'builder', label: 'VILLAGE', caption: 'BUILDER', ink: '#146060', shape: 'round',
+    title: 'Village Builder', story: 'Contribute to three different types of village project. Helping with the same type in another district counts only once.' },
+  { key: 'split', label: 'THE SPLIT', caption: 'CH. I', ink: '#ab3923', shape: 'hexagon',
+    title: 'The Split', story: 'Calm The Split in Back Through the Checkpoints, chapter 1, stage 10.' },
+  { key: 'rewind', label: 'THE REWIND', caption: 'CHAPTER II', ink: '#633a78', shape: 'round',
+    title: 'The Rewind', story: 'Calm The Rewind in Back Through the Checkpoints, chapter 2, stage 10.' },
+  { key: 'checkpoint', label: 'FIRST', caption: 'CHECKPOINT', ink: '#244779', shape: 'arch',
+    title: 'The First Checkpoint', story: 'Finish Back Through the Checkpoints by calming The First Checkpoint in chapter 3, stage 10.' },
+  { key: 'carnival', label: 'BIG TOP', caption: 'ARENA', ink: '#94293c', shape: 'ticket',
+    title: 'Under the Big Top', story: 'Finish a Carnival Arena season with at least 10 ranked battles. Wins and losses count, defences don’t.' },
+] as const;
+
+export type OrienverseStamp = typeof orienverse[number];
+export type IllustratedStamp = typeof life[number] | OrienverseStamp;
+export type Achievement = typeof designs[number] | IllustratedStamp;
 
 function arrange(stamps: readonly Achievement[]) {
   const columns = stamps.length <= 4 ? 2 : 3;
@@ -62,8 +84,11 @@ function arrange(stamps: readonly Achievement[]) {
   });
 }
 
-export const catalogue = arrange(designs);
-export const lifeOnOrien = arrange(life);
+export const collections = [
+  { id: 'original', title: 'First 9 stamps', stamps: arrange(designs) },
+  { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
+  { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
+] as const;
 
 export function achievements(person: Person) {
   const ids = new Set(person.badges);
