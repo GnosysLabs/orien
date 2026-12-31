@@ -2545,6 +2545,40 @@ impl Book {
     }
 }
 
+/// Seen live: a seller with 131.507933248 ORN sold 131.5079. The ORN could
+/// never be locked, and the buyer's SOL was held for four hours.
+#[tokio::test]
+async fn a_sale_the_seller_cant_pay_the_fee_of_holds_none_of_the_buyers_sol() {
+    let book = book_with_window(4 * 3600).await;
+    let seller = orien_crypto::Hash32([0xcdu8; 32]);
+    let holds = |orn: u64| *book.payments.spendable.lock().unwrap() = vec![(seller, orn)];
+    let untouched = || {
+        let orders = book.chain.orders.lock().unwrap();
+        orders[&book.order_pk].parts.is_empty() && orders[&book.order_pk].orn_left == 1000 * BOOK_ORN
+    };
+    holds(131_507_933_248);
+    let (status, said) = book.reserve(&book.maya, 0x33, 131_507_900_000).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(said.to_string().contains("The most it can list is 131.376556692 ORN"), "{said}");
+    assert!(untouched());
+    // One unit past what the fee leaves, and then exactly that.
+    let (status, _) = book.reserve(&book.maya, 0x33, 131_376_556_693).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(untouched());
+    let (status, said) = book.reserve(&book.maya, 0x33, 131_376_556_692).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+
+    // Its ORN locked, the wallet is asked about again, not remembered.
+    holds(0);
+    let (status, _) = book.reserve(&book.maya, 0x33, 50 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Nobody can say what it holds: as before, the sale goes on.
+    *book.payments.balances_unreadable.lock().unwrap() = true;
+    let (status, said) = book.reserve(&book.maya, 0x33, 50 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+}
+
 #[tokio::test]
 async fn a_filled_part_whose_secret_got_out_is_claimed_for_the_seller_and_never_released() {
     use orien_market::books::settle_once;
