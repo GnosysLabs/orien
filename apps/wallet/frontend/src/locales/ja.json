@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "ORN をロック中…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "ORN は売れるかキャンセルするまでロックされます。ウォレットは閉じてもかまいません。",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "ORN はすぐに戻ります。取引所に接続できない場合は 1 時間以内に戻ります。",
+  "You can sell up to {0} ORN. The rest covers fees.": "売れるのは {0} ORN までです。残りは手数料に使います。",
   "You can list up to {0} ORN. The rest covers fees.": "売りに出せるのは {0} ORN までです。残りは手数料に使います。",
   "Locking…": "ロック中…",
   "Open · ORN locked": "受付中 · ORN ロック済み",

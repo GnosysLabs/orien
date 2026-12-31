@@ -18,6 +18,7 @@
 
 use crate::approval;
 use crate::board;
+use crate::money;
 use crate::solswaps::{self, show_sol};
 use crate::swaps::{AppOrien, now, qr};
 use orien_crypto::Hash32;
@@ -685,6 +686,20 @@ pub fn fill_book_order(
             "Sell at least {} SOL worth, and leave at least that much of the order (or sell all of it).",
             show_sol(MIN_PART)
         ));
+    }
+    // The ORN and the fee of locking them, before the buyer's SOL is held:
+    // a lock that can't be paid for keeps it held for hours for nothing.
+    // No answer: the Market checks the same.
+    if let Some(free) = orien.client.account(&orien.me(), 0).spendable {
+        let most = money::most(&orien.fees, free);
+        if orn > most {
+            // The same words as wallet 2.0's and the Market's.
+            let free = money::show(free);
+            return Err(match most {
+                0 => format!("This wallet has {free} ORN free, too little for a sell order and the network's fees."),
+                most => format!("This wallet has {free} ORN free. The most it can list is {} ORN: the rest covers the network's fees.", money::show(most.into())),
+            });
+        }
     }
     let next_seq = orien.next_seq().map_err(|e| e.to_string())?;
     let until = orien.epoch().map_err(|e| e.to_string())? + ORN_EPOCHS;

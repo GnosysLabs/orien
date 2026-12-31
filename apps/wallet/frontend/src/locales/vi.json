@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "Đang khóa ORN của bạn…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "ORN của bạn được khóa cho đến khi bán được hoặc bạn hủy. Bạn có thể đóng ví.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "ORN của bạn sẽ quay lại ngay, hoặc trong vòng một giờ nếu không kết nối được Sàn giao dịch.",
+  "You can sell up to {0} ORN. The rest covers fees.": "Bạn có thể bán tối đa {0} ORN. Phần còn lại để trả phí.",
   "You can list up to {0} ORN. The rest covers fees.": "Bạn có thể đăng bán tối đa {0} ORN. Phần còn lại để trả phí.",
   "Locking…": "Đang khóa…",
   "Open · ORN locked": "Đang mở · ORN đã khóa",

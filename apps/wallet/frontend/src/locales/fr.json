@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "Verrouillage de vos ORN…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "Vos ORN sont verrouillés jusqu’à leur vente ou votre annulation. Vous pouvez fermer le portefeuille.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "Vos ORN reviennent dans un instant, ou dans l’heure si l’Échange est injoignable.",
+  "You can sell up to {0} ORN. The rest covers fees.": "Vous pouvez vendre jusqu’à {0} ORN. Le reste couvre les frais.",
   "You can list up to {0} ORN. The rest covers fees.": "Vous pouvez mettre en vente jusqu’à {0} ORN. Le reste couvre les frais.",
   "Locking…": "Verrouillage…",
   "Open · ORN locked": "Ouvert · ORN verrouillés",

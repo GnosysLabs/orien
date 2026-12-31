@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "正在鎖定你的 ORN…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "你的 ORN 會鎖定，直到賣出或你取消。你可以關閉錢包。",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "你的 ORN 很快就會返還；如果無法連線到交易所，會在一小時內返還。",
+  "You can sell up to {0} ORN. The rest covers fees.": "最多可賣出 {0} ORN，其餘用來支付手續費。",
   "You can list up to {0} ORN. The rest covers fees.": "最多可掛賣 {0} ORN，其餘用來支付手續費。",
   "Locking…": "鎖定中…",
   "Open · ORN locked": "出售中 · ORN 已鎖定",

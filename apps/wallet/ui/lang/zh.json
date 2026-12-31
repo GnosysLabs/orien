@@ -2495,6 +2495,14 @@
       "此订单只能一次性全部卖出 {0} ORN{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "此钱包可用的有 {0} ORN，不够支付卖单和网络手续费。"
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "此钱包可用的有 {0} ORN，最多可挂卖 {1} ORN：其余用来支付网络手续费。"
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "向此订单至少卖出 {0} ORN{1}"
     ],
