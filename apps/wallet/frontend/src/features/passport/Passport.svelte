@@ -16,9 +16,7 @@
   import Mark from '../../components/Mark.svelte';
   import IdentityPage from './IdentityPage.svelte';
   import { setupRobots } from '../../services/robots.ts';
-  import Seal from './Seal.svelte';
   import AchievementSeal from './AchievementSeal.svelte';
-  import { pages } from './samples.ts';
   import StampRegister from './StampRegister.svelte';
   import { achievements, arrange, collections, lifeRegister, orienverseRegister, stampDay } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
@@ -133,7 +131,7 @@
     }).flat();
   });
   const indexPage = $derived(firstEncounter + sheets.length);
-  const firstSample = $derived(indexPage + 1 + catalogue.length);
+  const partnerPage = $derived(indexPage + 1 + catalogue.length);
   const book = $derived([
     ...(hasProfile ? [
       { kind: 'member' as const, title: 'Membership' },
@@ -147,7 +145,6 @@
     { kind: 'index' as const, title: 'Stamp index' },
     ...catalogue.map(collection => ({ ...collection, kind: 'design' as const })),
     ...(privateBook ? [] : [{ kind: 'partners' as const, title: 'Sample partners', stamps: arrange(partners.slice(0,9)) }]),
-    ...pages.map(page => ({ ...page, kind: 'sample' as const })),
   ]);
   let current = $state(0);
   let selected = $state(0);
@@ -169,7 +166,6 @@
   const currentSeries = $derived('series' in active ? active.series : undefined);
   const registerEntry = $derived(currentSeries?.loaded ? currentSeries.entries[selected] : undefined);
   const achievement = $derived(registerEntry ?? (active.kind === 'design' || active.kind === 'earned' ? active.stamps[selected] : undefined));
-  const chosen = $derived(active.kind === 'sample' ? active.stamps[selected] : undefined);
   const sampleDate = $derived(active.kind === 'design' && achievement && 'sampleDate' in achievement ? achievement.sampleDate : undefined);
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
@@ -269,7 +265,7 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : start >= firstSample ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
+        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : active.kind === 'partners' ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
       </div>
       {#if !visitor}
         <div class="actions">
@@ -316,12 +312,12 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'sample' || page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
               {:else if page.kind === 'index'}
-                <nav aria-label="Stamp index" class:withHistory={sheets.length > 0}>
+                <nav aria-label="Stamp index">
                   {#if privateBook}
                     <button class="journal" onclick={() => goTo(1)}>Milestones<span></span>02</button>
                     {#each registers as series, i}
@@ -337,14 +333,10 @@
                     {@const pageNumber = indexPage + 1 + i}
                     <button onclick={() => goTo(pageNumber)}>{section.title}<span></span>{number(pageNumber)}</button>
                   {/each}
-                  <h3>Sample pages</h3>
                   {#if !privateBook}
-                    <button onclick={() => goTo(firstSample)}>Sample partners<span></span>{number(firstSample)}</button>
+                    <h3>Personal stamps</h3>
+                    <button onclick={() => goTo(partnerPage)}>Sample partners<span></span>{number(partnerPage)}</button>
                   {/if}
-                  {#each pages as section, i}
-                    {@const samplePage = firstSample + (privateBook ? 0 : 1) + i}
-                    <button onclick={() => goTo(samplePage)}>{section.title}<span></span>{number(samplePage)}</button>
-                  {/each}
                 </nav>
               {:else if 'series' in page}
                 {#if !page.series.loaded}
@@ -380,7 +372,7 @@
                     <PersonalSeal name={stamp.name} design={stamp.design}/>
                   </button>
                 {/each}
-              {:else if page.kind !== 'sample'}
+              {:else}
                 {#each page.stamps as stamp, i}
                   <button class="seal" aria-label={stamp.title} aria-pressed={stamp === achievement}
                     style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
@@ -391,22 +383,16 @@
                     {#if failed}<button class="text" onclick={loadProfile}>Try again</button>{/if}
                   </div>
                 {/each}
-              {:else}
-                {#each page.stamps as stamp, i}
-                  <button class="seal" aria-label={stamp.title}
-                    aria-pressed={chosen === stamp} style:left="{stamp.x}%" style:top="{stamp.y}%"
-                    style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                    onclick={() => { current = leaf; selected = i; zoom = false; }}>
-                    <Seal {stamp}/>
-                  </button>
-                {/each}
               {/if}
             </section>
           {/each}
+          {#if !compact && visible.length === 1}
+            <div class="inside-cover" aria-hidden="true"><div class="watermark"></div></div>
+          {/if}
         </div>
         {#if zoom}
           <button class="inspect" aria-label="Close enlarged stamp" onclick={() => zoom = false}>
-            <span>{#if impression}<PersonalSeal name={impression.name} design={impression.design} proof/>{:else if chosen}<Seal stamp={chosen}/>{:else if achievement}<AchievementSeal stamp={achievement}/>{/if}</span>
+            <span>{#if impression}<PersonalSeal name={impression.name} design={impression.design} proof/>{:else if achievement}<AchievementSeal stamp={achievement}/>{/if}</span>
           </button>
         {/if}
       </div>
@@ -414,7 +400,7 @@
         <button class="text" onclick={() => { zoom = false; cover = true; }}>Cover</button>
         <div class="turns">
           <button class="icon" disabled={start === 0} aria-label="Previous page" onclick={() => turn(-1)}><ChevronLeft size={18}/></button>
-          <span aria-live="polite">{number(start)}{compact ? '' : '–' + number(start + 1)} / {number(book.length - 1)}</span>
+          <span aria-live="polite">{number(start)}{visible.length === 2 ? '–' + number(start + 1) : ''} / {number(book.length - 1)}</span>
           <button class="icon" disabled={start + count >= book.length} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>
         </div>
         {#if start === indexPage && hasProfile}
@@ -470,15 +456,6 @@
             {/if}
           </div>
         </div>
-      {:else if chosen}
-        <div class="detail" aria-live="polite">
-          <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => zoom = !zoom}><Seal stamp={chosen}/></button>
-          <div class="copy">
-            <strong>{chosen.title}</strong>
-            <div class="date">{chosen.date}</div>
-            <p>{chosen.story}</p>
-          </div>
-        </div>
       {/if}
     {/if}
   </div>
@@ -504,6 +481,9 @@
   .spread { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-radius:9px; box-shadow:0 1px #a29b8a,0 2px #e2d9bf,0 3px #a49c86,0 4px #ebe6d8,0 5px 5px #0005; }
   .paper { grid-area:1 / 1; width:100%; aspect-ratio:.865; position:relative; isolation:isolate; overflow:hidden; border-radius:9px 2px 2px 9px; background:#fcf5df; color:#334e59; }
   .paper.right { grid-column:2; border-radius:2px 9px 9px 2px; }
+  .inside-cover { grid-area:1 / 2; position:relative; border-radius:2px 9px 9px 2px;
+    background:linear-gradient(90deg,#0006,transparent 11%),var(--leather); box-shadow:inset 0 0 0 1px #c7a97570; }
+  .inside-cover .watermark { inset:24%; z-index:0; background:#c7a97555; }
   .compact .spread { grid-template-columns:minmax(0,1fr); }
   .compact .paper { grid-column:1; border-radius:9px; }
   .identity { position:absolute; inset:13% 8%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
@@ -522,7 +502,7 @@
   .heading :global(span) { order:2; }
   .heading::after { content:''; order:1; height:3px; border-block:1px solid #697c8066; flex:1; }
   .folio { justify-content:space-between; bottom:2.7%; font-size:10px; color:#526c71; }
-  nav { position:absolute; inset:10% 7% 8%; display:grid; grid-template-rows:repeat(11,1fr); align-items:stretch; container-type:inline-size; }
+  nav { position:absolute; inset:10% 7% 8%; display:grid; grid-auto-rows:1fr; align-items:stretch; container-type:inline-size; }
   nav h3 { margin:0; display:flex; align-items:center; font:normal 6.2cqw Georgia,serif; color:#76432b; }
   nav button { display:flex; align-items:center; gap:8px; padding:0; background:none; color:#1d3848; font:500 4.6cqw system-ui; }
   nav button span { flex:1; border-bottom:1px dotted #38556399; margin-top:.6em; }
@@ -546,7 +526,6 @@
   .copy strong { font-size:16px; font-weight:600; }
   .copy p { margin:5px 0 0; font-size:13px; color:var(--dim); line-height:1.45; }
   .copy p.hand { font:500 21px/1.1 'Orien Caveat',cursive; color:var(--ink); }
-  nav.withHistory { grid-template-rows:repeat(12,1fr); }
   nav .journal { font-weight:650; }
   .bindings { display:grid; justify-items:center; gap:14px; padding:6px 0 10px; }
   .swatches { gap:10px; }
