@@ -42,6 +42,7 @@ enum Change {
     Cancel { id: i64 },
     Preference { enabled: bool },
     SavedSeal { existing: bool },
+    Viewed { stamp: String },
     SaveDesign { design: Design, revision: u64, existing: bool },
     Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
@@ -148,6 +149,46 @@ impl Store {
         Ok(json!({"cover":cover,"design":design,"revision":revision}))
     }
 
+    // Each design has a distinct key across all five collections. Undated
+    // historical grants and retired designs never raise a notification.
+    pub(crate) fn create_passport_seen(&self) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        let first: bool = tx.query_row(
+            "SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='passport_seen')",
+            [], |r| r.get(0),
+        )?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS passport_seen (
+                account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                stamp TEXT NOT NULL,
+                PRIMARY KEY(account,stamp)
+             ) WITHOUT ROWID;
+             CREATE VIEW IF NOT EXISTS passport_awards AS
+              SELECT account,stamp,earned FROM passport_life WHERE stamp<>'arcade' AND earned IS NOT NULL
+              UNION ALL SELECT account,stamp,earned FROM passport_orienverse WHERE earned IS NOT NULL
+              UNION ALL SELECT account,stamp,earned FROM passport_makers WHERE stamp<>'premiere' AND earned IS NOT NULL
+              UNION ALL SELECT account,stamp,earned FROM passport_discoveries WHERE earned IS NOT NULL
+              UNION ALL SELECT account,kind,since FROM account_badges
+              UNION ALL SELECT account,'verified',proven FROM verified_wallets WHERE proven IS NOT NULL;",
+        )?;
+        // Seed exactly once, after the existing awards have been backfilled.
+        // Subsequent restarts must preserve any unread stamps.
+        if first {
+            tx.execute("INSERT OR IGNORE INTO passport_seen SELECT account,stamp FROM passport_awards", [])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn unread_stamps(&self, me: i64) -> Result<Vec<String>> {
+        let mut q = self.db.prepare_cached(
+            "SELECT stamp FROM passport_awards a WHERE account=?1
+             AND NOT EXISTS (SELECT 1 FROM passport_seen s WHERE s.account=?1 AND s.stamp=a.stamp)
+             GROUP BY stamp ORDER BY min(earned) DESC,stamp",
+        )?;
+        Ok(q.query_map([me], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     fn passport_open(&self, account: i64) -> Result<bool> {
         Ok(self
             .db
@@ -185,7 +226,7 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
+        Ok(json!({"viewer":me,"unreadStamps":self.unread_stamps(me)?,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
             "makers":self.maker_stamps(me)?,"discoveries":self.discoveries(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
@@ -236,6 +277,9 @@ impl Store {
             Change::Cover { ref cover, .. } => {
                 ensure!(matches!(cover.as_str(), "Midnight" | "Bordeaux" | "Evergreen" | "Onyx"), "invalid cover");
             }
+            Change::Viewed { ref stamp } => {
+                ensure!(!stamp.is_empty() && stamp.len() <= 32 && stamp.bytes().all(|b| b.is_ascii_lowercase()), "invalid stamp");
+            }
             Change::SaveDesign { .. } | Change::SavedSeal { .. } | Change::Preference { .. } => {}
         }
         Ok(())
@@ -247,6 +291,14 @@ impl Store {
         let name = self.account(me)?.ok_or_else(|| anyhow::anyhow!("missing account"))?.name;
         let seal = |design: &Design, note: &str| json!({"design":design,"note":note.trim(),"name":name}).to_string();
         match change {
+            Change::Viewed { stamp } => {
+                // A client can only acknowledge an award it actually has.
+                self.db.execute(
+                    "INSERT OR IGNORE INTO passport_seen SELECT account,stamp FROM passport_awards
+                     WHERE account=?1 AND stamp=?2 LIMIT 1",
+                    params![me, stamp],
+                )?;
+            }
             Change::SaveDesign { revision, .. } | Change::Cover { revision, .. } => {
                 self.db.execute("INSERT OR IGNORE INTO passport_settings(account) VALUES(?1)", [me])?;
                 let changed = self.db.execute(
@@ -334,8 +386,8 @@ async fn read(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 
 async fn incoming(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let me = app.signed_in(&headers)?;
-    let count: i64 = app
-        .reading()?
+    let store = app.reading()?;
+    let count: i64 = store
         .db
         .query_row(
             "SELECT count(*) FROM passport_exchanges
@@ -345,7 +397,7 @@ async fn incoming(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
             |r| r.get(0),
         )
         .map_err(anyhow::Error::from)?;
-    private(json!({"viewer":me,"count":count}))
+    private(json!({"viewer":me,"count":count,"unreadStamps":store.unread_stamps(me)?}))
 }
 
 async fn change(State(app): State<Arc<App>>, headers: HeaderMap, Json(change): Json<Change>) -> Answer {
@@ -368,6 +420,30 @@ async fn change(State(app): State<Arc<App>>, headers: HeaderMap, Json(change): J
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn existing_stamps_are_quiet_and_only_receipts_for_earned_stamps_survive() -> Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Sam", "sam")?.id;
+        let t = now();
+        store.db.execute("DROP TABLE passport_seen", [])?;
+        store.give_badge(me, "team", true)?;
+        store.create_passport_seen()?;
+        store.discover(me, "signature", None)?;
+        assert!(store.unread_stamps(me)?.is_empty());
+        let read = Change::Viewed { stamp: "exchange".into() };
+        store.change_passport(me, &read, t)?;
+        store.discover(me, "exchange", Some(t))?;
+        store.give_badge(me, "collector", true)?;
+        store.create_passport_seen()?;
+        assert_eq!(store.unread_stamps(me)?.len(), 2);
+        store.give_badge(me, "collector", false)?;
+        assert_eq!(store.unread_stamps(me)?, ["exchange"]);
+        store.change_passport(me, &read, t)?;
+        store.change_passport(me, &read, t)?;
+        assert!(store.unread_stamps(me)?.is_empty());
+        Ok(())
+    }
 
     #[test]
     fn expired_and_cancelled_offers_cannot_be_replayed() {
