@@ -892,6 +892,14 @@ async fn passport_exchanges_are_private_mutual_and_bound_to_the_signed_in_member
     assert!(!post(&sam, json!({"action":"cover","revision":1,"cover":"invalid"})).await.0.is_success());
     assert_eq!(post(&sam, json!({"action":"cover","revision":1,"cover":"Onyx"})).await.0, StatusCode::OK);
     assert_eq!(read(&sam).await.1["settings"], json!({"revision":2,"cover":"Onyx","design":design}));
+    let alerts = |who| ask(&app, "GET", "/api/market/community/passport/incoming", Some(who), None);
+    assert_eq!(alerts(&sam).await.1["unreadStamps"], json!(["signature"]));
+    assert_eq!(alerts(&maya).await.1["unreadStamps"], json!([]));
+    let viewed = json!({"action":"viewed","stamp":"signature"});
+    post(&maya, viewed.clone()).await;
+    assert_eq!(read(&sam).await.1["unreadStamps"], json!(["signature"]));
+    assert_eq!(post(&sam, viewed).await.1["unreadStamps"], json!([]));
+    assert_eq!(alerts(&sam).await.1["unreadStamps"], json!([]));
     assert_eq!(read(&maya).await.1["settings"], json!({"revision":0,"cover":"Midnight","design":null}));
     let profile = ask(&app, "GET", "/api/market/users/sam", Some(&maya), None).await.1;
     assert_eq!(profile["account"]["passportCover"], "Onyx");
