@@ -31,6 +31,10 @@
   const pageTitle = $derived(preview?.title ?? 'Achievements');
   let selected = $state(0);
   const achievement = $derived(stamps[selected]);
+  const sampleDate = $derived(preview && achievement && 'sampleDate' in achievement ? achievement.sampleDate : undefined);
+  const dateFormat = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
   let examples = $state(false);
   const hasProfile = $derived(!!member || !!viewer);
   const samples = $derived(!preview && (examples || !hasProfile));
@@ -241,7 +245,13 @@
         {:else if achievement}
           <div class="detail" aria-live="polite">
             <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => { current = 1; zoom = !zoom; }}><AchievementSeal stamp={achievement}/></button>
-            <div class="copy"><strong>{achievement.title}</strong><p>{achievement.story}</p></div>
+            <div class="copy">
+              <strong>{achievement.title}</strong>
+              {#if sampleDate}
+                <div class="date">Earned <time datetime={sampleDate}>{dateFormat.format(new Date(sampleDate)).toUpperCase()}</time> · Sample</div>
+              {/if}
+              <p>{achievement.story}</p>
+            </div>
           </div>
         {/if}
       {:else}
@@ -280,6 +290,7 @@
   .title { font:24px/1.2 Georgia,serif; letter-spacing:-.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .sub,.date { color:var(--dim); font-size:12px; margin-top:3px; }
   .date,.turns { font:12px ui-monospace,monospace; letter-spacing:.06em; }
+  .date time { color:var(--ink); white-space:nowrap; }
   .book { background:repeating-linear-gradient(38deg,#ffffff06 0 1px,transparent 1px 3px),var(--leather);
     border-radius:16px; position:relative; box-shadow:0 7px 12px -7px #181c25aa,inset 0 1px 3px #ffffff4d; }
   .book { padding:11px 12px 15px; touch-action:pan-y; }
@@ -328,7 +339,7 @@
   .swatches button { width:32px; height:32px; background:var(--tone); border:1px solid #ffffff50; border-radius:50%; }
   .swatches button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
   @media (max-width:690px) {
-    .title { font-size:19px; white-space:normal; }
+    .title { font-size:19px; white-space:normal; overflow-wrap:anywhere; }
     .catalogue { font-size:12px; min-height:34px; }
     .reader { width:min(100vw - 36px,435px); padding:15px 12px 22px; }
     .turns { gap:0; font-size:11px; }

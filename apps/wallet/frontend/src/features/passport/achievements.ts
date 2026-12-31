@@ -45,7 +45,7 @@ const life = [
     title: 'Take One', story: 'Publish an OrienTube video that stays ready and visible to members for 24 hours.' },
 ] as const;
 
-const orienverse = [
+const orienverse = ([
   { key: 'local', label: 'LOCAL', caption: '7 DAYS', ink: '#86511b', shape: 'scalloped',
     title: 'Local', story: 'Feed the same Orien on 7 different days. They don’t have to be consecutive.' },
   { key: 'regular', label: 'REGULAR', caption: '30 DAYS', ink: '#9e3a57', shape: 'scalloped',
@@ -64,10 +64,33 @@ const orienverse = [
     title: 'The First Checkpoint', story: 'Finish Back Through the Checkpoints by calming The First Checkpoint in chapter 3, stage 10.' },
   { key: 'carnival', label: 'BIG TOP', caption: 'ARENA', ink: '#94293c', shape: 'ticket',
     title: 'Under the Big Top', story: 'Finish a Carnival Arena season with at least 10 ranked battles. Wins and losses count, defences don’t.' },
-] as const;
+] as const).map(stamp => ({ ...stamp, series: 'orienverse' as const }));
 
+// Fictional dates illustrate the detail panel only in this art preview.
+const makers = ([
+  { key: 'poll', label: 'LISTENING', caption: 'POST', ink: '#875215', shape: 'round', sampleDate: '2026-11-23',
+    title: 'Listening Post', story: 'Run a Community poll. When it closes, at least five other members must have voted.' },
+  { key: 'premiere', label: 'OPENING', caption: 'NIGHT', ink: '#972845', shape: 'arch', sampleDate: '2026-11-28',
+    title: 'Opening Night', story: 'Publish an approved mini app in Discover under your developer account.' },
+  { key: 'curator', label: 'THE CURATOR', caption: 'GALLERY', ink: '#156063', shape: 'scalloped', sampleDate: '2026-12-02',
+    title: 'The Curator', story: 'Feature a Collectable you own on your profile. Keep it on display until ownership is confirmed.' },
+  { key: 'clock', label: 'ROUND THE CLOCK', caption: '24 EPOCHS', ink: '#29497c', shape: 'round', sampleDate: '2026-12-07',
+    title: 'Round the Clock', story: 'Earn mining rewards in 24 different settled epochs on verified wallets. Gaps are fine.' },
+  { key: 'vein', label: 'DEEP VEIN', caption: '30 DAYS', ink: '#a34223', shape: 'hexagon', sampleDate: '2026-12-18',
+    title: 'Deep Vein', story: 'Earn mining rewards on 30 different UTC dates. Multiple rigs on one day count once.' },
+  { key: 'seasons', label: 'FOUR SEASONS', caption: 'MINING', ink: '#376534', shape: 'round', sampleDate: '2027-07-02',
+    title: 'Four Seasons', story: 'Earn mining rewards in each of four consecutive calendar quarters, measured in UTC.' },
+  { key: 'knots', label: 'OLD HANDS', caption: '4 WEEKS', ink: '#663775', shape: 'oval', sampleDate: '2027-08-02',
+    title: 'Old Hands', story: 'Qualify for a Crew goal in four different completed weeks. Changing Crews keeps your progress.' },
+  { key: 'pennant', label: 'FULL HOUSE', caption: 'CREW', ink: '#a12939', shape: 'ticket', sampleDate: '2027-09-06',
+    title: 'Full House', story: 'Personally qualify for three different goals with the same Crew in one week. The stamp arrives when the week settles.' },
+  { key: 'anniversary', label: 'A YEAR HERE', caption: 'YEAR ONE', ink: '#156055', shape: 'round', sampleDate: '2027-11-18',
+    title: 'A Year Here', story: 'Return to Orien on or after the first anniversary of the day you joined.' },
+] as const).map(stamp => ({ ...stamp, series: 'makers' as const }));
+
+export type MakerStamp = typeof makers[number];
 export type OrienverseStamp = typeof orienverse[number];
-export type IllustratedStamp = typeof life[number] | OrienverseStamp;
+export type IllustratedStamp = typeof life[number] | OrienverseStamp | MakerStamp;
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
 function arrange(stamps: readonly Achievement[]) {
@@ -88,6 +111,7 @@ export const collections = [
   { id: 'original', title: 'First 9 stamps', stamps: arrange(designs) },
   { id: 'life', title: 'Life on Orien', stamps: arrange(life) },
   { id: 'orienverse', title: 'Orienverse', stamps: arrange(orienverse) },
+  { id: 'makers', title: 'Makers & Network', stamps: arrange(makers) },
 ] as const;
 
 export function achievements(person: Person) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { IllustratedStamp } from './achievements.ts';
   import OrienverseArt from './OrienverseArt.svelte';
+  import MakerArt from './MakerArt.svelte';
   let { stamp }: { stamp: IllustratedStamp } = $props();
   const id = $props.id();
   const oval = $derived(stamp.shape === 'oval');
@@ -29,12 +30,13 @@
       <path id="{id}-upper" d="M-49 0A49 49 0 0 1 49 0" stroke="none"/>
       <path id="{id}-lower" d="M-58 0A58 58 0 0 0 58 0" stroke="none"/>
       <g class="ink">
-        <text font-size="13.5" letter-spacing="1.65"><textPath href="#{id}-upper" startOffset="50%">{stamp.label}</textPath></text>
+        <text font-size={stamp.key === 'clock' ? 12 : 13.5} letter-spacing={stamp.key === 'clock' ? 1 : 1.65}><textPath href="#{id}-upper" startOffset="50%">{stamp.label}</textPath></text>
         <text font-size="12.5" letter-spacing="1.45"><textPath href="#{id}-lower" startOffset="50%">{stamp.caption}</textPath></text>
       </g>
       {@render star(-54,0)}{@render star(54,0)}
       {#each [-1,1] as x}
-        <path d="M{x*51}-12L{x*48}-21M{x*51} 12L{x*48} 21" stroke-width="1.7"/>
+        {#if stamp.key !== 'clock'}<path d="M{x*51}-12L{x*48}-21" stroke-width="1.7"/>{/if}
+        <path d="M{x*51} 12L{x*48} 21" stroke-width="1.7"/>
       {/each}
     </g>
   {:else if stamp.shape === 'arch'}
@@ -45,7 +47,7 @@
       <text font-size="14" letter-spacing="3"><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
       <text y="49" font-size="13.5" letter-spacing="1.3">{stamp.caption}</text>
     </g>
-    {@render star(-39,-22,.85)}{@render star(39,-22,.85)}
+    {@render star(-39,-15,.85)}{@render star(39,-15,.85)}
   {:else if stamp.shape === 'hexagon'}
     <path d="M-40-60H40L67 0L40 60H-40L-67 0Z" stroke-width="3.6"/>
     <path d="M-37-55H37L62 0L37 55H-37L-62 0ZM-45-35H45M-45 35H45" stroke-width="1.6"/>
@@ -181,6 +183,8 @@
       <path d="M-23 2H-13M-23 6H-13M-23 10H-13" stroke="#faf4df" stroke-width="1.7"/>
       <path d="M-12 16L-21 26M-9 16L0 26M19-4L31-12M19 16L31 23M-22 26H1" stroke-width="2.6"/>
       {@render star(26,4,.86)}{@render star(17,-17,.7)}
+    {:else if stamp.series === 'makers'}
+      <MakerArt {stamp}/>
     {:else}
       <OrienverseArt {stamp}/>
     {/if}
