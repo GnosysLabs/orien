@@ -1,0 +1,165 @@
+# Orien Passport · Stamp catalogue
+
+Design proposal for the Live preview. The first nine illustrations are in the app. The 36 additions below, the country series and the event editions are proposals. They do not award ORN, Rays or account privileges.
+
+## The first experience
+
+Someone opens their passport and finds the stamps their history supports. They tap Hatch Day and see which Orien hatched and when, if that information is still available. A friend looking at the same page sees only what the owner chose to share.
+
+Keep nine impressions per full page. Let the book fill in the order things happened. The groups below organize the artwork and rollout. They do not require nine empty outlines on every page. In the owner's view, a separate **Find a stamp** sheet can suggest three things to try. Friends never see missing stamps or progress counters.
+
+For **The Reply**, the hint could read “Join a conversation on someone else’s post. Come back when they reply.” The finished stamp shows two swallows facing one another. Its private detail can link back to the thread while the post remains available.
+
+## How to read the catalogue
+
+- **History** means retained records can potentially establish the condition. Check actual coverage before rollout. Record a date only when the qualifying event itself is known.
+- **Partial** means some accounts can qualify from surviving evidence. A current best score, last help time or feed counter cannot establish a first date.
+- **New** means start counting when the relevant server event is recorded. Never infer an exchange from messages or infer attendance from account age.
+- Each numbered design is earned once per account unless an edition is specified. An earlier milestone counts toward later ones. Do not multiply grants across wallets, pets, devices or reinstalls.
+
+## 01–09 · Existing profile stamps
+
+Keep the nine designs in Live. The current preview follows the badges returned by the profile. The following retention rules are proposed for the permanent system.
+
+| Stamp | What qualifies | Treatment |
+|---|---|---|
+| 01 First Light | Linked a wallet before 14 December 2026 UTC, using the existing early-member rule | Historical, closed |
+| 02 Bug Hunter | A reported issue was marked resolved | Historical |
+| 03 Mining | A linked wallet earned mining rewards in 168 consecutive qualifying epochs | Historical |
+| 04 Linked Wallet | The profile has a verified wallet link | Current |
+| 05 Referrer | A referral met Orien’s existing qualification rule | Historical |
+| 06 Collector | Owns an Orien Collectable | Current |
+| 07 Team | Has the team designation | Current |
+| 08 Validator | Has the validator designation | Current |
+| 09 Holder | The existing 10,000 ORN badge is active | Current, private by default |
+
+Current stamps stay on a separate profile page. Losing a role removes the current claim. Historical stamps survive changes of role, wallet and rank. A manually granted badge should follow the same review and correction process as its source.
+
+## 10–18 · Life on Orien
+
+**Recommended first expansion.** Each row of three tells a small story. The first is about talking to people, the second about finding a place in the community and the third about contributing. No one needs to finish the whole page.
+
+| Stamp | Earn it by | Illustration | Evidence |
+|---|---|---|---|
+| 10 First Words | Publish an original top-level Community post that stays visible for 24 hours. A repost or reply does not count. | Teal fountain pen over a folded letter | History |
+| 11 The Reply | Reply to another member’s original post and receive a direct reply from that author. Both replies must survive 24 hours. | Two vermilion swallows on a wire | History |
+| 12 Through the Lens | Publish an original Community photo post that stays visible for 24 hours. Uploaded drafts and reposts do not count. | Indigo bellows camera beside a mountain print | History |
+| 13 Hatch Day | Hatch an Orien. Use the earliest supported hatch across the active pet and pets at home. | Ochre egg breaking beneath a tiny sunrise | History |
+| 14 Helping Hand | Make one accepted contribution to an Orienverse village project. | Green watering can beside the village fountain | Partial |
+| 15 On the Board | Have an accepted leaderboard entry in a Discover app. No minimum rank. | Violet arcade cabinet with a paper score ticket | Partial |
+| 16 First Spark | Receive a positive mining reward in one settled epoch on a verified linked wallet. | Copper lantern illuminating a crystal seam | History |
+| 17 All Together | Receive credit for a weekly Crew goal as a participant. Joining the Crew alone does not count. | Navy rowboat with three oars crossing a wave | Partial |
+| 18 Take One | Publish an OrienTube video that is ready and visible to members for 24 hours. | Burgundy projector casting a beam of stars | History |
+
+A single original photo post can earn both First Words and Through the Lens. Celebrate them together. One thoughtful exchange is enough for The Reply. Repeated posting gives no extra credit.
+
+### Art direction for the next proof
+
+Use the same illustrated ink style as the first nine. Set the inscription on the top edge and the confirmed date below in the existing passport date format. If only the achievement is known, use the lower caption below. Keep the long name and full earning rule in the enlarged view.
+
+| Design | Upper inscription | Lower caption | Shape |
+|---|---|---|---|
+| 10 | FIRST WORDS | COMMUNITY | Round |
+| 11 | THE REPLY | DIALOGUE | Oval |
+| 12 | SNAPSHOT | PHOTOGRAPH | Scalloped rectangle |
+| 13 | HATCH DAY | ORIENVERSE | Oval |
+| 14 | HELPING HAND | VILLAGE | Round |
+| 15 | ON THE BOARD | ARCADE | Arcade ticket |
+| 16 | FIRST SPARK | MINING | Hexagon |
+| 17 | ALL TOGETHER | CREW | Oval |
+| 18 | TAKE ONE | ORIENTUBE | Cinema ticket |
+
+Show three rows on the proof sheet. On the personal page, use the actual award order. Keep the central picture recognizable at roughly 100 pixels, use a single ink per design and allow only outer borders to touch. Enlarge the same artwork when tapped.
+
+## 19–27 · Orienverse
+
+| Stamp | Earn it by | Illustration | Evidence |
+|---|---|---|---|
+| 19 Local | Feed the same Orien on 7 different pet days. | Cottage with one lit window | History |
+| 20 Regular | Reach 30 fed days with one Orien. | A flowering tree beside the cottage | History |
+| 21 Legend | Reach 100 fed days with one Orien. | The same cottage under an aurora | History |
+| 22 Family Tree | Hatch an egg produced by nesting. Starting a nest is not enough. | Two branches forming a nest | History |
+| 23 Village Builder | Contribute successfully to three distinct types of village project. Each project type counts once across districts. | Fountain, observatory and lighthouse on a skyline | New |
+| 24 The Split | Clear chapter 1, stage 10 of Back Through the Checkpoints. | A lightning bolt dividing a peak | History |
+| 25 The Rewind | Clear chapter 2, stage 10. | An hourglass with sand flowing upward | History |
+| 26 The First Checkpoint | Clear chapter 3, stage 10. | A restored sun rising through an arch | History |
+| 27 Under the Big Top | Finish a settled Carnival Arena season with at least 10 wins and losses combined. Defences alone do not count. | Striped pavilion with crossed pennants | History |
+
+Fed days need not be consecutive. Use the existing pet counter. Check every resident separately. Three pets with ten fed days each do not qualify for Regular. The three cottage designs form one landscape when viewed together in the catalogue.
+
+## 28–36 · Makers and the network
+
+| Stamp | Earn it by | Illustration | Evidence |
+|---|---|---|---|
+| 28 Listening Post | Run a Community poll that closes with votes from five distinct other members. Count participation only. | Five ballots falling into a brass box | History |
+| 29 Opening Night | Publish a mini app approved for Discover under your developer account. | Theatre doors opening onto a tiny planet | History |
+| 30 The Curator | Feature an owned Collectable on your profile. A saved selection must still be valid when checked. | Framed miniature under a gallery lamp | Partial |
+| 31 Round the Clock | Earn positive mining rewards in 24 distinct settled epochs. Gaps are fine. | A 24-hour dial divided into sun and moon | History |
+| 32 Deep Vein | Earn positive mining rewards on 30 different UTC dates. Multiple rigs on one day still count once. | Cutaway of a mine with three tunnels | History |
+| 33 Four Seasons | Earn positive mining rewards in each of four consecutive calendar quarters, using UTC. | A wheel of blossom, sun, leaf and snowflake | History |
+| 34 Old Hands | Qualify for a Crew goal in four different settled Crew weeks. Changing crews does not reset progress. | Four knots in a climbing rope | Partial |
+| 35 Full House | Personally qualify for three distinct goals in one Crew during one settled week. | A pennant with three embroidered stars | Partial |
+| 36 A Year Here | Return to Orien on or after the first anniversary of your account creation. | An engraved tree ring with a small sun | New |
+
+For mining history, count only epochs with evidence of a verified ownership link at the relevant time. Count each epoch once across eligible wallets. Avoid implying that a payment timestamp is the start of a mining session. For A Year Here, use the original account date in UTC and the last day of February in a non-leap anniversary year.
+
+## 37–45 · Encounters and discoveries
+
+| Stamp | Earn it by | Illustration | Evidence |
+|---|---|---|---|
+| 37 First Exchange | Complete a two-way personal stamp exchange with another member. No country required. | Two envelopes crossing in flight | New |
+| 38 Across the Water | Collect country impressions representing five distinct country choices from five different people. | A compass floating in a bottle | New |
+| 39 Around the World | Collect 25 distinct country impressions from 25 different people. | A globe wrapped in a flight path | New |
+| 40 Old Friends | Exchange again with the same person at least 365 days after the first exchange. Both must accept again. | Two postmarks joined by an olive branch | New |
+| 41 Game Night | Have accepted scores in three distinct Discover games. Multiple boards in the same game count once. | Three arcade tokens fanned out | Partial |
+| 42 The Librarian | In Alexandria, save a bookmark in each of three different books. Report the milestone without sending book titles to Passport. | An owl perched on an open book | New |
+| 43 Field Notes | In Farfauna, record five different creatures in the Field Log. | A specimen sketch in an open notebook | New |
+| 44 Curtain Call | In Curiouser, complete all four acts in a single save. | A tiny door in a paper theatre | New |
+| 45 Night Shift | Find the hidden night-sky seal at a completed Orienverse observatory during village night and tap it. | A telescope pointed at an unfamiliar constellation | New |
+
+Keep Night Shift out of the public catalogue until discovery. Use village time so it can be found during the player’s day. App-specific stamps require an integration with the app. They remain souvenirs, never evidence of identity or competitive rank.
+
+## Two collections that keep growing
+
+### Countries and personal stamps
+
+Each member can design a personal seal and optionally choose a country to represent. Someone can exchange a personal seal without a country. Describe these as countries represented by people met on Orien. Do not imply travel, citizenship or verified residence.
+
+1. A member requests an exchange from a profile or chat. Show both impressions before acceptance. Let each person include a brief private dedication.
+2. Acceptance creates both impressions together, with one shared exchange ID and time. Decline, cancellation and expiry after seven days create none. Respect blocks and opt-outs. Allow one pending request per pair and a 30-day pause after a decline.
+3. Keep personal seals in Encounters and the first impression for each country in the country book. Repeat encounters can carry new notes without duplicating a country. Store the choice as it was at exchange time. A later profile edit cannot rewrite the book.
+4. Keep names, links, notes and country choices private by default. Never inspect message content, IP addresses, phone locale or GPS. Sharing a country design should not reveal the person who sent it.
+5. Count one distinct person for each distinct country toward a milestone. If one account changes its country, it cannot supply extra qualifying countries. Do not pay for exchanges or rank members by invitations sent.
+
+Pilot art ideas include a Canadian loon on a lake, Mount Fuji above layered clouds for Japan, a Portuguese caravel, Moroccan zellige and an Icelandic aurora. Ask members familiar with each place to review the art. Start with a consistent named postmark for every supported country so missing artwork never blocks a person.
+
+### Events and history
+
+Use a unique edition for each event. Publish the qualifying action, opening and closing times in UTC before it starts. A person receives each edition once. Historical editions stay closed after the window.
+
+| Edition | Qualifying action | Artwork |
+|---|---|---|
+| Passport Launch | Open your own passport within the first seven full days of the public launch. Exclude Live test sessions. | An open booklet with an embossed gold sun |
+| Orien Anniversary | Check in during the 48-hour anniversary event each November. Print the year on the design. | A birthday cake with a different skyline each year |
+| Premiere Ticket | Check in during a designated OrienTube screening using an event-specific action. | A perforated cinema ticket illustrated for that film |
+| Found Together | Help finish an announced community project while its event window is open. All recorded contributors qualify. | An incomplete mosaic that fills in when the project finishes |
+
+## Evidence and implementation notes
+
+These are source checks, not an audit of live accounts. Before awarding any stamps, run a read-only count for each rule against the available records and sample its edge cases. Report unknown dates separately. Keep the original nine badge mappings intact during the trial.
+
+- [Current badge rules](../crates/market/src/badges.rs) and [the nine illustrations](../apps/wallet/frontend/src/features/passport/achievements.ts) define the starting point. Badge names alone do not establish award dates. Do not convert a recalculation time into an achievement date.
+- [Community](../crates/market/src/community.rs) stores authors, reply targets, photos, removal state, polls and votes. Require human-authored posts and exclude reposts, suspended accounts and removed content. When a 24-hour condition is met, use its completion time.
+- [Pets](../crates/market/src/pets.rs), [residents](../crates/market/src/pets/house.rs) and [nesting](../crates/market/src/pets/nesting.rs) support hatch and care rules. A cumulative fed-day count proves a threshold, not the day it was crossed. [Village help](../crates/market/src/pets/world/projects.rs) keeps the latest help time. Record project type for future contributions.
+- [Adventure](../crates/market/src/battle/adventure.rs) stores stage clears. Use [chapter definitions](../crates/market/src/battle/strays.rs) and [settled Arena results](../crates/market/src/battle/arena.rs). Never require spending Rays for a stamp beyond the normal activity.
+- [Mining history](../crates/market/src/explorer.rs) provides reward epochs. [Crew settlement](../crates/market/src/crews/weekly.rs) and [recorded grants](../crates/market/src/crews.rs) distinguish participation from membership. A goal grant proves participation, but a weekly cap can suppress a grant. Record eligibility before caps. Missing evidence is unknown.
+- [Scores](../crates/market/src/app_scores.rs) retain personal bests and come from clients. [App submissions](../crates/market/src/app_submissions.rs), [featured Collectables](../crates/market/src/collectables.rs) and [OrienTube](../crates/market/src/orientube.rs) support the creator rules. Count publication, not uploads or draft submissions.
+- For new grants, save the account, stable design ID, edition, evidence reference, optional earned time and separate recorded time. Enforce uniqueness for account, design and edition. The server decides eligibility. Desktop, iPhone and Android read the same grants. Owners control visibility and can hide any stamp.
+- Backfill quietly with one summary and no flood of messages. New grants can show one small notice that opens the relevant page. Keep the art in the app and private content out of notifications. Correct fraudulent or mistaken grants without rewriting unrelated history.
+
+## Suggested build order
+
+1. Draw 10–18 and review all nine together in Live at normal size and zoomed. Keep examples separate from earned stamps.
+2. Validate the rule evidence and privacy defaults. Implement a private award history and test repeat login, account switching, missing evidence and duplicate events.
+3. Add Orienverse stamps and pilot mutual personal exchanges. Learn whether people enjoy collecting friends’ seals before expanding the country artwork.
+4. Add creator and network milestones, app integrations, country editions and special events as their evidence becomes available.
