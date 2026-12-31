@@ -51,8 +51,10 @@
   async function sync(change?: StampChange): Promise<Journal | undefined> {
     if (!client || !viewer || writing) return;
     const version = ++revision;
-    if (change) writing = true;
-    failure = '';
+    if (change) {
+      writing = true;
+      failure = '';
+    }
     try {
       const result = await client.request(viewer, { kind: 'passport', change });
       if (version !== revision) return;
@@ -61,6 +63,7 @@
         if (result.settings.design && !validDesign(result.settings.design)) throw 'invalid';
         if (profileMember?.id === viewer) covers.set(viewer, bindingFor(result.settings.cover));
       }
+      failure = '';
       journal = result;
       activity?.receive({ ...result, count: result.requests.filter(r => r.incoming).length });
       if (current >= book.length) goTo(0);
@@ -74,7 +77,7 @@
       } else if (/unknown variant|invalid args/i.test(String(err))) {
         failure = 'Open the updated Live wallet to swap stamps.';
       } else if (err === 'stamp-pause') {
-        failure = 'This swap is already pending or on a cooldown. Refresh to see your requests.';
+        failure = 'This swap is already pending or on a cooldown.';
       } else if (err === 'stamp-stale' && (change?.action === 'save_design' || change?.action === 'cover')) {
         // Keep the open draft. Re-read first, then require a deliberate retry.
         writing = false;
@@ -86,7 +89,7 @@
             : 'Your passport changed on another device. Save again to replace that stamp or cancel to keep it.';
         }
       } else if (err === 'stamp-stale') {
-        failure = 'That request is no longer pending. Refresh to see the latest swaps.';
+        failure = 'That request is no longer pending.';
       } else if (err === 'declined') {
         failure = 'This member isn’t taking stamp requests right now.';
       } else if (err === 'slow-down') {

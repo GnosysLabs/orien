@@ -2,7 +2,6 @@
   import { onMount, untrack } from 'svelte';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Mail from '@lucide/svelte/icons/mail';
-  import Refresh from '@lucide/svelte/icons/refresh-cw';
   import X from '@lucide/svelte/icons/x';
   import Mark from '../../components/Mark.svelte';
   import Avatar from '../messages/Avatar.svelte';
@@ -106,10 +105,10 @@
   }
   let disposed = false;
   onMount(() => {
-    // Do not replace a draft or a confirmation while the member is writing.
+    // Retry failed reads, but leave drafts and confirmations alone.
     const check = () => {
-      if (!document.hidden && !looking && !writing && !failure && !confirmOff && journal
-        && (!target || (pending && !pending.incoming))) void refresh();
+      if (!document.hidden && !looking && !writing && !confirmOff
+        && (!journal || !target || (pending && !pending.incoming))) void refresh();
     };
     const timer = setInterval(check, 30000);
     window.addEventListener('focus', check);
@@ -158,7 +157,6 @@
       <h2>{pending?.incoming ? 'Stamp request' : pending ? 'Awaiting reply' : 'Swap stamps'}</h2>
       <p>Private swap · Orien Network</p>
     </div>
-    <button class="icon" disabled={writing || looking} aria-label="Refresh swaps" onclick={refresh}><Refresh size={16}/></button>
     <button class="icon" disabled={writing} aria-label="Close swap" onclick={close}><X size={18}/></button>
   </header>
   {#if !journal}
@@ -269,7 +267,6 @@
   {/if}
   {#if failure}
     <p role="alert">{failure}</p>
-    <button class="action" disabled={writing} onclick={refresh}>Refresh swaps</button>
   {:else if writing || feedback}
     <p role="status">{writing ? 'Saving…' : feedback}</p>
   {/if}
