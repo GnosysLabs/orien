@@ -1528,6 +1528,9 @@ impl Community {
         let late = told.as_ref() != Some(&now_owners);
         let last = last.unwrap_or(mined.since);
         if late || mined.upto > last {
+            if let Err(error) = app.track_passport_mining(&mined) {
+                eprintln!("passport: could not settle Makers mining progress: {error:#}");
+            }
             let sparks = crate::passport::life::first_rewards(&mined, &owners);
             if let Err(error) = app.store().record_sparks(sparks) {
                 eprintln!("passport: could not record mining stamps: {error:#}");
@@ -1663,6 +1666,9 @@ pub fn watch(app: Arc<App>) {
         loop {
             if let Err(error) = app.store().settle_life(now(), app.orientube_library()) {
                 eprintln!("passport: could not settle stamps: {error:#}");
+            }
+            if let Err(error) = app.store().settle_makers(now()) {
+                eprintln!("passport: could not settle Makers stamps: {error:#}");
             }
             app.community().refresh(&app);
             if swept.is_none_or(|at| at.elapsed() >= Duration::from_secs(3600)) {

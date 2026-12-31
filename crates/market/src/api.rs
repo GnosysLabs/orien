@@ -1148,6 +1148,9 @@ async fn signout(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 /// The signed-in account and all its listings.
 async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
+    if let Err(error) = app.passport_visit(id, store::now()) {
+        eprintln!("passport: could not record visit: {error:#}");
+    }
     let store = app.reading()?;
     let account = store.account(id)?.ok_or(Failure::SignIn)?;
     let listings = store.listings_of(id)?;

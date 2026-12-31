@@ -358,11 +358,14 @@ impl Store {
             }
             Some((collection, n)) => {
                 anyhow::ensure!(self.collectable(collection, n, at)?.owner == account, "you don't own this collectable");
-                self.db.execute(
+                let tx = self.db.unchecked_transaction()?;
+                tx.execute(
                     "INSERT INTO collectable_featured (account, collection, n) VALUES (?1, ?2, ?3)
                      ON CONFLICT (account) DO UPDATE SET collection = ?2, n = ?3",
                     params![account, collection, n],
                 )?;
+                self.record_curator(account, Some(at))?;
+                tx.commit()?;
             }
         }
         Ok(())
