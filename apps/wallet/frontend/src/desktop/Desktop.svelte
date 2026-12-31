@@ -13,10 +13,12 @@
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
   import Loading from '../components/Loading.svelte';
+  import Modal from '../components/Modal.svelte';
   import AddWallet from '../features/settings/AddWallet.svelte';
   import type { WalletManager, Invitation } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import Passport from '../features/passport/Passport.svelte';
   import StampAlerts from '../features/passport/StampAlerts.svelte';
   import { StampActivity } from '../features/passport/activity.svelte.ts';
   import StampInbox from '../features/passport/StampInbox.svelte';
@@ -671,9 +673,9 @@
   });
   let stepping = false;
   let passportView = $state.raw<{ member?: import('../services/community.ts').Person; exchange?: boolean; stamp?: string }>();
-  const loadPassport = import.meta.env.VITE_ORIEN_LIVE === 'true'
-    ? () => import('../features/passport/Passport.svelte') : undefined;
-  if (loadPassport) providePassport((member, exchange, stamp) => { passportView = { member, exchange, stamp }; }, new StampActivity());
+  // A visible cover must work even if Live can't fetch another module after an update.
+  const passportEnabled = import.meta.env.VITE_ORIEN_LIVE === 'true';
+  if (passportEnabled) providePassport((member, exchange, stamp) => { passportView = { member, exchange, stamp }; }, new StampActivity());
   $effect(() => { if (!profile) passportView = undefined; });
 </script>
 
@@ -703,7 +705,7 @@
           {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
           {@render beside?.()}
-          {#if loadPassport && controls.community && account?.you && !passportView}
+          {#if passportEnabled && controls.community && account?.you && !passportView}
             <StampInbox viewer={account.you.id} open={() => passportView = { exchange: true }}/>
           {/if}
           {#if account}
@@ -714,19 +716,25 @@
         </div>
       {/snippet}
     </Workspace>
-    {#if loadPassport && controls.community && account?.you}
+    {#if passportEnabled && controls.community && account?.you}
       {#key account.you.id}
         <StampAlerts viewer={account.you.id} client={controls.community} paused={!!passportView || veiled || typing.length > 0}/>
       {/key}
     {/if}
-    {#if loadPassport && passportView}
-      {#await loadPassport() then module}
-        {#key account?.you?.id}
-          <module.default name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} identity={account?.you} client={controls.community}
+    {#if passportEnabled && passportView}
+      {#key account?.you?.id}
+        <svelte:boundary>
+          <Passport name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} identity={account?.you} client={controls.community}
             viewProfile={(username: string) => { passportView = undefined; workspace?.showProfile(username); }}
             {...passportView} close={() => passportView = undefined}/>
-        {/key}
-      {/await}
+          {#snippet failed(_error, reset)}
+            <Modal title={t('Passport')} z={24} size="sm" close={() => passportView = undefined}>
+              <div role="alert">{t('Passport sync unavailable')}</div>
+              {#snippet footer()}<button class="action" onclick={reset}>{t('Try again')}</button>{/snippet}
+            </Modal>
+          {/snippet}
+        </svelte:boundary>
+      {/key}
     {/if}
   {:else if firstWallet}
     <div class="locked">

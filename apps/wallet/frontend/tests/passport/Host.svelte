@@ -5,6 +5,8 @@
   import StampAlerts from '../../src/features/passport/StampAlerts.svelte';
   import StampInbox from '../../src/features/passport/StampInbox.svelte';
   import Notices from '../../src/features/community/Notices.svelte';
+  import Profile from '../../src/features/community/Profile.svelte';
+  import { setFeed } from '../../src/features/community/feed.svelte.ts';
   import { providePassport } from '../../src/features/passport/context.ts';
   import { StampActivity } from '../../src/features/passport/activity.svelte.ts';
 
@@ -26,15 +28,21 @@
     },
   };
 
+  setFeed({ you: { id: viewer, name }, client: { request: async () => ({ collections: [] }) } });
+  let profile = $state();
   async function visitor() {
-    const profile = await client.request(viewer, { kind:'profile', name:'Robin' });
-    open(profile.account);
+    const { account } = await client.request(viewer, { kind:'profile', name:'Robin' });
+    profile = { account, wallets: [] };
   }
 </script>
 
 <div class="orien desktop" data-theme="obsidian" style="padding:24px; min-height:100vh; background:var(--surface)">
   <button class="action" onclick={() => open()}>My Passport</button>
-  {#if name !== 'Robin'}<button class="action" onclick={visitor}>Visit Robin</button>{/if}
+  {#if profile}
+    <Profile details {profile}/>
+  {:else if name !== 'Robin'}
+    <button class="action" onclick={visitor}>Visit Robin</button>
+  {/if}
   <StampInbox {viewer} open={() => open(undefined, true)}/>
   <Notices {client} {viewer} picture={() => {}} message={() => {}} profile={() => {}} post={() => {}}/>
   <StampAlerts {viewer} {client} paused={!!book}/>

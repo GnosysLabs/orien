@@ -218,6 +218,9 @@ async function privacy(owner) {
   await click(owner, 'My Passport');
   const guest = await login('Fern');
   await click(guest, 'Visit Robin');
+  await click(guest, 'Open Robin’s passport');
+  await close(guest);
+  await click(guest, 'Open Robin’s passport');
   assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 13');
   assert.equal(await guest.locator('.record .entry, .new-stamp, .journal').count(), 0);
   const { data, status } = await request('Fern', { kind: 'profile', name: 'Robin' });
