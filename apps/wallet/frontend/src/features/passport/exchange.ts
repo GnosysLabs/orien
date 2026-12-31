@@ -34,6 +34,7 @@ export type StampRequest = {
   id: number; other: number; name: string; incoming: boolean; offer: Impression; expires: number;
 };
 export type Journal = {
+  life?: import('./achievements.ts').LifeAwards;
   viewer: number; enabled: boolean; now: number; history: Encounter[]; requests: StampRequest[];
 };
 export type StampChange =

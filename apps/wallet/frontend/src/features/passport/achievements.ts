@@ -23,8 +23,8 @@ const designs = [
     title: 'Holder', story: 'Holds at least 10,000 ORN across linked wallets.' },
 ] as const;
 
-// Preview only. Keep proposed awards outside the list matched against profile badges.
-const life = [
+// Display order for the private Life on Orien register.
+export const life = [
   { key: 'words', label: 'FIRST WORDS', caption: 'COMMUNITY', ink: '#026763', shape: 'round',
     title: 'First Words', story: 'Publish an original Community post and keep it visible for 24 hours. Replies and reposts don’t count.' },
   { key: 'reply', label: 'THE REPLY', caption: 'DIALOGUE', ink: '#ac4129', shape: 'oval',
@@ -113,7 +113,9 @@ const encounters = ([
 export type EncounterStamp = typeof encounters[number];
 export type MakerStamp = typeof makers[number];
 export type OrienverseStamp = typeof orienverse[number];
-export type IllustratedStamp = typeof life[number] | OrienverseStamp | MakerStamp | EncounterStamp;
+export type LifeAwards = Partial<Record<typeof life[number]['key'], number | null>>;
+type LifeStamp = typeof life[number] & { earnedAt?: number | null };
+export type IllustratedStamp = LifeStamp | OrienverseStamp | MakerStamp | EncounterStamp;
 export type Achievement = typeof designs[number] | IllustratedStamp;
 
 export function arrange<T>(stamps: readonly T[]) {
@@ -143,3 +145,13 @@ export function achievements(person: Person) {
   if (person.wallet_verified) ids.add('verified');
   return arrange(designs.filter(({ key }) => ids.has(key)));
 }
+
+// Missing keys are unearned. A null timestamp is a confirmed historical award.
+export function lifeRegister(awards: LifeAwards) {
+  return life.map((stamp, index) => ({ ...stamp, index, earnedAt: awards[stamp.key] }));
+}
+
+const utcDay = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+});
+export const stampDay = (seconds: number) => utcDay.format(seconds * 1000).toUpperCase();

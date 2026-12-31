@@ -1,6 +1,6 @@
 # Orien Passport · Stamp catalogue
 
-Design proposal for the Live preview. The first nine illustrations are in the app. The 36 additions below, the country series and the event editions are proposals. They do not award ORN, Rays or account privileges.
+The Live wallet shows existing profile badges and the nine Life on Orien awards. The remaining illustrated collections are previews. Stamps grant no ORN, Rays or account privileges.
 
 ## The first experience
 
@@ -37,7 +37,11 @@ Current stamps stay on a separate profile page. Losing a role removes the curren
 
 ## 10–18 · Life on Orien
 
-**Recommended first expansion.** Each row of three tells a small story. The first is about talking to people, the second about finding a place in the community and the third about contributing. No one needs to finish the whole page.
+**Available in Live.** The owner’s first spread after the ID page shows the register on the left and earned stamps on the right. Tap a register entry for its earning rule. Visitors see illustrations without the owner’s private progress or dates.
+
+[Market](../crates/market/src/passport/life.rs) stores one award per account and design. The signed-in passport response includes a `life` map. An absent key means no award, a number is the earned time in Unix seconds, and a null value confirms an award with an unknown original date. Previously recorded scores and village help fall into that last category. The wallet displays dates in UTC.
+
+The Community watcher checks qualifying posts, replies and published videos each minute and records mining awards after checkpoint or wallet changes. New hatches, accepted scores and contributions record awards with the underlying action. Crew goal eligibility counts before the weekly Rays cap. For older goals only recorded goal grants prove credit.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|

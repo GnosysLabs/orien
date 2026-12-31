@@ -1,10 +1,12 @@
 <script lang="ts">
-  import type { IllustratedStamp } from './achievements.ts';
+  import { stampDay, type IllustratedStamp } from './achievements.ts';
   import OrienverseArt from './OrienverseArt.svelte';
   import MakerArt from './MakerArt.svelte';
   import EncounterArt from './EncounterArt.svelte';
   let { stamp }: { stamp: IllustratedStamp } = $props();
   const id = $props.id();
+  const issued = $derived('earnedAt' in stamp && stamp.earnedAt != null ? stampDay(stamp.earnedAt) : undefined);
+  const caption = $derived(issued ?? stamp.caption);
   const oval = $derived(stamp.shape === 'oval');
   const longLabel = $derived(stamp.label.length >= 12);
   // A continuous cut edge around the postage stamps, including the corners.
@@ -33,7 +35,7 @@
       <path id="{id}-lower" d="M-58 0A58 58 0 0 0 58 0" stroke="none"/>
       <g class="ink">
         <text font-size={stamp.key === 'clock' ? 12 : 13.5} letter-spacing={stamp.key === 'clock' ? 1 : 1.65}><textPath href="#{id}-upper" startOffset="50%">{stamp.label}</textPath></text>
-        <text font-size="12.5" letter-spacing="1.45"><textPath href="#{id}-lower" startOffset="50%">{stamp.caption}</textPath></text>
+        <text font-size="12.5" letter-spacing="1.45"><textPath href="#{id}-lower" startOffset="50%">{caption}</textPath></text>
       </g>
       {@render star(-54,0)}{@render star(54,0)}
       {#each [-1,1] as x}
@@ -47,7 +49,7 @@
     <path id="{id}-arch" d="M-36-7A36 36 0 0 1 36-7" stroke="none"/>
     <g class="ink">
       <text font-size="14" letter-spacing={stamp.label.length > 7 ? 1.3 : 3}><textPath href="#{id}-arch" startOffset="50%">{stamp.label}</textPath></text>
-      <text y="49" font-size="13.5" letter-spacing="1.3">{stamp.caption}</text>
+      <text y="49" font-size="13.5" letter-spacing="1.3">{caption}</text>
     </g>
     {@render star(-39,-15,.85)}{@render star(39,-15,.85)}
   {:else if stamp.shape === 'hexagon'}
@@ -56,7 +58,7 @@
     <path d="M-42-31H42M-42 31H42" stroke-dasharray="2 3" stroke-width="1.6"/>
     <g class="ink" font-size="13.4" letter-spacing="1.4">
       <text y="-40" textLength="75" lengthAdjust="spacingAndGlyphs">{stamp.label}</text>
-      <text y="50">{stamp.caption}</text>
+      <text y="50" font-size={issued ? 10.2 : 13.4} letter-spacing={issued ? .55 : 1.4}>{caption}</text>
     </g>
     {@render star(-50,0,.85)}{@render star(50,0,.85)}
   {:else}
@@ -72,7 +74,7 @@
     <g class="ink" letter-spacing="1.45">
       <text y="-38" font-size={longLabel ? 12.5 : 14}
         letter-spacing={longLabel ? 1 : 1.45}>{stamp.label}</text>
-      <text y="47.5" font-size="12.5">{stamp.caption}</text>
+      <text y="47.5" font-size="12.5">{caption}</text>
     </g>
     {#if stamp.key === 'film'}
       {#each [-1,1] as side}
