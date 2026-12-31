@@ -22,10 +22,10 @@
    * question that a stray click must not answer: beside the card it does nothing.
    */
   let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, firm = false, anchor, label, submit,
-    leaving = false, header, children, footer, frame = $bindable() }: {
+    leaving = false, preparing, header, children, footer, frame = $bindable() }: {
     title: string; subtitle?: string; close: () => void; busy?: boolean; leaving?: boolean;
     z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'fit'; bare?: boolean; popover?: boolean; firm?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
-    label?: string; submit?: () => void;
+    label?: string; submit?: () => void; preparing?: string;
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
   const { t } = display();
@@ -92,23 +92,29 @@
   {:else}
     <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
   {/if}
-  <div class="frame {size}" class:bare class:popover role="dialog" aria-modal="true" aria-label={label ?? title}
+  <div class="frame {size}" class:bare class:popover class:preparing={!!preparing} role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
     style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
     style:visibility={popover && !place ? 'hidden' : undefined}>
-    {#if header}
-      {@render header()}
-    {:else if !bare && !popover}
-      <header>
-        <div class="heading">
-          <h2>{title}</h2>
-          {#if subtitle}<p>{subtitle}</p>{/if}
-        </div>
-        <button class="icon close" aria-label={t('Close')} disabled={busy} onclick={dismiss}><X size={17}/></button>
-      </header>
+    {#if preparing}
+      <div class="waiting"><span role="status">{preparing}</span>
+        <button class="icon close" aria-label={t('Close')} onclick={dismiss}><X size={17}/></button>
+      </div>
+    {:else}
+      {#if header}
+        {@render header()}
+      {:else if !bare && !popover}
+        <header>
+          <div class="heading">
+            <h2>{title}</h2>
+            {#if subtitle}<p>{subtitle}</p>{/if}
+          </div>
+          <button class="icon close" aria-label={t('Close')} disabled={busy} onclick={dismiss}><X size={17}/></button>
+        </header>
+      {/if}
+      <div class="body">{@render children()}</div>
+      {#if footer}<footer>{@render footer()}</footer>{/if}
     {/if}
-    <div class="body">{@render children()}</div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
   </div>
 </div>
 
@@ -181,4 +187,10 @@
     }
   }
   @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+  /* Dim immediately, then run the normal entrance once the content is sized. */
+  .layer .frame.preparing { animation:none; background:none; border:0; box-shadow:none; align-items:center; }
+  .waiting { display:flex; align-items:center; gap:18px; background:var(--panel); border-radius:18px; padding:14px 20px; animation:fade 0s .4s both; }
+  @media (prefers-reduced-motion:no-preference) {
+    .waiting { animation-duration:.15s; }
+  }
 </style>

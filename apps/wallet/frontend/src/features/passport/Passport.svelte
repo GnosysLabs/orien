@@ -18,6 +18,7 @@
   import Mark from '../../components/Mark.svelte';
   import IdentityPage from './IdentityPage.svelte';
   import { setupRobots } from '../../services/robots.ts';
+  import type { Identity } from '../account/account.svelte.ts';
   import AchievementSeal from './AchievementSeal.svelte';
   import StampRegister from './StampRegister.svelte';
   import { achievements, arrange, discoveryRegister, lifeRegister, makerRegister, orienverseRegister, stampDay } from './achievements.ts';
@@ -25,7 +26,8 @@
   import Cover from './Cover.svelte';
   import { problem, type CommunityClient, type Person } from '../../services/community.ts';
 
-  let { name, viewer, member, client, exchange = false, stamp: requested, viewProfile, close }: {
+  let { name, viewer, identity, member, client, exchange = false, stamp: requested, viewProfile, close }: {
+    identity?: Identity | null;
     name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; stamp?: string; viewProfile?(name: string): void; close(): void;
   } = $props();
   onDestroy(setupRobots());
@@ -161,6 +163,10 @@
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
+  // The first spread, detail column and any sync notice must enter together.
+  let opening = $state(untrack(() => privateBook && !exchange && !!client));
+  const portrait = $derived(identity?.src && identity.id === person?.id && identity.picture === person.picture
+    ? identity.src : undefined);
   const fresh = $derived(privateBook ? activity?.forViewer(viewer) ?? [] : []);
   const registers = $derived(privateBook ? [
     lifeRegister(journal?.life),
@@ -319,12 +325,13 @@
     const award = requested;
     void Promise.all([!visitor || exchanging ? openJournal() : undefined, loadProfile(!!award)]).then(() => {
       if (!visitor && !exchanging && !editing && award && journal && current === 0) showAward(award);
+      opening = false;
     });
     const query = matchMedia('(max-width: 690px)');
     function resize() { compact = query.matches; }
     resize();
     function keyboard(event: KeyboardEvent) {
-      if (editing || exchanging || event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
+      if (opening || editing || exchanging || event.metaKey || event.altKey || event.ctrlKey || cover || event.target instanceof HTMLSelectElement) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         event.stopPropagation();
@@ -332,7 +339,7 @@
       }
     }
     function refreshSettings() {
-      if (privateBook && !writing && !editing && !exchanging && !failure) void sync();
+      if (!opening && privateBook && !writing && !editing && !exchanging && !failure) void sync();
     }
     window.addEventListener('focus', refreshSettings);
     query.addEventListener('change', resize);
@@ -347,6 +354,7 @@
 </script>
 
 <Modal bare size="fit" title={exchanging ? 'Swap stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
+  preparing={opening ? 'Opening passport…' : undefined}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
     {#if viewer && client}
@@ -426,7 +434,7 @@
                 <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal swap' : 'Index'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
-                <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
+                <IdentityPage {person} {portrait} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
               {:else if page.kind === 'index'}
                 <nav aria-label="Stamp index">
                   {#if privateBook}

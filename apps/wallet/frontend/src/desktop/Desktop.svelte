@@ -722,7 +722,7 @@
     {#if loadPassport && passportView}
       {#await loadPassport() then module}
         {#key account?.you?.id}
-          <module.default name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} client={controls.community}
+          <module.default name={account?.you?.name || 'Visitor'} viewer={account?.you?.id} identity={account?.you} client={controls.community}
             viewProfile={(username: string) => { passportView = undefined; workspace?.showProfile(username); }}
             {...passportView} close={() => passportView = undefined}/>
         {/key}

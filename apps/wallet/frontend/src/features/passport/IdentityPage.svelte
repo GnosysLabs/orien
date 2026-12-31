@@ -6,8 +6,8 @@
   import PersonalSeal from './PersonalSeal.svelte';
   import type { Design } from './personal.ts';
 
-  let { person, name, load, design }: {
-    person?: Person; name: string; load?: CommunityClient['picture']; design?: Design;
+  let { person, name, portrait, load, design }: {
+    person?: Person; name: string; portrait?: string; load?: CommunityClient['picture']; design?: Design;
   } = $props();
   const robot = useRobot();
   const holder = $derived(person?.name ?? name);
@@ -39,7 +39,9 @@
   </div>
   <div class="record">
     <div class="portrait">
-      {#if person?.picture && load}
+      {#if portrait}
+        <img src={portrait} alt={holder + '’s profile picture'}/>
+      {:else if person?.picture && load}
         {#key person.picture}
           <Picture file={person.picture} {load} label={holder + '’s profile picture'} {fallback}/>
         {/key}
@@ -95,6 +97,11 @@
     box-shadow:0 0 0 2px #fff6; }
   .portrait img { width:100%; height:100%; object-fit:cover; display:block; }
   .portrait :global(img) { object-position:center 38%; filter:saturate(.8) contrast(.98); }
+  @media (prefers-reduced-motion:no-preference) {
+    /* A new photo may still be downloading if the account menu has the old one. */
+    .portrait :global(span img) { animation:develop .18s ease-out; }
+  }
+  @keyframes develop { from { opacity:0; } }
   .portrait::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(0deg,#ffe9bc16 0 1px,transparent 1px 3px); }
   .fields { display:flex; flex-direction:column; justify-content:space-between; min-width:0; }
   .fields b[dir] { text-transform:none; overflow-wrap:anywhere; font:600 4.8cqw/1.1 system-ui,sans-serif; letter-spacing:0; }
