@@ -55,7 +55,7 @@ const browsers = [];
 const errors = [];
 async function login(name, compact = false, browser = browsers[0]) {
   const page = await browser.newPage({
-    viewport: compact ? { width: 390, height: 790 } : { width: 1060, height: 820 },
+    viewport: compact ? { width: 390, height: 790 } : { width: 1322, height: 714 },
     deviceScaleFactor: 1.5, reducedMotion: compact ? 'reduce' : 'no-preference',
   });
   const origin = server.resolvedUrls.local[0];
@@ -89,7 +89,19 @@ const reply = 'Meet you under the stars.';
 async function design(page, seal) {
   await page.locator('.award .visit').click();
   await imprint(page, 'Linked wallet');
+  const fits = await page.locator('.reader').evaluate(reader => {
+    const book = reader.querySelector('.book').getBoundingClientRect();
+    const detail = reader.querySelector('.detail').getBoundingClientRect();
+    return reader.scrollHeight <= reader.clientHeight && detail.left >= book.right;
+  });
+  assert.ok(fits, 'The book and stamp details should fit side by side without scrolling');
   await click(page, 'My stamp');
+  const lines = await page.locator('.studio footer button').evaluateAll(buttons => buttons.map(button => {
+    const range = document.createRange();
+    range.selectNodeContents(button.lastChild);
+    return range.getClientRects().length;
+  }));
+  assert.deepEqual(lines, [1, 1], 'Cancel and Save stamp should each fit on one line');
   for (const option of [seal.picture, seal.shape, seal.ink]) await click(page, option);
   await page.locator('input[maxlength="24"]').fill(seal.motto);
   await page.locator('.studio select').selectOption(seal.country);
@@ -99,7 +111,7 @@ async function design(page, seal) {
 }
 async function offer(page, name) {
   await click(page, 'My Passport');
-  await click(page, 'Exchange');
+  await click(page, 'Swap');
   await page.getByPlaceholder('@username').fill('@' + name);
   await click(page, 'Continue');
   await page.locator('textarea').fill(greeting);
@@ -138,8 +150,8 @@ async function awards(page) {
   await page.getByText('2 new passport stamps').waitFor();
   await click(page, 'Dismiss stamp notification');
   await click(page, 'Notifications');
-  await page.locator('button.entry').filter({ hasText: 'First Exchange' }).click();
-  await imprint(page, 'First Exchange');
+  await page.locator('button.entry').filter({ hasText: 'First Swap' }).click();
+  await imprint(page, 'First Swap');
   await page.locator('.new-stamp').filter({ hasText: 'Kind Words' }).click();
   await imprint(page, 'Kind Words');
   await close(page);
@@ -149,13 +161,13 @@ async function declinedAndCancelled(a, b) {
   await offer(a, 'Piper');
   await click(a, 'Withdraw request');
   await a.getByText('Request withdrawn.').waitFor();
-  await click(a, 'Close exchange');
+  await click(a, 'Close swap');
   await close(a);
   await journal('Fern', invite('Sage'));
   await review(b, 'Fern');
   await click(b, 'Decline');
   await b.getByText('Request declined. No stamps were added.').waitFor();
-  await click(b, 'Close exchange');
+  await click(b, 'Close swap');
   await journal('Fern', invite('Sage'), 400);
 
   await journal('Fern', invite('Ivy'));
@@ -206,7 +218,7 @@ async function reopen(first, second) {
     const page = await login(name, name === 'Sage', name === 'Sage' ? browsers[0] : browsers[1]);
     await click(page, 'My Passport');
     await click(page, 'Index');
-    await page.locator('nav .journal').filter({ hasText: 'Personal exchanges' }).click();
+    await page.locator('nav .journal').filter({ hasText: 'Personal swaps' }).click();
     if (name === 'Sage') await click(page, 'See both notes');
     await record(page, first.history[0].time, name === 'Robin');
     assert.equal(await page.locator('.award, .new-stamp, .landing').count(), 0);
@@ -237,7 +249,7 @@ async function exercise() {
   await journal('Robin', invite('Sage'), 400);
   await review(b, 'Robin');
   await b.locator('textarea').fill(reply);
-  await click(b, 'Accept exchange');
+  await click(b, 'Accept swap');
   await b.locator('.record .entry').first().waitFor();
   await focus(a);
   await Promise.all([imprint(a, 'Sage'), imprint(b, 'Robin')]);

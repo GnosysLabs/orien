@@ -112,7 +112,7 @@
   </div>
   <footer>
     {#if failure}<span role="alert">{failure}</span>
-    {:else}<span>Saving syncs your stamp privately across your devices. Other members see it only when you exchange.</span>{/if}
+    {:else}<span>Your stamp syncs privately across your devices. Only people you swap with can see it.</span>{/if}
     <button class="action" disabled={writing} onclick={back}>Cancel</button>
     <button class="action save" disabled={writing} onclick={save}><Check size={16}/>{writing ? 'Saving…' : 'Save stamp'}</button>
   </footer>
@@ -157,24 +157,33 @@
   input, select { display:block; width:100%; min-width:0; background:var(--surface); border:1px solid var(--stroke);
     border-radius:8px; height:38px; padding:0 10px; color:var(--ink); font:14px system-ui; }
   footer { margin-top:20px; padding-top:16px; border-top:1px solid var(--stroke); }
-  footer span { margin-right:auto; }
-  footer button { min-height:36px; }
+  footer span { flex:1; min-width:0; }
+  footer button { flex:none; white-space:nowrap; min-height:36px; }
   .save { color:#142f38; background:#f7f0d9; padding:0 18px; font-weight:600; }
   .save:enabled:hover { color:#142f38; background:#fff9e9; }
-  @media (max-width:720px) {
+  @media (min-width:691px) and (max-height:670px) {
+    .studio { width:min(770px,100vw - 38px); padding:12px 18px; }
+    header { margin-bottom:10px; }
+    .desk { gap:20px; }
+    .controls { gap:8px; }
+    .caption { margin-bottom:5px; }
+    .shapes button { height:38px; }
+    footer { margin-top:10px; padding-top:10px; }
+  }
+  @media (max-width:690px) {
     .studio { width:min(100vw - 36px,420px); padding:14px; }
     header { margin-bottom:12px; }
     h2 { font-size:21px; }
-    .desk { grid-template-columns:1fr; gap:14px; }
-    .mat { height:clamp(174px,23dvh,220px); padding:10px; }
+    .desk { grid-template-columns:1fr; gap:10px; }
+    .mat { height:clamp(116px,100dvh - 650px,220px); padding:10px; }
     .impression { width:auto; height:94%; aspect-ratio:1; top:50%; }
     .signature, .mast { display:none; }
-    .controls { gap:10px; }
+    .controls { gap:8px; }
     .caption { margin-bottom:5px; }
     .pictures, .shapes { gap:6px; }
     .shapes button { height:40px; }
     footer { justify-content:end; flex-wrap:wrap; padding-top:8px; margin-top:10px; }
-    footer span { width:100%; }
+    footer span { flex-basis:100%; }
   }
   @media (max-width:560px) { .studio { width:100vw; max-width:100%; } }
 </style>

@@ -68,11 +68,11 @@
       if (err === 'signed-out' || err === 'account-changed') {
         goTo(0);
         journal = undefined;
-        failure = 'Sign in again to see your stamp exchanges.';
+        failure = 'Sign in again to see your stamp swaps.';
       } else if (/unknown variant|invalid args/i.test(String(err))) {
-        failure = 'Open the updated Live wallet to exchange stamps.';
+        failure = 'Open the updated Live wallet to swap stamps.';
       } else if (err === 'stamp-pause') {
-        failure = 'This exchange is already pending or on a cooldown. Refresh to see your requests.';
+        failure = 'This swap is already pending or on a cooldown. Refresh to see your requests.';
       } else if (err === 'stamp-stale' && (change?.action === 'save_design' || change?.action === 'cover')) {
         // Keep the open draft. Re-read first, then require a deliberate retry.
         writing = false;
@@ -84,7 +84,7 @@
             : 'Your passport changed on another device. Save again to replace that stamp or cancel to keep it.';
         }
       } else if (err === 'stamp-stale') {
-        failure = 'That request is no longer pending. Refresh to see the latest exchanges.';
+        failure = 'That request is no longer pending. Refresh to see the latest swaps.';
       } else if (err === 'declined') {
         failure = 'This member isn’t taking stamp requests right now.';
       } else if (err === 'slow-down') {
@@ -92,7 +92,7 @@
       } else if (err === 'checks-down') {
         failure = 'Stamp checks are temporarily unavailable. Nothing was sent.';
       } else {
-        failure = change ? problem(err) : 'Couldn’t load stamp exchanges. Check your connection and try again.';
+        failure = change ? problem(err) : 'Couldn’t load stamp swaps. Check your connection and try again.';
       }
     } finally {
       if (version === revision && change) writing = false;
@@ -174,7 +174,7 @@
     return Array.from({length: Math.ceil(history.length / 9)}, (_, i) => {
       const entries = history.slice(i * 9, i * 9 + 9);
       return [
-        { kind: 'record' as const, title: 'Exchange record', sheet: i, entries },
+        { kind: 'record' as const, title: 'Swap record', sheet: i, entries },
         { kind: 'encounters' as const, title: 'Encounters', sheet: i, entries,
           stamps: arrange(entries.map(item => item.theirs)) },
       ];
@@ -346,21 +346,21 @@
   });
 </script>
 
-<Modal bare size="fit" title={exchanging ? 'Exchange stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
+<Modal bare size="fit" title={exchanging ? 'Swap stamps' : editing ? 'Personal stamp' : 'Passport'} z={24}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
     {#if viewer && client}
       <StampExchange {viewer} {client} {name} {personal} {journal} {sync} {failure} {writing}
         partner={visitor ? member : undefined} close={dismissExchange} revisit={showEncounter}/>
     {:else}
-      <div class="reader"><p>Sign in to Orien Network to exchange stamps.</p><button class="action" onclick={dismissExchange}>Close</button></div>
+      <div class="reader"><p>Sign in to Orien Network to swap stamps.</p><button class="action" onclick={dismissExchange}>Close</button></div>
     {/if}
   {:else if !hasProfile}
     <div class="reader"><p>Sign in to Orien Network to open your passport.</p><button class="action" onclick={close}>Close</button></div>
   {:else if editing}
     <StampCreator {name} saved={personal} {back} {writing} {failure} apply={applyStamp}/>
   {:else}
-  <div class="reader" style:--leather={binding.color}>
+  <div class="reader" class:reading={!cover} style:--leather={binding.color}>
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
@@ -369,7 +369,7 @@
             <Stamp size={13}/>{fresh.length === 1 ? 'New stamp' : fresh.length + ' new stamps'} · {fresh[0]!.title}<ChevronRight size={13}/>
           </button>
         {:else}
-        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your exchange partner' : active.kind === 'index' ? 'Stamp index' : 'Profile stamps'}</div>
+        <div class="sub">{currentSeries ? currentSeries.title + ' · ' + currentSeries.tally : failure && !visitor ? 'Passport sync unavailable' : encounter ? 'Private · Only you and your swap partner' : active.kind === 'index' ? 'Stamp index' : 'Profile stamps'}</div>
         {/if}
       </div>
       {#if !visitor}
@@ -378,7 +378,7 @@
             <Stamp size={15}/>My stamp
           </button>
           {#if viewer && client}
-            <button class="action" disabled={writing} onclick={startExchange}><ArrowLeftRight size={15}/>Exchange{incoming ? ' · ' + incoming : ''}</button>
+            <button class="action" disabled={writing} onclick={startExchange}><ArrowLeftRight size={15}/>Swap{incoming ? ' · ' + incoming : ''}</button>
           {/if}
         </div>
       {/if}
@@ -423,7 +423,7 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : 'Index'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {'series' in page ? page.series.title : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal swap' : 'Index'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
@@ -437,7 +437,7 @@
                     {/each}
                   {/if}
                   {#if sheets.length}
-                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>Personal exchanges · {history.length}<span></span>{number(firstEncounter)}</button>
+                    <button class="journal" onclick={() => showEncounter(history.length - 1)}>Personal swaps · {history.length}<span></span>{number(firstEncounter)}</button>
                   {/if}
                 </nav>
               {:else if 'series' in page}
@@ -524,6 +524,17 @@
       </div>
       {#if active.kind === 'member'}
         <button class="action" onclick={() => turn(1)}>Achievements · {earned.length} {earned.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
+      {:else if active.kind === 'index' && !compact}
+        <div class="detail summary">
+          <Cover small name={owner} color={binding.color} open={() => goTo(0)}/>
+          {#if person && registers.every(series => series.loaded)}
+            {@const total = earned.length + registers.reduce((sum, series) => sum + series.stamps.length, 0)}
+            <div class="copy">
+              <strong>{total} {total === 1 ? 'stamp' : 'stamps'} earned</strong>
+              {#if history.length}<p>{history.length} personal {history.length === 1 ? 'swap' : 'swaps'}</p>{/if}
+            </div>
+          {/if}
+        </div>
       {:else if achievement}
         <div class="detail" aria-live="polite">
           {#if registerEntry?.hidden}
@@ -560,7 +571,7 @@
           <div class="copy">
             <strong>{impression.name}{region(impression) ? ' · ' + region(impression) : ''}</strong>
             {#if encounter}
-              <div class="date">{pressed ? 'Stamp received' : 'Exchanged'} · {dateFormat.format(encounter.time).toUpperCase()}</div>
+              <div class="date">{pressed ? 'Stamp received' : 'Swapped'} · {dateFormat.format(encounter.time).toUpperCase()}</div>
               {#if impression.note}<p class="hand" dir="auto">{impression.note}</p>{/if}
               {#if compact}
                 <button class="text" onclick={() => { current += active.kind === 'record' ? 1 : -1; zoom = false; }}>
@@ -580,7 +591,7 @@
 </Modal>
 
 <style>
-  .reader { width:min(780px, calc(100vw - 38px), max(645px, 155vh - 404px)); padding:18px 22px; overflow-y:auto; overscroll-behavior:contain; }
+  .reader { width:min(710px, 100vw - 38px); padding:18px 22px; overflow-y:auto; overscroll-behavior:contain; }
   .reader button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   .toolbar, .tools, .turns, .detail, .swatches, .actions { display:flex; align-items:center; }
   .toolbar,.tools { justify-content:space-between; gap:8px; }
@@ -592,7 +603,7 @@
   .replay:hover { color:var(--ink); }
   .paper .seal.landing { z-index:3; pointer-events:none; mix-blend-mode:normal; }
   @media (prefers-reduced-motion:reduce) { .replay { display:none; } }
-  .actions { margin-left:auto; gap:8px; }
+  .actions { margin-left:auto; gap:8px; flex:none; white-space:nowrap; }
   .owner { min-width:0; }
   .title { font:24px/1.2 Georgia,serif; letter-spacing:-.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .sub,.date { color:var(--dim); font-size:12px; margin-top:3px; }
@@ -657,18 +668,68 @@
   .swatches { gap:10px; }
   .swatches button { width:32px; height:32px; background:var(--tone); border:1px solid #ffffff50; border-radius:50%; }
   .swatches button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
+  .notice .text { height:auto; min-height:24px; }
+  .bindings :global(.leather) { width:min(320px,85%,max(160px,76dvh - 234px)); }
+
+  /* Fit two portrait leaves beside the selection. Keep a real overflow
+     fallback for very short windows and increased text sizes. */
+  @media (min-width:691px) {
+    .reading {
+      --side:clamp(190px,22vw,280px);
+      --gap:clamp(14px,2vw,28px);
+      --notice-height:0px;
+      --leaf:clamp(220px,100dvh - 220px - var(--notice-height),490px);
+      --spread-width:calc(var(--leaf) * 2 * .865 + 24px);
+      display:grid;
+      width:min(100vw - 38px, var(--spread-width) + var(--gap) + var(--side) + 44px);
+      grid-template-columns:minmax(0,1fr) var(--side);
+      grid-template-rows:auto auto auto auto;
+      column-gap:var(--gap);
+    }
+    .reading:has(.notice) { --notice-height:38px; }
+    .reading .toolbar { grid-area:1 / 1 / 2 / -1; }
+    .reading .notice { grid-area:2 / 1 / 3 / -1; }
+    .book { grid-area:3 / 1; align-self:center; }
+    .tools { grid-area:4 / 1; }
+    .detail {
+      grid-area:3 / 2; flex-direction:column; justify-content:center; text-align:center;
+      border:0; border-left:1px solid var(--stroke); padding:0 0 0 var(--gap);
+      gap:20px; min-width:0;
+    }
+    .enlarged { width:min(80%, 29dvh, 210px); padding:8px; border-radius:12px; }
+    .copy strong { font:normal 22px/1.2 Georgia,serif; letter-spacing:-.35px; }
+    .copy p { font-size:14px; margin-top:10px; text-wrap:pretty; }
+    .copy .date { margin-top:8px; line-height:1.5; }
+    .replay { margin-left:3px; }
+    .inspect span { width:min(65%, var(--leaf) - 15px, 355px); }
+    .paper { container-type:inline-size; }
+    .heading { font-size:min(12px,3.65cqw); }
+    .folio { font-size:min(10px,3cqw); }
+    .reading:not(:has(.detail)) { grid-template-columns:minmax(0,1fr); width:min(100vw - 38px,var(--spread-width) + 44px); }
+  }
+  @media (min-width:691px) and (max-width:890px), (min-width:691px) and (max-height:580px) {
+    .reading { padding:12px 14px; }
+    .toolbar { margin-bottom:10px; }
+    .detail { gap:12px; }
+    .copy strong { font-size:18px; }
+    .copy p { font-size:13px; }
+    .copy p.hand { font-size:18px; }
+    .enlarged { width:min(70%,24dvh); }
+  }
   @media (max-width:690px) {
     .title { font-size:19px; white-space:normal; overflow-wrap:anywhere; }
     .reader { width:min(100vw - 36px,435px); padding:15px 12px 22px; }
+    .reading { padding-top:10px; }
+    .reading .toolbar { margin-bottom:10px; }
+    .book { width:100%; max-width:clamp(235px,86.5dvh - 343px,390px); margin:auto; }
     .turns { gap:0; font-size:11px; }
     .text { font-size:12px; padding:0; }
     .enlarged { width:95px; }
-    .detail { gap:10px; }
+    .detail { gap:10px; padding-top:8px; }
     .heading { font-size:10px; }
   }
   @media (max-width:560px) {
     .reader { width:100%; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
-    .book { max-width:390px; margin:auto; }
   }
   @media (max-width:690px) {
     .toolbar { flex-wrap:wrap; }

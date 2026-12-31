@@ -119,18 +119,18 @@ For mining history, count only epochs with evidence of a verified ownership link
 
 ## 37–45 · Encounters & Discoveries
 
-**Available in Live.** [Market](../crates/market/src/passport/discoveries.rs) counts completed exchanges for both participants. No mini app is required. The owner’s register shows progress toward each threshold. Countries are optional labels on personal stamps.
+**Available in Live.** [Market](../crates/market/src/passport/discoveries.rs) counts completed swaps for both participants. No mini app is required. The owner’s register shows progress toward each threshold. Countries are optional labels on personal stamps.
 
 | Stamp | Earn it by | Illustration | Evidence |
 |---|---|---|---|
 | 37 Signature | Save your own personal stamp. A previously saved design counts without a date on first sync. Using the default design in an exchange does not qualify. Choose Save stamp to sync the design privately across devices. | Wooden stamp and fresh impression | Partial |
-| 38 First Exchange | Complete a two-way personal stamp exchange with another member. | Two envelopes crossing in flight | History |
-| 39 Kind Words | Receive a personal note with a stamp in a completed exchange. | Pen and heart-sealed letter | History |
-| 40 Small Circle | Exchange stamps with five different people. | Five friends around a star | History |
+| 38 First Swap | Complete a two-way personal stamp swap with another member. | Two envelopes crossing in flight | History |
+| 39 Kind Words | Receive a personal note with a stamp in a completed swap. | Pen and heart-sealed letter | History |
+| 40 Small Circle | Swap stamps with five different people. | Five friends around a star | History |
 | 41 Across the Water | Receive stamps representing five different countries from five different people. | A compass floating in a bottle | History |
-| 42 Full Album | Exchange stamps with 25 different people. | Open album with a ribbon | History |
+| 42 Full Album | Swap stamps with 25 different people. | Open album with a ribbon | History |
 | 43 Around the World | Receive stamps representing 25 different countries from 25 different people. | A globe wrapped in a flight path | History |
-| 44 Old Friends | Complete another exchange with the same person at least 365 days after the first. | Two postmarks joined by an olive branch | History |
+| 44 Old Friends | Complete another swap with the same person at least 365 days after the first. | Two postmarks joined by an olive branch | History |
 | 45 Night Shift | Find and tap the seal above a completed Orienverse observatory during village night. | Telescope and constellation | New |
 
 Night Shift stays out of the public catalogue. The owner sees a hint until discovery. Market checks the current village day, district, observatory and night on the server.
@@ -181,5 +181,5 @@ These are source checks, not an audit of live accounts. Before awarding any stam
 
 1. Draw 10–18 and review all nine together in Live at normal size and zoomed. Keep examples separate from earned stamps.
 2. Validate the rule evidence and privacy defaults. Implement a private award history and test repeat login, account switching, missing evidence and duplicate events.
-3. Add Orienverse stamps and pilot mutual personal exchanges. Keep country choices optional.
+3. Add Orienverse stamps and pilot mutual personal swaps. Keep country choices optional.
 4. Add creator and network milestones and special events as their evidence becomes available.

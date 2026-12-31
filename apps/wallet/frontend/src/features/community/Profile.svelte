@@ -101,7 +101,7 @@
     <People person={p} counts={social}/>
     <Contacts person={p}/>
     {#if openPassport && f.you && p.id && p.id !== f.you.id && !profile.blocked}
-      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p, true); }}>Exchange stamps</button>
+      <button class="action full" onclick={() => { f.dialog = undefined; openPassport(p, true); }}>Swap stamps</button>
     {/if}
     <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
   </div>
@@ -141,7 +141,7 @@
       <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} fresh={pending?.length}
         open={() => openPassport(p, false, pending?.[0]?.key)}/>
       {#if f.you && p.id && p.id !== f.you.id && !profile.blocked}
-        <button class="action full" onclick={() => openPassport(p, true)}>Exchange stamps</button>
+        <button class="action full" onclick={() => openPassport(p, true)}>Swap stamps</button>
       {/if}
     </section>
   {:else if p.badges?.length || wallets.length || p.wallet_verified}

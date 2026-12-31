@@ -53,7 +53,7 @@
     feedback = '';
     try {
       const profile = await client.request(viewer, { kind: 'profile', name: handle });
-      if (profile.account.id === viewer) feedback = 'Choose another member to exchange with.';
+      if (profile.account.id === viewer) feedback = 'Choose another member to swap with.';
       else if (!profile.account.id || profile.blocked) feedback = 'This member is unavailable.';
       else select(profile.account);
     } catch (err) { feedback = problem(err); }
@@ -108,17 +108,17 @@
 <div class="exchange">
   <header>
     <div>
-      <h2>{pending?.incoming ? 'Stamp request' : pending ? 'Awaiting reply' : 'Exchange stamps'}</h2>
-      <p>Private exchange · Orien Network</p>
+      <h2>{pending?.incoming ? 'Stamp request' : pending ? 'Awaiting reply' : 'Swap stamps'}</h2>
+      <p>Private swap · Orien Network</p>
     </div>
-    <button class="icon" disabled={writing || looking} aria-label="Refresh exchanges" onclick={refresh}><Refresh size={16}/></button>
-    <button class="icon" disabled={writing} aria-label="Close exchange" onclick={close}><X size={18}/></button>
+    <button class="icon" disabled={writing || looking} aria-label="Refresh swaps" onclick={refresh}><Refresh size={16}/></button>
+    <button class="icon" disabled={writing} aria-label="Close swap" onclick={close}><X size={18}/></button>
   </header>
   {#if !journal}
-    {#if !failure}<p>Loading your exchanges…</p>{/if}
+    {#if !failure}<p>Loading your swaps…</p>{/if}
   {:else if !target}
     <form onsubmit={find}>
-      <label for={id}>Start an exchange</label>
+      <label for={id}>Start a swap</label>
       <div class="line">
         <input {id} type="text" maxlength="21" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" bind:value={username} disabled={looking || writing}/>
         <button class="action primary" disabled={looking || writing || !username.trim()}>{looking ? 'Finding…' : 'Continue'}</button>
@@ -153,14 +153,14 @@
       }}>{journal.enabled ? 'Turn off' : 'Turn on'}</button>
     </div>
   {:else if locked && last}
-    <p>You exchanged stamps with {who} on {date(last.time)}. You can exchange again on {date(again)}.</p>
+    <p>You swapped stamps with {who} on {date(last.time)}. You can swap again on {date(again)}.</p>
     <footer><button class="quiet" onclick={() => select()}>All requests</button>
       <button class="action primary" onclick={() => revisit(previous)}>View encounter</button></footer>
   {:else}
-    <div class="notice"><Mail size={17}/><span>{pending?.incoming ? who + ' wants to exchange stamps with you.' : pending ? 'Sent to ' + who : 'For ' + who}</span></div>
+    <div class="notice"><Mail size={17}/><span>{pending?.incoming ? who + ' wants to swap stamps with you.' : pending ? 'Sent to ' + who : 'For ' + who}</span></div>
     <div class="postal">
       <div class="paper">
-        <div class="head">Personal exchange<span></span><Mark size={20}/></div>
+        <div class="head">Personal swap<span></span><Mark size={20}/></div>
         <div class="pair">
           {#each [first, second] as item, i}
             <div class="party">
@@ -194,7 +194,7 @@
       <button class="quiet" disabled={writing} onclick={() => select()}>All requests</button>
       {#if pending?.incoming}
         <button class="action" disabled={writing} onclick={() => update({action:'decline', id:pending!.id})}>Decline</button>
-        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>Accept exchange</button>
+        <button class="action primary" disabled={writing} onclick={() => update({action:'accept', id:pending!.id, design:mine.design, note:note.trim()})}>Accept swap</button>
       {:else if pending}
         <button class="action" disabled={writing} onclick={() => update({action:'cancel', id:pending!.id})}>Withdraw request</button>
         <button class="action primary" disabled={writing} onclick={close}>Done</button>
@@ -205,7 +205,7 @@
   {/if}
   {#if failure}
     <p role="alert">{failure}</p>
-    <button class="action" disabled={writing} onclick={refresh}>Refresh exchanges</button>
+    <button class="action" disabled={writing} onclick={refresh}>Refresh swaps</button>
   {:else if writing || feedback}
     <p role="status">{writing ? 'Saving…' : feedback}</p>
   {/if}

@@ -86,8 +86,8 @@ The browser exchange uses two isolated members. Market tests add 25 partners, a 
 | # | Stamp | Key | What the audit checks |
 |---|---|---|---|
 | 37 | Signature | `signature` | Save a seal or report a legacy local save. Sending or accepting with the default design does not consume the first-save award. |
-| 38 | First Exchange | `exchange` | Both members earn credit on acceptance. Pending, rejected, cancelled and expired offers do not qualify. |
-| 39 | Kind Words | `dedication` | Receive a nonblank note in a completed exchange. The author does not earn it for writing the note. |
+| 38 | First Swap | `exchange` | Both members earn credit on acceptance. Pending, rejected, cancelled and expired offers do not qualify. |
+| 39 | Kind Words | `dedication` | Receive a nonblank note in a completed swap. The author does not earn it for writing the note. |
 | 40 | Small Circle | `circle` | Complete exchanges with five different people. Repeat partners count once. |
 | 41 | Across the Water | `bottle` | Five distinct countries represented by five distinct partners. Blank or invalid countries do not count. |
 | 42 | Full Album | `album` | 25 different partners. The pending 25th request does not qualify. |
