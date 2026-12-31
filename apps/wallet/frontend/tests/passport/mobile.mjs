@@ -171,7 +171,7 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await inspect();
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await click('Cancel');
-    const invitation = await send({ user:'Robin', path:'community/passport', body:{
+    const invitation = await send({ user:'Ivy', path:'community/passport', body:{
       action:'send', to:ids[user], design:{picture:'Fox', shape:'Arch', ink:'Plum', country:'US', motto:'Hello'}, note:'', publish:true,
     }});
     assert.equal(invitation.status, 200);
