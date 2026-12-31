@@ -17,6 +17,7 @@
   import type { WalletManager, Invitation } from '../services/management.ts';
   import Workspace from '../features/home/Workspace.svelte';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import StampInbox from '../features/passport/StampInbox.svelte';
   import { providePassport } from '../features/passport/context.ts';
   import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
@@ -700,6 +701,9 @@
           {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
           {@render beside?.()}
+          {#if loadPassport && controls.community && account?.you && !passportView}
+            <StampInbox client={controls.community} viewer={account.you.id} open={() => passportView = { exchange: true }}/>
+          {/if}
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}

@@ -468,6 +468,10 @@ pub(super) fn decode(
                 "ai-trick"
             } else if reason.contains("cannot be posted, because it looks like") {
                 "moderated"
+            } else if reason == "passport stale" {
+                "stamp-stale"
+            } else if reason == "passport pause" {
+                "stamp-pause"
             } else if reason.contains("not taking messages") {
                 "declined"
             } else if reason.contains("translation is off") {

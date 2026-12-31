@@ -5,7 +5,7 @@
   import StampExchange from './StampExchange.svelte';
   import PersonalSeal from './PersonalSeal.svelte';
   import ExchangeRecord from './ExchangeRecord.svelte';
-  import { partners, readEncounters, region, sampleForProfile, type Partner, type Encounter } from './exchange.ts';
+  import { partners, region, type Journal, type StampChange } from './exchange.ts';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import { readDesign, type Design } from './personal.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -22,7 +22,7 @@
   import { achievements, arrange, collections } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
-  import type { CommunityClient, Person } from '../../services/community.ts';
+  import { problem, type CommunityClient, type Person } from '../../services/community.ts';
 
   let { name, viewer, member, client, exchange = false, viewProfile, close }: {
     name: string; viewer?: number; member?: Person; client?: CommunityClient; exchange?: boolean; viewProfile?(name: string): void; close(): void;
@@ -34,16 +34,56 @@
   const profileMember = $derived(ownBook ? undefined : member);
   const visitor = $derived(profileMember && profileMember.id !== viewer ? profileMember.name : undefined);
   let personal = $state.raw(untrack(() => viewer ? readDesign(viewer) : undefined));
-  let storageFailed = $state(false);
-  let history = $state.raw<Encounter[]>([]);
+  // Only the authenticated journal can add encounters. Local preview records stay separate.
+  let journal = $state.raw<Journal>();
+  const history = $derived(journal?.history ?? []);
+  const incoming = $derived(journal?.requests.filter(r => r.incoming).length ?? 0);
   let exchanging = $state(untrack(() => exchange));
-  let partner = $state.raw<Partner | undefined>(untrack(() =>
-    exchange && visitor && member ? sampleForProfile(member.id, visitor) : undefined));
   let pressed = $state(false);
-  function startExchange(candidate?: Partner) {
-    partner = candidate ?? (visitor && member ? sampleForProfile(member.id, visitor) : undefined);
+  let failure = $state('');
+  let writing = $state(false);
+  let revision = 0;
+  async function sync(change?: StampChange) {
+    if (!client || !viewer || writing) return;
+    const version = ++revision;
+    if (change) writing = true;
+    failure = '';
+    try {
+      const result = await client.request(viewer, { kind: 'passport', change });
+      if (version !== revision) return;
+      if (result.viewer !== viewer) throw 'account-changed';
+      journal = result;
+      if (current >= book.length) goTo(0);
+      return result;
+    } catch (err) {
+      if (version !== revision) return;
+      if (err === 'signed-out' || err === 'account-changed') {
+        goTo(0);
+        journal = undefined;
+        failure = 'Sign in again to see your stamp exchanges.';
+      } else if (/unknown variant|invalid args/i.test(String(err))) {
+        failure = 'Open the updated Live wallet to exchange stamps.';
+      } else if (err === 'stamp-pause') {
+        failure = 'This exchange is already pending or on a cooldown. Refresh to see your requests.';
+      } else if (err === 'stamp-stale') {
+        failure = 'That request is no longer pending. Refresh to see the latest exchanges.';
+      } else if (err === 'declined') {
+        failure = 'This member isn’t taking stamp requests right now.';
+      } else if (err === 'slow-down') {
+        failure = 'You can send up to 20 requests in 24 hours. Try again later.';
+      } else if (err === 'checks-down') {
+        failure = 'Stamp checks are temporarily unavailable. Nothing was sent.';
+      } else {
+        failure = change ? problem(err) : 'Couldn’t load stamp exchanges. Check your connection and try again.';
+      }
+    } finally {
+      if (change) writing = false;
+    }
+  }
+  function startExchange() {
     zoom = false;
     exchanging = true;
+    void sync();
   }
   function showEncounter(index: number, fresh = false) {
     if (visitor) {
@@ -55,11 +95,8 @@
     selected = index % 9;
     pressed = fresh;
   }
-  function complete(next: Encounter[]) {
-    history = next;
-    showEncounter(next.length - 1, true);
-  }
   function dismissExchange() {
+    if (writing) return;
     exchanging = false;
     if (exchange && !ownBook) close();
   }
@@ -182,7 +219,7 @@
     touch = undefined;
   }
   onMount(() => {
-    try { history = readEncounters(viewer); } catch { storageFailed = true; }
+    if (!visitor || exchanging) void sync();
     void loadProfile();
     const query = matchMedia('(max-width: 690px)');
     function resize() { compact = query.matches; }
@@ -207,7 +244,12 @@
 <Modal bare size="fit" title={exchanging ? 'Exchange stamps' : editing ? 'Personal stamp' : 'Passport preview'} z={24}
   close={exchanging ? dismissExchange : editing ? back : close}>
   {#if exchanging}
-    <StampExchange {viewer} {name} {personal} {history} {partner} {complete} close={dismissExchange} revisit={showEncounter}/>
+    {#if viewer && client}
+      <StampExchange {viewer} {client} {name} {personal} {journal} {sync} {failure} {writing}
+        partner={visitor ? member : undefined} close={dismissExchange} revisit={showEncounter}/>
+    {:else}
+      <div class="reader"><p>Sign in to Orien Network to exchange stamps.</p><button class="action" onclick={dismissExchange}>Close</button></div>
+    {/if}
   {:else if editing}
     <StampCreator {name} {viewer} saved={personal} {back} apply={applyStamp}/>
   {:else}
@@ -215,14 +257,16 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{storageFailed ? 'Local encounters unavailable' : encounter ? 'Test encounters · Only on this device' : start < firstEncounter ? 'Live preview · Profile stamps' : start >= firstSample ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
+        <div class="sub">{failure && !visitor ? 'Exchange unavailable · Open Exchange to retry' : encounter ? 'Private · Only you and your exchange partner' : start < firstEncounter ? 'Live preview · Profile stamps' : start >= firstSample ? 'Live preview · Sample stamps' : 'Stamp catalogue · Preview only'}</div>
       </div>
       {#if !visitor}
         <div class="actions">
           <button class="action" bind:this={stampButton} onclick={() => editing = true}>
             <Stamp size={15}/>My stamp
           </button>
-          <button class="action" onclick={() => startExchange()}><ArrowLeftRight size={15}/>Exchange</button>
+          {#if viewer && client}
+            <button class="action" onclick={startExchange}><ArrowLeftRight size={15}/>Exchange{incoming ? ' · ' + incoming : ''}</button>
+          {/if}
         </div>
       {/if}
       <button class="icon" aria-label="Close passport" onclick={close}><X size={18}/></button>
@@ -260,7 +304,7 @@
               <div class="watermark" aria-hidden="true"></div>
               {#if page.kind !== 'member'}
                 <div class="heading">{page.title}<Mark size={18}/></div>
-                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Test exchange' : page.kind === 'sample' || page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
+                <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? 'Personal exchange' : page.kind === 'sample' || page.kind === 'partners' ? 'Sample' : 'Preview'}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
                 <IdentityPage {person} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
@@ -364,11 +408,11 @@
                 </button>
               {/if}
               {#if viewProfile && impression.key.startsWith('member:')}
-                <button class="text" onclick={() => viewProfile?.(encounter.theirs.name)}>View profile</button>
+                <button class="text" onclick={() => viewProfile?.(encounter.profile)}>View profile</button>
               {/if}
             {:else}
               <p>{impression.design.motto}</p>
-              <button class="text" onclick={() => startExchange(example)}>Try exchange</button>
+              <div class="date">Illustration sample</div>
             {/if}
           </div>
         </div>

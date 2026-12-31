@@ -1,8 +1,8 @@
-import { countries, validDesign, type Design } from './personal.ts';
+import { countries, type Design } from './personal.ts';
 
 export type Impression = { name: string; design: Design; note: string };
 export type Partner = Impression & { key: string };
-export type Encounter = { mine: Impression; theirs: Partner; time: number };
+export type Encounter = { id: number; profile: string; mine: Impression; theirs: Partner; time: number };
 
 function sample(name: string, picture: Design['picture'], shape: Design['shape'], ink: Design['ink'],
   country: string, motto: string, note: string): Partner {
@@ -25,44 +25,19 @@ export const partners = [
   sample('Ari', 'Moon cat', 'Arch', 'Indigo', '', 'Moonlit', 'A quiet night and a clear sky.'),
 ];
 
-export function sampleForProfile(id: number, name: string): Partner {
-  const { design } = partners[id % partners.length]!;
-  return { key: 'member:' + id, name, design: { ...design, country: '', motto: 'Sample stamp' }, note: '' };
-}
-
 export function region(stamp: Impression) {
   return countries.find(c => c.code === stamp.design.country)?.name;
 }
 
-function valid(stamp: Impression) {
-  return stamp && typeof stamp.name === 'string' && typeof stamp.note === 'string'
-    && stamp.note.length <= 100 && validDesign(stamp.design);
-}
 
-function storageKey(viewer: number) { return 'passport:exchange-preview:v1:' + viewer; }
-
-export function readEncounters(viewer?: number): Encounter[] {
-  if (!viewer) return [];
-  const records: Encounter[] = JSON.parse(localStorage.getItem(storageKey(viewer)) ?? '[]');
-  if (!Array.isArray(records) || !records.every(item => item && valid(item.mine) && valid(item.theirs)
-    && typeof item.theirs.key === 'string' && Number.isFinite(new Date(item.time).getTime()))) {
-    throw Error('Unreadable preview history');
-  }
-  return records;
-}
-
-export function nextExchange(history: Encounter[], key: string) {
-  const last = [...history].reverse().find(item => item.theirs.key === key);
-  return last ? last.time + 365 * 86400000 : 0;
-}
-
-// One local write captures both impressions. Cancelled and declined requests never reach here.
-export function acceptPreview(viewer: number | undefined, history: Encounter[], mine: Impression, theirs: Partner) {
-  const records = viewer ? readEncounters(viewer) : history;
-  const time = Date.now();
-  if (nextExchange(records, theirs.key) > time) throw Error('Already exchanged');
-  const next = [...records, { time, mine: { ...mine, design: { ...mine.design } },
-    theirs: { ...theirs, design: { ...theirs.design } } }];
-  if (viewer) localStorage.setItem(storageKey(viewer), JSON.stringify(next));
-  return next;
-}
+export type StampRequest = {
+  id: number; other: number; name: string; incoming: boolean; offer: Impression; expires: number;
+};
+export type Journal = {
+  viewer: number; enabled: boolean; now: number; history: Encounter[]; requests: StampRequest[];
+};
+export type StampChange =
+  | { action: 'send'; to: number; design: Design; note: string }
+  | { action: 'accept'; id: number; design: Design; note: string }
+  | { action: 'cancel' | 'decline'; id: number }
+  | { action: 'preference'; enabled: boolean };

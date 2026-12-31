@@ -211,6 +211,8 @@ export type CrewInvite = CrewSummary & { inviter: Face & { id: number }; code: s
 export type CrewEdit = { name?: string; motto?: string; emblem?: string; public?: boolean; tag?: string; colour?: string };
 
 export type CommunityRequest =
+  | { kind: 'passport'; change?: import('../features/passport/exchange.ts').StampChange }
+  | { kind: 'stamp_inbox' }
   | { kind: 'nexus'; markets: boolean; news: boolean; cities: string[]; directory: boolean }
   | { kind: 'nexus_read'; source: import('../features/nexus/live.svelte.ts').Source }
   | { kind: 'nexus_youtube'; channel: string }
@@ -262,6 +264,8 @@ export type CommunityRequest =
   | { kind: 'sign_out' };
 
 export type Results = {
+  passport: import('../features/passport/exchange.ts').Journal;
+  stamp_inbox: { viewer: number; count: number };
   nexus_read: unknown;
   nexus_youtube: { id: string; name: string; videos: { id: string; title: string; date: string }[] };
   nexus: Feeds; nexus_board: { revision: number; board: NexusBoard | null };

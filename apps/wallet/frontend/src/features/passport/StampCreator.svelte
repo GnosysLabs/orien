@@ -118,7 +118,7 @@
   </div>
   <footer>
     {#if error}<span role="alert">Couldn’t save on this device. Check local storage and try again.</span>
-    {:else}<span>{viewer ? 'Saved on this device only. Nothing is shared.' : 'Guest preview · Changes last until you close the passport.'}</span>{/if}
+    {:else}<span>{viewer ? 'Saved on this device. Shared when you send or accept an exchange.' : 'Guest preview · Changes last until you close the passport.'}</span>{/if}
     <button class="action" onclick={back}>Cancel</button>
     <button class="action save" onclick={save}><Check size={16}/>{viewer ? 'Save stamp' : 'Use in preview'}</button>
   </footer>

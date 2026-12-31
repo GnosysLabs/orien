@@ -136,9 +136,54 @@ impl Post {
     }
 }
 
+#[cfg(feature = "live")]
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StampDesign {
+    picture: String,
+    shape: String,
+    ink: String,
+    country: String,
+    motto: String,
+}
+
+#[cfg(feature = "live")]
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StampChange {
+    Send { to: Id, design: StampDesign, note: String },
+    Accept { id: Id, design: StampDesign, note: String },
+    Decline { id: Id },
+    Cancel { id: Id },
+    Preference { enabled: bool },
+}
+
+#[cfg(feature = "live")]
+impl StampChange {
+    fn check(&self) -> Result<()> {
+        if let Self::Send { design, note, .. } | Self::Accept { design, note, .. } = self {
+            if design.country.len() > 2 || design.picture.len() > 20
+                || design.shape.len() > 16 || design.ink.len() > 16
+                || design.motto.encode_utf16().count() > 24 || note.encode_utf16().count() > 100
+            {
+                return Err("invalid");
+            }
+            let words = format!("{}\n{}", design.motto, note);
+            if !words.trim().is_empty() {
+                validate_text(words.trim(), 125)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    #[cfg(feature = "live")]
+    Passport { change: Option<StampChange> },
+    #[cfg(feature = "live")]
+    StampInbox {},
     Board {},
     Nexus {
         markets: bool,
@@ -532,6 +577,8 @@ impl Request {
     ) -> Result<Value> {
         use Request::*;
         match self {
+            #[cfg(feature = "live")]
+            Passport { .. } | StampInbox {} if viewer.is_none() => return Err("signed-out"),
             Board {} => return network.get("community/board"),
             NexusArticles {} => return network.get("articles"),
             Nexus {
@@ -622,6 +669,15 @@ impl Request {
             Social { id } => return network.get(&format!("community/people/{id}")),
             List { id, which } if matches!(which.as_str(), "followers" | "following") => {
                 return network.get(&format!("community/people/{id}/{which}"));
+            }
+            #[cfg(feature = "live")]
+            Passport { change: None } => return network.get("community/passport"),
+            #[cfg(feature = "live")]
+            StampInbox {} => return network.get("community/passport/incoming"),
+            #[cfg(feature = "live")]
+            Passport { change: Some(change) } => {
+                change.check()?;
+                ("POST", "community/passport".into(), json!(change))
             }
             Blocked {} => return network.get("me/blocked"),
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1&videos=1&trades=1&stakes=1"),
