@@ -26,6 +26,25 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-31',
+    products: ['wallet'],
+    version: '2.9.8',
+    title: 'Faster sends, a wallet that stays quick, and plain words for every transaction',
+    changes: [
+      'Sending ORN is much faster. The wallet goes on once validators holding more than two thirds of the stake have answered, instead of waiting for the slowest one. In our tests with 17 validators, a send went from 2.1 seconds to 0.7. A send just as an hour closes still takes a few seconds.',
+      'The wallet no longer gets slower the longer it stays open. Long chats, Activity, Community and Staking stay quick, on computers and phones.',
+      'Every transaction says what it was in plain words, like Bought ORN, Sell order or Staking reward. Staking rewards show the validator’s name and logo. The explorer uses the same words.',
+      'Selling into a buy order goes through without the wait of up to 10 minutes near the end of an hour.',
+      'Share an app from Apps in chats, private groups and Community.',
+      'Reactions in chats show the moment you tap them, and the emoji picker stays open while others type.',
+      'Chat translations that didn’t arrive are asked for again until they do.',
+      'Crews level up by completing weekly goals: 5 for Level 2, 15 for Level 3 and 40 for Level 4. Goals already completed count.',
+      'The Apps page is in your language, with the makers’ descriptions translated.',
+      'Pictures in reposted Community posts show at full size.',
+      'Validators whose commission is about to rise stay in the Staking list, greyed out, with the new rate and when it starts.',
+    ],
+  },
+  {
     date: '2026-12-29',
     products: ['orien', 'validators'],
     version: '1.13.6',
