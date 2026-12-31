@@ -20,6 +20,7 @@
     "build:mac": "node scripts/mac.mjs",
     "build:live": "node scripts/mac.mjs --live",
     "build:host": "vite build --mode host",
+    "test:passport": "node tests/passport/run.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/node": "22",
     "@walletconnect/sign-client": "2.26.1",
     "jsqr": "1.4.0",
+    "playwright": "1.65.2",
     "svelte": "5.61.0",
     "svelte-check": "4.8.0",
     "typescript": "6.0.3",
