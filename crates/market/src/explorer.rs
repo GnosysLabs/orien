@@ -1443,3 +1443,7 @@ mod supply_tests {
         assert_eq!(super::whole_orn(5), "0.000000005");
     }
 }
+
+#[cfg(test)]
+#[path = "passport/profile_tests.rs"]
+mod passport_profile;
