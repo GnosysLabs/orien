@@ -1069,7 +1069,7 @@ pub fn payout_problem(sol: &Solana, payout: &str) -> Option<String> {
 #[allow(clippy::too_many_arguments)]
 pub fn fill_book_order(
     env: &Env,
-    orien: &dyn Orien,
+    orien: &dyn offers::sales::Sells,
     owner: &str,
     wallet_file: &Path,
     server_id: i64,
@@ -1112,6 +1112,11 @@ pub fn fill_book_order(
     let t = env.sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
     if acct.terms.expiry.min(t + acct.terms.max_fill_window) < t + book_part_needs(orien) {
         return Err("This buy order doesn't have enough time left to sell into.".into());
+    }
+    // The ORN and the fee of locking them, before the buyer's SOL is held:
+    // a lock that can't be paid for keeps it held for hours for nothing.
+    if let Some(why) = offers::sales::cant_lock(&orien.fees(), orien.spendable()?, orn) {
+        return Err(why);
     }
     let next_seq = orien.next_seq().map_err(|e| e.to_string())?;
     // Set again as the lock is signed (see the Reserving step).

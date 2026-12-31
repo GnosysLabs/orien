@@ -2495,6 +2495,14 @@
       "Esta orden solo vende los {0} ORN de una vez{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "Esta cartera tiene {0} ORN libres, muy poco para una orden de venta y las comisiones de la red."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "Esta cartera tiene {0} ORN libres. Puede poner a la venta {1} ORN como máximo: el resto cubre las comisiones de la red."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "Vende al menos {0} ORN a esta orden{1}"
     ],

@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "आपके ORN लॉक हो रहे हैं…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "आपके ORN बिकने या आपके रद्द करने तक लॉक रहते हैं। आप वॉलेट बंद कर सकते हैं।",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "आपके ORN थोड़ी देर में वापस आ जाते हैं, या एक्सचेंज से संपर्क न होने पर एक घंटे के अंदर।",
+  "You can sell up to {0} ORN. The rest covers fees.": "आप {0} ORN तक बेच सकते हैं। बाकी शुल्क के लिए है।",
   "You can list up to {0} ORN. The rest covers fees.": "आप {0} ORN तक बेचने के लिए रख सकते हैं। बाकी शुल्क के लिए है।",
   "Locking…": "लॉक हो रहा है…",
   "Open · ORN locked": "खुला · ORN लॉक हैं",

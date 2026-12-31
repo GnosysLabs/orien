@@ -400,11 +400,13 @@ struct FakeOrien {
     gone: Mutex<bool>,
     /// A lock this wallet signed that isn't final yet.
     pending: Mutex<Option<(u64, [u8; 32])>>,
+    /// The ORN this wallet can spend.
+    free: Mutex<u64>,
 }
 
 impl FakeOrien {
     fn new(signs: bool) -> FakeOrien {
-        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None) }
+        FakeOrien { me: Hash32([5; 32]), signs, locks: Mutex::new(Vec::new()), claimed: Mutex::new(None), next: Mutex::new(7), gone: Mutex::new(false), pending: Mutex::new(None), free: Mutex::new(100 * ORN) }
     }
 }
 
@@ -452,6 +454,15 @@ impl Orien for FakeOrien {
     }
     fn pending_lock(&self) -> Option<(u64, [u8; 32])> {
         *self.pending.lock().unwrap()
+    }
+}
+
+impl offers::sales::Sells for FakeOrien {
+    fn fees(&self) -> orien_ledger::Fees {
+        orien_ledger::Fees { rate: 1_000, min: 1_000, max: 1_000_000_000 }
+    }
+    fn spendable(&self) -> Result<u64> {
+        Ok(*self.free.lock().unwrap())
     }
 }
 
@@ -1076,6 +1087,41 @@ fn a_part_whose_time_is_nearly_up_is_never_locked() {
     let refused = fill_book_order(&env, &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay)).unwrap_err();
     assert_eq!(refused, "This buy order doesn't have enough time left to sell into.");
     assert_eq!(market.reports.lock().unwrap().len(), reserved);
+}
+
+/// All of its ORN, with nothing left for the fee of locking them: refused
+/// before the buyer's SOL is held, which would wait for hours for nothing.
+#[test]
+fn a_sale_that_cant_pay_the_locks_fee_holds_none_of_the_buyers_sol() {
+    let dir = folder("sell-no-fee");
+    let owner = wallet(&dir).address().to_string();
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let book_key = [0x77u8; 32];
+    let buyer_orien = Hash32([0xab; 32]).to_string();
+    let sample = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 14_400, "created": 0, "book": true })).unwrap();
+    chain.pay(&[1; 32], 1);
+    chain.pay(&[9; 32], 1);
+    chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
+    // The Market has no part to give: asked for one, the sale would say so instead.
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    let orien = FakeOrien::new(true);
+    let sell = || fill_book_order(&env, &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&[9; 32]));
+    // Exactly the ORN, then one unit short of the fee, then all of it.
+    let fee = ORN / 2 / 1_000;
+    *orien.free.lock().unwrap() = ORN / 2;
+    assert_eq!(sell().unwrap_err(), "This wallet has 2.5 ORN free. The most it can list is 2.497502498 ORN: the rest covers the network's fees.");
+    *orien.free.lock().unwrap() = ORN / 2 + fee - 1;
+    assert!(sell().unwrap_err().starts_with("This wallet has 2.502499999 ORN free."));
+    assert!(load(&dir).is_empty());
+    *orien.free.lock().unwrap() = ORN / 2 + fee;
+    assert_eq!(sell().unwrap_err(), "The Market did not return the part.");
+    *market.part.lock().unwrap() = serde_json::json!({ "id": 3, "hash": hex::encode([0x44u8; 32]), "lamports": 50_000_000u64, "index": 1 });
+    sell().unwrap();
+    assert_eq!(load(&dir).len(), 1);
 }
 
 #[test]
@@ -1846,6 +1892,7 @@ fn a_sale_drops_only_when_two_reads_30_s_apart_say_its_order_is_gone() {
         "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
         "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true })).unwrap();
     chain.pay(&[1; 32], 1);
+    chain.pay(&[9; 32], 1);
     chain.set_book(&book_key, book_bytes(&sample, ORN, &[]));
     *market.part.lock().unwrap() = serde_json::json!({ "id": 3, "hash": hex::encode([0x44u8; 32]), "lamports": 50_000_000u64, "index": 1 });
     let orien = FakeOrien::new(false);

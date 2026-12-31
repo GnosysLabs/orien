@@ -2495,6 +2495,14 @@
       "Bu emir yalnızca {0} ORN'nin tamamını tek seferde satar{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "Bu cüzdanda {0} ORN boşta; bir satış emri ve ağ ücretleri için çok az."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "Bu cüzdanda {0} ORN boşta. En fazla {1} ORN satışa konabilir: kalanı ağ ücretlerini karşılar."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "Bu emre en az {0} ORN satmalısınız{1}"
     ],

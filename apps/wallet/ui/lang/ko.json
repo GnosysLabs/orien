@@ -2495,6 +2495,14 @@
       "이 주문은 {0} ORN 전량을 한 번에만 매도합니다{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "이 지갑에서 쓸 수 있는 ORN은 {0}개로, 매도 주문과 네트워크 수수료에 부족합니다."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "이 지갑에서 쓸 수 있는 ORN은 {0}개입니다. 최대 {1} ORN까지 올릴 수 있고, 나머지는 네트워크 수수료로 쓰입니다."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "이 주문에는 {0} ORN 이상 매도하세요{1}"
     ],

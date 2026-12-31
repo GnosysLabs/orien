@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "Блокировка ваших ORN…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "Ваши ORN заблокированы, пока не продадутся или вы не отмените. Кошелёк можно закрыть.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "Ваши ORN скоро вернутся, а если Биржа недоступна, то в течение часа.",
+  "You can sell up to {0} ORN. The rest covers fees.": "Можно продать до {0} ORN. Остальное покрывает комиссии.",
   "You can list up to {0} ORN. The rest covers fees.": "Можно выставить до {0} ORN. Остальное покрывает комиссии.",
   "Locking…": "Блокировка…",
   "Open · ORN locked": "Открыт · ORN заблокированы",

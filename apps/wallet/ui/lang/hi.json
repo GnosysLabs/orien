@@ -2495,6 +2495,14 @@
       "यह ऑर्डर केवल पूरे {0} ORN एक साथ बेचता है{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "इस वॉलेट में {0} ORN खाली हैं, जो बिक्री ऑर्डर और नेटवर्क शुल्क के लिए बहुत कम हैं।"
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "इस वॉलेट में {0} ORN खाली हैं। ज़्यादा से ज़्यादा {1} ORN बेचने के लिए रखे जा सकते हैं: बाकी नेटवर्क शुल्क के लिए हैं।"
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "इस ऑर्डर को कम से कम {0} ORN बेचें{1}"
     ],

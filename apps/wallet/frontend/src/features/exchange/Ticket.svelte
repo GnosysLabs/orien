@@ -85,10 +85,11 @@
   // price or better, as 1.x's exMatch; above it, it is posted as a sell offer.
   const takesBid = $derived(!buying && kind === 'limit' && !!best && (!!only || (priceSol > 0 && crosses('sell', priceSol, offerPrice(best), shownAs))));
   const sells = $derived(!buying && (kind === 'market' || takesBid || !!only));
-  /** Placing a sell order: its ORN are locked, and what its trades cost in fees on top of them. */
+  /** Placing a sell order rather than selling into buy orders. */
   const posts = $derived(!buying && !sells);
-  // The most ORN this sell can be for. The wallet's balance can be newer or older than what the network said of it.
-  const ornMost = $derived(posts && session.sellable ? Math.min(have(session.sellable.most), ornHeld || Infinity) : ornHeld);
+  // The most ORN this sell can be for: either way they are locked, and the fees come on top of them. The wallet's
+  // balance can be newer or older than what the network said of it.
+  const ornMost = $derived(!buying && session.sellable ? Math.min(have(session.sellable.most), ornHeld || Infinity) : ornHeld);
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
@@ -113,7 +114,7 @@
     return only ? sellPlan([best], ornUnits, min) : sellPlan(book.offers, ornUnits, min, price => crosses('sell', priceSol, price, shownAs));
   });
   const planned = $derived(fillTotals(plan));
-  /** More than this wallet can list: it holds less, or needs the rest for fees. */
+  /** More than this wallet can sell: it holds less, or needs the rest for fees. */
   const tooMuch = $derived((ornHeld > 0 || !!session.sellable) && ornAmount > ornMost + 1e-9);
   const limitSol = $derived(totalSol(priceSol, ornAmount));
   const cost = $derived(costOf(met, ornAmount));
@@ -204,6 +205,7 @@
       return { text: t('Enter an amount'), warn: false };
     }
     if (ornHeld > 0 && ornAmount > ornHeld + 1e-9) return { text: t('More than this wallet has'), warn: true };
+    if (tooMuch) return { text: !(ornMost > 0) ? t('More than this wallet has') : format('You can sell up to {0} ORN. The rest covers fees.', ornText(Math.floor(ornMost * 1e4) / 1e4, settings.language, 4)), warn: true };
     if (!plan.length) {
       if (book && !best) return { text: t('There are no buy orders on the book yet. A sale fills buy orders that people have posted, so someone has to place a buy first.'), warn: true };
       if (sizeNote) return { text: sizeNote, warn: true };
@@ -220,8 +222,7 @@
   // Refunds and payouts always go to this wallet's own Solana address, which
   // the wallet makes and uses by itself (1.x): nothing to type.
   const canPost = $derived(posts && !!book?.open && book.signedIn && !!ornUnits && !!limitSol && !tooMuch);
-  const canSell = $derived(sells && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && ornHeld >= 0
-    && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
+  const canSell = $derived(sells && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && !tooMuch);
   const canBuy = $derived.by(() => {
     if (!buying || !book?.open || !book.signedIn) return false;
     if (takes) return !planning && !planIssue && !!summary && !(kind === 'market' && overspent);

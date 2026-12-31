@@ -2495,6 +2495,14 @@
       "Lệnh này chỉ bán toàn bộ {0} ORN trong một lần{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "Ví này còn {0} ORN tự do, quá ít cho một lệnh bán và phí mạng."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "Ví này còn {0} ORN tự do. Có thể đăng bán tối đa {1} ORN: phần còn lại để trả phí mạng."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "Hãy bán ít nhất {0} ORN cho lệnh này{1}"
     ],

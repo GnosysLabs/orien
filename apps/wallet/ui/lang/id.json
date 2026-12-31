@@ -2495,6 +2495,14 @@
       "Order ini hanya menjual seluruh {0} ORN sekaligus{1}"
     ],
     [
+      "^This wallet has ([0-9.,]+) ORN free, too little for a sell order and the network's fees\\.$",
+      "Dompet ini punya {0} ORN bebas, terlalu sedikit untuk order jual dan biaya jaringan."
+    ],
+    [
+      "^This wallet has ([0-9.,]+) ORN free\\. The most it can list is ([0-9.,]+) ORN: the rest covers the network's fees\\.$",
+      "Dompet ini punya {0} ORN bebas. Paling banyak {1} ORN bisa dijual: sisanya untuk biaya jaringan."
+    ],
+    [
       "^Sell at least ([0-9.,]+) ORN to this order(\\.?)$",
       "Jual minimal {0} ORN ke order ini{1}"
     ],

@@ -2573,6 +2573,7 @@
   "Locking your ORN…": "Je ORN worden vergrendeld…",
   "Your ORN are locked until they sell or you cancel. You can close the wallet.": "Je ORN zijn vergrendeld tot ze verkocht zijn of je annuleert. Je kunt de wallet sluiten.",
   "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.": "Je ORN komen zo terug, of binnen een uur als de Beurs niet bereikbaar is.",
+  "You can sell up to {0} ORN. The rest covers fees.": "Je kunt tot {0} ORN verkopen. De rest dekt de kosten.",
   "You can list up to {0} ORN. The rest covers fees.": "Je kunt tot {0} ORN aanbieden. De rest dekt de kosten.",
   "Locking…": "Vergrendelen…",
   "Open · ORN locked": "Open · ORN vergrendeld",
