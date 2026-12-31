@@ -9,8 +9,9 @@
   import IdentityPage from './IdentityPage.svelte';
   import { setupRobots } from '../../services/robots.ts';
   import Seal from './Seal.svelte';
+  import AchievementSeal from './AchievementSeal.svelte';
   import { pages } from './samples.ts';
-  import { achievements } from './achievements.ts';
+  import { achievements, catalogue } from './achievements.ts';
   import { bindings, coverFor, covers } from './context.ts';
   import Cover from './Cover.svelte';
   import type { CommunityClient, Person } from '../../services/community.ts';
@@ -25,11 +26,13 @@
   let failed = $state(false);
   const person = $derived(member ?? loaded);
   const earned = $derived(person ? achievements(person) : []);
+  let previewAll = $state(false);
+  const stamps = $derived(previewAll ? catalogue : earned);
   let selected = $state(0);
-  const achievement = $derived(earned[selected]);
+  const achievement = $derived(stamps[selected]);
   let examples = $state(false);
   const hasProfile = $derived(!!member || !!viewer);
-  const samples = $derived(examples || !hasProfile);
+  const samples = $derived(!previewAll && (examples || !hasProfile));
   let received = $state(false);
   const bindingId = $derived((received ? viewer : member?.id ?? viewer) ?? 0);
   const binding = $derived(coverFor(bindingId));
@@ -43,9 +46,17 @@
     } catch { failed = true; }
   }
   function toggleExamples() {
+    previewAll = false;
     examples = !examples;
     received = offer = zoom = pressed = false;
     current = selected = 0;
+    chosen = japan;
+  }
+  function toggleCatalogue() {
+    previewAll = !previewAll;
+    examples = received = offer = zoom = pressed = cover = false;
+    selected = 0;
+    current = previewAll || hasProfile ? 1 : 0;
     chosen = japan;
   }
   let cover = $state(false);
@@ -120,8 +131,13 @@
     <div class="toolbar">
       <div class="owner">
         <div class="title">{owner}’s passport</div>
-        <div class="sub">{samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
+        <div class="sub">{previewAll ? 'Art preview · All 9 designs' : samples ? 'Live preview · Sample stamps' : 'Live preview · Profile stamps'}</div>
       </div>
+      {#if !cover && !offer && (previewAll || earned.length < catalogue.length)}
+        <button class="action catalogue" aria-pressed={previewAll} onclick={toggleCatalogue}>
+          {previewAll ? 'Exit preview' : 'Preview all 9'}
+        </button>
+      {/if}
       <button class="icon" aria-label="Close passport" onclick={close}><X size={18}/></button>
     </div>
     {#if cover}
@@ -156,16 +172,16 @@
                 </svg>
                 <div class="watermark" aria-hidden="true"></div>
                 {#if samples || start + k > 0}
-                  <div class="heading">{page.title}<Mark size={18}/></div>
-                  <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
+                  <div class="heading">{previewAll ? 'Stamp collection' : page.title}<Mark size={18}/></div>
+                  <div class="folio"><span>Vol. I &nbsp; ✦ &nbsp; {samples || previewAll ? 'Sample' : 'Orien Network'}</span><span>{number(start + k)}</span></div>
                 {/if}
                 {#if !samples && start + k === 0}
                   <IdentityPage {person} name={owner} load={client?.picture}/>
                 {:else if !samples}
-                  {#each earned as stamp, i}
+                  {#each stamps as stamp, i}
                     <button class="seal" aria-label={stamp.title} aria-pressed={selected === i}
                       style:left="{stamp.x}%" style:top="{stamp.y}%" style:width="{stamp.width}%" style:--tilt="{stamp.tilt}deg"
-                      onclick={() => { current = 1; selected = i; zoom = false; }}><Seal {stamp}/></button>
+                      onclick={() => { current = 1; selected = i; zoom = false; }}><AchievementSeal {stamp}/></button>
                   {:else}
                     <div class="identity">
                       <span>{failed ? 'Profile unavailable' : person ? 'No stamps yet' : 'Loading profile…'}</span>
@@ -189,7 +205,7 @@
         {/key}
         {#if zoom}
           <button class="inspect" aria-label="Close enlarged stamp" onclick={() => zoom = false}>
-            <span><Seal stamp={samples ? chosen : achievement!}/></span>
+            <span>{#if samples}<Seal stamp={chosen}/>{:else if achievement}<AchievementSeal stamp={achievement}/>{/if}</span>
           </button>
         {/if}
       </div>
@@ -202,7 +218,7 @@
           <button class="icon" disabled={start + count >= total} aria-label="Next page" onclick={() => turn(1)}><ChevronRight size={18}/></button>
         </div>
         {:else}
-          <div class="turns">{earned.length} {earned.length === 1 ? 'stamp' : 'stamps'}</div>
+          <div class="turns">{stamps.length} {stamps.length === 1 ? 'stamp' : 'stamps'}</div>
         {/if}
         {#if samples}
           <button class="text" onclick={previewOffer}>Try exchange</button>
@@ -212,10 +228,10 @@
       </div>
       {#if !samples}
         {#if compact && start === 0}
-          <button class="action" onclick={() => turn(1)}>Achievements · {earned.length} {earned.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
+          <button class="action" onclick={() => turn(1)}>{previewAll ? 'Stamp collection' : 'Achievements'} · {stamps.length} {stamps.length === 1 ? 'stamp' : 'stamps'} <ChevronRight size={16}/></button>
         {:else if achievement}
           <div class="detail" aria-live="polite">
-            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => { current = 1; zoom = !zoom; }}><Seal stamp={achievement}/></button>
+            <button class="enlarged" aria-label="Enlarge stamp" aria-pressed={zoom} onclick={() => { current = 1; zoom = !zoom; }}><AchievementSeal stamp={achievement}/></button>
             <div class="copy"><strong>{achievement.title}</strong><p>{achievement.story}</p></div>
           </div>
         {/if}
@@ -250,6 +266,7 @@
   .toolbar,.tools { justify-content:space-between; gap:8px; }
   .toolbar { margin-bottom:14px; }
   .owner { min-width:0; }
+  .catalogue { margin-left:auto; flex:none; white-space:nowrap; }
   .title { font:24px/1.2 Georgia,serif; letter-spacing:-.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .sub,.date { color:var(--dim); font-size:12px; margin-top:3px; }
   .date,.turns { font:12px ui-monospace,monospace; letter-spacing:.06em; }
