@@ -114,9 +114,9 @@
       </div>
     </div>
   </div>
+  {#if failure}<p role="alert">{failure}</p>{/if}
   <footer>
-    {#if failure}<span role="alert">{failure}</span>
-    {:else}<span>{t('Your stamp syncs privately across your devices. Only people you swap with can see it.')}</span>{/if}
+    <span>{t('Saving makes your stamp, motto and country public on your passport.')}</span>
     <button class="action" disabled={writing} onclick={back}>{t('Cancel')}</button>
     <button class="action save" disabled={writing} onclick={save}><Check size={16}/>{writing ? t('Saving…') : t('Save stamp')}</button>
   </footer>

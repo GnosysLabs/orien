@@ -25,7 +25,7 @@ export type StampChange =
   | { action: 'send'; to: number; design: Design; note: string }
   | { action: 'accept'; id: number; design: Design; note: string }
   | { action: 'cancel' | 'decline'; id: number }
-  | { action: 'save_design'; design: Design; revision: number; existing: boolean }
+  | { action: 'save_design'; design: Design; revision: number; existing: boolean; publish: true }
   | { action: 'cover'; cover: string; revision: number }
   | { action: 'viewed'; stamp: string }
   | { action: 'saved_seal'; existing: boolean }

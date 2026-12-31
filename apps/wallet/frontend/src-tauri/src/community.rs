@@ -158,7 +158,13 @@ pub enum StampChange {
     Preference { enabled: bool },
     SavedSeal { existing: bool },
     Viewed { stamp: String },
-    SaveDesign { design: StampDesign, revision: u64, existing: bool },
+    SaveDesign {
+        design: StampDesign,
+        revision: u64,
+        existing: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
     Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
 }
@@ -969,6 +975,7 @@ mod tests {
         let design = json!({"picture":"Rabbit","shape":"Arch","ink":"Plum","country":"CA","motto":"Hello"});
         for body in [
             json!({"action":"save_design","design":design,"revision":0,"existing":false}),
+            json!({"action":"save_design","design":design,"revision":1,"existing":true,"publish":true}),
             json!({"action":"saved_seal","existing":true}),
             json!({"action":"cover","cover":"Evergreen","revision":1}),
             json!({"action":"send","to":1,"note":"Hi","design":design}),

@@ -209,7 +209,8 @@ async function declinedAndCancelled(a, b) {
   console.log('✓ Withdrawal, decline, cooldown, block and opt-out left no stray requests or awards');
 }
 
-async function privacy() {
+async function privacy(owner) {
+  await click(owner, 'My Passport');
   const guest = await login('Fern');
   await click(guest, 'Visit Robin');
   assert.equal(await guest.locator('.turns span').textContent(), '01–02 / 02');
@@ -217,13 +218,24 @@ async function privacy() {
   const { data, status } = await request('Fern', { kind: 'profile', name: 'Robin' });
   assert.equal(status, 200);
   assert.equal(data.account.passportCover, 'Evergreen');
+  assert.deepEqual(data.account.passportStamp, robin);
+  const identity = async page => {
+    const document = page.locator('.reader .document');
+    await document.locator('.personal svg[role="img"]').waitFor();
+    assert.equal(await document.locator('.rosette').count(), 1);
+    assert.equal(await document.locator('.autograph svg').count(), 0);
+    return document.locator('.personal svg[role="img"]').getAttribute('aria-label');
+  };
+  assert.equal(await identity(guest), await identity(owner));
+  if (proof) await guest.locator('.reader .document').screenshot({path:join(proof,'visitor-identity.png')});
+  await close(owner);
   const visible = await guest.locator('.reader').textContent();
   for (const note of [greeting, reply]) {
     assert.ok(!JSON.stringify(data).includes(note));
     assert.ok(!visible.includes(note));
   }
   await guest.close();
-  console.log('✓ A visitor saw the chosen cover and public pages only');
+  console.log('✓ Owner and visitor see both seals, while notes and swap history stay private');
 }
 
 async function reopen(first, second) {
@@ -296,13 +308,15 @@ async function exercise() {
   await Promise.all([awards(a), awards(b)]);
   console.log('✓ Reload kept both stamps in the bell without repeating the banner, and opened the right spread');
   await declinedAndCancelled(a, b);
-  await privacy();
+  await privacy(a);
   await Promise.all([a.close(), b.close()]);
   const updated = await journal('Robin', {
-    action: 'save_design', revision: first.settings.revision, existing: true,
+    action: 'save_design', revision: first.settings.revision, existing: true, publish: true,
     design: { ...robin, picture: 'Fox' },
   });
   assert.equal(updated.settings.design.picture, 'Fox');
+  const profile = await request('Fern', {kind:'profile', name:'Robin'});
+  assert.equal(profile.data.account.passportStamp.picture, 'Fox');
   await reopen({ ...first, settings: updated.settings }, second);
 }
 

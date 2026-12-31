@@ -184,7 +184,8 @@ export async function mobile(browser, android, user, ids, send, proof) {
     assert.equal(await page.locator('#seller').evaluate(el=>el.scrollWidth-el.clientWidth),0);
     await page.setViewportSize({width:android ? 360 : 390, height:android ? 760 : 844});
     await page.evaluate(id => {
-      showSeller({account:{id, name:'Sage', banner:'sample', bio:'Exploring the Orienverse.'}, wallets:[]});
+      showSeller({account:{id, name:'Sage', banner:'sample', bio:'Exploring the Orienverse.',
+        passportStamp:{picture:'Rabbit',shape:'Arch',ink:'Plum',country:'US',motto:'Follow the White Rabbit'}}, wallets:[]});
       $('sl-effect').style.background = 'linear-gradient(140deg,#004649,#8e4ead)';
       $('sl-follow').hidden = false;
       $('sl-filter').querySelector('button').textContent = 'Posts';
@@ -199,6 +200,9 @@ export async function mobile(browser, android, user, ids, send, proof) {
     await page.locator('#sl-passport button').click();
     await page.locator('.reader .book').waitFor();
     assert.equal(await page.locator('.reader .actions').count(),0);
+    assert.equal(await page.locator('.reader .document .rosette').count(),1);
+    assert.match(await page.locator('.reader .document .personal svg[role="img"]').getAttribute('aria-label'), /Sage.*Rabbit.*FOLLOW THE WHITE RABBIT/);
+    await snap('visitor-identity');
     await click('Close passport');
     await page.locator('#sl-swap button').click();
     await page.locator('.exchange').waitFor();

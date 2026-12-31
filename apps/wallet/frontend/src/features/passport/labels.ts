@@ -105,7 +105,7 @@ export const passportLabels = [
   "Country or region",
   "No country",
   "Save stamp",
-  "Your stamp syncs privately across your devices. Only people you swap with can see it.",
+  "Saving makes your stamp, motto and country public on your passport.",
   "Your stamp is on this device. To sync it, open My stamp and choose Save stamp.",
 
   "Round",

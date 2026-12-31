@@ -57,16 +57,14 @@
       <div>{t('Member since')}<b>{date ?? '—'}</b></div>
       <div>{t('Volume')}<b>I</b></div>
     </div>
-    {#if !design}
-      <svg class="rosette" viewBox="0 0 100 100" stroke="currentColor" fill="none" aria-hidden="true">
-        <circle cx="50" cy="50" r="47" stroke-width="1.6"/>
-        <circle cx="50" cy="50" r="43" stroke-dasharray="1 3"/>
-        {#each Array(24) as _, i}
-          <ellipse cx="50" cy="50" rx="39" ry="18" transform="rotate({i*7.5} 50 50)" stroke-width=".8"/>
-        {/each}
-        <path d="M50 33L54 46 67 50 54 54 50 67 46 54 33 50 46 46Z" fill="currentColor"/>
-      </svg>
-    {/if}
+    <svg class="rosette" viewBox="0 0 100 100" stroke="currentColor" fill="none" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" stroke-width="1.6"/>
+      <circle cx="50" cy="50" r="43" stroke-dasharray="1 3"/>
+      {#each Array(24) as _, i}
+        <ellipse cx="50" cy="50" rx="39" ry="18" transform="rotate({i*7.5} 50 50)" stroke-width=".8"/>
+      {/each}
+      <path d="M50 33L54 46 67 50 54 54 50 67 46 54 33 50 46 46Z" fill="currentColor"/>
+    </svg>
   </div>
   <div class="autograph" aria-hidden="true">
     <span class:long={holder.length > 17} dir="auto">{holder}</span>

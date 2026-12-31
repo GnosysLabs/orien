@@ -154,7 +154,7 @@
   }
   async function applyStamp(design: Design) {
     if (!journal?.settings || writing) return;
-    const result = await sync({ action: 'save_design', design, revision: editorRevision, existing: !!personal });
+    const result = await sync({ action: 'save_design', design, revision: editorRevision, existing: !!personal, publish: true });
     if (!result?.settings?.design) return;
     if (result.unreadStamps?.includes('signature')) showAward('signature');
     else goTo(0);
@@ -167,6 +167,7 @@
   let loaded = $state.raw<Person>();
   let failed = $state(false);
   const person = $derived(visitor ? profileMember : loaded ?? profileMember);
+  const publicStamp = $derived(validDesign(person?.passportStamp ?? null) ? person?.passportStamp : undefined);
   const earned = $derived(person ? achievements(person) : []);
   const hasProfile = $derived(!!profileMember || !!viewer);
   const privateBook = $derived(!!viewer && !visitor);
@@ -477,7 +478,7 @@
                 <div class="folio"><span>{t('Vol. I')} &nbsp; ✦ &nbsp; {'series' in page ? tr(page.series.title) : page.kind === 'earned' ? 'Orien Network' : 'sheet' in page ? t('Personal swap') : t('Index')}</span><span>{number(leaf)}</span></div>
               {/if}
               {#if page.kind === 'member'}
-                <IdentityPage {person} {portrait} name={owner} load={client?.picture} design={visitor ? undefined : personal}/>
+                <IdentityPage {person} {portrait} name={owner} load={client?.picture} design={visitor ? publicStamp : personal ?? publicStamp}/>
               {:else if page.kind === 'index'}
                 <nav aria-label={t('Stamp index')}>
                   {#if privateBook}
