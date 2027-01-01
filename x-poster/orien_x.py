@@ -495,7 +495,7 @@ def discord(link):
 def load():
     file = STATE / "state.json"
     state = json.loads(file.read_text()) if file.exists() else {}
-    for key, empty in (("posts", []), ("used", {}), ("plan", {}), ("alerts", {})):
+    for key, empty in (("posts", []), ("used", {}), ("plan", {}), ("alerts", {}), ("photos", [])):
         state.setdefault(key, empty)
     if not state["posts"] and (HERE / "earlier-posts.json").exists():
         state["posts"] = [{"text": t, "kind": "earlier", "at": 0} for t in json.loads((HERE / "earlier-posts.json").read_text())]
@@ -564,7 +564,8 @@ def turn(kind, state, send):
     log(f"--- {post['kind']}\n{post['text']}\n--- on the picture: {post['headline']}")
     if send is None:
         return "drafted, without a picture"
-    picture, made = card.draw(post["headline"], KEYS / "wavespeed.key", STATE / "backgrounds", HERE / "assets")
+    picture, state["photos"] = card.draw(post["headline"], HERE / "backgrounds", HERE / "assets", state["photos"])
+    made = state["photos"][-1].startswith("gen-")  # the others are NASA's
     (STATE / "last-card.jpg").write_bytes(picture)
     (STATE / "last-draft.json").write_text(json.dumps(post, ensure_ascii=False, indent=1))
     if not send:
@@ -635,7 +636,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("what", choices=["run", "draft", "rehearse", "now", "pause", "resume", "status"])
     parser.add_argument("kind", nargs="?", default="feature", choices=list(rules.BRIEFS))
-    parser.add_argument("--words", action="store_true", help="draft the words alone, without paying for a picture")
+    parser.add_argument("--words", action="store_true", help="draft the words alone, without a picture")
     args = parser.parse_args()
     STATE.mkdir(parents=True, exist_ok=True)
     if args.what in ("pause", "resume"):

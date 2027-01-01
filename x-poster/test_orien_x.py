@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import card  # noqa: E402
 import orien_x  # noqa: E402
 import rules  # noqa: E402
 
@@ -69,6 +70,20 @@ class Discord(unittest.TestCase):
                     self.assertEqual(tool.channel_id(token, fresh=True), found)
                 else:
                     self.assertRaises(ValueError, tool.channel_id, token, fresh=True)
+
+
+class Photos(unittest.TestCase):
+    def test_every_photo_has_its_turn_before_one_comes_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for n in range(6):
+                card.Image.new("RGB", (16, 9)).save(Path(folder) / f"{n}.jpg")
+            used = ["gone.jpg"]
+            for _ in range(6):
+                _, used = card.photo(folder, used)
+            self.assertEqual(sorted(used), [f"{n}.jpg" for n in range(6)])
+            oldest = used[:2]
+            _, used = card.photo(folder, used)
+            self.assertIn(used[-1], oldest)
 
 
 class Sending(unittest.TestCase):

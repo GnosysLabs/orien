@@ -1,80 +1,28 @@
-"""Draws a post's picture: the ORIEN wordmark and a short line over a fresh
-deep-space photo, 1600 x 900, the way brand/x-posts/images/make.py draws
-them in Chrome. The photo is made new for each post with WaveSpeed; when
-that fails, one of the earlier photos is used, so a post is never held up
-by its picture."""
+"""Draws a post's picture: the ORIEN wordmark and a short line over one of
+our own deep-space photos, 1600 x 900, the way brand/x-posts/images/make.py
+draws them in Chrome. The photos take turns, each turned or mirrored by
+chance, so none comes back the same soon."""
 
 import io
-import json
 import random
-import time
-import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 WIDE, HIGH = 1600, 900
-API = "https://api.wavespeed.ai/api/v3"
-MODEL = "black-forest-labs/flux-3/text-to-image"
-KEEP = 60  # earlier photos kept for the times WaveSpeed can't be reached
-
-SUBJECTS = [
-    "an emission nebula with towering pillars of dust", "a grand spiral galaxy seen at an angle", "a dark nebula drifting before a dense star field",
-    "the glowing ring of a planetary nebula", "two galaxies passing close to each other", "a young star cluster wrapped in thin gas",
-    "a reflection nebula around bright young stars", "the veil of an old supernova remnant", "the band of a galaxy rising through dust lanes",
-    "a cavern of glowing gas carved by stellar winds", "an edge-on galaxy with a dark dust lane", "a globular cluster, dense and sparkling",
-    "a crescent of a distant planet lit from behind, with its thin atmosphere", "wisps of hydrogen like smoke across a star field",
-]
-COLOURS = [
-    "teal and amber", "deep crimson and violet", "ice blue and silver", "emerald and gold", "rose and indigo", "copper and turquoise",
-    "soft lavender and peach", "midnight blue with warm orange cores", "magenta and cyan, muted", "honey gold and charcoal",
-]
 
 
-def call(url, key, body=None):
-    request = urllib.request.Request(url, data=json.dumps(body).encode() if body else None)
-    request.add_header("Authorization", "Bearer " + key)
-    request.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        reply = json.load(answer)
-    return reply.get("data", reply)
-
-
-def fresh_photo(key):
-    """A new photo. It is asked for once: a second try would be billed too."""
-    prompt = (
-        f"Deep space photograph from a large telescope: {random.choice(SUBJECTS)}, in {random.choice(COLOURS)}. "
-        "Dark, rich and detailed, thousands of fine stars, calm darker area in the middle. No text, no letters, no logo, no people, no spacecraft."
-    )
-    task = call(f"{API}/{MODEL}", key, {"prompt": prompt, "aspect_ratio": "16:9", "resolution": "2k", "output_format": "jpeg"})
-    poll = (task.get("urls") or {}).get("get") or f"{API}/predictions/{task['id']}/result"
-    for _ in range(90):
-        time.sleep(2)
-        task = call(poll, key)
-        if task.get("status") == "completed":
-            with urllib.request.urlopen(task["outputs"][0], timeout=120) as picture:
-                return picture.read()
-        if task.get("status") in ("failed", "cancelled", "timeout", "deleted"):
-            raise OSError(f"WaveSpeed: {task.get('status')}")
-    raise OSError("WaveSpeed took more than three minutes")
-
-
-def photo(key_file, folder):
-    """A photo, and whether a model made it."""
-    folder.mkdir(parents=True, exist_ok=True)
-    try:
-        data = fresh_photo(key_file.read_text().strip())
-        made = Image.open(io.BytesIO(data)).convert("RGB")
-        (folder / f"{int(time.time())}.jpg").write_bytes(data)
-        for old in sorted(folder.glob("*.jpg"))[:-KEEP]:
-            old.unlink()
-        return made, True
-    except (OSError, ValueError, KeyError) as error:
-        print("  no new photo, using an earlier one:", error, flush=True)
-    had = sorted(folder.glob("*.jpg"))
-    if had:
-        return Image.open(random.choice(had[: max(1, len(had) // 2)])).convert("RGB"), True
-    return Image.new("RGB", (WIDE, HIGH), (18, 16, 32)), False
+def photo(folder, used):
+    """One of the photos used longest ago, and the list of used ones, newest last."""
+    names = sorted(f.name for f in Path(folder).glob("*.jpg"))
+    if not names:
+        raise OSError(f"there are no photos in {folder}")
+    used = [n for n in used if n in names]
+    waiting = [n for n in names if n not in used] or used[: max(1, len(used) // 3)]
+    name = random.choice(waiting)
+    back = Image.open(Path(folder) / name).convert("RGB")
+    back = random.choice([lambda p: p, ImageOps.mirror, ImageOps.flip])(back)
+    return back, [n for n in used if n != name] + [name]
 
 
 def compose(back, headline, assets):
@@ -111,7 +59,7 @@ def compose(back, headline, assets):
     return out.getvalue()
 
 
-def draw(headline, key_file, folder, assets):
-    """The finished picture, and whether a model made its photo."""
-    back, made = photo(Path(key_file), Path(folder))
-    return compose(back, headline, assets), made
+def draw(headline, folder, assets, used):
+    """The finished picture, and the list of used photos with this one added."""
+    back, used = photo(folder, used)
+    return compose(back, headline, assets), used
