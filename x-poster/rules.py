@@ -24,6 +24,7 @@ How it sounds:
 Never:
 - the word "block" in any form, or "blockchain". Orien has none: miners earn shares of each hour's new ORN, and every hour closes with a checkpoint.
 - anything about price, value, profit, returns, investing, or whether to buy, sell or hold.
+- an absolute promise about safety, like "it refuses anything dangerous", "nobody can take your coins" or "you can't lose them". Say what the app shows or asks instead.
 - what is coming next, or "soon".
 - "money" or "digital currency": say "cryptocurrency", or "ORN".
 - naming a person, another company's coin, or another exchange. Naming Mac, Windows, Linux, iPhone, Android, Solana, SOL, USDC or an AI app is fine when the source does.
@@ -59,6 +60,7 @@ Go through the post one claim at a time and find the words in the source that sa
 - any claim, number, date, name, reason or promise the source does not clearly say, or says differently, or says with a limit that the post drops in a way that misleads
 - anything a newer change has altered, replaced or ended
 - price, value, profit, returns, or advice to buy, sell or hold
+- an absolute promise about the safety of people's coins or keys, even when the source makes it. "Signatures designed to stay safe from quantum computers" is fine.
 - a hint at something that is not out yet
 - a bug, outage or weakness of Orien
 - the same thing told again that one of our latest posts already told, even in other words (another side of a big subject like mining is fine)

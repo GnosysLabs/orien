@@ -17,12 +17,14 @@ CONFIG=~/.config/orien
 EARLIER=${EARLIER:-$HOME/Dev/Orien/Token/brand/x-posts}
 
 cd "$(dirname "$0")/.."
-python3 -m unittest discover -s x-poster
 version=$(ssh "$HOST" 'python3 -c "import sys; print(\"%d.%d\" % sys.version_info[:2])"')
 pack=$(mktemp -d)
 trap 'rm -rf "$pack"' EXIT
 mkdir -p "$pack/program/lib" "$pack/keys"
 chmod 700 "$pack/keys"
+python3 -m venv "$pack/python"
+"$pack/python/bin/python3" -m pip install --quiet --disable-pip-version-check 'pillow==12.*'
+"$pack/python/bin/python3" -m unittest discover -s x-poster
 cp -R x-poster/orien_x.py x-poster/rules.py x-poster/card.py x-poster/assets discord-bot/post-x-link.py "$pack/program/"
 cp x-poster/orien-x.service "$pack/"
 # Pillow for the desktop's Python, not the Mac's.
@@ -42,7 +44,7 @@ PY
 cp "$CONFIG/x-app.env" "$CONFIG/x-oriennetwork.env" "$CONFIG/openrouter.key" "$CONFIG/discord-bot.token" "$pack/keys/"
 cp ~/.config/wavespeed/key "$pack/keys/wavespeed.key"
 
-COPYFILE_DISABLE=1 tar -C "$pack" -czf - program keys orien-x.service | ssh "$HOST" 'set -e
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$pack" -czf - program keys orien-x.service | ssh "$HOST" 'set -e
 umask 077
 new=$(mktemp -d); trap "rm -rf $new" EXIT
 tar -C "$new" --no-same-owner -xzf -
