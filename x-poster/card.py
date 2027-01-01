@@ -1,7 +1,6 @@
 """Draws a post's picture: the ORIEN wordmark and a short line over one of
 our own deep-space photos, 1600 x 900, the way brand/x-posts/images/make.py
-draws them in Chrome. The photos take turns, each turned or mirrored by
-chance, so none comes back the same soon."""
+draws them in Chrome. The photos take turns, sometimes mirrored, so none comes back the same soon."""
 
 import io
 import random
@@ -21,7 +20,7 @@ def photo(folder, used):
     waiting = [n for n in names if n not in used] or used[: max(1, len(used) // 3)]
     name = random.choice(waiting)
     back = Image.open(Path(folder) / name).convert("RGB")
-    back = random.choice([lambda p: p, ImageOps.mirror, ImageOps.flip])(back)
+    back = random.choice([lambda p: p, ImageOps.mirror])(back)
     return back, [n for n in used if n != name] + [name]
 
 

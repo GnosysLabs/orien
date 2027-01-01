@@ -235,8 +235,9 @@ def claude():
     found = shutil.which("claude", path=f"{Path.home()}/.local/bin:{os.environ.get('PATH', os.defpath)}")
     if found:
         return found
-    copies = [f for f in Path.home().glob(".config/Claude/claude-code/*/claude") if f.is_file() and os.access(f, os.X_OK)]
-    return str(max(copies, key=lambda f: [int(n) for n in re.findall(r"\d+", f.parent.name)])) if copies else None
+    home = Path.home() / ".config/Claude/claude-code"
+    copies = [f for f in home.glob("*/**/claude") if f.is_file() and os.access(f, os.X_OK)]
+    return str(max(copies, key=lambda f: [int(n) for n in re.findall(r"\d+", f.relative_to(home).parts[0])])) if copies else None
 
 
 def signin():

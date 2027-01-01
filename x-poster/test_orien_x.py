@@ -106,6 +106,15 @@ class Claude(unittest.TestCase):
         kept = Path(self.keys) / "claude.token"
         self.assertEqual((kept.read_text(), kept.stat().st_mode & 0o777), (token, 0o600))
 
+    def test_the_newest_copy_in_the_desktop_app_is_found(self):
+        home = Path(self.keys)
+        for version in ("2.1.99/ab12", "2.1.330/d53a", "2.1.321/ff99"):
+            folder = home / ".config/Claude/claude-code" / version
+            folder.mkdir(parents=True)
+            (folder / "claude").touch(0o755)
+        with mock.patch.object(orien_x.Path, "home", lambda: home), mock.patch.object(orien_x.shutil, "which", lambda *_, **__: None):
+            self.assertIn("2.1.330", orien_x.claude())
+
     def test_no_answer_is_said(self):
         for out in ('{"is_error": true, "result": "limit reached"}', '{"is_error": false, "result": ""}', "not json"):
             with self.assertRaises(orien_x.NoClaude):
