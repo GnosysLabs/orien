@@ -13,8 +13,13 @@ computer is off is made up afterwards, one at a time.
     orien_x.py now [kind]       have the running service write, check and post one now
     orien_x.py pause | resume   stop and start posting
     orien_x.py status           what is planned and what went out
+    orien_x.py signin           connect the founder's Claude plan, once a year
 
 Kinds: release, feature, evergreen, numbers, question.
+
+Claude Code writes and checks the posts (`claude -p`), on the founder's own
+Claude plan: no model provider is paid by the use. Nothing else costs money
+but X's own fee for each post.
 
 What a post may say comes from three public places only: released changelog
 entries, pages of orien.network, and the explorer's live figures. Each post
@@ -36,10 +41,15 @@ import html.parser
 import importlib.util
 import json
 import os
+import pty
 import random
 import re
 import secrets
+import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -56,8 +66,8 @@ STATE = Path(os.environ.get("ORIEN_X_STATE", Path.home() / ".local/state/orien-x
 SITE = "https://orien.network"
 ZONE = ZoneInfo("America/Los_Angeles")
 
-WRITER = os.environ.get("ORIEN_X_WRITER", "anthropic/claude-opus-5.6")
-CHECKER = os.environ.get("ORIEN_X_CHECKER", "google/gemini-3.8-flash")
+WRITER = os.environ.get("ORIEN_X_WRITER", "opus")
+CHECKER = os.environ.get("ORIEN_X_CHECKER", "sonnet")
 
 # When posts go out, Pacific time, each moved by up to JITTER minutes, and
 # what each one is about. The last one takes turns.
@@ -77,7 +87,12 @@ WAIT = ""  # a turn's outcome when it should be tried again a little later
 
 
 class Refused(Exception):
-    """X or a model provider said no; the words are fit for an alert."""
+    """X or Claude said no; the words are fit for an alert."""
+
+
+class NoClaude(Refused):
+    """Claude can't answer now, as when the plan's limit is used up. Nothing
+    was posted, so the turn is tried again later."""
 
 
 def log(*words):
@@ -214,7 +229,52 @@ def live_facts():
 # --- The models -------------------------------------------------------------
 
 
-def ask(model, system, words, most=4000):
+def claude():
+    """Where Claude Code is: its own install, or else the newest copy that the
+    Claude desktop app keeps, in a folder named by version."""
+    found = shutil.which("claude", path=f"{Path.home()}/.local/bin:{os.environ.get('PATH', os.defpath)}")
+    if found:
+        return found
+    copies = [f for f in Path.home().glob(".config/Claude/claude-code/*/claude") if f.is_file() and os.access(f, os.X_OK)]
+    return str(max(copies, key=lambda f: [int(n) for n in re.findall(r"\d+", f.parent.name)])) if copies else None
+
+
+def signin():
+    """Runs Claude Code's own sign-in, which opens a page where the founder
+    allows it, and keeps the token it prints without showing it. That token
+    lasts a year; an ordinary sign-in would end after a month."""
+    program = claude()
+    if not program:
+        return log("Claude Code is not on this computer.")
+    log("A page opens where you allow this. If it doesn't, open the link below.\nIf the page then shows a code, paste it here.\n")
+    seen = b""
+
+    def show(source):
+        nonlocal seen
+        data = os.read(source, 4096)
+        seen += data
+        return b"\0" if b"sk-ant" in seen else data  # from here on the token is on the screen
+
+    # Wide, so that the token is never broken over two lines.
+    pty.spawn(["/bin/sh", "-c", f"stty cols 2000; exec {shlex.quote(program)} setup-token"], show)
+    token = re.search(r"sk-ant-oat[A-Za-z0-9_-]{40,}", re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", seen.decode(errors="ignore")))
+    if not token:
+        return log("\nThat didn't finish, so nothing was changed. You can run it again.")
+    KEYS.mkdir(parents=True, exist_ok=True)
+    new = KEYS / "claude.token.new"
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        file.write(token.group(0))
+    os.replace(new, KEYS / "claude.token")
+    try:
+        ask(CHECKER, "You answer in one word.", "Say ok.")
+    except NoClaude as error:
+        return log(f"\nSigned in, but a test did not work: {error}")
+    return log("\nDone. Claude can write the posts now. You can close this window.")
+
+
+def ask_openrouter(model, system, words, most=4000):
+    """The way posts were written before; it goes once the plan is connected."""
+    model = {"opus": "anthropic/claude-opus-5.6", "sonnet": "google/gemini-3.8-flash"}[model]
     body = {"model": model, "max_tokens": most, "messages": [{"role": "system", "content": system}, {"role": "user", "content": words}]}
     try:
         reply = json.loads(fetch("https://openrouter.ai/api/v1/chat/completions", json.dumps(body).encode(), {
@@ -226,6 +286,36 @@ def ask(model, system, words, most=4000):
     if reply.get("error"):
         raise Refused("OpenRouter reported an error: " + str(reply["error"].get("message", ""))[:200])
     return reply["choices"][0]["message"].get("content") or ""
+
+
+def ask(model, system, words):
+    """Claude's answer to one question. It gets no tools, no settings and an
+    empty folder, and only the variables named here, so that a key lying in
+    the environment can never turn this into paid use."""
+    if not (KEYS / "claude.token").exists() and (KEYS / "openrouter.key").exists():
+        return ask_openrouter(model, system, words)
+    program = claude()
+    if not program:
+        raise NoClaude("Claude Code is not installed on this computer")
+    clean = {k: os.environ[k] for k in ("HOME", "USER", "LANG", "PATH") if k in os.environ}
+    clean["DISABLE_AUTOUPDATER"] = "1"
+    if not (KEYS / "claude.token").exists():
+        raise NoClaude("Claude is not signed in here yet (orien-x signin)")
+    clean["CLAUDE_CODE_OAUTH_TOKEN"] = secret("claude.token")
+    with tempfile.TemporaryDirectory() as empty:
+        try:
+            done = subprocess.run(
+                [program, "-p", "--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--tools", "", "--model", model,
+                 "--output-format", "json", "--system-prompt", system],
+                input=words, capture_output=True, text=True, timeout=300, cwd=empty, env=clean, check=False)
+            reply = json.loads(done.stdout)
+        except subprocess.TimeoutExpired:
+            raise NoClaude("Claude took more than five minutes to answer") from None
+        except ValueError:
+            raise NoClaude("Claude Code gave no answer: " + done.stderr.strip()[-200:]) from None
+    if reply.get("is_error") or not reply.get("result"):
+        raise NoClaude("Claude Code could not answer: " + str(reply.get("result") or reply.get("subtype"))[:200])
+    return reply["result"]
 
 
 def read_json(text):
@@ -526,6 +616,11 @@ def alert(state, what):
     save(state)
 
 
+def last_post(state):
+    """When the latest post went out, or when this began if none has."""
+    return max([p["at"] for p in state["posts"]] + [state["began"]])
+
+
 def plan(state, now):
     """Today's turns, made once a day."""
     today = now.date().isoformat()
@@ -605,7 +700,7 @@ def run():
             for t in turns:
                 if t["done"] or t["at"] > time.time():
                     continue
-                if time.time() - t["at"] > LATE or now.hour >= LAST:
+                if time.time() - t.get("first", t["at"]) > LATE or now.hour >= LAST:
                     t["done"] = "skipped: too late"
                     save(state)
                     continue
@@ -618,6 +713,13 @@ def run():
                         t["at"] = time.time() + 15 * 60
                         save(state)
                         continue
+                except NoClaude as error:
+                    log(f"{now:%a %H:%M} {t['kind']}: {error}; trying again in half an hour")
+                    t["done"], t["at"], t["first"] = WAIT, time.time() + 30 * 60, t.get("first", t["at"])
+                    save(state)
+                    if time.time() - last_post(state) > SILENT:
+                        alert(state, str(error))
+                    continue
                 except Refused as error:
                     t["done"] = why = str(error)
                 except urllib.error.HTTPError as error:
@@ -626,15 +728,14 @@ def run():
                     t["done"] = why = f"{type(error).__name__}: {error}"[:200]
                 log(f"{now:%a %H:%M} {t['kind']}: {t['done']}")
                 save(state)
-                last = max([p["at"] for p in state["posts"]] + [state["began"]])
-                if time.time() - last > SILENT or "credit" in why.lower() or "402" in why:
+                if time.time() - last_post(state) > SILENT or "credit" in why.lower() or "402" in why:
                     alert(state, why or t["done"])
         time.sleep(30)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("what", choices=["run", "draft", "rehearse", "now", "pause", "resume", "status"])
+    parser.add_argument("what", choices=["run", "draft", "rehearse", "now", "pause", "resume", "status", "signin"])
     parser.add_argument("kind", nargs="?", default="feature", choices=list(rules.BRIEFS))
     parser.add_argument("--words", action="store_true", help="draft the words alone, without a picture")
     args = parser.parse_args()
@@ -651,6 +752,8 @@ def main():
         for p in state["posts"][-5:]:
             log(" ", p.get("url", p["kind"]), p["text"].split("\n")[0])
         return None
+    if args.what == "signin":
+        return signin()
     if args.what == "rehearse":
         return rehearse()
     if args.what == "run":

@@ -7,8 +7,9 @@
 #     HOST=christopher@<desktop> bash x-poster/deploy.sh             and (re)start it
 #
 # It copies the program, the Pillow picture library, the space photos named
-# in backgrounds.txt, the four keys it needs and the texts of earlier posts,
-# so that none is repeated. Everything goes
+# in backgrounds.txt, the three keys it needs and the texts of earlier posts,
+# so that none is repeated. Claude Code there writes the posts, once
+# `orien-x signin` has connected the founder's own plan. Everything goes
 # into the user's own folders, with no sudo. What it has posted
 # (~/.local/state/orien-x) is never touched, nor is anything else there.
 set -euo pipefail
@@ -54,7 +55,7 @@ for name in glob.glob(sys.argv[1] + "/queue*.json"):
 json.dump([text for _, text in sorted(posts)], open(sys.argv[2], "w"), ensure_ascii=False)
 print(len(posts), "earlier posts")
 PY
-cp "$CONFIG/x-app.env" "$CONFIG/x-oriennetwork.env" "$CONFIG/openrouter.key" "$CONFIG/discord-bot.token" "$pack/keys/"
+cp "$CONFIG/x-app.env" "$CONFIG/x-oriennetwork.env" "$CONFIG/discord-bot.token" "$pack/keys/"
 
 COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$pack" -czf - program keys orien-x.service | ssh "$HOST" 'set -e
 umask 077
