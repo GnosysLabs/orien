@@ -33,8 +33,8 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'Every member has an Orien Passport now, on computers and phones. Open yours with My Passport, and anyone else’s from their profile. Pick the colour of your cover.',
       'There are 45 stamps to earn, for taking part in Community, mining, your crew, the Orienverse and meeting other members. Much of what you already did counts. Stamps are for the joy of it and pay no ORN or Rays.',
-      'Design your own personal stamp, with a picture, a shape, a motto and a country if you like, and swap it with other members. You can each add a short note, and only the two of you can read it. Both of you need this version.',
-      'New stamps and swap requests show in the bell. You can turn swap requests off.',
+      'Design your own personal stamp, with a picture, a shape, a motto and a country if you like, and swap it with other members. You can each add a short note, and only the two of you can read it. Everyone can see your own stamp on your passport once you save it. Both of you need this version to swap.',
+      'The wallet tells you about new stamps and swap requests. You can turn swap requests off.',
       'Selling everything you have into a buy order leaves enough ORN for the network’s fee, so the sale no longer gets stuck.',
       'Captions on OrienTube videos fit small phone screens.',
     ],
