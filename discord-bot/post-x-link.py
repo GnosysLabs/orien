@@ -67,7 +67,8 @@ def channel_id(token: str, fresh: bool = False):
     if len(guilds) != 1:
         raise ValueError(f"the bot is in {len(guilds)} servers; it should be in exactly one")
     channels = call(token, "GET", f"/guilds/{guilds[0]['id']}/channels")
-    channel = next((c for c in channels if c["type"] in (0, 5) and c["name"] == CHANNEL), None)
+    # Its name may start with an emoji, as in "📡・x-posts".
+    channel = next((c for c in channels if c["type"] in (0, 5) and re.fullmatch(rf"(.*\W)?{CHANNEL}", c["name"])), None)
     if channel is None:
         raise ValueError(f"the server has no #{CHANNEL} channel")
     try:

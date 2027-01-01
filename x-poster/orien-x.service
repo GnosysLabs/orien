@@ -1,0 +1,25 @@
+# ~/.config/systemd/user/orien-x.service on the founder's desktop computer.
+# Posts on X as @OrienNetwork by itself, a few times a day.
+#
+#   systemctl --user status orien-x
+#   journalctl --user -u orien-x -n 50     what went out, and what was turned down
+#   ~/.local/bin/orien-x status | pause | resume
+#   systemctl --user disable --now orien-x     stop it for good
+
+[Unit]
+Description=Orien posts on X
+
+[Service]
+# Well behind the mining on the same computer.
+Nice=15
+CPUWeight=20
+MemoryMax=512M
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/.local/bin/orien-x run
+Restart=always
+RestartSec=60
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target
