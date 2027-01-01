@@ -58,6 +58,19 @@ class Site(unittest.TestCase):
         self.assertEqual([orien_x.round_down(n) for n in (87, 189, 2_345_678)], [87, 180, 2_300_000])
 
 
+class Discord(unittest.TestCase):
+    def test_the_channel_is_found_with_an_emoji_before_its_name(self):
+        with mock.patch.object(orien_x, "HERE", Path(__file__).resolve().parent.parent / "discord-bot"), mock.patch.object(orien_x, "secret", lambda _: "t"):
+            tool, token = orien_x.bot()
+        for name, found in (("📡・x-posts", "5"), ("x-posts", "5"), ("not-x-postsy", None), ("ex-posts", None)):
+            answers = {"/users/@me/guilds": [{"id": "1"}], "/guilds/1/channels": [{"id": "5", "type": 0, "name": name}]}
+            with mock.patch.object(tool, "call", lambda _t, _m, path: answers[path]), mock.patch.object(tool, "REMEMBERED", "/dev/null"):
+                if found:
+                    self.assertEqual(tool.channel_id(token, fresh=True), found)
+                else:
+                    self.assertRaises(ValueError, tool.channel_id, token, fresh=True)
+
+
 class Sending(unittest.TestCase):
     """What X answers decides whether a post is recorded; it is sent once."""
 
