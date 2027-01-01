@@ -13,7 +13,7 @@ Description=Orien posts on X
 # Well behind the mining on the same computer.
 Nice=15
 CPUWeight=20
-MemoryMax=512M
+MemoryMax=2G
 Environment=PYTHONUNBUFFERED=1
 ExecStart=%h/.local/bin/orien-x run
 Restart=always
