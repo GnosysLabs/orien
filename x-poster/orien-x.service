@@ -1,0 +1,56 @@
+# /etc/systemd/system/orien-x.service
+# Posts on X as @OrienNetwork by itself, a few times a day. Its program is in
+# /opt/orien-x, what it has posted in /var/lib/orien-x, its keys in
+# /etc/orien-x. It listens on nothing.
+#
+#   systemctl status orien-x
+#   journalctl -u orien-x -n 50          what went out, and what was turned down
+#   orien-x status | pause | resume
+#   systemctl disable --now orien-x      stop it for good
+
+[Unit]
+Description=Orien posts on X
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Behind the validator on a shared server: a small share of the processor
+# when it is busy, a memory ceiling, and stopped first if memory runs out.
+CPUWeight=20
+IOWeight=20
+MemoryMax=384M
+OOMScoreAdjust=800
+User=orien-x
+Group=orien-x
+Environment=PYTHONUNBUFFERED=1 PYTHONPATH=/opt/orien-x/lib PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/orien-x/orien_x.py run
+Restart=always
+RestartSec=60
+
+# It needs nothing but its own folder, its keys and the network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+StateDirectory=orien-x
+StateDirectoryMode=0700
+UMask=0077
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
