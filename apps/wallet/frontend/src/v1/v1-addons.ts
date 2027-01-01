@@ -33,6 +33,8 @@ import V1Collectables from './V1Collectables.svelte';
 import { clearBanners, warmBanners } from '../features/collectables/catalog.svelte.ts';
 import { collectablesClient } from './collectables-client.ts';
 import type { Invoke } from './crew-client.ts';
+import V1Passport from './V1Passport.svelte';
+import { covers } from '../features/passport/context.ts';
 import V1ProfilePieces from './V1ProfilePieces.svelte';
 import { sharedPiece as pieceIn, captionOf } from '../features/collectables/share.ts';
 import { resume, sharedVideo } from '../features/orientube/share.ts';
@@ -79,6 +81,28 @@ import { refit, track } from '../features/looks/fit';
 export { refit };
 import type { Look, Person, Slot } from '../services/community';
 import V1Earnings, { type Given } from './V1Earnings.svelte';
+
+let passportHost: V1Passport | undefined;
+export function preparePassport(options?: ComponentProps<typeof V1Passport>) {
+  if (passportHost) void unmount(passportHost);
+  passportHost = undefined;
+  covers.clear();
+  if (!options) return;
+  const target = document.getElementById('passport-mount')!;
+  passportHost = mount(V1Passport, { target, props: options }) as V1Passport;
+  const menu = document.getElementById('me-menu')!;
+  passportHost.entry('menu', document.getElementById('me-passport'), 'menu', undefined, () => menu.hidden = true);
+  passportHost.entry('notices', document.getElementById('nt-stamps'), 'notices');
+}
+export function passportProfile(member: Person, blocked: boolean) {
+  if (!passportHost) return false;
+  passportHost.entry('cover', document.getElementById('sl-passport'), 'cover', member);
+  passportHost.entry('swap', blocked ? null : document.getElementById('sl-swap'), 'swap', member);
+  return true;
+}
+export function passportMini(target: HTMLElement | null, member?: Person, close?: () => void) {
+  passportHost?.entry('mini', target, 'swap', member, close);
+}
 
 let wc: V1WalletConnect | undefined;
 export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
@@ -434,6 +458,10 @@ export function backInside() {
   return !nexus && !!shop?.host.querySelector('.pshop .sheet .done, .pet > .heading [aria-pressed=true]');
 }
 export function back() {
+  if (passportHost?.active()) {
+    document.querySelector<HTMLButtonElement>('#passport-host .layer .veil')?.click();
+    return true;
+  }
   if (wc?.back()) return true;
   if (sharePost) {
     // From picking a person to the sheet, then out of it. Not while something is being sent.
@@ -678,6 +706,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, openSharePost, closeSharePost, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { preparePassport, passportProfile, passportMini, worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, openSharePost, closeSharePost, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects, SendWatch };
 }

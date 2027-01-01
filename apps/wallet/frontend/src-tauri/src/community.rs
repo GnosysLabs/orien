@@ -136,9 +136,82 @@ impl Post {
     }
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StampDesign {
+    picture: String,
+    shape: String,
+    ink: String,
+    country: String,
+    motto: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StampChange {
+    Send {
+        to: Id,
+        design: StampDesign,
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
+    Accept {
+        id: Id,
+        design: StampDesign,
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
+    Decline { id: Id },
+    Cancel { id: Id },
+    Preference { enabled: bool },
+    SavedSeal { existing: bool },
+    Viewed { stamp: String },
+    SaveDesign {
+        design: StampDesign,
+        revision: u64,
+        existing: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        publish: Option<bool>,
+    },
+    Cover { cover: String, revision: u64 },
+    NightShift { district: u32, ticket: String },
+}
+
+impl StampChange {
+    fn check(&self) -> Result<()> {
+        if let Self::NightShift { ticket, .. } = self {
+            if ticket.len() != 64 || !ticket.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid");
+            }
+        }
+        let (design, note): (&StampDesign, &str) = match self {
+            Self::Send { design, note, .. } | Self::Accept { design, note, .. } => (design, note),
+            Self::SaveDesign { design, .. } => (design, ""),
+            Self::Viewed { stamp } if stamp.is_empty() || stamp.len() > 32 || !stamp.bytes().all(|b| b.is_ascii_lowercase()) => return Err("invalid"),
+            Self::Cover { cover, .. } if !matches!(cover.as_str(), "Midnight" | "Bordeaux" | "Evergreen" | "Onyx") => return Err("invalid"),
+            _ => return Ok(()),
+        };
+        if design.country.len() > 2 || design.picture.len() > 20
+            || design.shape.len() > 16 || design.ink.len() > 16
+            || design.motto.encode_utf16().count() > 24 || note.encode_utf16().count() > 100
+        {
+            return Err("invalid");
+        }
+        let words = format!("{}\n{}", design.motto, note);
+        if !words.trim().is_empty() {
+            validate_text(words.trim(), 125)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    Passport { change: Option<StampChange> },
+    StampInbox {},
     Board {},
     Nexus {
         markets: bool,
@@ -532,6 +605,7 @@ impl Request {
     ) -> Result<Value> {
         use Request::*;
         match self {
+            Passport { .. } | StampInbox {} if viewer.is_none() => return Err("signed-out"),
             Board {} => return network.get("community/board"),
             NexusArticles {} => return network.get("articles"),
             Nexus {
@@ -622,6 +696,12 @@ impl Request {
             Social { id } => return network.get(&format!("community/people/{id}")),
             List { id, which } if matches!(which.as_str(), "followers" | "following") => {
                 return network.get(&format!("community/people/{id}/{which}"));
+            }
+            Passport { change: None } => return network.get("community/passport"),
+            StampInbox {} => return network.get("community/passport/incoming"),
+            Passport { change: Some(change) } => {
+                change.check()?;
+                ("POST", "community/passport".into(), json!(change))
             }
             Blocked {} => return network.get("me/blocked"),
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1&videos=1&trades=1&stakes=1"),
@@ -888,6 +968,33 @@ pub async fn community_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passport_native_requests_preserve_the_wire_format() {
+        let parse = |value| serde_json::from_value::<Request>(value).unwrap();
+        assert!(matches!(parse(json!({"kind":"passport"})), Request::Passport { change: None }));
+        assert!(matches!(parse(json!({"kind":"stamp_inbox"})), Request::StampInbox {}));
+        let design = json!({"picture":"Rabbit","shape":"Arch","ink":"Plum","country":"CA","motto":"Hello"});
+        for body in [
+            json!({"action":"save_design","design":design,"revision":0,"existing":false}),
+            json!({"action":"save_design","design":design,"revision":1,"existing":true,"publish":true}),
+            json!({"action":"saved_seal","existing":true}),
+            json!({"action":"cover","cover":"Evergreen","revision":1}),
+            json!({"action":"send","publish":true,"to":1,"note":"Hi","design":design}),
+            json!({"action":"accept","publish":true,"id":1,"note":"Welcome","design":design}),
+            json!({"action":"decline","id":1}),
+            json!({"action":"cancel","id":1}),
+            json!({"action":"preference","enabled":false}),
+            json!({"action":"night_shift","district":1,"ticket":"a".repeat(64)}),
+            json!({"action":"viewed","stamp":"dedication"}),
+        ] {
+            let Request::Passport { change: Some(change) } = parse(json!({"kind":"passport","change":body}))
+            else { panic!("missing change") };
+            change.check().unwrap();
+            assert_eq!(json!(change), body);
+        }
+    }
+
     #[test]
     fn routes_and_uploads_stay_scoped() {
         assert_eq!(

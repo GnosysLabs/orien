@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../preferences.svelte.ts';
 
@@ -22,10 +22,10 @@
    * question that a stray click must not answer: beside the card it does nothing.
    */
   let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, firm = false, anchor, label, submit,
-    leaving = false, header, children, footer, frame = $bindable() }: {
+    leaving = false, preparing, header, children, footer, frame = $bindable() }: {
     title: string; subtitle?: string; close: () => void; busy?: boolean; leaving?: boolean;
     z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'fit'; bare?: boolean; popover?: boolean; firm?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
-    label?: string; submit?: () => void;
+    label?: string; submit?: () => void; preparing?: string;
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
   const { t } = display();
@@ -33,6 +33,8 @@
   // Took over from a dialog that just closed, or came back from leaving:
   // the backdrop is already there, so it must not fade in again.
   let steady = $state(false);
+  // A delayed handoff keeps the backdrop but needs a full entrance for the new card.
+  const staged = untrack(() => !!preparing);
   $effect(() => { if (leaving) steady = true; });
 
   function position() {
@@ -58,7 +60,7 @@
     } else if (event.key === 'Tab') {
       const items = [...frame.querySelectorAll<HTMLElement>(
         'button:enabled, input:enabled, textarea:enabled, select:enabled, a[href], summary, [tabindex="0"]')]
-        .filter(item => item.offsetParent !== null || item === document.activeElement);
+        .filter(item => item.tabIndex >= 0 && !item.closest('[inert]') && (item.offsetParent !== null || item === document.activeElement));
       const first = items[0], last = items[items.length - 1];
       if (!items.length) { event.preventDefault(); frame.focus(); }
       else if (event.shiftKey && (document.activeElement === first || document.activeElement === frame)) { event.preventDefault(); last?.focus(); }
@@ -92,23 +94,29 @@
   {:else}
     <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
   {/if}
-  <div class="frame {size}" class:bare class:popover role="dialog" aria-modal="true" aria-label={label ?? title}
+  <div class="frame {size}" class:bare class:popover class:staged class:preparing={!!preparing} role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
     style:top={place ? place.top + 'px' : undefined} style:left={place ? place.left + 'px' : undefined}
     style:visibility={popover && !place ? 'hidden' : undefined}>
-    {#if header}
-      {@render header()}
-    {:else if !bare && !popover}
-      <header>
-        <div class="heading">
-          <h2>{title}</h2>
-          {#if subtitle}<p>{subtitle}</p>{/if}
-        </div>
-        <button class="icon close" aria-label={t('Close')} disabled={busy} onclick={dismiss}><X size={17}/></button>
-      </header>
+    {#if preparing}
+      <div class="waiting"><span role="status">{preparing}</span>
+        <button class="icon close" aria-label={t('Close')} onclick={dismiss}><X size={17}/></button>
+      </div>
+    {:else}
+      {#if header}
+        {@render header()}
+      {:else if !bare && !popover}
+        <header>
+          <div class="heading">
+            <h2>{title}</h2>
+            {#if subtitle}<p>{subtitle}</p>{/if}
+          </div>
+          <button class="icon close" aria-label={t('Close')} disabled={busy} onclick={dismiss}><X size={17}/></button>
+        </header>
+      {/if}
+      <div class="body">{@render children()}</div>
+      {#if footer}<footer>{@render footer()}</footer>{/if}
     {/if}
-    <div class="body">{@render children()}</div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
   </div>
 </div>
 
@@ -163,7 +171,7 @@
   .steady .veil:not(.clear) { animation: none; }
   .leaving { pointer-events: none; }
   @media (prefers-reduced-motion: no-preference) {
-    .steady .frame:not(.popover) { animation: swap .18s cubic-bezier(.2, .8, .2, 1) both; }
+    .steady .frame:not(.popover, .staged) { animation: swap .18s cubic-bezier(.2, .8, .2, 1) both; }
     .layer.leaving .veil:not(.clear) { animation: leave .18s ease-in both; }
     .layer.leaving .frame { animation: leave .16s ease-in both; }
   }
@@ -181,4 +189,10 @@
     }
   }
   @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+  /* Dim immediately, then run the normal entrance once the content is sized. */
+  .layer .frame.preparing { animation:none; background:none; border:0; box-shadow:none; align-items:center; }
+  .waiting { display:flex; align-items:center; gap:18px; background:var(--panel); border-radius:18px; padding:14px 20px; animation:fade 0s .4s both; }
+  @media (prefers-reduced-motion:no-preference) {
+    .waiting { animation-duration:.15s; }
+  }
 </style>

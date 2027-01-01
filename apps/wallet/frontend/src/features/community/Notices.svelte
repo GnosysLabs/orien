@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import Stamp from '@lucide/svelte/icons/stamp';
+  import { passport, stampActivity } from '../passport/context.ts';
   import Bell from '@lucide/svelte/icons/bell';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
   import { lift, popup } from '../../components/popup.ts';
@@ -25,7 +27,10 @@
     stake?: (validator: string) => void;
   } = $props();
 
-  const { t, format, settings } = display();
+  const { t, tr, format, settings } = display();
+  const activity = stampActivity();
+  const openPassport = passport();
+  const awards = $derived(activity?.forViewer(viewer) ?? []);
   let trigger = $state<HTMLButtonElement>();
   let layer = $state<HTMLDivElement>();
   let visible = $state(false);
@@ -126,7 +131,7 @@
 <svelte:window onresize={close}/>
 <button bind:this={trigger} class="icon bell" {disabled} title={t('Notifications')} aria-label={t('Notifications')}
   aria-haspopup="dialog" aria-expanded={visible} onclick={() => visible ? close() : show()}>
-  <Bell size={16}/>{#if unread}<i></i>{/if}
+  <Bell size={16}/>{#if unread || awards.length}<i></i>{/if}
 </button>
 <!-- At the wallet's root, not in the page's top bar: a page's own button and text styles must not reach it. -->
 {#if visible && trigger}
@@ -139,10 +144,16 @@
         <h2>{t('Notifications')}</h2>
       {/if}
       <div class="list">
+        {#each awards as award (award.key)}
+          <button class="entry unseen" onclick={() => { close(); openPassport?.(undefined, false, award.key); }}>
+            <span class="validator"><Stamp size={20}/></span>
+            <span class="body">{t('Passport stamp earned')}<br/><b>{tr(award.title)}</b></span>
+          </button>
+        {/each}
         {#if issue}<p role="alert">{issue}</p>{/if}
-        {#if !items && !issue}
+        {#if !awards.length && !items && !issue}
           <p>{t('Loading…')}</p>
-        {:else if !items?.length && !issue}
+        {:else if !awards.length && !items?.length && !issue}
           <p>{t('Nothing yet. Replies, reactions and messages show up here.')}</p>
         {/if}
         {#each items ?? [] as n}

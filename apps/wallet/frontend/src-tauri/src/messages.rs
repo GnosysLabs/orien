@@ -468,6 +468,10 @@ pub(super) fn decode(
                 "ai-trick"
             } else if reason.contains("cannot be posted, because it looks like") {
                 "moderated"
+            } else if reason == "passport stale" {
+                "stamp-stale"
+            } else if reason == "passport pause" {
+                "stamp-pause"
             } else if reason.contains("not taking messages") {
                 "declined"
             } else if reason.contains("translation is off") {
@@ -963,6 +967,20 @@ fn newest(room: &Value) -> &Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Opt in explicitly. This never reads the wallet or an account session.
+    #[test]
+    #[ignore = "read-only deployment check against orien.network"]
+    fn passport_market_requires_login() {
+        let network = Network {
+            agent: ureq::AgentBuilder::new().redirects(0).timeout(Duration::from_secs(15)).build(),
+            cookie: None,
+        };
+        for path in ["community/passport", "community/passport/incoming"] {
+            assert_eq!(network.get(path).unwrap_err(), "signed-out", "{path}");
+        }
+    }
+
 
     #[test]
     fn a_lucky_wheel_win_is_never_the_newest_message() {

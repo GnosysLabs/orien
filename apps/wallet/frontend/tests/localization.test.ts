@@ -5,6 +5,8 @@ import { parse } from 'svelte/compiler';
 import { readPacks } from '../scripts/packs.ts';
 import { labels } from '../src/labels.ts';
 import { pending } from '../src/labels-pending.ts';
+import { achievementLabels } from '../src/features/passport/achievements.ts';
+import { colours, pictures, shapes } from '../src/features/passport/personal.ts';
 import { marketMessage, marketTemplates } from '../src/features/pets/copy.ts';
 import { byId, lookWords, signDates } from '../src/features/looks/looks.ts';
 import { checkText, stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
@@ -13,7 +15,7 @@ import { callDetails, say } from '../src/features/walletconnect/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
-test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
+test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses, Passport and the Arena have no untranslated static copy', () => {
   const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa', 'v', '→ v',
     // WalletConnect: its names, and the copyright line of its license.
     'WalletConnect', 'WalletConnect Pay', 'Portions © 2025 Reown, Inc. All Rights Reserved']);
@@ -25,6 +27,8 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',
+    'passport/Passport', 'passport/Cover', 'passport/IdentityPage',
+    'passport/StampRegister', 'passport/StampCreator', 'passport/StampInbox', 'passport/StampExchange', 'passport/StampAlerts',
     'apps/Apps', 'apps/Library', 'apps/AppCard',
     'walletconnect/Connections', 'walletconnect/WalletConnect', 'walletconnect/Pay',
   ]) {
@@ -36,10 +40,21 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
         && !['label', 'aria-label', 'title', 'placeholder'].includes(String(node.name))) return;
       if ('type' in node && node.type === 'Text' && 'data' in node) {
         const text = String(node.data).trim();
+        if (name.startsWith('passport/') && ['ID', 'I', 'Orien Network', '· Orien Network'].includes(text)) return;
         if (/[a-z]/i.test(text)) assert.ok(literals.has(text), name + ' — ' + text);
       } else Object.values(node).forEach(visit);
     }
     visit(parse(source, { modern: true }).fragment);
+  }
+});
+
+test('Passport translates the 45 achievement titles and rules and every personal stamp option', () => {
+  assert.equal(achievementLabels.length, 45 * 2);
+  for (const [code, pack] of Object.entries(readPacks())) {
+    if (code === 'en') continue;
+    for (const key of [...achievementLabels, ...colours, ...pictures, ...shapes]) {
+      assert.ok(pack.labels[key]?.trim(), code + ' — ' + key);
+    }
   }
 });
 
@@ -144,7 +159,7 @@ test('every refusal the Market gives for a super reaction is translated', () => 
 // refuses and explains in its own English. The app says those words again in the person's
 // language (features/pets/copy.ts), so each sentence must be a label, and one that carries a
 // value must also be a template the app can match.
-test('every sentence the Market gives about nesting, extra houses and the Arena is translated', () => {
+test('every sentence the Market gives about nesting, extra houses, Passport and the Arena is translated', () => {
   const read = (file: string) => readFileSync(new URL('../../../../crates/market/src/' + file, import.meta.url), 'utf8')
     .split('\n#[cfg(test)]')[0]!;
   const house = read('pets/house.rs');

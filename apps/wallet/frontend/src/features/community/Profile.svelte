@@ -18,6 +18,9 @@
   import Picture from '../messages/Picture.svelte';
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
+  import { coverFor, covers, passport, stampActivity } from '../passport/context.ts';
+  import Cover from '../passport/Cover.svelte';
+  import Postage from '../passport/Postage.svelte';
   import People from './People.svelte';
   import More from './More.svelte';
   import Videos from './Videos.svelte';
@@ -30,11 +33,20 @@
   /** `mini`: the hover card. `details`: badges, wallets and the like. Neither: the collectable they show off. */
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const f = feed();
+  const openPassport = passport();
+  const activity = stampActivity();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, settings } = display();
   /** Base units as whole ORN, rounded. */
   const whole = (units: bigint) => ((units + 500_000_000n) / 1_000_000_000n).toLocaleString(settings.language);
   const p = $derived(profile.account);
+  const pending = $derived(p.id === f.you?.id ? activity?.forViewer(p.id) : undefined);
+  // A fresh profile includes the latest public cover, including edits on another device.
+  $effect(() => {
+    if (!openPassport || !details || p.id !== f.you?.id) return;
+    const id = p.id;
+    return () => { covers.delete(id); };
+  });
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const recipient = $derived(recipientOf(profile, f.client.offline));
   const badges: Record<string, string> = {
@@ -84,6 +96,10 @@
         {#if profile.takes_messages !== false}
           <button class="action glyph-action" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}><MessageCircle size={17}/></button>
         {/if}
+        {#if openPassport && f.you && p.id && !profile.blocked}
+          <button class="action glyph-action" aria-label={t('Swap stamps')} title={t('Swap stamps')}
+            onclick={() => { f.dialog = undefined; openPassport(p, true); }}><Postage/></button>
+        {/if}
       </div>
     {/if}
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
@@ -121,7 +137,13 @@
       </button>
     </section>
   {/if}
-  {#if p.badges?.length || wallets.length || p.wallet_verified}
+  {#if openPassport}
+    <section class="group">
+      <h3>{t('Passport')}</h3>
+      <Cover small name={p.name} color={coverFor(p.id, p.passportCover).color} fresh={pending?.length}
+        open={() => openPassport(p, false, pending?.[0]?.key)}/>
+    </section>
+  {:else if p.badges?.length || wallets.length || p.wallet_verified}
     <section class="group">
       <h3>{t('Badges')}</h3>
       {#each p.badges ?? ['verified'] as badge}
@@ -170,14 +192,14 @@
   {#if social?.similar?.length}
     <section class="group"><h3>Similar people to follow</h3><People people={social.similar}/></section>
   {/if}
-  {#if !profile.mining && !wallets.length && !p.badges?.length && !social?.similar?.length && !social?.photos?.length && !social?.known?.count}
+  {#if !openPassport && !profile.mining && !wallets.length && !p.badges?.length && !social?.similar?.length && !social?.photos?.length && !social?.known?.count}
     <div class="empty">{t('Nothing here yet.')}</div>
   {/if}
 {/if}
 
 <style>
   .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
-  .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
+  .minibar .glyph-action { min-height: 34px; padding: 0 13px; vertical-align: middle; }
   .featured { display: grid; gap: 12px; }
   .featured h3 { margin: 0; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
@@ -202,6 +224,7 @@
     -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; border-radius: inherit; background: linear-gradient(135deg, var(--selected), var(--panel)); }
+  :global(.phone) .face { z-index: 4; }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
   .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; }
@@ -213,4 +236,5 @@
   .full { width: 100%; margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
+  :global(.phone) .minibar button { min-width:44px; min-height:44px; }
 </style>

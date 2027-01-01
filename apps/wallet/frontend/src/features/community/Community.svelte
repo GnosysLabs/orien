@@ -318,6 +318,8 @@
   .cancel { min-height: 44px; padding: 0 8px; color: var(--accent); font-size: 1.0625rem; }
   :global(.phone) .stream { --gutter: 16px; }
   :global(.phone) aside { padding: 0 16px 32px; border-left: 0; }
+  :global(.phone) main:has(.identity) { overflow-x: hidden; }
+  :global(.phone) .profileTabs .ui-chip { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
   :global(.phone) .identity { padding: 20px 16px 8px; }
   /* The Community / Explore switch is a segmented control, as on iOS. */
   :global(.phone) .mobile { gap: 0; margin: 8px 16px; padding: 2px; border: 0; border-radius: 9px; background: var(--surface); }

@@ -6,6 +6,8 @@
   import User from '@lucide/svelte/icons/user-round';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Book from '@lucide/svelte/icons/book-open';
+  import { passport } from '../passport/context.ts';
   import { menuKey, popup } from '../../components/popup.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { frameOf, named } from '../looks/looks.ts';
@@ -19,6 +21,7 @@
     account: Account; onView(name: string): void; onEdit(): void; onWallets(): void; onSignedOut(): void;
   } = $props();
   const { t } = display();
+  const openPassport = passport();
   onDestroy(setupRobots());
 
   const you = $derived(account.you);
@@ -59,6 +62,9 @@
         <div class="who">{@render avatar(30)}<b><span class="crop" use:named={look}>{you.name}</span><Sign {look} size={15}/></b></div>
         {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
+        {#if openPassport}
+          <button role="menuitem" onclick={() => { open = false; openPassport(); }}><span>{t('My Passport')}</span><Book size={15}/></button>
+        {/if}
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t(portal ? 'Link a wallet' : 'Manage wallets')}</span><Wallet size={15}/></button>
         <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>{t('Sign Out')}</span><LogOut size={15}/></button>

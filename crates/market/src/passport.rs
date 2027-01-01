@@ -1,4 +1,4 @@
-//! Private, mutual passport exchanges. Both books read the same accepted row.
+//! Mutual passport exchanges with private dedications. Both books read the same accepted row.
 //! Names and artwork are frozen when each participant sends their own stamp.
 use crate::api::{Answer, App, Failure, refused, screened};
 use crate::store::{Store, now};
@@ -36,14 +36,21 @@ struct Design {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
-    Send { to: i64, design: Design, note: String },
-    Accept { id: i64, design: Design, note: String },
+    Send { to: i64, design: Design, note: String, #[serde(default)] publish: bool },
+    Accept { id: i64, design: Design, note: String, #[serde(default)] publish: bool },
     Decline { id: i64 },
     Cancel { id: i64 },
     Preference { enabled: bool },
     SavedSeal { existing: bool },
     Viewed { stamp: String },
-    SaveDesign { design: Design, revision: u64, existing: bool },
+    SaveDesign {
+        design: Design,
+        revision: u64,
+        existing: bool,
+        // Older editors promised a private save.
+        #[serde(default)]
+        publish: bool,
+    },
     Cover { cover: String, revision: u64 },
     NightShift { district: u32, ticket: String },
 }
@@ -95,8 +102,8 @@ impl Change {
             !d.motto.contains(char::is_control) && !note.chars().any(|c| c.is_control() && c != '\n'),
             "invalid stamp text"
         );
-        // Private drafts stay on Market. Screen the actual text on send/accept.
-        if matches!(self, Self::SaveDesign { .. }) {
+        // Screen the motto before publishing it, as well as on send/accept.
+        if matches!(self, Self::SaveDesign { publish: false, .. }) {
             return Ok(String::new());
         }
         Ok(format!("{}\n{}", d.motto, note).trim().to_owned())
@@ -114,6 +121,10 @@ impl Store {
                 design TEXT,
                 cover TEXT NOT NULL DEFAULT 'Midnight',
                 revision INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS passport_public_seals (
+                account INTEGER PRIMARY KEY REFERENCES passport_settings(account) ON DELETE CASCADE,
+                design TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS passport_exchanges (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,8 +147,64 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn passport_cover(&self, me: i64) -> Result<Option<String>> {
-        Ok(self.db.query_row("SELECT cover FROM passport_settings WHERE account=?1", [me], |r| r.get(0)).optional()?)
+    pub(crate) fn passport_front(&self, me: i64) -> Result<Option<(String, Option<Value>)>> {
+        // Bind publication to the exact saved artwork, even if a legacy server
+        // writes a different private design. Never read a swap as a profile seal.
+        let row: Option<(String, Option<String>)> = self.db.query_row(
+            "SELECT s.cover,p.design FROM passport_settings s LEFT JOIN passport_public_seals p
+             ON p.account=s.account AND p.design=s.design WHERE s.account=?1",
+            [me], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()?;
+        Ok(row.map(|(cover, raw)| {
+            let design = raw.and_then(|text| serde_json::from_str::<Design>(&text).ok());
+            (cover, design.map(|d| json!(d)))
+        }))
+    }
+
+    // Read only awarded keys and UTC days, including historical awards with no date.
+    // Progress counters, unread state, requests and dedications are owner-only.
+    pub(crate) fn passport_pages(&self, me: i64) -> Result<Value> {
+        let mut awards = serde_json::Map::new();
+        let mut q = self.db.prepare_cached(
+            "SELECT stamp,earned FROM passport_life WHERE account=?1 AND stamp<>'arcade'
+             UNION ALL SELECT stamp,earned FROM passport_makers WHERE account=?1 AND stamp<>'premiere'
+             UNION ALL SELECT stamp,earned FROM passport_discoveries WHERE account=?1
+             UNION ALL SELECT stamp,earned FROM passport_orienverse WHERE account=?1",
+        )?;
+        let mut rows = q.query([me])?;
+        while let Some(row) = rows.next()? {
+            awards.insert(row.get(0)?, json!(row.get::<_, Option<u64>>(1)?.map(|s| s / DAY * DAY)));
+        }
+        // Both people must have used the editor with the public-swap notice.
+        // Only the received impression is part of a visitor's book.
+        let mut q = self.db.prepare_cached(
+            "SELECT CASE WHEN sender=?1 THEN reply ELSE offer END,accepted
+             FROM passport_exchanges e JOIN accounts a ON a.id=CASE WHEN sender=?1 THEN recipient ELSE sender END
+             WHERE (sender=?1 OR recipient=?1) AND accepted IS NOT NULL
+             AND json_extract(offer,'$.publish')=1 AND json_extract(reply,'$.publish')=1
+             AND a.id NOT IN (SELECT account FROM suspended)
+             AND a.id NOT IN (SELECT blocker FROM blocks WHERE blocked=?1 UNION SELECT blocked FROM blocks WHERE blocker=?1)
+             ORDER BY accepted,e.id",
+        )?;
+        #[derive(Deserialize, Serialize)]
+        struct Received {
+            name: String,
+            design: Design,
+        }
+        let mut received = vec![];
+        let mut rows = q.query([me])?;
+        while let Some(row) = rows.next()? {
+            if let Ok(stamp) = serde_json::from_str::<Received>(&row.get::<_, String>(0)?) {
+                let day = row.get::<_, u64>(1)? / DAY * DAY;
+                received.push(json!({"stamp": stamp, "day": day}));
+            }
+        }
+        Ok(json!({"achievements":self.passport_achievements(me)?, "awards":awards, "received":received}))
+    }
+
+    fn passport_achievements(&self, me: i64) -> Result<Vec<String>> {
+        let mut q = self.db.prepare_cached("SELECT stamp FROM passport_achievements WHERE account=?1 ORDER BY stamp")?;
+        Ok(q.query_map([me], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
     fn passport_settings(&self, me: i64) -> Result<Value> {
@@ -163,13 +230,51 @@ impl Store {
                 stamp TEXT NOT NULL,
                 PRIMARY KEY(account,stamp)
              ) WITHOUT ROWID;
-             CREATE VIEW IF NOT EXISTS passport_awards AS
+             -- Badges describe the present. Passport milestones survive the next
+             -- refresh, a wallet unlink, or a transfer. Team is a revocable role.
+             CREATE TABLE IF NOT EXISTS passport_milestones (
+                account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                stamp TEXT NOT NULL,
+                earned INTEGER,
+                PRIMARY KEY(account,stamp)
+             ) WITHOUT ROWID;
+             CREATE TRIGGER IF NOT EXISTS passport_badge_grant AFTER INSERT ON account_badges
+             WHEN NEW.kind IN ('early','bughunter','streak','referrer','collector','validator','holder')
+             BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account, NEW.kind, NEW.since)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             CREATE TRIGGER IF NOT EXISTS passport_wallet_grant AFTER INSERT ON verified_wallets
+             WHEN NEW.proven IS NOT NULL BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account,'verified',NEW.proven)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             CREATE TRIGGER IF NOT EXISTS passport_wallet_proven AFTER UPDATE OF proven ON verified_wallets
+             WHEN NEW.proven IS NOT NULL BEGIN
+                INSERT INTO passport_milestones VALUES(NEW.account,'verified',NEW.proven)
+                ON CONFLICT(account,stamp) DO NOTHING;
+             END;
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,kind,min(since) FROM account_badges
+                WHERE kind IN ('early','bughunter','streak','referrer','collector','validator','holder')
+                GROUP BY account,kind;
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,'verified',min(proven) FROM verified_wallets WHERE proven IS NOT NULL GROUP BY account;
+             -- A receipt was only issued for a confirmed award. Restore missing
+             -- milestones without inventing dates or re-announcing them.
+             INSERT OR IGNORE INTO passport_milestones
+                SELECT account,stamp,NULL FROM passport_seen
+                WHERE stamp IN ('verified','early','bughunter','streak','referrer','collector','validator','holder');
+             CREATE VIEW IF NOT EXISTS passport_achievements AS
+                SELECT account,stamp,earned FROM passport_milestones
+                UNION ALL SELECT account,kind,min(since) FROM account_badges WHERE kind='team' GROUP BY account,kind;
+             DROP VIEW IF EXISTS passport_awards;
+             CREATE VIEW passport_awards AS
               SELECT account,stamp,earned FROM passport_life WHERE stamp<>'arcade' AND earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_orienverse WHERE earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_makers WHERE stamp<>'premiere' AND earned IS NOT NULL
               UNION ALL SELECT account,stamp,earned FROM passport_discoveries WHERE earned IS NOT NULL
-              UNION ALL SELECT account,kind,since FROM account_badges
-              UNION ALL SELECT account,'verified',proven FROM verified_wallets WHERE proven IS NOT NULL;",
+              UNION ALL SELECT account,stamp,earned FROM passport_achievements WHERE earned IS NOT NULL;",
         )?;
         // Seed exactly once, after the existing awards have been backfilled.
         // Subsequent restarts must preserve any unread stamps.
@@ -226,7 +331,7 @@ impl Store {
                 requests.push(json!({"id":id,"other":other,"name":name,"incoming":incoming,"offer":offer,"expires":(sent+WEEK)*1000}));
             }
         }
-        Ok(json!({"viewer":me,"unreadStamps":self.unread_stamps(me)?,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
+        Ok(json!({"viewer":me,"achievements":self.passport_achievements(me)?,"unreadStamps":self.unread_stamps(me)?,"settings":self.passport_settings(me)?,"life":self.life_stamps(me)?,"orienverse":self.orienverse_stamps(me, at)?,
             "makers":self.maker_stamps(me)?,"discoveries":self.discoveries(me)?,"history":history,"requests":requests,"enabled":self.passport_open(me)?,"now":at*1000}))
     }
 
@@ -289,7 +394,9 @@ impl Store {
         let tx = self.db.unchecked_transaction()?;
         self.may_exchange(me, change, at)?;
         let name = self.account(me)?.ok_or_else(|| anyhow::anyhow!("missing account"))?.name;
-        let seal = |design: &Design, note: &str| json!({"design":design,"note":note.trim(),"name":name}).to_string();
+        let seal = |design: &Design, note: &str, publish: bool| {
+            json!({"design":design,"note":note.trim(),"name":name,"publish":publish}).to_string()
+        };
         match change {
             Change::Viewed { stamp } => {
                 // A client can only acknowledge an award it actually has.
@@ -307,8 +414,18 @@ impl Store {
                 )?;
                 ensure!(changed == 1, "passport stale");
                 match change {
-                    Change::SaveDesign { design, existing, .. } => {
-                        self.db.execute("UPDATE passport_settings SET design=?2 WHERE account=?1", params![me, serde_json::to_string(design)?])?;
+                    Change::SaveDesign { design, existing, publish, .. } => {
+                        let saved = serde_json::to_string(design)?;
+                        self.db.execute("UPDATE passport_settings SET design=?2 WHERE account=?1", params![me, saved])?;
+                        if *publish {
+                            self.db.execute(
+                                "INSERT INTO passport_public_seals(account,design) VALUES(?1,?2)
+                                 ON CONFLICT(account) DO UPDATE SET design=excluded.design",
+                                params![me, saved],
+                            )?;
+                        } else {
+                            self.db.execute("DELETE FROM passport_public_seals WHERE account=?1", [me])?;
+                        }
                         self.discover(me, "signature", (!existing).then_some(at))?;
                     }
                     Change::Cover { cover, .. } => {
@@ -319,7 +436,7 @@ impl Store {
             }
             Change::SavedSeal { existing } => self.discover(me, "signature", (!existing).then_some(at))?,
             Change::NightShift { .. } => self.discover(me, "telescope", Some(at))?,
-            Change::Send { to, design, note } => {
+            Change::Send { to, design, note, publish } => {
                 self.db.execute(
                     "DELETE FROM passport_exchanges WHERE sender=?1 AND accepted IS NULL AND
                     ((declined IS NULL AND sent<=?2) OR declined<=?3)",
@@ -331,13 +448,13 @@ impl Store {
                 )?;
                 self.db.execute(
                     "INSERT INTO passport_exchanges(sender,recipient,sent,offer) VALUES(?1,?2,?3,?4)",
-                    params![me, to, at, seal(design, note)],
+                    params![me, to, at, seal(design, note, *publish)],
                 )?;
             }
-            Change::Accept { id, design, note } => {
+            Change::Accept { id, design, note, publish } => {
                 let sender = self.db.query_row(
                     "UPDATE passport_exchanges SET accepted=?1,reply=?2 WHERE id=?3 RETURNING sender",
-                    params![at, seal(design, note), id], |row| row.get::<_, i64>(0),
+                    params![at, seal(design, note, *publish), id], |row| row.get::<_, i64>(0),
                 )?;
                 self.record_encounters(me)?;
                 self.record_encounters(sender)?;
@@ -420,6 +537,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn profile_only_shows_the_explicitly_published_design() -> Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Finch", "finch")?.id;
+        let design = json!({"shape":"Arch","picture":"Rabbit","ink":"Plum","country":"US","motto":"Hello"});
+        let mut body = json!({"action":"save_design","design":design,"revision":0,"existing":false});
+        let private: Change = serde_json::from_value(body.clone())?;
+        assert!(private.words()?.is_empty());
+        store.change_passport(me, &private, now())?;
+        assert_eq!(store.passport_front(me)?.unwrap().1, None);
+        body["revision"] = json!(1);
+        body["publish"] = json!(true);
+        let public: Change = serde_json::from_value(body)?;
+        assert_eq!(public.words()?, "Hello");
+        store.change_passport(me, &public, now())?;
+        assert!(store.change_passport(me, &private, now()).is_err());
+        store.change_passport(me, &Change::Cover { cover: "Onyx".into(), revision: 2 }, now())?;
+        assert_eq!(store.passport_front(me)?, Some(("Onyx".into(), Some(design.clone()))));
+        let legacy = serde_json::from_value(json!({"action":"save_design","design":design,"revision":3,"existing":true}))?;
+        store.change_passport(me, &legacy, now())?;
+        assert_eq!(store.passport_front(me)?, Some(("Onyx".into(), None)));
+        Ok(())
+    }
+
+    #[test]
     fn only_a_valid_observatory_visit_awards_night_shift_once() -> Result<()> {
         let store = Store::in_memory()?;
         let me = store.create_account("Finch", "finch")?.id;
@@ -433,6 +574,42 @@ mod tests {
         store.change_passport(me, &claim, night + 1)?;
         assert_eq!(store.unread_stamps(me)?, ["telescope"]);
         assert_eq!(store.passport(me, night + 1)?["discoveries"]["awards"], json!({"telescope":night}));
+        Ok(())
+    }
+
+    #[test]
+    fn passport_milestones_survive_upgrade_refresh_and_unlink_without_replaying() -> anyhow::Result<()> {
+        let store = Store::in_memory()?;
+        let me = store.create_account("Finch", "finch")?.id;
+        let db = &store.db;
+        // Upgrade a legacy database with one missing but acknowledged badge, a
+        // revoked role, a current unread badge and two proofs for one member.
+        db.execute_batch(
+            "DROP TRIGGER passport_badge_grant;
+             DROP TRIGGER passport_wallet_grant;
+             DROP TRIGGER passport_wallet_proven;
+             DROP VIEW passport_awards;
+             CREATE VIEW passport_awards AS SELECT account,kind AS stamp,since AS earned FROM account_badges;",
+        )?;
+        db.execute("INSERT INTO passport_seen VALUES (?1,'streak'),(?1,'team'),(?1,'verified')", [me])?;
+        db.execute("INSERT INTO account_badges VALUES (?1,'holder','auto',10)", [me])?;
+        db.execute("INSERT INTO verified_wallets VALUES (?1,'a',0,0,1,2),(?1,'b',0,0,1,3)", [me])?;
+        store.create_passport_seen()?;
+        let expected = json!(["holder", "streak", "verified"]);
+        assert_eq!(store.passport_pages(me)?["achievements"], expected);
+        assert_eq!(store.passport(me, now())?["achievements"], expected);
+        assert_eq!(store.unread_stamps(me)?, ["holder"]);
+        db.execute("DELETE FROM account_badges WHERE source='auto'", [])?;
+        db.execute("DELETE FROM verified_wallets WHERE account=?1", [me])?;
+        store.give_badge(me, "team", true)?;
+        assert!(store.passport_achievements(me)?.contains(&"team".to_string()));
+        store.give_badge(me, "team", false)?;
+        assert!(store.badges(me)?.is_empty());
+        store.change_passport(me, &Change::Viewed { stamp: "holder".into() }, now())?;
+        db.execute("INSERT INTO account_badges VALUES (?1,'holder','auto',20),(?1,'streak','auto',20)", [me])?;
+        store.create_passport_seen()?;
+        assert_eq!(store.passport_pages(me)?["achievements"], expected);
+        assert!(store.unread_stamps(me)?.is_empty());
         Ok(())
     }
 
@@ -453,10 +630,39 @@ mod tests {
         store.create_passport_seen()?;
         assert_eq!(store.unread_stamps(me)?.len(), 2);
         store.give_badge(me, "collector", false)?;
+        assert_eq!(store.unread_stamps(me)?.len(), 2);
+        store.change_passport(me, &Change::Viewed { stamp: "collector".into() }, t)?;
         assert_eq!(store.unread_stamps(me)?, ["exchange"]);
         store.change_passport(me, &read, t)?;
         store.change_passport(me, &read, t)?;
         assert!(store.unread_stamps(me)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn public_pages_show_earned_days_and_only_mutually_published_impressions() -> Result<()> {
+        for publish in [false, true] {
+            let store = Store::in_memory()?;
+            let a = store.create_account("Robin", "robin")?.id;
+            let b = store.create_account("Sage", "sage")?.id;
+            let t = now();
+            let design = json!({"shape":"Round","picture":"Owl","ink":"Plum","country":"","motto":"Hello"});
+            store.discover(a, "signature", None)?;
+            assert_eq!(store.passport_pages(a)?["awards"].get("signature"), Some(&Value::Null));
+            let send = json!({"action":"send","to":b,"design":design,"note":"secret","publish":publish});
+            store.change_passport(a, &serde_json::from_value(send)?, t)?;
+            let id = store.db.last_insert_rowid();
+            assert_eq!(store.passport_pages(b)?["received"], json!([]));
+            let accept = json!({"action":"accept","id":id,"design":design,"note":"private","publish":true});
+            store.change_passport(b, &serde_json::from_value(accept)?, t+1)?;
+            for (me, name) in [(a,"Sage"),(b,"Robin")] {
+                let pages = store.passport_pages(me)?;
+                let day = (t+1) / DAY * DAY;
+                assert_eq!(pages["awards"]["exchange"], day);
+                let expected = json!([{"stamp":{"name":name,"design":design},"day":day}]);
+                assert_eq!(pages["received"], if publish { expected } else { json!([]) });
+            }
+        }
         Ok(())
     }
 
@@ -473,11 +679,13 @@ mod tests {
             motto: String::new(),
         };
         let send = |to| Change::Send {
+            publish: false,
             to,
             design: design(),
             note: String::new(),
         };
         let accept = |id| Change::Accept {
+            publish: false,
             id,
             design: design(),
             note: String::new(),

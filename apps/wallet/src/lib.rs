@@ -3744,6 +3744,13 @@ pub fn run() {
     // iPhones scan the QR code another device shows, to move a wallet here.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_deep_link::init());
+    // The caption overlay lives inside Bunny's nested frame, beyond the wallet stylesheet.
+    #[cfg(mobile)]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_>::new("orientube-captions")
+            .js_init_script_on_all_frames(include_str!("orientube-captions.js"))
+            .build(),
+    );
     // Desktop copies update themselves; iPhone copies come from the App Store.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).plugin(
