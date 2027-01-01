@@ -1835,11 +1835,18 @@
   .mp-bio { margin: 0; max-width: 100%; color: var(--dim); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .mp-counts { justify-content: center; }
-  .mp-counts > .ui-chip { padding-inline: 8px; }
+  :is(.mp-counts, .sl-counts, .cm-counts) > .ui-chip {
+    min-height: 30px; padding: 4px 8px; border: 0; align-self: stretch;
+  }
+  /* A compact 32px pill inside the full 44px touch target. */
+  :is(.phone, .ipad) :is(.mp-counts, .sl-counts, .cm-counts) > .ui-chip {
+    min-height: 44px; font-size: 13px; border-block: 6px solid transparent;
+    border-radius: 16px / 22px; background-clip: padding-box;
+  }
   .mp-counts.wait { height: 40px; width: 70%; border-radius: 8px; background: var(--surface-hover); opacity: 0.6; }
   .mp-since { color: var(--faint); font-size: 12px; }
   .mp-gone { margin: 0; color: var(--dim); font-size: 13px; }
-  .mp-acts { display: flex; gap: 8px; padding: 18px 16px 0; }
+  .mp-acts { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 18px 16px 0; }
   .mp-acts .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; font-size: 14px; }
   .mp-acts .mp-main { flex: 1; min-width: 0; }
   .mp-acts .pill svg { flex: none; width: 16px; height: 16px; }
@@ -4607,6 +4614,44 @@
   .cm-filter button { flex: 1 0 auto; }
   /* Share spare space equally, but give long profile labels their full width. */
   #sl-filter button { flex-basis: 0; min-width: max-content; white-space: nowrap; padding-inline: clamp(4px, 6vw - 15px, 10px); }
+  /* Let profile controls wrap within the phone's content area. The home
+     shortcut pager and media galleries keep their own horizontal gestures. */
+  body.phone :is(#seller, #profile) { overflow-x: hidden; min-width: 0; }
+  body.phone :is(.sl-layout, .sl-side, .sl-main, .sl-info, .pf-columns, .pf-wallet-group) {
+    min-width: 0; overflow-wrap: anywhere;
+  }
+  body.phone :is(.pf-nav button, .pf-nav button span, .sl-name > *, .sl-contact > *) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+  body.phone #sl-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.phone #sl-filter button { min-width: 0; white-space: normal; min-height: 44px; }
+  body.phone .sl-actions { max-width: 100%; flex-wrap: wrap; gap: 8px; z-index: 4; }
+  body.phone .sl-actions .pill { min-width: 0; max-width: 100%; height: auto; min-height: 46px; padding: 6px 13px; white-space: normal; overflow-wrap: anywhere; }
+  body.phone .mp-acts { flex-wrap: wrap; }
+  body.phone .mp-acts .pill { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  body.phone .mp-acts .mp-main { flex: 1 1 96px; }
+  /* Keep the whole frame above the effect, including unframed portraits. */
+  body.phone .sl-hero > :is(.sl-face, .look-frame), body.phone .mp-top > :is(.avatar, .look-frame) { position: relative; z-index: 4; }
+  body.phone #profile .pf-banner { isolation: isolate; }
+  body.phone #profile .pf-face-go { z-index: 2; }
+  body.phone .sl-info { position: relative; z-index: 4; }
+  body.phone .sl-hero .sl-name > span:first-child { font-size: clamp(22px, 7.6vw, 34px); }
+  body.phone #passport-host header { margin: 0; padding: 0; height: auto; min-height: 44px; }
+  body.phone #passport-host .studio header { margin-bottom: 12px; }
+  body.phone #passport-host .actions { margin-top: 0; }
+  body.phone:has(#passport-host .layer) #wm-home { pointer-events: none; }
+  body.phone #passport-host .exchange, body.phone #passport-host .studio { padding-bottom: calc(16px + var(--safe-bottom, 0px)); }
+  #sl-swap, #mp-swap, #me-passport { display: contents; }
+  #sl-passport { display: grid; justify-items: center; gap: 14px; padding-block: 16px; }
+  #sl-passport h3 { justify-self: stretch; }
+  #nt-stamps { flex: none; max-height: 40dvh; overflow-y: auto; }
+  #nt-stamps:has(button) + #nt-list .empty { display: none; }
+  #passport-host { position: fixed; inset: 0; z-index: 10001; pointer-events: none; }
+  #passport-host :is(.layer, .award) { pointer-events: auto; }
+  #lock-veil:not([hidden]) ~ #passport-host { visibility: hidden; }
+  @media (max-width: 719px) {
+    body.phone .sl-actions { position: relative; inset: auto; }
+    body.phone .sl-layout, body.phone .pf-columns { grid-template-columns: minmax(0, 1fr); }
+    body.phone #sl-filter:has(#sl-collect-tab:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .cm-box { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
   .cm-find { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; color: var(--dim); }
   .cm-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
@@ -6935,6 +6980,7 @@
 
     <section class="screen" id="notices" hidden>
       <div class="topline"><button class="back" id="nt-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Notifications</h2></div>
+      <div id="nt-stamps" data-no-i18n></div>
     </section>
 
     <section class="screen" id="inbox" hidden>
@@ -7065,7 +7111,7 @@
       <div class="sl-hero" id="sl-hero">
         <div class="sl-art" id="sl-banner"></div>
         <div class="sl-look-effect" id="sl-effect"></div>
-        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="pill pearl sl-gift" id="sl-gift" hidden>Gift</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
+        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-gift" title="Gift" aria-label="Gift" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="4" rx="1"/><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M12 21V8M12 8C12 5 10 2 7.5 2a3 3 0 0 0 0 6M12 8c0-3 2-6 4.5-6a3 3 0 0 1 0 6"/></svg></button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><span id="sl-swap" data-no-i18n></span><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
@@ -7083,6 +7129,7 @@
           <div class="cm-box cm-board" id="sl-known" hidden></div>
           <div class="cm-box cm-board" id="sl-validator" hidden></div>
           <div class="cm-box cm-board" id="sl-mining" hidden></div>
+          <div class="cm-box cm-board" id="sl-passport" data-no-i18n hidden></div>
           <div class="cm-box cm-board" id="sl-badges" hidden></div>
           <div class="cm-box cm-board" id="sl-photos" hidden></div>
           <div class="cm-box cm-board" id="sl-wallets" hidden></div>
@@ -8154,6 +8201,7 @@
 </div>
 <div class="ch-menu" id="me-menu" role="menu" hidden>
   <button class="menu-row" id="me-view"><span>View Profile</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></button>
+  <div id="me-passport" data-no-i18n></div>
   <button class="menu-row" id="me-edit"><span>Edit Profile</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></button>
   <button class="menu-row bad" id="me-signout"><span>Sign Out</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
 </div>
@@ -8359,6 +8407,7 @@
   <p id="upd-text"></p>
   <div id="upd-buttons"></div>
 </div></div>
+<div id="passport-host" data-no-i18n><div class="orien v1-addon-host" id="passport-mount"></div></div>
 <script>
   // The app's own system sheets (pickers, Face ID, saving a file) aren't
   // leaving the app: the lock doesn't close in while one is up.
@@ -8635,11 +8684,10 @@
       button.append(label);
       row.append(button);
     }
-    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","collectables","orientube"]) {
+    for (const id of ["send","receive","activity","wc","messages","market","world","staking","nexus","explorer-tile","collectables","orientube"]) {
       addShortcut(grid, id);
     }
-    addShortcut(more, "staking");
-    // Crew took Contacts' place on page one; Contacts moves here, handler and all.
+    addShortcut(more, "crew");
     addShortcut(more, "contacts-tile");
     // Collectables took Articles' place on page one; Articles moves here, handler and all.
     addShortcut(more, "articles");
@@ -13887,9 +13935,26 @@
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-legal]"); if (b) invoke("open_legal", { page: b.dataset.legal }).catch(() => {}); });
   window.__TAURI__.app?.getVersion?.().then((v) => { $("st-version").textContent = v; }).catch(() => {});
 
+  // Passport shares the phone session. Tear down all private UI before
+  // switching accounts or showing the biometric lock.
+  let passportProfile, passportUnread = false;
+  function preparePassport() {
+    if (!handset || !window.OrienV1?.preparePassport) return;
+    passportUnread = false;
+    if (!$("lock-veil").hidden) { OrienV1.preparePassport(); return; }
+    const viewer = marketAccount?.id;
+    OrienV1.preparePassport({
+      viewer, invoke, name: () => marketAccount?.name || "",
+      badge: unread => { passportUnread = unread; paintNoticeDot(); },
+      current: () => $("lock-veil").hidden && marketAccount?.id === viewer,
+      viewProfile: name => openPerson(name, document.querySelector("main > .screen:not([hidden])")?.id),
+    });
+    if (passportProfile) OrienV1.passportProfile(passportProfile.account, !!passportProfile.blocked);
+  }
   let marketAccount = null;
-  function prepareCollectables() {
+  function preparePhoneSession() {
     if (!handset) return;
+    preparePassport();
     const id = $("lock-veil").hidden ? marketAccount?.id : undefined;
     for (const slot of document.querySelectorAll("orien-piece")) slot.refresh?.();
     window.OrienV1?.prepareCollectables?.(id, invoke, () => $("lock-veil").hidden && marketAccount?.id === id);
@@ -13909,9 +13974,9 @@
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
-    prepareCollectables();
+    preparePhoneSession();
     unlocking = true;
-    try { await invoke("app_unlock"); $("lock-veil").hidden = true; prepareCollectables(); } catch {}
+    try { await invoke("app_unlock"); $("lock-veil").hidden = true; preparePhoneSession(); } catch {}
     finally { unlocking = false; }
   }
   $("lock-go").onclick = lockApp;
@@ -13926,7 +13991,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeSharePost?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeSharePost?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; preparePassport(); }
       return;
     }
     if (!hiddenAt) return;
@@ -13935,6 +14000,7 @@
     if (phone || away > 60000) lockApp();
   });
   lockApp();
+  preparePassport();
 
   // ---- A wallet's recovery phrase ----
   // A warning, then Touch ID, Face ID or the password; the words blurred
@@ -16801,7 +16867,7 @@
       if (previous !== value?.id) {
         $("st-blocks").hidden = !value?.id;
         if (!$("blocks").hidden) closeBlocks();
-        prepareCollectables();
+        preparePhoneSession();
       }
     },
     offers: (boardCache && boardCache.offers) || [],
@@ -20828,7 +20894,7 @@
     const face = `<span class="face sl-face" id="sl-face">${esc((a.name || "?").slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`;
     faceSlot("sl-face").outerHTML = lookFrame(face, look, innerWidth >= 860 ? 112 : 96);
     $("sl-effect").innerHTML = lookEffect(look);
-    // Their badges have their own card in the side column, explained.
+    // The profile details include the passport or the legacy badge list.
     $("sl-name").innerHTML = `${lookName(a.name || "", look)}${lookEmblem(look, 22)}`;
     hydrateLooks($("sl-hero"));
     $("sl-since").textContent = since(a.created);
@@ -20867,7 +20933,15 @@
     }).join("") + '<div class="sl-wallets-end"></div>' : "";
     paintSellerTools(answer);
     slPaintPieces(answer);
-    slPaintBadges(a, a.wallet_verified || linked.length);
+    if (handset && a.id && a.name && window.OrienV1?.passportProfile?.(a, !!answer.blocked)) {
+      passportProfile = { account: a, blocked: answer.blocked };
+      $("sl-badges").hidden = true;
+      $("sl-passport").hidden = false;
+    } else {
+      passportProfile = undefined;
+      $("sl-passport").hidden = true;
+      slPaintBadges(a, a.wallet_verified || linked.length);
+    }
     slPaintValidator(a.id, linked.map((w) => w.address.toLowerCase()));
     slLoadSocial(a.id);
     // Their part of the community: their posts, and the network's about them.
@@ -21464,7 +21538,10 @@
     $("market-unread").hidden = !(n || roomNew || petUnread() || annNew());
     // Direct messages already have a dot on Messages.
     $("go-notices").hidden = $("hd-notices").hidden = !board.me;
-    $("notices-dot").hidden = $("hd-notices-dot").hidden = !(board.me && nt.account === board.me.id && nt.unread);
+    paintNoticeDot();
+  }
+  function paintNoticeDot() {
+    $("notices-dot").hidden = $("hd-notices-dot").hidden = !(board.me && (passportUnread || (nt.account === board.me.id && nt.unread)));
   }
   // ---- Notifications: the website's bell, in the app ----
   const ntNames = (people, others) => {
@@ -23866,13 +23943,15 @@
       ? `<div class="mp-counts chip-row"><button class="ui-chip" data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button class="ui-chip" data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
       : mp.failed || mp.noSocial ? "" : '<div class="mp-counts wait"></div>';
     const main = me ? `<button class="pill pearl mp-main" data-mp="edit">${MP_ICON.edit}<span>Edit profile</span></button>`
-      : canMessage ? `<button class="pill pearl mp-main" data-mp="message">${MP_ICON.message}<span>Message</span></button>` : "";
+      : canMessage ? `<button class="sl-act main" data-mp="message" title="Message" aria-label="Message">${MP_ICON.message}</button>` : "";
     const follow = !me && s ? `<button class="pill mp-follow${s.you_follow ? " on" : ""}${main ? "" : " mp-main"}" data-mp="follow">${s.you_follow ? "Following" : "Follow"}</button>` : "";
     const tools = mp.failed ? [] : [
       ["profile", MP_ICON.profile, "View profile"],
       !me && mp.sendTo && ["tip", COINS_ICON, "Tip"],
       !me && (inRoom || inGrp) && ["mention", MP_ICON.mention, "Mention"],
     ].filter(Boolean);
+    const swap = handset && board.me && !me && a.id && a.name && !ans?.blocked && !mp.failed && window.OrienV1?.passportMini;
+    if (handset) window.OrienV1?.passportMini?.(null);
     mpCard.innerHTML = '<div class="mp-grab"></div>'
       + `<div class="mp-look-effect">${lookEffect(look)}</div>`
       + (banner ? `<div class="mp-art">${picImg(banner)}</div>` : '<div class="mp-art plain"></div>')
@@ -23883,8 +23962,9 @@
       + counts
       + (a.created ? `<div class="mp-since">${esc(since(a.created))}</div>` : "")
       + "</div>"
-      + (main || follow ? `<div class="mp-acts">${main}${follow}</div>` : "")
+      + (main || follow || swap ? `<div class="mp-acts">${main}${swap ? '<span id="mp-swap" data-no-i18n></span>' : ""}${follow}</div>` : "")
       + `<div class="mp-tools${tools.length ? "" : " empty"}">${tools.map(([k, icon, label]) => `<button data-mp="${k}" title="${label}">${icon}<span>${label}</span></button>`).join("")}</div>`;
+    if (swap) OrienV1.passportMini($("mp-swap"), a, () => miniClose());
     mpCard.setAttribute("aria-label", name || "Profile");
     hydrateLooks(mpCard);
   }

@@ -3321,9 +3321,12 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
     let mining = app.community().stats_of(id);
     let mut answer = json!({ "account": account, "listings": listings, "swaps_done": swaps_done, "wallets": wallets, "mining": mining });
     answer["account"]["look"] = store.look(id)?;
-    // Only the binding colour belongs on the public profile.
-    if let Some(cover) = store.passport_cover(id)? {
+    answer["account"]["passportPages"] = store.passport_pages(id)?;
+    if let Some((cover, stamp)) = store.passport_front(id)? {
         answer["account"]["passportCover"] = json!(cover);
+        if let Some(stamp) = stamp {
+            answer["account"]["passportStamp"] = stamp;
+        }
     }
     if let Some((collection, n)) = store.featured_collectable(id, crate::store::now())? {
         answer["featured"] = json!({ "collection": collection, "n": n });

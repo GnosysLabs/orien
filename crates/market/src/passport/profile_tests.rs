@@ -127,6 +127,8 @@ fn passport_profile_thresholds_and_verified_ownership() -> anyhow::Result<()> {
         ]
     );
     assert_eq!(app.store().badges(b)?, ["verified"]);
+    let stamps = app.store().passport_pages(a)?;
+    assert_eq!(stamps["achievements"], serde_json::json!(actual));
     // A background settlement cannot grant an anniversary. A return can.
     app.store().db.execute("UPDATE accounts SET created=unixepoch('2024-02-29') WHERE id=?1", [a])?;
     let anniversary = 1_740_700_800;

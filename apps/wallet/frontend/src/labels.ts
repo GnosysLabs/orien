@@ -1,8 +1,10 @@
+import { passportLabels } from './features/passport/labels.ts';
 import { engineTexts } from './features/exchange/engine.ts';
 import type { pending } from './labels-pending.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  ...passportLabels,
   "Earnings calculator",
   "Calculator",
   "What you earn now",

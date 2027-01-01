@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Book from '@lucide/svelte/icons/book-open';
+  import { passport, stampActivity } from '../passport/context.ts';
   import Flag from '@lucide/svelte/icons/flag';
   import Gem from '@lucide/svelte/icons/gem';
   import type { Snippet } from 'svelte';
@@ -20,10 +22,14 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from '../home/panels.ts';
 
-  let { snapshot, controls, miner, open, banner }: {
+  let { snapshot, controls, miner, open, banner, viewer }: {
+    viewer?: number;
     snapshot: Snapshot; controls?: WalletControls; miner?: MiningSession;
     open: (to: Destination) => void; banner?: Snippet<[boolean?, boolean?]>;
   } = $props();
+  const openPassport = passport();
+  const activity = stampActivity();
+  const fresh = $derived((activity?.forViewer(viewer).length ?? 0) + (activity?.requests ?? 0));
   const view = display();
   const { t, settings } = view;
   const account = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address));
@@ -37,11 +43,11 @@
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);
   const rows = $derived([
-    ['Crew', Flag, !!controls?.community, undefined],
+    ['Staking', ShieldUser, !!controls?.staking, staked],
     ['Orienverse', Planet, !!controls?.messages?.world, undefined],
     ['Collectables', Gem, true, undefined],
     ['Contacts', BookUser, true, undefined],
-    ['Staking', ShieldUser, !!controls?.staking, staked],
+    ['Crew', Flag, !!controls?.community, undefined],
     ['Mining', Pickaxe, !!controls?.miner, rate],
     ['Settings', Settings, true, undefined],
   ] as const);
@@ -74,6 +80,14 @@
           </button>
         {/if}
       {/each}
+      {#if viewer && openPassport}
+        <button class="row" onclick={() => openPassport()}>
+          <span class="glyph"><Book size={19}/></span>
+          <span class="label">{t('My Passport')}</span>
+          {#if fresh}<small class="rate">{fresh}</small>{/if}
+          <ChevronRight size={16}/>
+        </button>
+      {/if}
       <div class="row plain">
         <span class="glyph">{#if settings.hidden}<EyeOff size={19}/>{:else}<Eye size={19}/>{/if}</span>
         <span class="label">{t('Hide balance')}</span>

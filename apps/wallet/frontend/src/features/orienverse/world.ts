@@ -39,6 +39,7 @@ export type Chronicle = {
   projects: Projects;
 };
 export type World = {
+  skyTicket?: string;
   village?: Chronicle;
   /** The viewer's own houses, house 0 first (any district). */
   houses?: number[];

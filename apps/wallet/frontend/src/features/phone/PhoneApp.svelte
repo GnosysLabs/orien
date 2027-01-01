@@ -61,6 +61,12 @@
   import Mining from '../miner/Mining.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import OrienTube from '../orientube/OrienTube.svelte';
+  import Crew from '../crew/Crew.svelte';
+  import Passport from '../passport/Passport.svelte';
+  import StampAlerts from '../passport/StampAlerts.svelte';
+  import { StampActivity } from '../passport/activity.svelte.ts';
+  import { providePassport } from '../passport/context.ts';
+  import type { Person } from '../../services/community.ts';
   import PhoneMore from './PhoneMore.svelte';
   import PhoneTabs, { type Tab } from './PhoneTabs.svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
@@ -84,8 +90,14 @@
   const chat = $derived(controls?.messages && watching(controls.messages));
 
   // Navigation: a tab, an optional page pushed from More, and a sheet.
+  let book = $state.raw<{ owner?: number; member?: Person; exchange?: boolean; stamp?: string }>();
+  if (untrack(() => controls?.community && !controls.community.offline)) {
+    providePassport((member, exchange, stamp) => { book = { owner: viewer, member, exchange, stamp }; }, new StampActivity());
+  }
+  $effect(() => { if (book && book.owner !== viewer) book = undefined; });
+  let crew = $state<Crew>();
   let tab = $state<Tab>('Wallet');
-  let morePage = $state<'OrienTube' | 'Contacts' | 'Mining' | 'Staking' | 'Settings'>();
+  let morePage = $state<'Crew' | 'OrienTube' | 'Contacts' | 'Mining' | 'Staking' | 'Settings'>();
   let sheet = $state<Panel>();
   let sending = $state(false);
 
@@ -249,7 +261,7 @@
     if (to === 'Send') { if (canSend) sendTo(''); return; }
     if (to === 'Explorer') { tab = 'Explorer'; morePage = undefined; return; }
     if (to === 'Messages' || to === 'Community' || to === 'More') { tab = to; morePage = undefined; sheet = undefined; return; }
-    if (to === 'OrienTube' || to === 'Mining' || to === 'Staking' || to === 'Settings' || to === 'Contacts') {
+    if (to === 'Crew' || to === 'OrienTube' || to === 'Mining' || to === 'Staking' || to === 'Settings' || to === 'Contacts') {
       if (to === 'Staking' && !controls?.staking) return;
       tab = 'More'; morePage = to; sheet = undefined; return;
     }
@@ -294,7 +306,7 @@
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
 
   function backFromMore() {
-    if (!tube?.back() && !staking?.back()) morePage = undefined;
+    if (!crew?.back() && !tube?.back() && !staking?.back()) morePage = undefined;
     haptic();
   }
   function closeSheet() { if (!sending) { transfer?.close(); sheet = undefined; } }
@@ -360,7 +372,7 @@
     void refreshWallet();
   }
   function keyboard(event: KeyboardEvent) {
-    if (sending || document.querySelector('dialog.wc-sheet[open]')) return;
+    if (book || sending || document.querySelector('dialog.wc-sheet[open]')) return;
     if (event.key === 'Escape') {
       if (shown) closeSheet();
       else if (morePage) backFromMore();
@@ -410,7 +422,19 @@
       {refreshWallet} close={() => swapping = false}/>
   {/key}
 {/if}
-<div class="phone-app" bind:this={shell} inert={portfolio || swapping}>
+{#if network && !network.offline}
+  {#key viewer}
+    {#if viewer}
+      <div class="stamp-alerts"><StampAlerts {viewer} client={network} paused={!!book || sending || portfolio || swapping || !!shown}/></div>
+    {/if}
+    {#if book && book.owner === viewer}
+      <Passport {viewer} {identity} member={book.member} exchange={book.exchange} stamp={book.stamp}
+        name={identity?.name ?? ''} client={network} close={() => book = undefined}
+        viewProfile={name => { book = undefined; showProfile(name); }}/>
+    {/if}
+  {/key}
+{/if}
+<div class="phone-app" bind:this={shell} inert={portfolio || swapping || !!book}>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -584,6 +608,11 @@
             close={backFromMore} payments={controls?.payments} {recipient}
             sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         </div>
+      {:else if morePage === 'Crew' && network}
+        {#key viewer}
+          <Crew bind:this={crew} client={network} {viewer} menu={navMenu} {banner}
+            signIn={() => { settingsSection = 'profile'; morePage = 'Settings'; }}/>
+        {/key}
       {:else if morePage === 'OrienTube'}
         {#key viewer}
           <OrienTube bind:this={tube} {viewer} menu={navMenu} {banner} signIn={() => { settingsSection = 'profile'; morePage = 'Settings'; }}/>
@@ -604,7 +633,7 @@
         <Settings bind:this={settingsPanel} {identity} menu={navMenu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection}/>
       {:else}
-        <PhoneMore {snapshot} {controls} {miner} {open} {banner}/>
+        <PhoneMore {viewer} {snapshot} {controls} {miner} {open} {banner}/>
       {/if}
     {/if}
   </main>
@@ -630,6 +659,7 @@
   .network-strip .portfolio { flex: 0 0 52px; color: var(--dim); }
   .wallet :global(.network) { padding-inline: 16px; }
 
+  .stamp-alerts { position: fixed; inset: auto 16px calc(94px + env(safe-area-inset-bottom)); z-index: 9; }
   .phone-app { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .screen { min-height: 0; min-width: 0; position: relative; }
   .screen :global(> *) { height: 100%; }
