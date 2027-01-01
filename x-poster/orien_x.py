@@ -253,6 +253,8 @@ def signin():
     def show(source):
         nonlocal seen
         data = os.read(source, 4096)
+        if not data:
+            return data  # the end, as a Mac says it
         seen += data
         return b"\0" if b"sk-ant" in seen else data  # from here on the token is on the screen
 
