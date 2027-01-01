@@ -3,8 +3,9 @@
 write a post about it, checks the post, draws its picture, posts it and
 drops the link in Discord's #x-posts. Nobody approves anything.
 
-It runs on the project's server as the orien-x service (see
-orien-x.service), so it does not need anyone's computer to be awake.
+It runs on the founder's Mac, started by launchd (install.sh), and reads its
+keys where they already are, in ~/.config. While the Mac sleeps nothing goes
+out; a turn missed that way is made up after it wakes, one at a time.
 
     orien_x.py run              keep posting, a few times a day
     orien_x.py draft [kind]     write and check one post, and draw it, WITHOUT posting
@@ -37,6 +38,7 @@ import os
 import random
 import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
@@ -49,8 +51,9 @@ import card
 import rules
 
 HERE = Path(__file__).resolve().parent
-KEYS = Path(os.environ.get("ORIEN_X_KEYS", "/etc/orien-x"))
-STATE = Path(os.environ.get("ORIEN_X_STATE", "/var/lib/orien-x"))
+KEYS = Path.home() / ".config/orien"
+PHOTO_KEY = Path.home() / ".config/wavespeed/key"
+STATE = Path(os.environ.get("ORIEN_X_STATE", Path.home() / "Library/Application Support/Orien X Poster/state"))
 SITE = "https://orien.network"
 ZONE = ZoneInfo("America/Los_Angeles")
 
@@ -61,13 +64,17 @@ CHECKER = os.environ.get("ORIEN_X_CHECKER", "google/gemini-3.8-flash")
 # what each one is about. The last one takes turns.
 SLOTS = [("06:30", "feature"), ("10:15", "evergreen"), ("14:00", "feature"), ("18:30", "numbers")]
 JITTER = 14
-LATE = 45 * 60  # a turn missed by more than this is dropped
+LATE = 5 * 3600  # a turn missed by more than this is dropped
+LAST = 22  # nothing goes out from this hour until the morning
 GAP = 100 * 60  # the least time between two posts, whoever wrote the other
 FRESH = 24  # days a changelog entry stays worth a post of its own
 AGAIN = 21  # days before an evergreen topic may come back
 TRIES = 4  # topics tried in one turn before it is skipped
 SILENT = 36 * 3600  # an alert goes out after this long without a post
 LINK = "https://orien.network/?ref=x"  # X charges more for a post with a link, so one or two a day
+
+
+WAIT = ""  # a turn's outcome when it should be tried again a little later
 
 
 class Refused(Exception):
@@ -499,15 +506,13 @@ def save(state):
 
 
 def alert(state, what):
-    """Tells the founder in the private #network-alerts, once a day at most."""
+    """Shows the founder a notice on the Mac, once a day at most."""
     if time.time() - state["alerts"].get("last", 0) < 86400:
         return
-    try:
-        fetch("http://127.0.0.1:7301/alert", json.dumps({"text": f"🔴 Posts on X have stopped: {what}"}).encode(), {"Content-Type": "application/json"}, 20)
-        state["alerts"]["last"] = time.time()
-        save(state)
-    except OSError as error:
-        log("  alert not sent:", error)
+    words = re.sub(r'["\\\\]', "", what)[:150]
+    subprocess.run(["osascript", "-e", f'display notification "{words}" with title "Posts on X have stopped"'], check=False, timeout=20)
+    state["alerts"]["last"] = time.time()
+    save(state)
 
 
 def plan(state, now):
@@ -535,7 +540,7 @@ def turn(kind, state, send):
         latest = timeline(state)
         newest = max([datetime.datetime.fromisoformat(t["created_at"].replace("Z", "+00:00")).timestamp() for t in latest], default=0)
         if time.time() - newest < GAP:
-            return "skipped: something was posted a short while ago"
+            return WAIT
         known = [p["text"] for p in state["posts"]]
         for t in reversed(latest):  # posts written by hand count as said, too
             if not any(same(t["text"], k) for k in known):
@@ -548,7 +553,7 @@ def turn(kind, state, send):
     log(f"--- {post['kind']}\n{post['text']}\n--- on the picture: {post['headline']}")
     if send is None:
         return "drafted, without a picture"
-    picture, made = card.draw(post["headline"], KEYS / "wavespeed.key", STATE / "backgrounds", HERE / "assets")
+    picture, made = card.draw(post["headline"], PHOTO_KEY, STATE / "backgrounds", HERE / "assets")
     (STATE / "last-card.jpg").write_bytes(picture)
     (STATE / "last-draft.json").write_text(json.dumps(post, ensure_ascii=False, indent=1))
     if not send:
@@ -572,7 +577,7 @@ def run():
             for t in turns:
                 if t["done"] or t["at"] > time.time():
                     continue
-                if time.time() - t["at"] > LATE:
+                if time.time() - t["at"] > LATE or now.hour >= LAST:
                     t["done"] = "skipped: too late"
                     save(state)
                     continue
@@ -581,6 +586,10 @@ def run():
                 why = ""
                 try:
                     t["done"] = turn(t["kind"], state, send=True)
+                    if t["done"] == WAIT:
+                        t["at"] = time.time() + 15 * 60
+                        save(state)
+                        continue
                 except Refused as error:
                     t["done"] = why = str(error)
                 except urllib.error.HTTPError as error:

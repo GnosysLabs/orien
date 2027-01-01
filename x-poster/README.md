@@ -1,9 +1,9 @@
 # X poster
 
 Posts as @OrienNetwork by itself, four times a day, with nobody approving
-anything. It runs on the project's server (`orien-x.service`). How it works
+anything. It runs on the founder's Mac and posts while that is awake. How it works
 and its commands are at the top of `orien_x.py`; what it may say, and when a
-post is thrown away, is in `rules.py`. `deploy.sh` installs it.
+post is thrown away, is in `rules.py`. `install.sh` installs it.
 
 Change the times or the mix in `SLOTS`, the voice in `rules.WRITER`, and the
-words that never go out in `rules.BANNED`, then run `deploy.sh` again.
+words that never go out in `rules.BANNED`, then run `install.sh` again.

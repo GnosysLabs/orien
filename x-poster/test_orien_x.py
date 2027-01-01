@@ -104,7 +104,7 @@ class Sending(unittest.TestCase):
     def test_a_turn_waits_when_someone_just_posted(self):
         now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
         with mock.patch.object(orien_x, "timeline", lambda *_: [{"id": "1", "text": "hi", "created_at": now}]):
-            self.assertIn("a short while ago", orien_x.turn("feature", self.state, True))
+            self.assertEqual(orien_x.turn("feature", self.state, True), orien_x.WAIT)
 
 
 if __name__ == "__main__":
