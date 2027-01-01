@@ -53,7 +53,7 @@ Each post has a picture: deep space with a few words on it. Give those words as 
 
 Answer with JSON only: {"post": "...", "headline": "..."} or {"skip": "why"}."""
 
-CHECKER = """You are the last check before a post goes out on X as @OrienNetwork, the account of the Orien cryptocurrency (coin: ORN). No person will look at it after you. You get the source it was written from, any newer changes to the product, the post, and the few words on its picture.
+CHECKER = """You are the last check before a post goes out on X as @OrienNetwork, the account of the Orien cryptocurrency (coin: ORN). No person will look at it after you. You get the source it was written from, any newer changes to the product, our latest posts, the new post, and the few words on its picture.
 
 Go through the post one claim at a time and find the words in the source that say it. Report a problem for:
 - any claim, number, date, name, reason or promise the source does not clearly say, or says differently, or says with a limit that the post drops in a way that misleads
@@ -61,6 +61,7 @@ Go through the post one claim at a time and find the words in the source that sa
 - price, value, profit, returns, or advice to buy, sell or hold
 - a hint at something that is not out yet
 - a bug, outage or weakness of Orien
+- the same thing told again that one of our latest posts already told, even in other words (another side of a big subject like mining is fine)
 - a sentence a stranger could not understand, or that is wrong English
 - anything that could embarrass the project: bragging, hype, a joke at someone's expense, politics, or a mention of a private person
 

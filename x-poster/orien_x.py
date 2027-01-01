@@ -3,12 +3,13 @@
 write a post about it, checks the post, draws its picture, posts it and
 drops the link in Discord's #x-posts. Nobody approves anything.
 
-It runs on the founder's Mac, started by launchd (install.sh), and reads its
-keys where they already are, in ~/.config. While the Mac sleeps nothing goes
-out; a turn missed that way is made up after it wakes, one at a time.
+It runs on the founder's always-on desktop computer as the user service
+orien-x (see deploy.sh), so the laptop can be closed. A turn missed while the
+computer is off is made up afterwards, one at a time.
 
     orien_x.py run              keep posting, a few times a day
     orien_x.py draft [kind]     write and check one post, and draw it, WITHOUT posting
+    orien_x.py rehearse         a day and a half of words in a row, WITHOUT posting
     orien_x.py now [kind]       have the running service write, check and post one now
     orien_x.py pause | resume   stop and start posting
     orien_x.py status           what is planned and what went out
@@ -38,7 +39,6 @@ import os
 import random
 import re
 import secrets
-import subprocess
 import sys
 import time
 import urllib.error
@@ -51,9 +51,8 @@ import card
 import rules
 
 HERE = Path(__file__).resolve().parent
-KEYS = Path.home() / ".config/orien"
-PHOTO_KEY = Path.home() / ".config/wavespeed/key"
-STATE = Path(os.environ.get("ORIEN_X_STATE", Path.home() / "Library/Application Support/Orien X Poster/state"))
+KEYS = Path(os.environ.get("ORIEN_X_KEYS", Path.home() / ".config/orien-x"))
+STATE = Path(os.environ.get("ORIEN_X_STATE", Path.home() / ".local/state/orien-x"))
 SITE = "https://orien.network"
 ZONE = ZoneInfo("America/Los_Angeles")
 
@@ -330,7 +329,7 @@ def write(topic, state):
         if not trouble:
             verdict = read_json(ask(
                 CHECKER, rules.CHECKER,
-                f"# The source\n\n{topic['source']}\n\n# Newer changes, which win over the source\n\n{topic['newer'] or '(none)'}\n\n# The post\n\n{text}\n\n# The words on its picture\n\n{headline}",
+                f"# The source\n\n{topic['source']}\n\n# Newer changes, which win over the source\n\n{topic['newer'] or '(none)'}\n\n# Our latest posts\n\n{recent(state, 10)}\n\n# The post\n\n{text}\n\n# The words on its picture\n\n{headline}",
             ))
             if verdict and verdict.get("ok") is True and not verdict.get("problems"):
                 return {"text": text + (f"\n\n{LINK}" if link else ""), "headline": headline}
@@ -472,13 +471,18 @@ def record(state, number):
     discord(link)
 
 
+def bot():
+    """The Discord bot's link tool, and the bot's token."""
+    spec = importlib.util.spec_from_file_location("post_x_link", HERE / "post-x-link.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool, secret("discord-bot.token")
+
+
 def discord(link):
     """Drops the link in #x-posts. Trouble here never stops the posting."""
     try:
-        spec = importlib.util.spec_from_file_location("post_x_link", HERE / "post-x-link.py")
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
-        token = secret("discord-bot.token")
+        tool, token = bot()
         tool.drop(token, link, link.rsplit("/", 1)[1], tool.channel_id(token, fresh=True))
         log("  link is in Discord")
     except Exception as error:  # noqa: BLE001
@@ -506,11 +510,18 @@ def save(state):
 
 
 def alert(state, what):
-    """Shows the founder a notice on the Mac, once a day at most."""
+    """Tells the founder in Discord's private #network-alerts, once a day at
+    most. Only the server's owner and the bot can see that channel."""
     if time.time() - state["alerts"].get("last", 0) < 86400:
         return
-    words = re.sub(r'["\\\\]', "", what)[:150]
-    subprocess.run(["osascript", "-e", f'display notification "{words}" with title "Posts on X have stopped"'], check=False, timeout=20)
+    try:
+        tool, token = bot()
+        guilds = tool.call(token, "GET", "/users/@me/guilds")
+        channels = tool.call(token, "GET", f"/guilds/{guilds[0]['id']}/channels")
+        found = next(c for c in channels if c["type"] == 0 and c["name"].endswith("network-alerts"))
+        tool.call(token, "POST", f"/channels/{found['id']}/messages", {"content": f"🔴 Posts on X have stopped: {what}", "allowed_mentions": {"parse": []}})
+    except Exception as error:  # noqa: BLE001
+        return log("  alert not sent:", type(error).__name__, error)
     state["alerts"]["last"] = time.time()
     save(state)
 
@@ -553,12 +564,28 @@ def turn(kind, state, send):
     log(f"--- {post['kind']}\n{post['text']}\n--- on the picture: {post['headline']}")
     if send is None:
         return "drafted, without a picture"
-    picture, made = card.draw(post["headline"], PHOTO_KEY, STATE / "backgrounds", HERE / "assets")
+    picture, made = card.draw(post["headline"], KEYS / "wavespeed.key", STATE / "backgrounds", HERE / "assets")
     (STATE / "last-card.jpg").write_bytes(picture)
     (STATE / "last-draft.json").write_text(json.dumps(post, ensure_ascii=False, indent=1))
     if not send:
         return "drafted"
     return "posted" if publish(post, picture, made, state) else "unclear: not sent again"
+
+
+def rehearse():
+    """Drafts the words of several turns in a row, each knowing the ones
+    before it, as on a real day. Posts nothing and keeps nothing."""
+    state = load()
+    for kind in ("feature", "evergreen", "feature", "numbers", "feature", "evergreen", "question"):
+        if kind != "numbers" and topics("release", state):
+            kind = "release"
+        post = compose(kind, state)
+        if not post:
+            log(f"--- {kind}: nothing passed the checks")
+            continue
+        log(f"--- {post['kind']}\n{post['text']}\n--- on the picture: {post['headline']}\n")
+        state["posts"].append({"text": post["text"], "kind": post["kind"], "at": time.time()})
+        state["used"][post["key"]] = time.time()
 
 
 def run():
@@ -606,7 +633,7 @@ def run():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("what", choices=["run", "draft", "now", "pause", "resume", "status"])
+    parser.add_argument("what", choices=["run", "draft", "rehearse", "now", "pause", "resume", "status"])
     parser.add_argument("kind", nargs="?", default="feature", choices=list(rules.BRIEFS))
     parser.add_argument("--words", action="store_true", help="draft the words alone, without paying for a picture")
     args = parser.parse_args()
@@ -623,6 +650,8 @@ def main():
         for p in state["posts"][-5:]:
             log(" ", p.get("url", p["kind"]), p["text"].split("\n")[0])
         return None
+    if args.what == "rehearse":
+        return rehearse()
     if args.what == "run":
         # One copy at a time, whatever happens: two would post twice.
         lock = open(STATE / "lock", "w")  # noqa: SIM115
