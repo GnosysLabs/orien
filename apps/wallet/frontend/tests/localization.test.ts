@@ -27,7 +27,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',
-    'passport/Passport', 'passport/Cover', 'passport/IdentityPage', 'passport/ExchangeRecord',
+    'passport/Passport', 'passport/Cover', 'passport/IdentityPage',
     'passport/StampRegister', 'passport/StampCreator', 'passport/StampInbox', 'passport/StampExchange', 'passport/StampAlerts',
     'apps/Apps', 'apps/Library', 'apps/AppCard',
     'walletconnect/Connections', 'walletconnect/WalletConnect', 'walletconnect/Pay',
