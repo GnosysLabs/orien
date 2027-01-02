@@ -98,7 +98,7 @@ EVERGREEN = [
     {"id": "staking", "page": "/how-it-works/", "about": "staking ORN behind a validator, said as what it is and not as an income"},
     {"id": "receipt", "page": "/how-it-works/", "about": "proof of a payment that anyone can check"},
     {"id": "app", "page": "/", "about": "what people find inside Orien Wallet besides their coins"},
-    {"id": "checkpoint", "page": "/how-it-works/", "about": "what happens when an hour closes"},
+    {"id": "checkpoint", "page": "/how-it-works/", "about": "what happens when an hour closes: balances are agreed on and miners are paid. Leave out that payments wait a moment then"},
     {"id": "build", "page": "/developers/", "about": "anyone can build an app for Orien Wallet"},
 ]
 
